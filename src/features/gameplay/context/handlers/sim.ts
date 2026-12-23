@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -30,7 +30,7 @@ export const handleSimAction = (
       const p = action.payload as {
         battedBallType: BattedBallType;
         strategy?: Strategy;
-        pitchType?: PitchType;
+        pitchType?: OldPitchType;
       };
       const strategy: Strategy = p?.strategy ?? "balanced";
       // Count this pitch (ball in play) before resolving the hit.
@@ -46,12 +46,12 @@ export const handleSimAction = (
       );
     }
     case "strike": {
-      const sp = action.payload as { swung?: boolean; pitchType?: PitchType };
+      const sp = action.payload as { swung?: boolean; pitchType?: OldPitchType };
       const result = playerStrike(state, log, sp?.swung ?? false, false, sp?.pitchType);
       return withStrikeoutLog(state, result);
     }
     case "foul": {
-      const fp = action.payload as { pitchType?: PitchType };
+      const fp = action.payload as { pitchType?: OldPitchType };
       const pt = fp?.pitchType;
       if (state.strikes < 2) return playerStrike(state, log, true, true, pt);
       const msg = pt ? `${pitchName(pt)} — foul ball — count stays.` : "Foul ball — count stays.";
@@ -68,7 +68,7 @@ export const handleSimAction = (
     case "wait": {
       const wp = action.payload as {
         strategy?: Strategy;
-        pitchType?: PitchType;
+        pitchType?: OldPitchType;
         walkRateMultiplier?: number;
         calledStrikeRateMultiplier?: number;
       };

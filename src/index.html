@@ -2,20 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>BlipIt Baseball Legends</title>
+    <title>BlipIt Baseball Legends: Free Baseball Sim in Your Browser</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <!-- Primary SEO -->
     <meta
       name="description"
-      content="BlipIt Baseball Legends — self-playing, talking baseball simulator. Watch a full 9-inning game unfold pitch by pitch — or jump in as the Manager and call the shots."
-    />
-    <meta
-      name="keywords"
-      content="baseball, simulator, game, self-playing, manager mode, browser game, pitch, innings, scoreboard, blipit, legends"
+      content="Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download."
     />
     <meta name="author" content="Naftali Lubin" />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://blipit.net/" />
 
     <!-- Open Graph / Facebook / LinkedIn -->
@@ -25,7 +21,7 @@
     <meta property="og:title" content="BlipIt Baseball Legends" />
     <meta
       property="og:description"
-      content="BlipIt Baseball Legends — self-playing, talking baseball simulator. Watch a full 9-inning game unfold pitch by pitch — or jump in as the Manager and call the shots."
+      content="Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download."
     />
     <meta property="og:image" content="https://blipit.net/share.png" />
     <meta property="og:image:width" content="1200" />
@@ -41,13 +37,76 @@
     <meta name="twitter:title" content="BlipIt Baseball Legends" />
     <meta
       name="twitter:description"
-      content="BlipIt Baseball Legends — self-playing, talking baseball simulator. Watch a full 9-inning game unfold pitch by pitch — or jump in as the Manager and call the shots."
+      content="Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download."
     />
     <meta name="twitter:image" content="https://blipit.net/share.png" />
     <meta
       name="twitter:image:alt"
       content="BlipIt Baseball Legends: a cap over a baseball-stitched handlebar mustache"
     />
+
+    <!-- What search engines may show about the game: docs/seo.md -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://blipit.net/#site",
+            "url": "https://blipit.net/",
+            "name": "BlipIt Baseball Legends",
+            "alternateName": ["BlipIt", "BlipIt Legends"],
+            "inLanguage": "en",
+            "publisher": {
+              "@id": "https://gumlark.com/#studio"
+            }
+          },
+          {
+            "@type": "VideoGame",
+            "@id": "https://blipit.net/#game",
+            "url": "https://blipit.net/",
+            "name": "BlipIt Baseball Legends",
+            "description": "Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download.",
+            "image": "https://blipit.net/share.png",
+            "genre": ["Sports", "Simulation"],
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "gamePlatform": "Web browser",
+            "playMode": "SinglePlayer",
+            "inLanguage": "en",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "author": {
+              "@type": "Person",
+              "name": "Naftali Lubin"
+            },
+            "publisher": {
+              "@id": "https://gumlark.com/#studio"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://gumlark.com/#studio",
+            "name": "Gumlark",
+            "url": "https://gumlark.com/"
+          }
+        ]
+      }
+    </script>
+
+    <!-- The game's screens don't scroll as a page, but the text for readers without scripts must. -->
+    <noscript>
+      <style>
+        body {
+          overflow: auto !important;
+          padding: 16px !important;
+        }
+      </style>
+    </noscript>
 
     <!-- PWA / Mobile -->
     <meta name="theme-color" content="#08221f" />
@@ -60,11 +119,35 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
 
-    <!-- How the game is used, on the live site only: docs/analytics.md -->
-    <script defer src="/visits.js"></script>
+    <!-- How the game is used, docs/analytics.md -->
+    <script
+      defer
+      src="/visits.js"
+      data-version="%VITE_APP_VERSION%"
+      data-sha="%VITE_APP_SHA%"
+    ></script>
   </head>
   <body>
     <div id="game"></div>
+    <!-- For readers that run no scripts, such as many AI assistants. -->
+    <noscript>
+      <h1>BlipIt Baseball Legends</h1>
+      <p>
+        Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the
+        calls. Free in your browser, no download.
+      </p>
+      <p>Build your own teams, run a league season, or watch in a 3D ballpark.</p>
+      <p>The game needs JavaScript. You can read how it works without it:</p>
+      <ul>
+        <li><a href="/help/">How to Play</a></li>
+        <li><a href="/help/getting-started/">Start here</a></li>
+        <li><a href="/help/baseball-basics/">Baseball in five minutes</a></li>
+        <li><a href="/help/3d-broadcast/">3D Broadcast</a></li>
+        <li><a href="/help/manager-mode/">Manager Mode</a></li>
+        <li><a href="/help/leagues/">League Mode</a></li>
+      </ul>
+      <p><a href="https://gumlark.com/?utm_source=blipit">A Gumlark game</a></p>
+    </noscript>
     <script type="module" src="index.tsx"></script>
   </body>
 </html>

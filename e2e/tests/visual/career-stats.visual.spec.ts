@@ -155,8 +155,8 @@ test.describe("Visual — seeded history data", () => {
     // Navigate to the seeded batter's player career page.
     await page.goto("/stats/e2e_home_team/players/e2e_batter_slugger");
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
-    // Use a generous timeout for Career Totals on slower mobile WebKit viewports.
-    await expect(page.getByText("Career Totals")).toBeVisible({ timeout: 10_000 });
+    // Use a generous timeout for the card on slower mobile WebKit viewports.
+    await expect(page.getByRole("table", { name: /by season/ })).toBeVisible({ timeout: 10_000 });
     await disableAnimations(page);
     await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
       "player-career-batting-data.png",
@@ -168,10 +168,8 @@ test.describe("Visual — seeded history data", () => {
     await seedAndOpen(page);
     await page.goto("/stats/e2e_home_team/players/e2e_pitcher_closer");
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
-    // Switch to the Pitching tab.
-    await page.getByText("Pitching").click();
-    // Use a generous timeout for Career Totals on slower mobile WebKit viewports.
-    await expect(page.getByText("Career Totals")).toBeVisible({ timeout: 10_000 });
+    // Use a generous timeout for the card on slower mobile WebKit viewports.
+    await expect(page.getByRole("table", { name: /by season/ })).toBeVisible({ timeout: 10_000 });
     await disableAnimations(page);
     await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
       "player-career-pitching-data.png",

@@ -69,7 +69,7 @@ export const callOut = (
       equipment: { glove: "none", head: "cap" },
       idle: seat >= 0 ? seatIdle(seat) : "stand",
     });
-    // Unseen until he gets up, unless a camera finds the bench before that.
+    // Unseen until he runs out, unless he has a seat on the bench.
     mate.track.visible = [Infinity, mate.track.visible[1]];
     return mate;
   });

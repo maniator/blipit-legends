@@ -149,7 +149,8 @@ export const assemble = (
       trim[(v + i) * 4 + 3] = extra;
       // Lettering is placed on the unshaped body, so it stretches with a bigger chest.
       decal?.set(decalAt(piece.part, x * flip, y, z), at);
-      if (mark) mark[v + i] = markAt(piece.part, ZONES[part.zone[i]], part.normal[i * 3 + 2]);
+      if (mark)
+        mark[v + i] = markAt(piece.part, ZONES[part.zone[i]], part.normal[i * 3 + 2], x * flip);
     }
     for (let t = 0; t < part.index.length; t += 3) {
       index[f + t] = v + part.index[t];

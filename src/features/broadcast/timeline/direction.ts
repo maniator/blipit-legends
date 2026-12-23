@@ -1,13 +1,16 @@
+import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
-import type { CrowdReaction, OrganPiece, Pacing } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, CrowdReaction, OrganPiece, Pacing } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
+import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
+import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
 import type { ScriptDraft } from "./scriptDraft";
@@ -119,7 +122,8 @@ const CHASE = { after: 2.4, atLeast: 1.3 };
 const flightOf = ({ ball, revealAt }: ScriptDraft, contactAt: number) => {
   const hit = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
   const held = ball.find(({ kind, t0 }) => kind === "held" && t0 > contactAt);
-  return { down: Math.min(hit?.t1 ?? contactAt, revealAt), gathered: held?.t0 ?? null };
+  const lands = hit?.t1 ?? contactAt;
+  return { down: Math.min(lands, revealAt), lands, gathered: held?.t0 ?? null };
 };
 
 /**
@@ -131,6 +135,29 @@ const chaseAt = (contactAt: number, down: number, caught: boolean): number | nul
   const t = contactAt + CHASE.after;
   if (down >= t + CHASE.atLeast) return t;
   return caught ? null : Math.max(t, down + 0.3);
+};
+
+/** Seconds the picture stays on a catch before it goes to the runner who leaves on it. */
+const CATCH_SEEN = 0.3;
+
+/** Seconds that the look at the outfielder lasts even if the ball is gone before. */
+const SHORTEST = 1;
+
+/** Seconds after contact to look at a runner who waits on the bag, and for how long. */
+const LOOKS = { at: 1.8, lasts: 1.5 };
+
+/** The runner farthest along who does this. */
+const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
+  (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
+    draft.actors.get(role)?.track.segments.some(({ motion }) => motion === doing),
+  ) ?? null;
+/** Whoever is back on a bag, unless only somebody who knows how the play ends would be. */
+const onBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
+  const who = leadDoing(draft, "runner_tag");
+  const hit = draft.ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
+  if (!who || hit?.kind !== "flight") return null;
+  const fly = { hang: hit.t1 - contactAt, metres: Math.hypot(hit.to[0], hit.to[2]) };
+  return everyoneWaits((Number(who.at(-1)) - 1) as Bag, fly) ? who : null;
 };
 
 /** How often a home run for the home side is also seen on the park's big screen. */
@@ -148,14 +175,25 @@ export const directContact = (
   draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
   // Late in a fly ball the story is whoever is running under it.
   const under = draft.hit?.fielder;
-  const { down, gathered } = flightOf(draft, contactAt);
+  const { down, lands, gathered } = flightOf(draft, contactAt);
   const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
-    draft.shot({ t: chase, kind: "outfield_high", subject: under });
+    // On the high ones there is time to see who waits on a bag. It comes whether or not the ball is
+    // caught or gone, and before anybody could tell.
+    const waiting =
+      lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft, contactAt) : null;
+    if (waiting) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: waiting });
+    const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
+    draft.shot({ t: back, kind: "outfield_high", subject: under });
     // Over the wall it goes: where does it land?
-    if (event.result === "homerun") draft.shot({ t: draft.revealAt, kind: cover, subject: "ball" });
+    if (event.result === "homerun")
+      draft.shot({ t: Math.max(draft.revealAt, back + SHORTEST), kind: cover, subject: "ball" });
   }
+  // A runner who tags up goes the moment the ball is caught: that is where the play is now.
+  const tagging = leadDoing(draft, "runner_tag_break");
+  if (tagging && gathered === down)
+    draft.shot({ t: gathered + CATCH_SEEN, kind: "runner", subject: tagging });
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
   // is about whether he keeps going, so it stays with him from second base on.
   if (event.result === "double" || event.result === "triple") {
@@ -203,8 +241,10 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   const offense = event.battingTeam;
   const defense = (1 - offense) as 0 | 1;
   const good = event.kind === "steal" ? event.success : event.outs === 0 && event.result !== null;
+  // Nobody claps for a hitter in pain; what the crowd does about that comes with the blow.
+  const plunked = event.kind === "pitch" && event.recorded?.call === "hitBatter" && !event.runs;
   const reaction: CrowdReaction | null =
-    event.kind === "pitch" && !event.result
+    plunked || (event.kind === "pitch" && !event.result)
       ? null
       : big > 0.65
         ? "roar"

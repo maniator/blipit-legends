@@ -39,18 +39,13 @@ vi.mock("react-router", async (importOriginal) => {
   };
 });
 
-vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
-  GameHistoryStore: {
-    getTeamCareerBattingStats: vi.fn().mockResolvedValue([]),
-    getTeamCareerPitchingStats: vi.fn().mockResolvedValue([]),
-    getTeamCareerSummary: vi.fn().mockResolvedValue(null),
-    getTeamBattingLeaders: vi
-      .fn()
-      .mockResolvedValue({ hrLeader: null, avgLeader: null, rbiLeader: null }),
-    getTeamPitchingLeaders: vi
-      .fn()
-      .mockResolvedValue({ eraLeader: null, savesLeader: null, strikeoutsLeader: null }),
-  },
+vi.mock("@feat/careerStats/storage/careerGames", () => ({
+  loadCareerGames: async (teamIds: string[]) => ({
+    seasons: [],
+    seasonTeams: [],
+    gamesOf: new Map(teamIds.map((id) => [id, []])),
+  }),
+  loadTeamLines: async () => ({ batting: [], pitching: [] }),
 }));
 
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -118,9 +113,7 @@ describe("useCareerStatsData", () => {
   });
 
   it("dataLoading is false when no teamId is in the URL", async () => {
-    // Guards the fix where the !selectedTeamId branch explicitly calls setDataLoading(false),
-    // preventing the loading spinner from being stuck when the user navigates to /stats
-    // (no team selected) while a previous team's data load was in flight.
+    // Otherwise the page would wait forever for a team that nobody asked for.
     render(
       <MemoryRouter initialEntries={["/stats"]}>
         <Routes>

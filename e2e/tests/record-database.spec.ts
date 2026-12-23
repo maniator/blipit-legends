@@ -1,8 +1,9 @@
 /**
  * Records the browser database of the real app, for src/test/safetyNet/describeOldDatabase.ts.
  *
- * Plays the built app in Chromium: imports teams, finishes one game, leaves a second one unfinished
- * with a save, and plays a league into its fifth game day. Then it copies every IndexedDB store, row for row.
+ * Plays the built app in Chromium: imports teams, picks a mascot, finishes one game,
+ * leaves a second one unfinished with a save, and plays a league into its fifth game day. Then it
+ * copies every IndexedDB store, row for row.
  *
  * Record a new file just before a change to what is saved (a schema version, a new collection).
  * Never record over an old one: each file stands for players who last opened the app back then.
@@ -101,6 +102,14 @@ test("record the app's database", async ({ page }) => {
   await pauseGame(page);
   await expect(page.getByTestId("game-over-banner")).not.toBeVisible();
   await saveAndSettle(page);
+
+  // A mascot picked by hand.
+  await page.goto("/teams");
+  await page.getByTestId("custom-team-edit-button").first().click();
+  await page.getByTestId("mascot-picker-toggle").click();
+  await page.getByRole("radio", { name: "Fox", exact: true }).check();
+  await page.getByTestId("custom-team-save-button").click();
+  await expect(page.getByTestId("custom-team-list")).toBeVisible();
 
   // A league with one of the player's own teams, a few of its games in.
   await createMixedManagedSeason(page);

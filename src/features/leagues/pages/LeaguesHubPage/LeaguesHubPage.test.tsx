@@ -7,6 +7,7 @@ import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import SeasonHomePage from "@feat/leagues/pages/SeasonHomePage";
 import { leagueWayBack, rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
+import { sendEvent } from "@shared/utils/analytics";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -18,6 +19,7 @@ import { createTestDb } from "@test/helpers/db";
 
 import LeaguesHubPage from "./index";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
@@ -32,6 +34,14 @@ let db: BallgameDb;
 
 const TEAMS = { owls: "Owls", suns: "Suns", kings: "Kings" };
 type TeamKey = keyof typeof TEAMS;
+
+/** What the store answers when it has started season 2. */
+const NEXT = {
+  id: "next",
+  preset: "mini",
+  seasonLength: "sprint",
+  leagues: [{ teamIds: ["ct_owls", "ct_suns", "ct_kings"] }],
+} as SeasonRecord;
 
 /** A season in which only the given games were played. */
 const addSeason = async (id: string, overrides: Partial<SeasonRecord> = {}) => {
@@ -144,6 +154,7 @@ const open = (path = "/leagues") => {
 describe("LeaguesHubPage after a season", () => {
   beforeEach(async () => {
     vi.mocked(playNextSeason).mockReset();
+    vi.mocked(sendEvent).mockClear();
     db = await createTestDb(getRxStorageMemory());
     vi.mocked(getDb).mockResolvedValue(db);
   });
@@ -325,8 +336,11 @@ describe("LeaguesHubPage after a season", () => {
     fireEvent.click(button);
     expect(button).toBeDisabled();
     expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
-    finish({ id: "next" } as SeasonRecord);
+    finish(NEXT);
     await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["league_started", { teams: 3, games: expect.any(Number), managed: "no", how: "next" }],
+    ]);
   });
 
   it("starts the next season from the empty banner, once", async () => {
@@ -340,7 +354,7 @@ describe("LeaguesHubPage after a season", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent("Starting…");
     expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
-    finish({ id: "next" } as SeasonRecord);
+    finish(NEXT);
     await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
   });
 

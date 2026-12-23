@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { newEngine } from "@feat/gameplay/engineAdapter";
+import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import {
   clearSeasonGameProgress,
   dropClosedSeasonGames,
@@ -9,6 +10,7 @@ import {
   readSeasonGameProgress,
   writeSeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
+import type { RxCollection } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -63,6 +65,25 @@ const keepGame = async (id: string, pitches: number) => {
   keeper.keep(game.session(), labels);
   await keeper.stop();
   return game.view();
+};
+
+/**
+ * Lets the app write `writes` times. After that nothing reaches the disk, as when the app closes.
+ * The function returned undoes it.
+ */
+const closeAfter = ({ collections }: BallgameDb, writes: number): (() => void) => {
+  let written = 0;
+  const spies = Object.values(collections).map((collection) => {
+    const { storageInstance } = collection as RxCollection;
+    const write = storageInstance.bulkWrite.bind(storageInstance);
+    return vi.spyOn(storageInstance, "bulkWrite").mockImplementation((...args) => {
+      if (written++ < writes) return write(...args);
+      return Promise.reject(new Error("the app closed"));
+    });
+  });
+  return () => {
+    for (const spy of spies) spy.mockRestore();
+  };
 };
 
 const statusOf = async (id: string) => (await readStoredDocs(db.engineGames, [id]))[0]?.status;
@@ -131,6 +152,37 @@ describe("league games on the new engine, when the league pages open", () => {
     30_000,
   );
 
+  it("counts everything once, wherever the app closed while it was counted", async () => {
+    let isDone = false;
+    let rows = 0;
+    let writes = 0;
+    // As long as it hasn't been played, the season goes on.
+    await addGame("sg_later");
+    for (; !isDone; writes++) {
+      const id = `sg_${writes}`;
+      await addGame(id);
+      await keepGame(id, Infinity);
+
+      const giveBackDisk = closeAfter(db, writes);
+      await countFinishedLeagueGames(db).catch(() => {});
+      giveBackDisk();
+      // From there on it only cleans up, one write for each half inning.
+      isDone = (await statusOf(id)) === "settled";
+      await countFinishedLeagueGames(db);
+      await settleActiveSeasons(db);
+
+      expect(await statusOf(id)).toBe("settled");
+      expect(await db.completedGames.count().exec()).toBe(writes + 1);
+      const stats = await db.batterGameStats.find({ selector: { gameId: id } }).exec();
+      rows ||= stats.length;
+      expect(stats).toHaveLength(rows);
+      const teams = await readStoredDocs(db.seasonTeams, ["st_away", "st_home"]);
+      expect(teams.reduce((sum, { wins }) => sum + wins, 0)).toBe(writes + 1);
+      expect(teams.reduce((sum, { losses }) => sum + losses, 0)).toBe(writes + 1);
+    }
+    expect(writes).toBeGreaterThan(5);
+  }, 60_000);
+
   it("names a champion when the last game of a season was watched", async () => {
     await addGame("sg_last");
     const { score, teams } = await keepGame("sg_last", Infinity);
@@ -140,7 +192,7 @@ describe("league games on the new engine, when the league pages open", () => {
       status: "complete",
       championTeamId: winner,
     });
-  }, 30_000);
+  });
 
   it("finds a game that was left when only the database still has it", async () => {
     await addGame("sg_1");

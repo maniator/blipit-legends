@@ -235,8 +235,9 @@ export class ActorDraft {
     last.params = { ...last.params, ...more };
   }
 
-  loop(motion: MotionName, t: number): void {
+  loop(motion: MotionName, t: number, watch?: GroundPoint): void {
     this.push(motion, t, FOREVER, styleOf(personOf(this.track)) * 2);
+    if (watch) this.track.segments[this.track.segments.length - 1].watch = watch;
   }
 
   /** A motion with its own displacement hands the path over to where the body ended up. */
@@ -262,6 +263,16 @@ export class ActorDraft {
 
   private interrupt(t: number): void {
     if (this.isCarried(t)) this.cut(t);
+  }
+
+  /** Plans something only to look at how it goes, and takes all of it back. */
+  rehearse<T>(look: () => T): T {
+    const { track, carrying } = this;
+    const before = { ...track, path: [...track.path], segments: [...track.segments] };
+    const seen = look();
+    Object.assign(track, before);
+    this.carrying = carrying;
+    return seen;
   }
 
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
@@ -336,8 +347,14 @@ export class ActorDraft {
   }
 
   /** Where to stand, facing `yaw`, so that this motion's marker lands on a world point. */
-  spotFor(motion: MotionName, marker: MotionMarker, point: Vec3, yaw: number): GroundPoint {
-    const p = getMotionPoint(motion, marker, this.params(motion)) ?? ORIGIN;
+  spotFor(
+    motion: MotionName,
+    marker: MotionMarker,
+    point: Vec3,
+    yaw: number,
+    target?: Vec3,
+  ): GroundPoint {
+    const p = getMotionPoint(motion, marker, this.params(motion, target)) ?? ORIGIN;
     return offsetBy([point[0], point[2]], yaw, -p[0] * this.scale, -p[2] * this.scale);
   }
 

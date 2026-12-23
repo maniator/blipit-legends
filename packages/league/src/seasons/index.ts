@@ -24,6 +24,7 @@ export {
   getPitcherFatigueConstants,
   type PitcherFatigueConstants,
 } from "./pitcherFatigueConstants";
+export { resolveRole } from "./pitcherRole";
 export { seasonByPlayingTeam } from "./playingTeams";
 export {
   finalGameNumber,
@@ -67,4 +68,5 @@ export {
   type SeasonValues,
 } from "./seasonValues";
 export { deriveStandings, type TitleRace, titleRace } from "./standings";
+export { type GameKind, type StoredGames, type TeamGame, teamGames } from "./teamGames";
 export type * from "./types";

@@ -86,6 +86,19 @@ Only for the logo and what carries it, such as the band around a 3D replay.
 | `theme.colors.brandTomato`  | `#e8512b` |
 | `theme.colors.brandTeal`    | `#12605e` |
 
+### Player card
+
+Only on the back of a player's card (`CareerCard`), dark on cream. Each text color has a contrast of at least 4.5:1 on both stocks.
+
+| Token                       | Value     | Typical use                                        |
+| --------------------------- | --------- | -------------------------------------------------- |
+| `theme.colors.cardStock`    | `#faedd2` | The card                                           |
+| `theme.colors.cardStockAlt` | `#f2e3c5` | Every other line, and the "Did you know?" box      |
+| `theme.colors.cardInk`      | `#0a2624` | Names and numbers                                  |
+| `theme.colors.cardLabel`    | `#12605e` | Headings, notes, and the bands with league names   |
+| `theme.colors.cardAccent`   | `#994200` | The shirt number, the career line, the picked line |
+| `theme.colors.cardRule`     | `#cdb98f` | Thin rules between lines, never the only sign      |
+
 ### Borders
 
 | Token                       | Value     |
@@ -209,7 +222,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 ### Team logos
 
 - Show a team's logo with `TeamLogo` (`src/features/teamLogos`), always beside the team's name. It is hidden from screen readers, because the name says it all.
-- Sizes: 20px in line scores and tabs, 24px in schedules, standings and on the 3D scorebug, 26px on the 3D title card, 32px beside a line of text, 40px beside a select or a table heading, 48px in lists of teams and beside the champion, 56px in the mascot picker, 88px on a team's own page, 128px in the team editor. Up to 40px it draws a simpler version.
+- Sizes: 20px in line scores and tabs, 24px in schedules, standings and on the 3D scorebug, 26px on the 3D title card, 32px beside a line of text, 40px beside a select or a table heading, 48px in lists of teams and beside the champion, 56px in the mascot picker, 72px on a player's card, 88px on a team's own page, 128px in the team editor. Up to 40px it draws a simpler version.
 - The art brings its own light outline, so it needs no background or border.
 - A mascot's id is saved with teams, so never rename one. A change to how a mascot is chosen, or to `nameHash`, changes the logos of existing teams.
 
@@ -225,6 +238,12 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - Card background: `bgSurface`.
 - Card border: `borderCard` or `borderPanel`.
 - Subtle separators: `borderSubtle` / `borderDark`.
+
+### Player card and season tables
+
+- `CareerCard` is our own design, not a copy of a card maker's. A strip in the team's color runs along the top. The logo stands where a portrait can go later (`portrait`).
+- On a phone the card's table shows only the numbers that fit; the others are listed below it. It must fit without sideways scrolling from 360px up.
+- A row that can be picked has a real button in its first cell, with `aria-pressed`. The picked row differs in more than color.
 
 ### Game surfaces
 
@@ -252,11 +271,12 @@ const SmallButton = styled.button`
 
 When applying `::before` hit-area expansion to **adjacent buttons in a flex row**, the `gap` between them **must be ≥ 2 × inset** to prevent overlapping hit areas. Overlapping pseudo-elements mis-route taps to the wrong button.
 
-| Component               | Button size | Inset                      | Required gap                                           |
-| ----------------------- | ----------- | -------------------------- | ------------------------------------------------------ |
-| `HelpButton`            | 25px        | −5px desktop / −3px mobile | 10px desktop / 6px mobile (Controls gap provides this) |
-| `ActionBtn` (save card) | 32px height | −6px                       | ≥ 12px (`spacing.md`)                                  |
-| Modal close buttons     | 28px        | −8px                       | N/A (isolated, no adjacent button)                     |
+| Component               | Button size | Inset                             | Required gap                                           |
+| ----------------------- | ----------- | --------------------------------- | ------------------------------------------------------ |
+| `HelpButton`            | 25px        | −5px desktop / −3px mobile        | 10px desktop / 6px mobile (Controls gap provides this) |
+| `ActionBtn` (save card) | 32px height | −6px                              | ≥ 12px (`spacing.md`)                                  |
+| Modal close buttons     | 28px        | −8px                              | N/A (isolated, no adjacent button)                     |
+| `AttributionLink`       | 16px text   | −16px top, −12px bottom and sides | 16px above, 12px below; its neighbors don't expand     |
 
 **Pre-PR checklist item:** Before submitting a PR that adds or changes `::before` inset on any button in a flex container, verify the adjacent `gap` value satisfies `gap ≥ 2 × |inset|`.
 

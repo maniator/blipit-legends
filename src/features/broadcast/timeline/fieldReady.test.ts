@@ -44,7 +44,8 @@ it.each(["realistic", "brisk", "fast"] as const)(
               note(`${track.role} is out of the box`);
             continue;
           }
-          // Teammates watching from the dugout are not on the field.
+          // Relievers and teammates watching from the dugout are not on the field.
+          if (track.role.startsWith("pen_")) continue;
           if (!post) {
             const seated = distance(sampleRoot(track, t).at, dugoutSpot(track.team)) < 7;
             if (!/^(bench|mate)_/.test(track.role) || !seated)

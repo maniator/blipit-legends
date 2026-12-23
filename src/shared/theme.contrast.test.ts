@@ -85,3 +85,10 @@ describe("Sprint 2 font-size minimum guardrails (Story 8.1)", () => {
     expect(toPx(theme.fontSizes.tiny)).toBeGreaterThanOrEqual(MIN_PX);
   });
 });
+
+describe("the back of a player's card", () => {
+  it.each(["cardInk", "cardLabel", "cardAccent"] as const)("%s is easy to read on it", (ink) => {
+    expect(contrast(theme.colors[ink], theme.colors.cardStock)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme.colors[ink], theme.colors.cardStockAlt)).toBeGreaterThanOrEqual(4.5);
+  });
+});

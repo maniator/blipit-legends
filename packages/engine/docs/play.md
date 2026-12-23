@@ -40,7 +40,7 @@ The game then stands at `dead`, with the ruling in `game.phase.ruling`. The next
 
 ## Steals
 
-The chance shown to a manager is the real race, run many times with spare dice (`stealChance` in `src/steps/forecast.ts`), so a change to running, throwing, or tagging changes it by itself. Results are kept for the game. The first look at a new set of players is still one of the slower parts of skipping a game.
+The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast.ts`): the pitch, the release, and the throw against the runner's lead and speed. The computer goes by the same number. It doesn't follow by itself when running, throwing, or tagging changes: `steals.test.ts` runs the real race many times and fails when the two drift apart.
 
 ## Tracks
 

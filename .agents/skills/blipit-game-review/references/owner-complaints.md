@@ -24,7 +24,7 @@ Approved, so keep it: the running taken from recordings of real people ("Yerp", 
 
 - "So pixely and not very photo realistic." Realism comes first.
 - Jumpy cameras; nobody in the picture on long hits; a home run replay that shows the sky.
-- Floating hats, clipping helmets, players who look alike, empty dugouts, fans whose hands come off.
+- Floating hats, clipping helmets, players who look alike, empty dugouts (in replays too), fans whose hands come off.
 
 ## Screen
 
@@ -40,6 +40,8 @@ Approved, so keep it: the running taken from recordings of real people ("Yerp", 
 - Robotic, unemotional voices. High pitch is not excitement. Words must never be stretched ("almost like a different language").
 - A stadium announcer who could be mistaken for the TV or radio booth.
 - Unnatural clapping. Hiss in the crowd.
+- The same words over and over ("two hands, two hands"), or at a moment they don't fit.
+- Players on the field heard up close on TV ("I got it, I got it"). They are faint and far away, unless the listener is beside them.
 
 Approved, so keep it: the recorded claps and cheers, the original stadium announcer, both play-by-play men.
 

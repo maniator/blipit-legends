@@ -8,6 +8,7 @@ import {
   saveWizardState,
   type WizardState,
 } from "@feat/leagues/wizard/wizardReducer";
+import { sendEvent } from "@shared/utils/analytics";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -20,6 +21,7 @@ import LeagueSetupWizard from "./index";
 
 const deletedElsewhere = vi.hoisted(() => new Set<string>());
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
@@ -258,7 +260,19 @@ describe("LeagueSetupWizard, the team to manage", () => {
     const last = selectedTeamIds.length + count - 1;
     const name = labels()[last];
     fireEvent.click(options()[last]);
+    vi.mocked(sendEvent).mockClear();
     const team = await createSeason();
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      [
+        "league_started",
+        {
+          teams: 8,
+          games: expect.any(Number),
+          managed: "yes",
+          how: teamMode === "allAutogen" ? "generated" : "picked",
+        },
+      ],
+    ]);
     expect(`${team!.city} ${team!.name}`).toBe(name);
     expect(team!.autogen).toBeTruthy();
   });
@@ -339,7 +353,7 @@ describe("LeagueSetupWizard, the season's length", () => {
     const managed = (await db.teams.findOne(season.userCustomTeamId!).exec())!;
     expect(`${managed.city} ${managed.name}`).toBe(label);
     expect(await db.seasonGames.find().exec()).toHaveLength(480);
-  }, 30_000);
+  });
 
   it("goes back to eight teams, and asks again who to manage", async () => {
     openWizard(1, {
@@ -414,7 +428,7 @@ describe("LeagueSetupWizard, divisions", () => {
     const teams = await db.teams.findByIds(division.teamIds).exec();
     const stored = division.teamIds.map((id) => customTeamToDisplayName(teams.get(id)!));
     expect(stored).toEqual(harbor);
-  }, 30_000);
+  });
 
   it("lets go of a team, and picks another of the same division instead", async () => {
     openDivisions();

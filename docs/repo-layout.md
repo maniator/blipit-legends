@@ -107,7 +107,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
-    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt only
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
     │   │   ├── components/TeamLogo/  # The one component that shows a logo
     │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route
@@ -163,16 +163,22 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, RxdbExportedSave, GameLocationState, …
     │   ├── careerStats/            # /stats + /players/:key routes
     │   │   ├── pages/CareerStatsPage/
-    │   │   │   └── index.tsx           # Career batting/pitching leaderboards
+    │   │   │   └── index.tsx           # A team's record by league and season, leaders, tables
     │   │   ├── pages/PlayerCareerPage/
-    │   │   │   └── index.tsx           # Per-player career stats (batting + pitching tabs)
+    │   │   │   └── index.tsx           # A player's card and game log (PlayerRecordView, shared with the league's player page)
+    │   │   ├── components/
+    │   │   │   ├── CareerCard/            # The back of a player's baseball card
+    │   │   │   ├── SeasonTable/           # A team's record in every season
+    │   │   │   └── GamesPicker.tsx        # Picks the games that the numbers are of (?games=)
     │   │   ├── hooks/
     │   │   │   └── useGameHistorySync.ts  # Writes completed game stats to RxDB on game-over
     │   │   ├── storage/
+    │   │   │   ├── careerGames.ts         # Which games a team played, and what each was for
     │   │   │   ├── gameHistoryStore.ts    # GameHistoryStore singleton — career batting/pitching aggregates
     │   │   │   ├── schemaV1.ts           # completedGames, batterGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
+    │   │   │   ├── gameChoices.ts              # Splits a career by league, season, playoffs, exhibitions
     │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
     │   │   │   └── computePitcherGameStats.ts  # Old import path for @blipit/league
     │   │   └── styles.ts               # Shared styled components for career stats pages
@@ -317,8 +323,9 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
-    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
+    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js)
     │       ├── reportPages.ts      # Reports each page that opens, by its route
+    │       ├── pageTitles.ts       # Names the browser tab after the page that is open; see docs/seo.md
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed

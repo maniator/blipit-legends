@@ -3,6 +3,7 @@ import * as React from "react";
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { sendEvent } from "@shared/utils/analytics";
 import { teamColorsOf } from "@shared/utils/teamColors";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
@@ -125,7 +126,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     const shown = teamColorsOf({ id: teamId, colors: state.colors });
     const before = teamColorsOf({ id: teamId, colors: saved.colors });
     const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
-    const logoChanged = state.mascot !== saved.mascot;
+    const logoChanged =
+      state.mascot !== saved.mascot || state.logoOnUniforms !== saved.logoOnUniforms;
     // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
     // removing an imported one again still has to reach the database.
     const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
@@ -149,9 +151,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
           ...(logoChanged && { logo: input.logo ?? null }),
           ...(!onlyLooks && { roster: input.roster }),
         });
+        sendEvent("team_saved", { how: "edit" });
         onSave(team.id);
       } else {
         const id = await createTeam(input, { id: newTeamId });
+        sendEvent("team_saved", { how: "new" });
         onSave(id);
       }
     } catch (e) {

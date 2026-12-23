@@ -19,6 +19,8 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Left-handed reliever with the glove on his left hand    | `regressions/gloveHand`                              |
 | Pitcher throws toward second                            | `regressions/pitching`, `timeline/facing`            |
 | Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
+| Pitchers let go at waist height, glove in the face      | `regressions/throwing`                               |
+| First baseman has their back to the throw               | `regressions/throwing`                               |
 | Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |
 | Ball hangs between glove and hand, or outside the glove | `regressions/hands`                                  |
 | Catcher's wrist folds back; throws through the batter   | `regressions/hands`                                  |
@@ -39,6 +41,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Pitcher lands above the dirt of the mound               | `timeline/smoothness`, `regressions/pitching`        |
 | Catcher's sign hand in the thigh, signs cut off         | `regressions/ownBody`, `regressions/pitching`        |
 | Hand closed on a ball that is not in it                 | `regressions/grip`                                   |
+| The ball is a plain white circle                        | `regressions/ballSpin`, `renderer/scene/baseball`    |
 | Ball goes through the glove                             | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |
@@ -56,11 +59,15 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Legs jump when leaving the box                          | `regressions/arrivals`                               |
 | Home run replay shows the sky or an empty field         | `regressions/cameras`                                |
 | Empty dugouts                                           | `regressions/cameras`, `regressions/reported`        |
+| Empty dugouts and bullpens in replays                   | `regressions/fullDugouts`                            |
 | Scoreboard cut off on an upright phone                  | `regressions/cameras`                                |
 | Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
+| Knees in the air as a run or jog begins                 | `regressions/running`                                |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
+| No dives, jumps at the wall or tagging up seen          | `timeline/catches`                                   |
+| Fielder stands with the ball, then throws too late      | `timeline/catches`                                   |
 | Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
 | Fingers all over the place on the bat                   | `renderer/characters/hands`                          |
 | Bat goes through hips and legs                          | `regressions/ownBat`, `motion/closeOnBat`            |

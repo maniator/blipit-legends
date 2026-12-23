@@ -134,7 +134,7 @@ export const SecondaryBtn = styled.button`
   }
 `;
 
-export const SecondaryQuietBtn = styled(SecondaryBtn)`
+const SecondaryQuietBtn = styled(SecondaryBtn)`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   border-color: ${({ theme }) => theme.colors.borderPanel};
   background: ${({ theme }) => theme.colors.bgSubtle};
@@ -157,6 +157,7 @@ export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25em;
   text-decoration: none;
 `;
 
@@ -227,8 +228,17 @@ export const Attribution = styled.p`
 `;
 
 export const AttributionLink = styled.a`
+  position: relative;
   color: ${({ theme }) => theme.colors.textLink};
   text-underline-offset: 2px;
+
+  /* A finger needs 44px. Less of it below, where the recording line has its own button. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -${({ theme }) => theme.spacing.lg} -${({ theme }) => theme.spacing.md};
+    bottom: -${({ theme }) => theme.spacing.md};
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textSecondaryLink};

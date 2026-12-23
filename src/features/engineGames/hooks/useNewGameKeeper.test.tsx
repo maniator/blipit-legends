@@ -180,7 +180,7 @@ describe("useNewGameKeeper", () => {
     expect(again.view()).toEqual(end);
     await again.now.keeper.current()!.settle();
     expect(await again.open()).toMatchObject({ ok: true, settled: true });
-  }, 30_000);
+  });
 
   it("goes on from where the page went away, also when the database didn't hear of it", async () => {
     const page = openPage();
@@ -251,7 +251,7 @@ describe("useNewGameKeeper", () => {
     slow.mockRestore();
     await act(async () => finishWrite());
     await waitFor(() => expect(page.view().pitchKey).toBe(asked.pitchKey + 1));
-  }, 30_000);
+  });
 
   it("says when a game can't be stored, and when it can again", async () => {
     const page = openPage();
@@ -342,7 +342,7 @@ describe("useNewGameKeeper", () => {
     await page.pitches(20);
     await act(async () => void (await page.now.keeper.saveNow()));
     expect((await EngineGameStore.read("other"))?.body.app.view).toEqual(page.view());
-  }, 30_000);
+  });
 
   it("stores the game before when another one is opened, and keeps it when that fails", async () => {
     const first = openPage();

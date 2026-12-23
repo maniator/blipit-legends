@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 
+import { reportLeagueAbandoned } from "@feat/league/analytics/leagueReports";
 import { patchStored } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 
@@ -57,6 +58,7 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season, onAbandon
         setProblem("This season has already ended in another tab. Reload the page to see it.");
         return;
       }
+      if (seasonDoc) reportLeagueAbandoned(seasonDoc);
     } catch (err) {
       appLog.error("[AbandonSeasonButton] could not abandon the season:", err);
       setProblem("Something went wrong. Please try again.");
