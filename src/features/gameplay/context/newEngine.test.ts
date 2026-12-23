@@ -37,7 +37,7 @@ describe("withNewEngine", () => {
     expect(sim).toMatchObject({ newGame: started, game: started.view });
   });
 
-  it("falls back to the old engine when the new one isn't there or can't play the teams", () => {
+  it("does not start the game when the new engine is missing or cannot play the teams", () => {
     const broken = engineWith({
       start: () => {
         throw new Error("no catcher");
@@ -45,7 +45,8 @@ describe("withNewEngine", () => {
     });
     for (const current of [null, broken]) {
       const sim = withNewEngine(classic, { current }, vi.fn())(idle, setTeams(7));
-      expect(sim).toMatchObject({ newGame: null, game: { teams: ["classic", "classic"] } });
+      // No fallback to the old engine. The prior state is left alone.
+      expect(sim).toBe(idle);
     }
   });
 
