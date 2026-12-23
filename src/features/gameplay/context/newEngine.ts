@@ -198,8 +198,9 @@ export const withNewEngine =
       const started = engine.start(next.game, seed);
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
-      appLog.error("The new engine can't play these teams, so the old engine does:", error);
-      return next;
+      // No fallback to the earlier engine. The game simply does not start.
+      appLog.error("The new engine can't play these teams:", error);
+      return sim;
     }
   };
 
