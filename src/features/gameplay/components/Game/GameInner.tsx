@@ -1,1 +1,1 @@
-PLACEHOLDER - will be replaced with full file content after constructing the diff properly
+CONTENT_WILL_BE_FILLED
