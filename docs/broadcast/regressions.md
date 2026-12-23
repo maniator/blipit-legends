@@ -66,6 +66,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Two infielders on one spot behind second                | `timeline/catches`                                   |
 | A second elbow as the batter drops the bat              | `regressions/arms`                                   |
 | Arms flung straight at full speed                       | `regressions/arms`                                   |
+| Elbows of a runner swing up level with the shoulders    | `regressions/arms`                                   |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |

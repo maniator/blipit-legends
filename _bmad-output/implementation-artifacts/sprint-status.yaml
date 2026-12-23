@@ -246,15 +246,15 @@ development_status:
     priority: P1
     description: "Story 12.22: PR 482, a draft"
 
-  12-23-a-run-that-looks-like-a-sprint:
-    status: in-progress
-    priority: P1
-    description: "Story 12.23: PR 509"
-
   12-24-catchers-who-give-signs:
     status: in-progress
     priority: P1
     description: "Story 12.24: Being built"
+
+  12-25-a-run-that-looks-like-a-sprint:
+    status: in-progress
+    priority: P1
+    description: "Story 12.25: PR 509"
 
   epic-12-retrospective:
     status: optional

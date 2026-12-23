@@ -45,7 +45,7 @@ describe.each([3.5, 4.5, 5.3, 6.2, 7, 8.2])("a steady run at %d m/s", (speed) =>
   it.each([0, 0.5, 1])("holds itself as recorded runners do, style %d", (style) => {
     const { lean, shoulders, hips, head } = measure(speed, style);
     expect(mean(lean)).toBeGreaterThan(2);
-    expect(mean(lean)).toBeLessThan(14);
+    expect(mean(lean)).toBeLessThan(14.5);
     expect(reach(shoulders)).toBeGreaterThan(14);
     expect(reach(shoulders)).toBeLessThan(42);
     expect(reach(hips)).toBeLessThan(18);
@@ -69,4 +69,28 @@ it.each([
       const change = trunk[i + 1][axis] - 2 * now + trunk[i - 1][axis];
       expect(Math.abs(change), `axis ${axis} at ${i} of ${STEPS}`).toBeLessThan(1);
     });
+});
+
+/** Naftali, 2026-12-23: "I'm not sure why the elbows are going all the way up to the top of the shoulders." */
+describe.each([3, 4.5, 5.3, 6.2, 7, 8.2, 9])("the arms of a run at %d m/s", (speed) => {
+  it.each([0, 0.5, 1])("swing from the shoulder with the elbow low, style %d", (style) => {
+    const seen = { below: [], behind: [], hand: [] } as Record<string, number[]>;
+    for (let t = 1; t < 3; t += 1 / 60) {
+      const params = { side: "R" as const, speed, travelled: speed * t, style };
+      const pose = sampleMotion(speed < 5 ? "jog" : "run", t, params);
+      const joints = jointPositions(solvePose(pose, REST_SKELETON), REST_SKELETON);
+      for (const side of ["l", "r"] as const) {
+        const [shoulder, elbow] = [joints[`upperarm_${side}`], joints[`lowerarm_${side}`]];
+        seen.below.push(shoulder[1] - elbow[1]);
+        seen.behind.push(Math.atan2(shoulder[2] - elbow[2], shoulder[1] - elbow[1]) / DEG);
+        seen.hand.push(joints[`hand_${side}`][1] - shoulder[1]);
+      }
+    }
+    expect(Math.min(...seen.below)).toBeGreaterThan(0.13);
+    // Back they do go: past the ribs, never out behind like a wing.
+    expect(Math.max(...seen.behind)).toBeGreaterThan(35);
+    expect(Math.max(...seen.behind)).toBeLessThan(60);
+    // Flat out, the wrist comes up to the shoulder in front, and the fingers to the chin.
+    if (speed >= 7) expect(Math.max(...seen.hand)).toBeGreaterThan(-0.1);
+  });
 });

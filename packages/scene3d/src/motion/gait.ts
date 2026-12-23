@@ -1,4 +1,5 @@
 import type { Vec3 } from "../field/geometry";
+import { elbowDown } from "./arms";
 import { type FootGoal, type Frame, hipDrop } from "./frame";
 import { recordedStroll } from "./recorded/people";
 import { recordedFeet, recordedRun } from "./recorded/running";
@@ -482,6 +483,7 @@ export const gaitFrame = (
       }),
     ),
   );
+  const bent = hips[1] + chest[1] + lean;
   const pelvisAt: Vec3 = [trunk.pelvis[0], trunk.pelvis[1] - drop, trunk.pelvis[2]];
   // In the air it is the other way round: a foot out of reach comes along with the hips.
   const within = (foot: FootGoal, side: Side): FootGoal => {
@@ -496,8 +498,8 @@ export const gaitFrame = (
     pelvis: pelvisAt,
     chestRot: [chest[0] * DEG, (chest[1] + lean - inHips) * DEG, chest[2] * DEG + bank * 0.35],
     look: [12 * Math.sin(gaze * DEG) + 5 * bank, 1.62, 12],
-    armL,
-    armR,
+    armL: elbowDown(armL, bent),
+    armR: elbowDown(armR, bent),
     footL: within(footL, "l"),
     footR: within(footR, "r"),
     gripL: 0.55,
