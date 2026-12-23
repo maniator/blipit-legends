@@ -140,7 +140,7 @@ describe("league games on the new engine, when the league pages open", () => {
       status: "complete",
       championTeamId: winner,
     });
-  }, 30_000);
+  });
 
   it("finds a game that was left when only the database still has it", async () => {
     await addGame("sg_1");

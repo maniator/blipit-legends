@@ -11,6 +11,24 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Runners who score slow down past the plate, not on it, and go round the first baseman when they set off from the lead. Nobody runs a liner faster because it will be caught.
 - Beside openly licensed film of a big leaguer on the bases, stride, heels and arms match; ours leans forward a little less, left as it is because the owner likes the look. Known leftovers: the last steps of a steal speed up too much, and the turn at first is flat.
 
+## 2026-12-22 — Pants that look sewn
+
+- The first try smoothed the whole crotch, and the owner was not sure: it looked molded. Now only the spot the cloth solver pinches is eased, and the folds that run into it stay.
+- The tab that hung between the legs was cloth that had sagged over to the other leg. `clothing.py` puts it back on its own side by where it was in the rest shape, so the legs part in a point.
+- Large flat gray patches with hard edges on the thighs were painted creases that all hit the limit (`paint_kit.py`). They now fade, and soft folds are painted at the crotch, seat and knees.
+- `kitMaterial.ts`: shade starts softly on cloth, and white cloth no longer glows yellow-green from the grass. This changes shirts too.
+- Shoes came through long pants at the heels. `over_shoes` in `clothing.py` lifts the hem off them.
+- Pants get 200 more triangles nearby (150 for the high ones) and more where knees and hips bend. Shirts get 30% more in the far model, or the league's mark lost its shape there. All files together shrink by about 34 KB.
+- `renderer/characters/gear.test.ts` measures the knot, the tab and the heels, and fails on the old files. Real phones not tried.
+
+## 2026-12-22 — Team logos on uniforms
+
+- Players and coaches wear their team's mascot on the left sleeve, 8.8 cm wide, and its letter on the front of caps and batting helmets. Catcher's helmets have none, because the mask is in front. The league's mark keeps its places.
+- `teamMarks.ts` in `packages/scene3d` puts both into one texture per team, 256 to 1024 pixels wide by picture quality, in the colors worn on the field. The app hands it the drawings (`teamLogos/drawUniformLogos.ts`), and no file is downloaded for a team. They load with the first player, and caps show the plain letter until they are ready. Teams that aren't saved any more keep the plain letter, and umpires wear only the league's mark.
+- A team can take its logo off in the editor. Its caps then have the plain letter and its left sleeves are bare.
+- They are placed and measured the same way as the league's mark, so `leagueMark.test.ts` covers both: left-handers and helmets for the other ear never show them reversed.
+- The fox's tail on an F now curls behind the letter. In front of its foot it read as an E.
+
 ## 2026-12-22 — Dives, catches at the wall, tag-ups and late throws
 
 - Fielders dive, jump at the wall and catch where and when `battedBallOf` says they did, and only then. Outfielders brace against the wall or go up it; nobody runs through it after a catch.
@@ -25,6 +43,15 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Reported by the owner about two clips: "The running is unnatural again with knees in the air like jogging in place". The recorded run itself was fine. Two things around it were still drawn by hand: the sprint out of the box, off a lead or off the bag (`clips/sprint.ts`) lifted the thigh to 96 to 100°, and the first steps of a jog from standing (`pushOff.ts`) carried the foot forward high up, like climbing a stair (typically 69°, up to 73°).
 - The leg now swings the way the recorded runner's does: the heel comes up behind and the foot passes low. Thighs peak at 63 to 71° in a sprint start and at about 59°, at most 63°, out of a stand.
 - `regressions/running.test.ts` measures the knee lift of every such start in a whole game. It fails on the old running.
+
+## 2026-12-22 — Voices from the field stay on the field
+
+- Reported by the owner on the live TV broadcast: "two hands, two hands" at random, over and over, and an "I got it" that sounded far too close.
+- The first was the home bench: six lines in one 19-second recording that looped for the whole game. Each line now plays by itself, from the same recording, when the play calls for it (`timeline/benchCalls.ts`): "Good eye!" after a ball, "Two hands!" under a high fly, "Watch the runner!" with one on first.
+- No player, bench, fan or vendor line comes back within four minutes (`audio/rest.ts`). Fans and vendors are heard about every 20 seconds instead of every 6, because there are 12 of them. Whistles and scattered clapping rest for 40 seconds.
+- On TV and radio, every shout now sounds as if picked up from behind home plate, wherever the camera is. In a test scene, the center fielder's went from 22 to 36 dB below full scale, with the crowd at 30. From a seat, or through a player's eyes, distance works as before.
+- What the bench says before a pitch depends only on what everybody can see by then; the review found that it could rule out some results. Tested by swapping the result.
+- Umpires' calls are unchanged.
 
 ## 2026-12-22 — A left-handed reliever's glove
 

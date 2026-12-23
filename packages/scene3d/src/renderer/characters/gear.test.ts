@@ -64,3 +64,52 @@ describe("the catcher's protection", () => {
     expect(sum(open, (e) => e.length)).toBeLessThan(most);
   });
 });
+
+describe("pants", () => {
+  const PANTS = ["pants", "pants_high"];
+
+  /** The cloth solver crumples what is caught between the legs: it looked like a knot. */
+  it.each(PANTS)("%s have no knot between the legs", (name) => {
+    const between = edgesOf(assets.levels.get("near")!.get(name)!).filter(
+      ({ middle: { x, y }, faces }) =>
+        Math.abs(x) < 0.05 && y > 0.8 && y < 0.93 && faces.length > 1,
+    );
+    const bend = sum(between, ({ length, faces: [a, b] }) => a.angleTo(b) * length);
+    const degrees = ((bend / sum(between, (e) => e.length)) * 180) / Math.PI;
+    expect(degrees).toBeLessThan(40);
+    expect(between.length).toBeGreaterThan(20);
+  });
+
+  it.each(PANTS)("%s part in a point: no cloth hangs between the legs below it", (name) => {
+    const between = edgesOf(assets.levels.get("near")!.get(name)!)
+      .filter(({ middle: { x } }) => Math.abs(x) < 0.01)
+      .map(({ middle }) => middle.y);
+    expect(between.length).toBeGreaterThan(5);
+    expect(Math.min(...between)).toBeGreaterThan(0.8);
+  });
+
+  /** Shoes came through the cloth at the heels, in green spots on white. */
+  it("cover the heel of the shoe", () => {
+    const SECTORS = 8;
+    /** How far a part reaches out around the back of the left foot, by direction. */
+    const reach = (name: string): number[] => {
+      const { position, count } = assets.levels.get("near")!.get(name)!;
+      const far = Array.from({ length: SECTORS }, () => 0);
+      for (let i = 0; i < count; i++) {
+        const [x, y, z] = position.subarray(i * 3, i * 3 + 3);
+        const [side, back] = [x - 0.21, -z];
+        if (x < 0 || back < 0.02 || y < 0.045 || y > 0.1) continue;
+        const sector = Math.min(
+          SECTORS - 1,
+          Math.floor((Math.atan2(back, side) / Math.PI) * SECTORS),
+        );
+        far[sector] = Math.max(far[sector], Math.hypot(side, back));
+      }
+      return far;
+    };
+    const cloth = reach("pants");
+    const room = reach("shoe").flatMap((shoe, i) => (shoe && cloth[i] ? [cloth[i] - shoe] : []));
+    expect(room.length).toBeGreaterThan(2);
+    expect(Math.min(...room)).toBeGreaterThan(0.006);
+  });
+});

@@ -10,6 +10,7 @@ import {
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useAway } from "@feat/gameplay/hooks/useAway";
+import { useClassicBooth } from "@feat/gameplay/hooks/useClassicBooth";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
@@ -180,6 +181,15 @@ export const useGameControls = ({
     handlePitch,
     inning,
     atBat,
+  });
+
+  useClassicBooth({
+    active: gameStarted && !broadcasting && safeAnnouncementVolume > 0,
+    state: currentState,
+    volume: safeAnnouncementVolume,
+    speed: safeSpeed,
+    quick: safeSpeed === SPEED_FAST,
+    paused,
   });
 
   useWakeLock(gameStarted && !gameOver);
