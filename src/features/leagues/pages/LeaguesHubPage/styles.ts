@@ -144,11 +144,11 @@ export const AbandonedNotice = styled.p`
   }
 `;
 
-/** The last line of the page: what leagues don't have yet. */
+/** Under the buttons that start a league: what leagues don't have yet. */
 export const ComingLater = styled.p`
-  margin: ${({ theme }) => theme.spacing.xl} 0 0;
-  color: ${({ theme }) => theme.colors.textHint};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
+  margin: ${({ theme }) => theme.spacing.lg} 0 0;
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.body};
 `;
 
 export const LoadingState = styled.div`
