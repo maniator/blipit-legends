@@ -71,6 +71,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_wall_leap: wall.fieldWallLeap,
   field_throw: ground.fieldThrow,
   field_toss: ground.fieldToss,
+  field_target: base.fieldTarget,
   field_stretch_first: base.fieldStretchFirst,
   field_tag: base.fieldTag,
   field_pivot: base.fieldPivot,
