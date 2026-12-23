@@ -1,4 +1,5 @@
 import type { ScoreboardFeed, TeamLook } from "@blipit/scene3d/renderer/types";
+import { sponsorOf } from "@feat/broadcast/booth/writer/commercials";
 import {
   battingLine,
   battingStat,
@@ -40,6 +41,7 @@ export const scoreboardFeed = (
     balls: state.balls,
     strikes: state.strikes,
     outs: state.outs,
+    commercial: sponsorOf(state),
     stats: {
       runs: [runs(0), runs(1)],
       hits: byTeam((team) => hits.filter((hit) => hit.team === team).length),
