@@ -144,9 +144,16 @@ export const AbandonedNotice = styled.p`
   }
 `;
 
-/** Under the buttons that start a league: what leagues don't have yet. */
+/**
+ * Under the buttons that start a league: what leagues don't have yet. Sunken and without a border,
+ * so that it doesn't look like one more button.
+ */
 export const ComingLater = styled.p`
   margin: ${({ theme }) => theme.spacing.lg} 0 0;
+  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  background: ${({ theme }) => theme.colors.bgFormAlpha15};
+  box-shadow: inset 0 2px 5px ${({ theme }) => theme.colors.bgVoid};
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.body};
 `;
