@@ -36,7 +36,7 @@ yarn build
 
 ## Validation
 
-Run all of the following before opening a PR — CI enforces each step:
+Run all of the following before opening a PR. CI enforces each step that your changes call for ([which ones](docs/e2e-testing.md#ci)):
 
 ```bash
 # Lint workflow (lint.yml)

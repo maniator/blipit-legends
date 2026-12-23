@@ -25,6 +25,8 @@ export interface DrawOptions {
   maxSeconds?: number;
   /** Return null, rather than the shortest line, when nothing is short enough. */
   strict?: boolean;
+  /** Leave out this many of the lines last heard from this bank, even if nothing else fits. */
+  resting?: number;
   /** Who will say it. Walt, unless told otherwise. */
   by?: Announcer;
 }
@@ -52,7 +54,8 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
   const hash = (label: string) => parseInt(fnv1a(`${clock}|${seed}|${label}`), 16) / 0xffffffff;
 
   return {
-    draw(bank, tokens, { maxSeconds = Infinity, strict = false, by = "play_by_play" } = {}) {
+    draw(bank, tokens, options = {}) {
+      const { maxSeconds = Infinity, strict = false, by = "play_by_play", resting = 0 } = options;
       clock++;
       const limited = recorded?.active() ?? false;
       // Calls that name nobody are for the recordings, which cannot know every player.
@@ -61,19 +64,23 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
         ...(limited ? surnamesOnly(tokens) : {}),
         ifRecorded: limited ? "" : undefined,
       };
-      const options = bank
-        .filter((template) => canFill(template, facts))
+      const tooSoon = bank
+        .filter((template) => lastUsed.has(template))
+        .sort((a, b) => lastUsed.get(b)! - lastUsed.get(a)!)
+        .slice(0, resting);
+      const lines = bank
+        .filter((template) => canFill(template, facts) && !tooSoon.includes(template))
         .map((template) => {
           const text = sentenceCase(fill(template, facts));
           return { template, text, seconds: estimateSeconds(text) };
         })
         .filter(({ text }) => !limited || recorded?.has(text, by));
-      if (options.length === 0) return null;
-      const fitting = options.filter((o) => o.seconds <= maxSeconds);
+      if (lines.length === 0) return null;
+      const fitting = lines.filter((o) => o.seconds <= maxSeconds);
       if (fitting.length === 0 && strict) return null;
       const pool = fitting.length
         ? fitting
-        : [options.reduce((a, b) => (b.seconds < a.seconds ? b : a))];
+        : [lines.reduce((a, b) => (b.seconds < a.seconds ? b : a))];
       const byAge = pool.sort(
         (a, b) =>
           (lastUsed.get(a.template) ?? 0) - (lastUsed.get(b.template) ?? 0) ||
