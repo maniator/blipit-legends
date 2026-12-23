@@ -1,10 +1,9 @@
-import type { GreatPlay } from "@blipit/scene3d/timeline/types";
-import type { BoothLine } from "@feat/broadcast/booth/types";
-import type { PlayEvent } from "@feat/gameplay/context/index";
+import type { BoothLine, BoothRequest } from "@feat/broadcast/booth/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { isTagUp } from "./advances";
 import type { Moment } from "./banter/parse";
+import * as closePitch from "./closePitch";
 import type { Booth } from "./context";
 import { color, PRIORITY } from "./context";
 import { managerStory } from "./dugout";
@@ -62,17 +61,21 @@ const steal = (booth: Booth, event: StealEvent): BoothLine[] => {
   return color(text, "engaged", PRIORITY.insight);
 };
 
-export const aftermath = (
-  booth: Booth,
-  event: PlayEvent,
-  significance: number,
-  great?: GreatPlay | null,
-): BoothLine[] => {
+export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
+  const { event, significance } = request;
+  const great = request.ball?.great;
+  // The replay follows, and they will have plenty to say about it then.
+  if (request.close && request.shownAgain) return [];
   if (event.kind === "steal") return steal(booth, event);
   if (event.kind !== "pitch" || !event.result || event.endsGame) return [];
   const { deck } = booth;
   const story = managerStory(booth);
   if (story.length) return story;
+  const talker = closePitch.wantsRemark(booth, request);
+  if (talker) {
+    const said = closePitch.remark(booth, talker, request, booth.available);
+    if (said.length) return said;
+  }
   if (deck.roll("aftermath") > appetite(booth, event, significance)) return [];
 
   const { battingTeam: team, before, after } = event;

@@ -6,6 +6,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
+import { withBenchCall } from "./benchCalls";
 import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
@@ -137,7 +138,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.
-  return pacing === "fast" ? script : withFieldCalls(script);
+  return pacing === "fast" ? script : withBenchCall(withFieldCalls(script));
 };
 
 const act = (

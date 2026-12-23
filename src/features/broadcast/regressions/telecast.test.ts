@@ -61,6 +61,7 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
 
   it("follows balls that stay up alike, whether they are caught, drop in or leave the park", () => {
     const seen = new Map<string, Set<string>>();
+    const looks = new Set<string>();
     for (const script of pitches) {
       const { event, shots, ball, hit, revealAt } = script;
       if (event.kind !== "pitch" || !event.result || !hit?.fielder?.endsWith("F")) continue;
@@ -75,10 +76,18 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
           return `${(t - contact).toFixed(1)} ${kind} ${who}`;
         });
       const key = cut.join(", ");
+      // On the way there, a look at a runner who waits on the bag. Only bases and outs decide that.
+      if (cut.some((shot) => shot.includes(" runner "))) {
+        const [, second, third] = event.before.baseLayout;
+        expect(event.before.outs < 2 && Boolean(second || third), `#${event.seq}`).toBe(true);
+        looks.add(key.replace(/runner_\d/, "runner"));
+        continue;
+      }
       seen.set(key, (seen.get(key) ?? new Set()).add(event.result));
     }
     expect([...seen.keys()]).toHaveLength(1);
     expect([...seen.values()][0].size).toBeGreaterThan(1);
+    expect(looks.size).toBeLessThan(2);
   });
 
   it.each(SCREENS)("has bag and umpire in a base seen from across the field (%s)", (_, aspect) => {

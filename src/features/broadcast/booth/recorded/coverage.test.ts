@@ -17,6 +17,7 @@ import {
   TAGGED_UP,
 } from "../writer/phrases/advances";
 import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
+import { CLOSE_PITCH_SENTENCES } from "../writer/phrases/closePitches";
 import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
 
@@ -85,6 +86,14 @@ it("can tell what every runner did with an out, whoever he is", () => {
   const silent = Object.entries(banks).filter(([, bank]) => !bank.some(isRecorded));
   expect(silent.map(([play]) => play)).toEqual([]);
   expect(TAG_UP_REACTION.some((line) => library.find("color", line) !== null)).toBe(true);
+});
+
+it("has all that either of them says about a close pitch", () => {
+  for (const who of ["play_by_play", "color"] as const) {
+    const said = CLOSE_PITCH_SENTENCES[who].map(({ text }) => text);
+    expect(said.length).toBeGreaterThan(30);
+    expect(said.filter((text) => library.find(who, text) === null)).toEqual([]);
+  }
 });
 
 it("knows the last names that the game gives its players", () => {

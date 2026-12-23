@@ -63,6 +63,8 @@ const TIME: Record<BoothBeat, number> = {
   caught: 3,
   result: 6,
   aftermath: 7,
+  breakdown: 3,
+  verdict: 4,
   substitution: 12,
   decision: 8,
   half_break: 16,

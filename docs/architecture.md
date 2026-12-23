@@ -36,7 +36,7 @@ flowchart TB
 
 ## Packages
 
-The repository is a Yarn workspace. `packages/*` holds code that runs without the app, and [Turborepo](https://turborepo.com) runs each package's checks: `yarn packages:check` type-checks and tests them all, and CI runs it on every pull request that changes more than documents.
+The repository is a Yarn workspace. `packages/*` holds code that runs without the app, and [Turborepo](https://turborepo.com) runs each package's checks: `yarn packages:check` type-checks and tests them all, and CI runs it for the packages a pull request changes and those that use them ([which checks run when](e2e-testing.md#ci)).
 
 Each package describes itself, and its README is the place for details:
 

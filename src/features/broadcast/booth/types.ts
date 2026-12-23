@@ -1,4 +1,5 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
+import type { CloseLook } from "@feat/broadcast/closePitch/closeLook";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 
 export type Announcer = "play_by_play" | "color";
@@ -34,6 +35,10 @@ export interface BoothRequest {
   outsFollow?: boolean;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
+  /** What the two made of a close pitch. Only once the umpire's call is public. */
+  close?: CloseLook;
+  /** The close pitch is about to be shown again, and there will be time to discuss it then. */
+  shownAgain?: boolean;
 }
 
 /** Writes commentary from typed facts. Same inputs and history always give the same words. */

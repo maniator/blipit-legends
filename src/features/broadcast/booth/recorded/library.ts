@@ -14,7 +14,7 @@ export interface RecordedManifest {
   clips: Record<Announcer, Record<string, string>>;
   /**
    * Files of which a game needs only a few: the names of players, teams and cities, the scores,
-   * and where a ball went.
+   * where a ball went, great catches, and the talk while a close pitch is shown again.
    */
   names?: string[];
 }
