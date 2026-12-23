@@ -21,7 +21,7 @@ export const useTeamDraft = (team: TeamWithRoster | undefined) => {
 
   // Saving updates the team before this closes, which must not bring the draft back.
   const isSaved = React.useRef(false);
-  const isChanged = draftText(state) !== draftText(savedState);
+  const isChanged = draftText(state) !== draftText(savedState) || Boolean(state.playerAdded);
   React.useEffect(() => {
     if (isSaved.current) return;
     // Looks at the content, so that opening a team, or undoing a change, keeps nothing.
