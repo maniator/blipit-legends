@@ -197,19 +197,20 @@ describe("playing ahead", () => {
     expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
   });
 
-  // GitHub's slow machines need over a minute for it on the new engine.
   it("stops after the game being played, and goes on from there with the same results", async () => {
+    // A week, or on the new engine the days that `toPlay` gives it.
+    const days = Math.min(7, daysToPlay());
     const { id, startAgain } = await startTwice();
     const whole = await startAgain();
-    await store.playAhead({ seasonId: id, days: 7 });
+    await store.playAhead({ seasonId: id, days });
     const expected = await readSeason(whole);
-    expect((await whole.seasons.findOne(id).exec())!.currentGameDay).toBe(7);
+    expect((await whole.seasons.findOne(id).exec())!.currentGameDay).toBe(days);
 
     const stopped = await startAgain();
     const stop = new AbortController();
     const { gamesSimulated } = await store.playAhead({
       seasonId: id,
-      days: 7,
+      days,
       signal: stop.signal,
       onProgress: ({ played }) => played === 6 && stop.abort(),
     });
@@ -220,9 +221,9 @@ describe("playing ahead", () => {
     expect((await stopped.seasons.findOne(id).exec())!.currentGameDay).toBe(1);
 
     // The rest of the day it was stopped on counts as the first one.
-    await store.playAhead({ seasonId: id, days: 6 });
+    await store.playAhead({ seasonId: id, days: days - 1 });
     expect(await readSeason(stopped)).toBe(expected);
-  }, 180_000);
+  });
 
   it("ends quietly when the season is abandoned meanwhile", async () => {
     const db = await memoryDb();
