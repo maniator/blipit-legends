@@ -3,6 +3,7 @@ import * as React from "react";
 import { ANNOUNCERS } from "@feat/broadcast/booth";
 import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
+import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { useUnsaved } from "@feat/space/useUnsaved";
@@ -249,6 +250,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      <PlayAnnouncer />
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>

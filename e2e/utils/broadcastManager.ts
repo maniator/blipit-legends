@@ -2,7 +2,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "fs";
 import path from "path";
 
-import { computeSaveSignature, importTeamsFixture, resetAppState, skipDrawing } from "./helpers";
+import {
+  computeSaveSignature,
+  importTeamsFixture,
+  resetAppState,
+  showEveryPitch,
+  skipDrawing,
+} from "./helpers";
 
 /** Starting points and gestures shared by the Manager Mode in 3D tests. */
 
@@ -111,8 +117,7 @@ export const skipPlay = async (page: Page): Promise<void> => {
 
 /** Play-by-play so far, oldest line first. */
 export const playByPlay = async (page: Page): Promise<string[]> => {
-  const show = page.getByRole("button", { name: "Expand play-by-play" });
-  if (await show.isVisible()) await show.click();
+  await showEveryPitch(page);
   // Read in one step: a pitch landing between finding the lines and reading them shifts the text.
   return page.evaluate(() =>
     [...document.querySelectorAll("[data-log-index]")].map((line) => line.textContent!).reverse(),

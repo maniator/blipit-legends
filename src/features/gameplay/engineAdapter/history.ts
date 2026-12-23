@@ -88,7 +88,7 @@ const errorsIn = (view: State, play: Play): ErrorEntry[] =>
     };
   });
 
-/** Writes one play into the lists that the stats, the hit log and the box score read. */
+/** Writes one play into the lists that the stats, the play-by-play and the box score read. */
 export const recordPlay = (view: State, play: Play): State => {
   const { batting, batter, pitcher, ruling } = play.over;
   const result = ruling.batter;

@@ -376,7 +376,7 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       // Wait for several play-by-play entries so the log is populated.
       await waitForLogLines(page, 5, 30_000);
 
-      // Check scoreboard, log, and hit-log for raw IDs.
+      // Check scoreboard and play-by-play for raw IDs.
       await expectNoRawIdsVisible(page);
 
       // Save the game then check the saves list entry name is also friendly.

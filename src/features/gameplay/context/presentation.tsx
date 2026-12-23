@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue } from "./gameStateTypes";
 import { GameContext, useAuthoritativeGameContext, usePlayEvents } from "./index";
+import { playLinesOf } from "./playLines";
 
 /**
  * Lets a view that takes real time to show a play (3D Broadcast) hold back what everything
@@ -79,8 +80,15 @@ export const PresentationProvider: React.FunctionComponent<{
   }, [active, waiting, live.log]);
 
   let value: ContextValue = live;
+  // Older saves and new games have no lines yet, and must not show those of the live game.
   if (active && waiting)
-    value = { ...live, ...waiting.before, pendingDecision: null, log: publicLog.current };
+    value = {
+      ...live,
+      ...waiting.before,
+      plays: playLinesOf(waiting.before),
+      pendingDecision: null,
+      log: publicLog.current,
+    };
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
   const gate = React.useMemo(
