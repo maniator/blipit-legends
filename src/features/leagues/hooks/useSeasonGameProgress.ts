@@ -6,6 +6,7 @@ import {
   dropClosedSeasonGames,
   writeSeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
@@ -34,14 +35,15 @@ export const useSeasonGameProgress = (
   const latestRef = React.useRef({ gameState, setup, isNewEngineGame });
   latestRef.current = { gameState, setup, isNewEngineGame };
 
-  const write = React.useCallback(() => {
+  /** @returns False when there was a game to keep and it could not be. */
+  const write = React.useCallback((): boolean | void => {
     const seasonGameId = seasonGameIdRef.current;
     const { gameState: state, setup: latestSetup, isNewEngineGame: isNew } = latestRef.current;
     if (isNew) return;
     // While a kept game opens, the state is still the empty one from before it. Writing that would
     // send the game back to its first pitch.
     if (!seasonGameId || state.gameInstanceId !== seasonGameId || state.gameOver) return;
-    writeSeasonGameProgress({
+    return writeSeasonGameProgress({
       seed: currentSeedStr(),
       setup: {
         ...latestSetup,
@@ -70,9 +72,11 @@ export const useSeasonGameProgress = (
       if (document.visibilityState === "hidden") write();
     };
     window.addEventListener("pagehide", write);
+    const stopKeeping = keepGameWhenAsked(write);
     document.addEventListener("visibilitychange", writeIfHidden);
     return () => {
       window.removeEventListener("pagehide", write);
+      stopKeeping();
       document.removeEventListener("visibilitychange", writeIfHidden);
       write();
     };

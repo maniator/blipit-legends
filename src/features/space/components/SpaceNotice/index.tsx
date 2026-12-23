@@ -3,15 +3,11 @@ import * as React from "react";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
 import Icon from "@shared/components/Icon";
-import {
-  Actions,
-  Banner,
-  DismissButton,
-  Message,
-  ReloadButton,
-} from "@shared/components/UpdateBanner/styles";
+import { Actions, Banner, Message } from "@shared/components/UpdateBanner/styles";
 
 import { dismissUnsaved, type Unsaved } from "@storage/deviceSpace";
+
+import { DismissButton, FreeSpaceButton } from "./styles";
 
 type Props = { unsaved: readonly Unsaved[] };
 
@@ -22,9 +18,9 @@ const SpaceNotice: React.FunctionComponent<Props> = ({ unsaved }) => (
       <Icon name="warning" /> <strong>{unsavedTitle(unsaved)}.</strong> {unsavedText(unsaved)}
     </Message>
     <Actions>
-      <ReloadButton type="button" onClick={() => setFreeSpaceOpen(true)}>
+      <FreeSpaceButton type="button" onClick={() => setFreeSpaceOpen(true)}>
         Free up space
-      </ReloadButton>
+      </FreeSpaceButton>
       <DismissButton
         type="button"
         onClick={() => dismissUnsaved()}
