@@ -58,9 +58,7 @@ test.describe(
       await expect(page.getByTestId("saves-leader-card")).not.toBeVisible();
     });
 
-    test("SV leader card shows 'SV — no data' placeholder when team has no save history", async ({
-      page,
-    }) => {
+    test("SV leader card shows a placeholder when team has no save history", async ({ page }) => {
       // Duplicate of the above but kept for naming clarity — both verify Bug 2.
       await resetAppState(page);
       await importTeamsFixture(page, "career-stats-e2e-team-with-bench.json");
@@ -68,7 +66,7 @@ test.describe(
       await page.goto("/stats");
       await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
 
-      await expect(page.getByText("SV — no data")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText("Saves: none yet")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("saves-leader-card")).not.toBeVisible();
     });
   },

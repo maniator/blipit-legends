@@ -72,6 +72,14 @@ Seasons of the same league share a line (`seasonLine.ts`): the ID of the first s
 
 Several seasons can be active at once, but a team plays in only one of them. `seasonByPlayingTeam` (`playingTeams.ts`) maps each team that is taken to the active season it plays in. A team is free again once that season is complete or abandoned.
 
+## A team's games
+
+`teamGames` lists every game of one team across all seasons, each once, and says what it was for: a season, its playoffs, or an exhibition. League games come from the schedule, so forfeits count, though they have no stat lines. Three things need care:
+
+- Before 2026-12-22 a watched league game was saved under an ID of its own. It is matched to the schedule by its seed and score.
+- A season that was imported twice is there twice. Its copy only adds games that the original doesn't have.
+- A league game whose season isn't stored any more keeps its kind, without a season. One that was watched before 2026-12-22 can't be told from an exhibition then.
+
 ## Looking back
 
 `bestGames` picks the biggest comeback, the longest game, the biggest win, and the game with the most runs. No game is picked twice, and games without a score by innings are left out.
