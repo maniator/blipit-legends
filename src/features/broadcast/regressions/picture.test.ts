@@ -3,6 +3,8 @@ import type { SceneFrame } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { filmGame } from "./games.testHelper";
+
 /** What the drawing surface was told to do, in order. */
 const calls: string[] = [];
 let ratio = 0;
@@ -32,6 +34,8 @@ vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
   PictureFinish: { create: () => null },
 }));
 
+/** The half innings that the board behind the plate was turned to. */
+const turned: number[] = [];
 const park: Ballpark = {
   update: () => {},
   react: () => {},
@@ -39,6 +43,8 @@ const park: Ballpark = {
   watchBall: () => {},
   setPortrait: () => {},
   setReducedMotion: () => {},
+  openGate: () => {},
+  turnSign: (half: number) => turned.push(half),
   dispose: () => {},
 } as unknown as Ballpark;
 const look = { primary: "#123456", secondary: "#ffffff", home: true, abbreviation: "HOM" };
@@ -106,5 +112,19 @@ it.each<[QualityLevel, number]>([
   scene.render(NOTHING_YET, "auto", 1 / 60);
   expect(ratio).toBeLessThan(sharpest);
   expect(ratio).toBeGreaterThanOrEqual(least);
+  scene.dispose();
+});
+
+it("gives the board behind the plate the half inning of the play on screen, replays included", async () => {
+  const scripts = filmGame(42);
+  const playIn = (inning: number, atBat: 0 | 1) =>
+    scripts.find(({ event: { before } }) => before.inning === inning && before.atBat === atBat)!;
+  const [top, bottom, next] = [playIn(1, 0), playIn(1, 1), playIn(2, 0)];
+  const scene = await open("medium");
+  turned.length = 0;
+  for (const script of [top, bottom, next])
+    scene.render({ script, time: 1, replaying: false }, "auto", 1 / 60);
+  scene.render({ script: top, time: 1, replaying: true }, "auto", 1 / 60);
+  expect(turned).toEqual([0, 1, 2, 0]);
   scene.dispose();
 });

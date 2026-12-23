@@ -376,6 +376,8 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
+      const { inning, atBat } = frame.script.event.before;
+      this.park.turnSign((inning - 1) * 2 + atBat);
       if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
@@ -396,8 +398,6 @@ export class BroadcastScene {
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
       for (const team of [0, 1] as const) this.park.openGate(team, gateOpen(script, team, time));
-      const { inning, atBat } = script.event.before;
-      this.park.turnSign((inning - 1) * 2 + atBat);
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
       const soon = comingDown(script, time);
       this.park.watchBall(
