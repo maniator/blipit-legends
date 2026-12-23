@@ -28,13 +28,14 @@ const [SPLITTER, CHANGEUP] = [0.2, 0.78];
 const known = new WeakMap<Player, Arsenal>();
 
 /**
- * Three to six pitches. They follow from the pitcher's id and nothing else, so they are the same in
- * every game and every season, and nobody has to store them. A copy under a new id throws others.
+ * Three to six pitches. They follow from the pitcher's name and nothing else, so they are the same in
+ * every game and every season, and nobody has to store them. The id won't do: the
+ * teams that come with the app get new ids on every device, and so does an imported copy.
  */
 export const arsenalOf = (player: Player): Arsenal => {
   const before = known.get(player);
   if (before) return before;
-  const roll = (what: string): number => draw(0, ["arsenal", player.id, what]);
+  const roll = (what: string): number => draw(0, ["arsenal", player.name, what]);
   const first = roll("first");
   const main: PitchKind =
     first < FIRST.fastball ? "fastball" : first < FIRST.sinker ? "sinker" : "cutter";
