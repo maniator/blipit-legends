@@ -376,7 +376,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     scene.react("applause", 0.9, 1);
     sound.audio()?.playCrowd("applause", 0.9, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, shown, onScreen, commercialLine]);
+  }, [status, shown, onScreen, commercialLine, settings.pacing]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);

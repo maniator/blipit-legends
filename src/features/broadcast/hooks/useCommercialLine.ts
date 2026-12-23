@@ -35,11 +35,22 @@ export interface CommercialLine {
   onNumber(line: number | null): void;
   /** Too late for one that has not begun. */
   onOver(): void;
+  /** Everybody was silenced. A joke already told stays on the screen. */
+  onCut(): void;
 }
+
+interface Reading {
+  half: string;
+  reader: CommercialReader;
+  line: Line;
+}
+
+/** The last line holds the joke, so nothing cuts the picture off after it. */
+const isTold = ({ line }: Reading): boolean => line === 2;
 
 /** Follows whoever reads a commercial, line by line. */
 export const useCommercialLine = (): CommercialLine => {
-  const [reading, setReading] = React.useState<{ half: string; line: Line } | null>(null);
+  const [reading, setReading] = React.useState<Reading | null>(null);
   const texts = React.useRef<string[]>([]);
 
   const calls = React.useMemo(() => {
@@ -55,7 +66,7 @@ export const useCommercialLine = (): CommercialLine => {
         texts.current = commercialLines(sponsor).map(({ text }) => text);
         const isRead =
           reader === "booth" ? booth?.expects(seq, texts.current[0]) : reader === "loudspeakers";
-        setReading({ half: halfOf(before), line: isRead ? null : undefined });
+        setReading({ half: halfOf(before), reader, line: isRead ? null : undefined });
       },
       onSaid: (said: BoothLine | null) => {
         const line = said ? texts.current.indexOf(said.text) : -1;
@@ -63,13 +74,18 @@ export const useCommercialLine = (): CommercialLine => {
       },
       onNumber: (line: number | null) => reach(line === null ? undefined : (line as 0 | 1 | 2)),
       onOver: () => setReading((now) => (now?.line === null ? { ...now, line: undefined } : now)),
+      onCut: () => setReading((now) => (now && !isTold(now) ? { ...now, line: undefined } : now)),
     };
   }, []);
 
   const lineFor = React.useCallback(
     (state: State, reader: CommercialReader): Line => {
       if (!sponsorOf(state)) return undefined;
-      if (reading?.half === halfOf(state)) return reading.line;
+      if (reading?.half === halfOf(state)) {
+        // Whoever was reading has been turned off, or somebody else has the word.
+        const isHeard = reading.reader === reader || isTold(reading);
+        return isHeard ? reading.line : undefined;
+      }
       // The half has only just turned. The break's own play comes next.
       return reader ? null : undefined;
     },

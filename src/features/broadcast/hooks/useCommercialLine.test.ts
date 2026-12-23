@@ -61,6 +61,25 @@ describe("useCommercialLine", () => {
     expect(line()).toBeUndefined();
   });
 
+  it("tells the screen when a read is cut off, but leaves a finished joke up", () => {
+    const { result } = renderHook(useCommercialLine);
+    const line = (reader: "booth" | "loudspeakers" | null = "booth") =>
+      result.current.lineFor(before, reader);
+    act(() => result.current.onBreak(script, "booth", booth(true)));
+    act(() => result.current.onSaid(lines[0]!));
+    // The booth is muted, or the viewer takes a seat.
+    expect(line(null)).toBeUndefined();
+    expect(line("loudspeakers")).toBeUndefined();
+    expect(line()).toBe(0);
+    act(() => result.current.onCut());
+    expect(line()).toBeUndefined();
+    act(() => result.current.onBreak(script, "booth", booth(true)));
+    act(() => result.current.onSaid(lines[2]!));
+    act(() => result.current.onCut());
+    expect(line()).toBe(2);
+    expect(line(null)).toBe(2);
+  });
+
   it("has nothing to say about a half without a commercial", () => {
     const { result } = renderHook(useCommercialLine);
     const stretch = makeState({ gameInstanceId: "g", inning: 7, atBat: 1 });

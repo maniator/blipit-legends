@@ -109,7 +109,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const latest = React.useRef({ settings, state, paused, onMusic });
   latest.current = { settings, state, paused, onMusic };
 
-  const { onBreak, onSaid, onNumber, onOver, lineFor } = useCommercialLine();
+  const { onBreak, onSaid, onNumber, onOver, onCut, lineFor } = useCommercialLine();
   const onCaption = React.useCallback(
     (line: BoothLine | null) => {
       setCaption(line);
@@ -315,8 +315,8 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const onFlush = React.useCallback(() => {
     audioRef.current?.flush();
     boothRef.current?.flush();
-    onOver();
-  }, [onOver]);
+    onCut();
+  }, [onCut]);
 
   const whenReady = React.useCallback(async () => {
     const { settings: now } = latest.current;

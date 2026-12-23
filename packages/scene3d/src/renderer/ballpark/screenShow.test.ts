@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { showFor } from "../../bigscreen";
+import { SPONSORS } from "../../timeline/commercials";
 import type { Pacing } from "../../timeline/types";
 import type { BoardStats, ScoreboardFeed } from "../types";
 import { createProgramme, showBefore, wantsNoise } from "./screenShow";
@@ -270,7 +271,7 @@ describe("the joke commercials", () => {
     // A brisk break has no room for both.
     const brisk = createProgramme();
     brisk.follow({ ...over, pacing: "brisk" }, 0);
-    brisk.follow({ ...next, pacing: "brisk" }, 10);
+    brisk.follow({ ...next, commercial: "whistlestop", pacing: "brisk" }, 10);
     expect(kinds(brisk, 10, 40)).toEqual(["shout", "break"]);
   });
 
@@ -289,6 +290,26 @@ describe("the joke commercials", () => {
 
   it("does not wait for ever for a voice that never goes on", () => {
     expect(goToBreak({ commercialLine: 0 }).at(40).page.kind).toBe("break");
+  });
+
+  it("goes ahead by itself when the voice never comes, if there is time", () => {
+    const programme = goToBreak({ commercialLine: null });
+    programme.follow(between(), 13);
+    expect(programme.at(13).page).toMatchObject({ kind: "commercial", beats: { asks: 2.75 } });
+    const late = goToBreak({ commercialLine: null });
+    late.follow(between(), 28);
+    expect(kinds(late, 28, 50)).toEqual(["break"]);
+  });
+
+  it.each(SPONSORS)("has time for %s in a brisk break", (commercial) => {
+    expect(kinds(goToBreak({ commercial, pacing: "brisk" }), 10, 40)).toContain("commercial");
+  });
+
+  it("leaves highlights alone", () => {
+    const programme = createProgramme();
+    programme.follow({ ...over, moment: 4 }, 0);
+    programme.follow(between({ moment: 4 }), 10);
+    expect(kinds(programme, 10, 40)).toEqual(["break"]);
   });
 
   it("stops at once when the viewer speeds up, and never starts at that pace", () => {

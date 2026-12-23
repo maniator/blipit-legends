@@ -38,8 +38,8 @@ const SHOUT_SECONDS: Record<Shout, number> = {
 const NOISE_SECONDS = 7;
 /** Seconds of score before a show, and of the show, that fit in a break. Fast games have no time. */
 const BREAKS = { realistic: { score: 5, show: 16 }, brisk: { score: 3.5, show: 8 } } as const;
-/** Seconds of score before a commercial that nobody cues, and how long its last picture stays. */
-const AD = { score: 2, hold: 3.6 } as const;
+/** Seconds of score before a commercial that nobody cues, and how long its last picture stays: `least` in a hurry. */
+const AD = { score: 2, hold: 3.6, least: 2 } as const;
 /** A voice that falls silent halfway does not keep the screen longer than this. */
 const LONGEST_AD = 16;
 
@@ -119,6 +119,21 @@ export const createProgramme = (): Programme => {
   let rested = -Infinity;
   let asked = 0;
 
+  /** A commercial that nobody cues, if the break has time for its joke. */
+  const runUnread = (feed: ScoreboardFeed, from: number): void => {
+    const { commercial, pacing = "realistic", moment } = feed;
+    // A highlight ends too soon after its play.
+    if (!commercial || moment !== undefined || pacing === "fast" || pacing === "instant") return;
+    // A strikeout that ends the half is celebrated first.
+    const since = Math.max(from, special?.until ?? 0);
+    const beats = RECORDED[commercial];
+    const { score, show: seconds } = BREAKS[pacing];
+    const latest = standing.since + score + seconds;
+    if (since + beats.punch + AD.least > latest) return;
+    const until = Math.min(since + beats.punch + AD.hold, latest);
+    ad = { page: { kind: "commercial", sponsor: commercial, beats }, since, until };
+  };
+
   const settle = (feed: ScoreboardFeed, now: number): void => {
     const fresh = !feed.balls && !feed.strikes && !feed.outs;
     // Opening a saved game is not the end of a half.
@@ -136,17 +151,10 @@ export const createProgramme = (): Programme => {
     ad = null;
     if (kind !== "break") return;
     const seed = showBefore(feed);
-    const { pacing = "realistic", commercial, commercialLine } = feed;
+    const { pacing = "realistic", commercialLine } = feed;
     if (pacing === "fast" || pacing === "instant") return;
     if (!seed) {
-      if (!commercial || commercialLine !== undefined) return;
-      // A strikeout that ends the half is celebrated first, and may leave too little time.
-      const since = Math.max(now + AD.score, special?.until ?? 0);
-      const beats = RECORDED[commercial];
-      const until = since + beats.punch + AD.hold;
-      const { score, show: seconds } = BREAKS[pacing];
-      if (until > now + score + seconds) return;
-      ad = { page: { kind: "commercial", sponsor: commercial, beats }, since, until };
+      if (commercialLine === undefined) runUnread(feed, now + AD.score);
       return;
     }
     const { score, show: seconds } = BREAKS[pacing];
@@ -163,6 +171,9 @@ export const createProgramme = (): Programme => {
     if (line == null) {
       // Cut off before the answer, there is no joke to wait for.
       if (before === 0 || before === 1) ad = null;
+      // The voice never came, so the screen goes ahead without it.
+      const isWaiting = before === null && line === undefined;
+      if (isWaiting && standing.page.kind === "break" && !show) runUnread(feed, now);
       return;
     }
     const isFree = standing.page.kind === "break" && !show;
