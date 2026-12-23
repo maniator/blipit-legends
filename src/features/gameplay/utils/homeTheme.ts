@@ -21,8 +21,12 @@ export const loadHomeTheme = async (ctx: BaseAudioContext, url: string): Promise
   // Browsers can block storage. Then the theme only needs a connection each time.
   const cache =
     typeof caches === "undefined" ? null : await caches.open(THEME_CACHE).catch(() => null);
-  const kept = await cache?.match(url).catch(() => undefined);
-  if (kept) return ctx.decodeAudioData(await kept.arrayBuffer());
+  try {
+    const kept = await cache?.match(url);
+    if (kept) return await ctx.decodeAudioData(await kept.arrayBuffer());
+  } catch {
+    // A kept file that can't be read is replaced by the download below.
+  }
   const response = await fetch(url);
   if (!response.ok) throw new Error(`main theme: ${response.status}`);
   // Without its file, the app's address can answer with a page.

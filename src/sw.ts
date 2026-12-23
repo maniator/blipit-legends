@@ -105,9 +105,10 @@ registerRoute(
 );
 
 // ---------------------------------------------------------------------------
-// The main theme is left alone on purpose: homeTheme.ts keeps it. In Safari, leaving a page while
-// the theme came through here could hold up the next page for over a minute. Seen in 2 of 112
-// loads on a slowed-down machine, and in none of 113 without it.
+// The main theme is left alone on purpose: homeTheme.ts keeps it. When it came through here, Safari's
+// engine on a slow machine sometimes held up the next page for 70 seconds after a page was left:
+// 5 times in about 800 loads, and never in about 1,000 with the theme kept by the page, muted, or
+// without this worker.
 // ---------------------------------------------------------------------------
 
 // Take immediate control of all open tabs on first install.

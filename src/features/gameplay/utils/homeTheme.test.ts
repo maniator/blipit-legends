@@ -52,6 +52,23 @@ describe("loadHomeTheme", () => {
     expect(await load()).toBe(5);
   });
 
+  it("downloads the theme again when the kept file can't be read", async () => {
+    kept.set(THEME, new Response("broken"));
+    ctx.decodeAudioData.mockRejectedValueOnce(new Error("not a sound"));
+    expect(await load()).toBe(5);
+    expect(download).toHaveBeenCalledOnce();
+  });
+
+  it("plays when the device has no room to keep the theme", async () => {
+    vi.stubGlobal("caches", {
+      open: async () => ({
+        match: async () => undefined,
+        put: () => Promise.reject(new DOMException("full", "QuotaExceededError")),
+      }),
+    });
+    expect(await load()).toBe(5);
+  });
+
   it("rejects when the theme can't be downloaded", async () => {
     download.mockResolvedValue(new Response("", { status: 503 }));
     await expect(load()).rejects.toThrow("503");
