@@ -1,7 +1,7 @@
 import { canRun3D } from "@feat/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -164,7 +164,8 @@ describe("team colors in the editor", () => {
     fireEvent.click(swatch("main", "Teal"));
     fireEvent.click(swatch("main", "Crimson"));
     await save();
-    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["roster"]);
+    // Back on the automatic color, so nothing was picked.
+    expect(updateTeam).not.toHaveBeenCalled();
   });
 
   it("saves the roster after a player was added and removed again", async () => {
@@ -184,8 +185,13 @@ describe("team colors in the editor", () => {
   it("explains in plain words why a locked team's roster was not saved", async () => {
     updateTeam.mockRejectedValue(new CustomTeamLockedError("ct_a"));
     show(team);
+    fireEvent.click(swatch("main", "Teal"));
     await save();
-    expect(screen.getByRole("alert").textContent).toContain("save only its colors, logo or jersey");
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain(
+        "save only its colors, logo or jersey",
+      ),
+    );
   });
 
   it("does not save colors that nobody picked", async () => {

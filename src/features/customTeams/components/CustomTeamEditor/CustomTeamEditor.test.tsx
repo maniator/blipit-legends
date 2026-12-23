@@ -301,9 +301,11 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     metadata: { archived: false },
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    // The kept mascot is read from this module the first time a renamed team is saved.
+    await import("@feat/teamLogos/art");
   });
 
   const updateTeam = vi.fn();
