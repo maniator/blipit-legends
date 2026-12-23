@@ -31,6 +31,7 @@ export const CareerContainer = styled.div`
       ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
     );
     height: 100dvh;
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     > * {

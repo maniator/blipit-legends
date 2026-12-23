@@ -61,13 +61,15 @@ export const AllChanges = styled.a`
 
 export const Actions = styled.div`
   display: flex;
+  /* With large text they go below each other. */
+  flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};
   align-items: center;
   flex-shrink: 0;
 `;
 
 const ActionButton = styled.button`
-  flex: 1;
+  flex: 1 0 auto;
   min-height: ${({ theme }) => theme.sizes.btnLg};
   padding: 0 ${({ theme }) => theme.spacing.lg};
   border-radius: ${({ theme }) => theme.radii.sm};

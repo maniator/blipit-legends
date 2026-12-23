@@ -109,6 +109,16 @@ describe("useServiceWorkerUpdate", () => {
     );
   });
 
+  it("leaves it at the button when the news can't be loaded and one was put off before", async () => {
+    localStorage.setItem(CLOSED_KEY, "aaaaaaa");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    const { registration } = makeRegistration();
+    registration.waiting = new EventTarget();
+    const { result } = start(registration);
+    await waitFor(() => expect(result.current.isWaiting).toBe(true));
+    expect(result.current.isNoticeOpen).toBe(false);
+  });
+
   it("says nothing on the first visit", async () => {
     const { registration, install } = makeRegistration("first visit");
     const { result } = start(registration);

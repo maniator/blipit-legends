@@ -88,9 +88,10 @@ export const useNewGameKeeper = (
       if (!position) return;
       const { seasonGameId } = position.setup;
       if (seasonGameId) {
-        writeSeasonGameProgress({ ...position, setup: { ...position.setup, seasonGameId } });
-        // Without this note the league finds the game in the database.
-      } else return keepLeftGame(position);
+        const setup = { ...position.setup, seasonGameId };
+        return writeSeasonGameProgress({ ...position, setup });
+      }
+      return keepLeftGame(position);
     },
     [keeperOf, labelsOf],
   );
@@ -126,16 +127,26 @@ export const useNewGameKeeper = (
       const now = gameRef.current;
       const keeper = now && keeperOf(now);
       if (!keeper) return;
-      const isKept = notePosition(now);
+      notePosition(now);
       void keeper.flush();
-      return isKept;
+    };
+    const keepWhenAsked = async () => {
+      const now = gameRef.current;
+      if (!now || now.view.gameOver) return;
+      const keeper = keeperOf(now);
+      // Its save was deleted, or never came about.
+      if (!keeper || keeper.isGone()) return false;
+      const isNoted = notePosition(now);
+      const isStored = await keeper.flush();
+      // Either of the two brings the game back at this pitch.
+      return isNoted || isStored;
     };
     const latestOpening = opening;
     const keepIfHidden = () => {
       if (document.visibilityState === "hidden") keepPosition();
     };
     window.addEventListener("pagehide", keepPosition);
-    const stopKeeping = keepGameWhenAsked(keepPosition);
+    const stopKeeping = keepGameWhenAsked(keepWhenAsked);
     document.addEventListener("visibilitychange", keepIfHidden);
     return () => {
       window.removeEventListener("pagehide", keepPosition);

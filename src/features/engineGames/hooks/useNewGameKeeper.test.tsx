@@ -10,6 +10,7 @@ import { newEngine } from "@feat/gameplay/engineAdapter";
 import { readSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { askToKeepGame } from "@shared/utils/keepGame";
 import { act, render, waitFor } from "@testing-library/react";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -253,6 +254,37 @@ describe("useNewGameKeeper", () => {
     await waitFor(() => expect(page.view().pitchKey).toBe(asked.pitchKey + 1));
   });
 
+  it.each(["an exhibition", "a league"])(
+    "tells an update whether %s game was kept, in either of its two places",
+    async (kind) => {
+      localStorage.clear();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const page = openPage();
+      await page.start(ID, kind === "a league" ? ID : undefined);
+      await page.now.keeper.saveNow();
+      const ask = async () => {
+        let isKept = false;
+        await act(async () => void (isKept = await askToKeepGame()));
+        return isKept;
+      };
+      const fail = () => {
+        throw new Error("full");
+      };
+      expect(await ask()).toBe(true);
+      const browser = [sessionStorage, localStorage].map((storage) =>
+        vi.spyOn(storage, "setItem").mockImplementation(fail),
+      );
+      await page.pitches(1);
+      expect(await ask()).toBe(true);
+      const database = vi.spyOn(EngineGameStore, "keep").mockImplementation(async () => fail());
+      await page.pitches(1);
+      expect(await ask()).toBe(false);
+      for (const storage of browser) storage.mockRestore();
+      expect(await ask()).toBe(true);
+      database.mockRestore();
+    },
+  );
+
   it("says when a game can't be stored, and when it can again", async () => {
     const page = openPage();
     await page.start();
@@ -300,6 +332,7 @@ describe("useNewGameKeeper", () => {
     expect(await stored()).toBeUndefined();
     window.dispatchEvent(new Event("pagehide"));
     expect(readLeftGame()).toBeNull();
+    expect(await askToKeepGame()).toBe(false);
 
     await act(async () => void (await page.now.keeper.saveNow()));
     expect(await stored()).toEqual(page.view());

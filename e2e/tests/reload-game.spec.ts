@@ -126,10 +126,11 @@ test.describe("Reloading a game", () => {
   test("Update now goes on from the same pitch", async ({ page }) => {
     await standStillAfterReload(page);
     await resetAppState(page);
+    // The player put it off, and comes back to it with the button in the game's controls.
+    await page.goto("/?_sw_update=1");
+    await page.getByRole("button", { name: "Later" }).click();
     await startGameViaPlayBall(page, { seed: "reload3" });
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
-
-    // The player closed the notice and comes back to it with the button in the game's controls.
     await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
     await expectSameGameAfterReload(page);
     await page.getByTestId("update-button").click();

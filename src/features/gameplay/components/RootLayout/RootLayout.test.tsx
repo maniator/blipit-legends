@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -119,26 +119,45 @@ describe("RootLayout", () => {
     openNotice.mockImplementationOnce(() => updateIs("new"));
     press("Update");
     expect(banner()).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Update now" })).toHaveFocus();
+    const updateNowButton = screen.getByRole("button", { name: "Update now" });
+    expect(updateNowButton).toHaveFocus();
+    fireEvent.keyDown(updateNowButton, { key: "Tab" });
+    expect(banner()).toBeInTheDocument();
 
     closeNotice.mockImplementationOnce(() => updateIs("put off"));
-    press("Later");
+    fireEvent.keyDown(updateNowButton, { key: "Escape" });
     expect(banner()).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update" })).toHaveFocus();
     act(() => setGameMoment(null));
   });
 
-  it("updates only once the game on screen is saved", () => {
+  it("takes the focus only when it was asked for, not again after a decision", () => {
+    updateIs("put off");
+    renderLayout("/game");
+    act(() => setGameMoment("decision"));
+    // The notice can't show now, so nothing offers it.
+    expect(screen.queryByTestId("update-button")).not.toBeInTheDocument();
+    act(() => setGameMoment("play"));
+    openNotice.mockImplementationOnce(() => updateIs("new"));
+    press("Update");
+    act(() => setGameMoment("decision"));
+    act(() => setGameMoment("play"));
+    expect(banner()).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+    act(() => setGameMoment(null));
+  });
+
+  it("updates only once the game on screen is saved", async () => {
     updateIs("new");
     renderLayout();
     const keep = vi.fn(() => false);
     const stop = keepGameWhenAsked(keep);
     press("Update now");
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn't be saved");
     expect(updateNow).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("couldn't be saved");
     keep.mockReturnValue(true);
     press("Update now");
-    expect(updateNow).toHaveBeenCalledOnce();
+    await waitFor(() => expect(updateNow).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     stop();
   });

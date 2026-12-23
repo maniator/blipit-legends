@@ -45,6 +45,9 @@ const RootLayout: React.FunctionComponent = () => {
   const [noticeShown, setNoticeShown] = React.useState(false);
   // Asked for by the player, so it doesn't wait for the game.
   const [wasAsked, setWasAsked] = React.useState(false);
+  // The keyboard goes along once, not again when the notice comes back after a decision.
+  const [takesFocus, setTakesFocus] = React.useState(false);
+  if (takesFocus && moment === "decision") setTakesFocus(false);
   const [hasSaveFailed, setHasSaveFailed] = React.useState(false);
   if (noticeShown !== isNoticeOpen && (!isNoticeOpen || !noticeHeld || wasAsked)) {
     setNoticeShown(isNoticeOpen);
@@ -52,6 +55,7 @@ const RootLayout: React.FunctionComponent = () => {
 
   const handleOpen = React.useCallback(() => {
     setWasAsked(true);
+    setTakesFocus(true);
     openNotice();
   }, [openNotice]);
   const handleLater = () => {
@@ -63,15 +67,18 @@ const RootLayout: React.FunctionComponent = () => {
     // The button that was pressed is gone, and this one leads back to it.
     document.getElementById(UPDATE_BUTTON_ID)?.focus({ preventScroll: true });
   };
-  const handleUpdate = () => {
-    const isKept = askToKeepGame();
+  const handleUpdate = async () => {
+    const isKept = await askToKeepGame();
     setHasSaveFailed(!isKept);
     if (isKept) updateNow();
   };
 
+  // The notice doesn't show during a decision, so neither does the button that opens it.
+  const hasButton = isWaiting && !isNoticeOpen && moment !== "decision";
+
   return (
     <ErrorBoundary>
-      <OpenUpdateNotice.Provider value={isWaiting && !isNoticeOpen ? handleOpen : null}>
+      <OpenUpdateNotice.Provider value={hasButton ? handleOpen : null}>
         {upgradeError && !isContactRoute ? (
           <DataUpgradeFailed error={upgradeError} onUpdate={updateNow} />
         ) : (
@@ -86,7 +93,7 @@ const RootLayout: React.FunctionComponent = () => {
           release={release}
           moment={moment}
           hasSaveFailed={hasSaveFailed}
-          takesFocus={wasAsked}
+          takesFocus={takesFocus}
           onLater={handleLater}
           onUpdate={handleUpdate}
         />

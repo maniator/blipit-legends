@@ -53,7 +53,9 @@ registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname === WHATS_NEW,
   async ({ request }) => {
     const saved = () => matchPrecache(`${WHATS_NEW}index.html`);
-    const online = await fetch(request).catch(() => undefined);
+    const online = await fetch(request, { signal: AbortSignal.timeout(4000) }).catch(
+      () => undefined,
+    );
     return (online?.ok ? online : await saved()) ?? Response.error();
   },
 );

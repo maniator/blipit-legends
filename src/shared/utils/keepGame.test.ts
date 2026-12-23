@@ -2,14 +2,16 @@ import { expect, it, vi } from "vitest";
 
 import { askToKeepGame, keepGameWhenAsked } from "./keepGame";
 
-it("tells whether every game that listens could be saved", () => {
-  expect(askToKeepGame()).toBe(true);
-  const keep = vi.fn<() => boolean | void>();
+it("tells whether every game that listens could be saved", async () => {
+  expect(await askToKeepGame()).toBe(true);
+  const keep = vi.fn<() => boolean | void | Promise<boolean>>();
   const stop = keepGameWhenAsked(keep);
-  expect(askToKeepGame()).toBe(true);
+  expect(await askToKeepGame()).toBe(true);
   keep.mockReturnValue(false);
-  expect(askToKeepGame()).toBe(false);
+  expect(await askToKeepGame()).toBe(false);
+  keep.mockResolvedValue(false);
+  expect(await askToKeepGame()).toBe(false);
   stop();
-  expect(askToKeepGame()).toBe(true);
-  expect(keep).toHaveBeenCalledTimes(2);
+  expect(await askToKeepGame()).toBe(true);
+  expect(keep).toHaveBeenCalledTimes(3);
 });

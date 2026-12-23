@@ -82,7 +82,13 @@ const UpdateBanner: React.FunctionComponent<Props> = ({
 
   const { version, lines, hasMore } = newsIn(release);
   return (
-    <Banner ref={ref} role="region" aria-label="Update" data-testid="update-banner">
+    <Banner
+      ref={ref}
+      role="region"
+      aria-label="Update"
+      onKeyDown={(event) => event.key === "Escape" && onLater()}
+      data-testid="update-banner"
+    >
       <Message>
         <Title>{titleFor(version)}</Title>
         {lines.length > 0 && (
@@ -99,7 +105,7 @@ const UpdateBanner: React.FunctionComponent<Props> = ({
         {hasSaveFailed && (
           <Problem role="alert">
             Your game couldn&apos;t be saved, so nothing was updated. Free up some space on your
-            device and try again.
+            device and try again, or finish the game first.
           </Problem>
         )}
       </Message>

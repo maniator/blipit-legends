@@ -57,7 +57,9 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
     const release = await releaseOnline();
     const closed = withStorage((storage) => storage.getItem(CLOSED_KEY));
     setUpdate({ release });
-    setIsNoticeOpen(!release || release.sha !== closed);
+    // Without the news nobody can tell which version waits. A player who has put one off before
+    // gets the button only, not a notice at every start without a connection.
+    setIsNoticeOpen(release ? release.sha !== closed : !closed);
   }, []);
 
   const { updateServiceWorker } = useRegisterSW({

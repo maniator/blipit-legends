@@ -23,6 +23,7 @@ export const ScreenContainer = styled.div`
     );
     /* On mobile body has overflow:hidden (game styles). Provide own scroll. */
     height: 100dvh;
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
@@ -178,6 +179,7 @@ export const EditorShell = styled.div`
 
   ${mq.mobile} {
     height: 100dvh;
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
