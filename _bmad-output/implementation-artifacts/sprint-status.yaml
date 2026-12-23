@@ -878,9 +878,8 @@ development_status:
     description: "Story 19.39: PR 503"
 
   19-40-see-who-made-errors:
-    status: review
-    priority: P1
-    description: "Story 19.40: Score by inning and an errors line under the 3D picture"
+    status: done
+    description: "Story 19.40: PR 522"
 
   19-30-longer-seasons-for-eight-teams:
     status: done
@@ -1089,7 +1088,7 @@ development_status:
   22-17-releases-with-a-number:
     status: in-progress
     priority: P1
-    description: "Story 22.17: PR 520 is in. Left: release 1.1.0 on the live site, and putting an older one back once"
+    description: "Story 22.17: Release 1.1.0 is live (PR 520). Left: putting an older one back once"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
     status: done
