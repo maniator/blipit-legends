@@ -5,6 +5,10 @@ import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { setFreeSpaceOpen } from "@feat/space/freeSpace";
+import { useUnsaved } from "@feat/space/useUnsaved";
+
+import type { Unsaved } from "@storage/deviceSpace";
 
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
@@ -47,11 +51,19 @@ import {
   PanelHeader,
   ReplayTag,
   SideSlot,
+  SpaceTag,
   Stage,
   TransportSlot,
 } from "./styles";
 
 const NO_EXTRAS: readonly MoreItem[] = [];
+
+const spaceTagText = (unsaved: readonly Unsaved[]): string => {
+  if (unsaved.includes("erased")) return "Saves were erased";
+  return unsaved.includes("game") || unsaved.includes("open")
+    ? "Game not saved: device full"
+    : "Not saved: device full";
+};
 
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
@@ -82,6 +94,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   isCommitting = false,
 }) => {
   const state = useGameContext();
+  const unsaved = useUnsaved();
   const overlayRef = React.useRef<HTMLDivElement>(null);
   const [panel, setPanel] = React.useState<PanelName | null>(null);
   const [hiddenFinal, setHiddenFinal] = React.useState<string | null>(null);
@@ -252,6 +265,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             <ReplayTag data-testid="highlights-tag">
               {highlights.partial ? "Highlights since you came back" : "Highlights"}
             </ReplayTag>
+          )}
+          {/* The note about it is above the picture, out of sight in full screen. */}
+          {fullscreen.active && unsaved.length > 0 && (
+            <SpaceTag type="button" onClick={() => setFreeSpaceOpen(true)}>
+              <Icon name="warning" /> {spaceTagText(unsaved)}
+            </SpaceTag>
           )}
         </BugSlot>
         <LowerSlot

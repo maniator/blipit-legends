@@ -3,11 +3,13 @@ import * as React from "react";
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { problemText } from "@feat/space/problemText";
 import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useLocation, useNavigate, useParams } from "react-router";
 
+import { isOutOfSpace } from "@storage/deviceSpace";
 import { downloadJson, teamsFilename } from "@storage/saveIO";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
@@ -128,7 +130,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         message:
           err instanceof CustomTeamLockedError
             ? err.message
-            : "Failed to delete team. Please try again.",
+            : isOutOfSpace(err)
+              ? problemText(err, "")
+              : "Failed to delete team. Please try again.",
       });
     }
   };

@@ -18,6 +18,7 @@ import {
 } from "@feat/league/utils/seasonName";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
+import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
 import { appLog } from "@shared/utils/logger";
@@ -541,7 +542,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       clearWizardState();
       navigate(`/leagues/${season.id}`);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create the league.");
+      setCreateError(problemText(err, "Failed to create the league."));
       setCreating(false);
     }
   }, [state, defaultName, navigate]);

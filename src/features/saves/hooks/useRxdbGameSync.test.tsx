@@ -379,6 +379,18 @@ describe("useRxdbGameSync", () => {
     );
   });
 
+  it("keeps trying to save the result on a full device", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { updateProgress } = saveStoreModule.SaveStore;
+    vi.mocked(updateProgress).mockRejectedValueOnce(new DOMException("", "QuotaExceededError"));
+    const { unmount } = renderSync(makeRefs(), { gameOver: true });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(updateProgress).toHaveBeenCalledTimes(2);
+    unmount();
+    vi.useRealTimers();
+  });
+
   it("does not call updateProgress on game over when no saveId", async () => {
     const refs = makeRefs(null);
     let ctx = makeContextValue({ gameOver: false });

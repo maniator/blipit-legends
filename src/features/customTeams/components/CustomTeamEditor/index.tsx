@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { problemText } from "@feat/space/problemText";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { sendEvent } from "@shared/utils/analytics";
 import { teamColorsOf } from "@shared/utils/teamColors";
@@ -35,6 +36,7 @@ import {
 } from "./styles";
 import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamInfoSection } from "./TeamInfoSection";
+import { TeamJerseySection } from "./TeamJerseySection";
 import { TeamLogoSection } from "./TeamLogoSection";
 import { useEditorDragHandlers } from "./useEditorDragHandlers";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
@@ -52,17 +54,17 @@ type Props = {
 
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
-    return "This team is in an active season, so its roster can't change. To change only its colors or logo, reopen the team and pick them again.";
-  return error instanceof Error ? error.message : "Save failed.";
+    return "This team is in an active season, so its roster can't change. To change only its colors, logo or jersey, reopen the team and pick them again.";
+  return problemText(error, "Save failed.");
 };
 
 const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>
   JSON.stringify([lineup, bench, pitchers]);
 
 const draftText = (state: EditorState): string => {
-  const { name, abbreviation, city, colors, mascot, logoOnUniforms } = state;
+  const { name, abbreviation, city, colors, mascot, logoOnUniforms, jersey } = state;
   return JSON.stringify([
-    [name, abbreviation, city, colors, mascot, logoOnUniforms],
+    [name, abbreviation, city, colors, mascot, logoOnUniforms, jersey],
     rosterText(state),
   ]);
 };
@@ -182,12 +184,16 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
     const logoChanged =
       state.mascot !== saved.mascot || state.logoOnUniforms !== saved.logoOnUniforms;
+    const { jersey } = state;
+    const jerseyChanged =
+      jersey?.front !== saved.jersey?.front || jersey?.stripes !== saved.jersey?.stripes;
     // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
     // removing an imported one again still has to reach the database.
     const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
     // Saving looks alone leaves the roster out. A team in an active season, or an imported one
-    // with roster problems, can then still change its colors and logo.
-    const onlyLooks = isEditMode && (colorsChanged || logoChanged) && !rosterChanged;
+    // with roster problems, can then still change its colors, logo and jersey.
+    const onlyLooks =
+      isEditMode && (colorsChanged || logoChanged || jerseyChanged) && !rosterChanged;
     const problems = onlyLooks ? [] : listEditorProblems(state);
     if (problems.length > 0) {
       dispatch({ type: "SET_ERROR", error: problems[0], problems });
@@ -204,6 +210,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         await updateTeam(team.id, {
           ...(colorsChanged && { colors: input.colors }),
           ...(logoChanged && { logo: input.logo ?? null }),
+          ...(jerseyChanged && { jersey: input.jersey ?? null }),
           ...(!onlyLooks && { roster: input.roster }),
         });
         forgetDraft(editedId);
@@ -251,6 +258,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         state={state}
         dispatch={dispatch}
       />
+      <TeamJerseySection teamId={teamId} state={state} dispatch={dispatch} />
       <TeamLogoSection teamId={teamId} state={state} dispatch={dispatch} />
 
       {state.error && (

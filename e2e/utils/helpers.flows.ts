@@ -37,6 +37,7 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   await configureNewGame(page, {
     seed: options.seed ?? DEFAULT_E2E_SEED,
     ...(options.managedTeam !== undefined ? { managedTeam: options.managedTeam } : {}),
+    ...(options.teams && { teams: options.teams }),
   });
 
   await expect(page.getByTestId("new-game-custom-away-team-select")).not.toHaveValue("", {

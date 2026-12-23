@@ -1,3 +1,4 @@
+import type { JerseyStripes } from "@blipit/league";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
@@ -300,6 +301,20 @@ describe("club styles", () => {
       expect(road[2]).toBe(0);
       if (!home[i][2]) expect(road).toEqual(home[i]);
     });
+  });
+
+  it("wears the stripes its user picked, and none if they want none", () => {
+    const wearing = (stripes: JerseyStripes, home = true) =>
+      trimmingOf({
+        ...player.look!,
+        home,
+        logo: { id: "ct_a", name: "Hawks", jersey: { stripes } },
+      });
+    expect(wearing("front")).toEqual([1, 0, 0]);
+    expect(wearing("frontAndSleeves")).toEqual([1, 1, 0]);
+    expect(wearing("pinstripes")).toEqual([0, 0, 1]);
+    expect(wearing("pinstripes", false)).toEqual(wearing("sleeves"));
+    expect(wearing("none")).toEqual([0, 0, 0]);
   });
 
   it("borders letters in a color that stands out from the letter's jersey", () => {

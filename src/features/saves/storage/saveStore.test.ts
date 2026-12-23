@@ -365,6 +365,22 @@ describe("SaveStore.updateProgress", () => {
   });
 });
 
+describe("SaveStore.storeAgain", () => {
+  it("brings back an erased save where the game is now, and can be played on", async () => {
+    const { seed, setup } = makeSetup();
+    const about = { name: "Mets vs Yankees", seed };
+    const stateSnapshot = { state: makeState(), rngState: 1 };
+    await store.storeAgain("save_1", about, 7, { setup, stateSnapshot });
+    await store.appendEvents("save_1", [{ type: "hit", at: 7, payload: {} }]);
+    await store.updateProgress("save_1", 9);
+    // Another tab may have been first, and has played on.
+    await store.storeAgain("save_1", about, 8, { setup, stateSnapshot });
+    const doc = await db.saves.findOne("save_1").exec();
+    expect(doc).toMatchObject({ name: "Mets vs Yankees", seed, progressIdx: 9 });
+    expect(await db.events.count().exec()).toBe(1);
+  });
+});
+
 describe("SaveStore.deleteSave", () => {
   it("removes the save header", async () => {
     const saveId = await store.createSave(makeSetup());
@@ -1514,7 +1530,7 @@ describe("SaveStore.importRxdbSaveV2", () => {
     expect(team?.name).toBe("Imported Team");
   });
 
-  it("fills in nameLowercase for custom teams from an older v2 bundle", async () => {
+  it("fills in nameLowercase and cleans the jersey of custom teams from a v2 bundle", async () => {
     const json = await makeV2Bundle({
       saves: [],
       events: [],
@@ -1525,6 +1541,7 @@ describe("SaveStore.importRxdbSaveV2", () => {
           createdAt: "2025-01-01T00:00:00.000Z",
           updatedAt: "2025-01-01T00:00:00.000Z",
           name: "Older Team",
+          jersey: { front: "bigMascot", stripes: "plaid" },
           metadata: { archived: false },
         },
       ],
@@ -1539,6 +1556,9 @@ describe("SaveStore.importRxdbSaveV2", () => {
 
     const team = await db.teams.findOne("ct_import_older").exec();
     expect(team?.nameLowercase).toBe("older team");
+    expect(team?.toJSON().jersey, "without the stripes nobody can draw").toEqual({
+      front: "bigMascot",
+    });
   });
 
   it("imports saves and events from v2 bundle", async () => {

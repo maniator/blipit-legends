@@ -6,6 +6,7 @@ import { FINAL_FORMAT, HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import SeasonHomePage from "@feat/leagues/pages/SeasonHomePage";
+import { leagueWayBack, rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { sendEvent } from "@shared/utils/analytics";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -161,6 +162,13 @@ describe("LeaguesHubPage after a season", () => {
   afterEach(async () => {
     cleanup();
     await db.close();
+  });
+
+  it("becomes the way back from a league, instead of home", async () => {
+    rememberLeagueOpenedFrom("home");
+    open();
+    await screen.findByRole("heading", { name: "Leagues" });
+    expect(leagueWayBack().to).toBe("/leagues");
   });
 
   it("celebrates the champion and says how close it was", async () => {
@@ -518,7 +526,10 @@ describe("LeaguesHubPage while leagues play", () => {
       createdAt: 3,
       featureFlags: { line: { firstSeasonId: "b", number: 2 } },
     });
-    vi.mocked(playNextSeason).mockResolvedValue({ id: "a2" } as SeasonRecord);
+    vi.mocked(playNextSeason).mockResolvedValue({
+      id: "a2",
+      leagues: [],
+    } as unknown as SeasonRecord);
     const router = open();
     const idle = await screen.findByRole("region", { name: "Between seasons" });
     expect(within(idle).getAllByRole("listitem")).toHaveLength(1);

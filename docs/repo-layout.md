@@ -61,6 +61,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── smoke.spec.ts           # App loads, Play Ball starts game, autoplay progresses
 │   │   ├── determinism.spec.ts     # Same seed → same play-by-play (desktop-only project, two fresh IndexedDB contexts)
 │   │   ├── save-load.spec.ts       # Save game, load game, autoplay resumes
+│   │   ├── device-full.spec.ts     # Writes that fail as on a full disk: the note, "Free up space", saving again
 │   │   ├── import.spec.ts          # Import fixture, save visible in list
 │   │   ├── routing.spec.ts         # Route transitions: Home→/exhibition/new, /saves, /help, /teams/:id/edit (desktop-only)
 │   │   ├── home.spec.ts            # Home screen buttons + resume-current-game flow
@@ -97,6 +98,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     ├── storage/                    # Shared persistence infra (DB wiring + thin re-exports; no feature logic)
     │   ├── db.ts                   # Lazy-singleton BallgameDb; adds all collections via schemas imported from features/;
     │   │                           #   exports getDb(), _createTestDb()
+    │   ├── deviceSpace.ts          # Which writes failed because the device is full; see docs/rxdb-persistence.md
     │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
     │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
@@ -108,6 +110,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
     │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
+    │   │   ├── chestLogo.ts        # The logo on the front of a jersey, in 3D and in the flat drawings
     │   │   ├── components/TeamLogo/  # The one component that shows a logo
     │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route
@@ -122,6 +125,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── components/  context/  hooks/  storage/  utils/
     │   │   ├── pages/              # LeaguesHubPage, LeagueSetupWizard, SeasonHomePage, SeasonSchedulePage, SeasonTeamPage, LeagueGamePage
     │   │   └── wizard/             # State and checks of the setup wizard
+    │   ├── space/                  # What the player sees when the device is full: notice, "Free up space", storage_full event
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)

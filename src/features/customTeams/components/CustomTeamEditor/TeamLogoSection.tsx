@@ -119,10 +119,11 @@ export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state,
               aria-describedby="ct-logo-on-uniforms-hint"
               data-testid="logo-on-uniforms"
             />
-            Wear the logo on caps and jerseys in 3D
+            Wear the logo on caps and sleeves in 3D
           </OnUniforms>
           <FieldHint id="ct-logo-on-uniforms-hint">
-            The mascot goes on the left sleeve, and a decorated letter on caps and helmets.
+            The mascot goes on the left sleeve, and a decorated letter on caps and helmets. Without
+            them, the front of the jersey has the short name unless you pick something else.
             {canShow3D && " To see them, open the 3D players under Team Colors."}
           </FieldHint>
         </div>

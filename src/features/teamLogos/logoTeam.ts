@@ -4,8 +4,8 @@ import type { TeamRecord } from "@storage/types";
 
 import type { LogoTeam } from "./art/types";
 
-/** The parts of a saved team that its logo is drawn from. */
-export type TeamWithLogo = Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
+/** The parts of a saved team that its logo and jersey are drawn from. */
+export type TeamWithLogo = Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo" | "jersey">;
 
 /** Imported files can hold anything, and a picture is no reason for a page to fail. */
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");

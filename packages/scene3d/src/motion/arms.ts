@@ -85,6 +85,34 @@ export const joints = (side: Side, a: JointAngles): ArmGoal => {
   };
 };
 
+/** Degrees behind straight down from which an upper arm is held back, and the way it still has. */
+const BEHIND = { from: 15, way: 38 };
+/** Share of what the upper arm is held back by that the forearm follows; the elbow opens for the rest. */
+const FOLLOWS = 0.65;
+
+/**
+ * Keeps the elbow of somebody running behind the ribs. An upper arm that swings back slows down
+ * before it gets anywhere near level with the shoulder. `lean` is how far the trunk is bent
+ * forward, in degrees; `low` is how much of that is a runner staying low, who may reach higher.
+ */
+export const elbowDown = (goal: ArmGoal, lean: number, low = 0): ArmGoal => {
+  const { at, elbow } = goal;
+  const reach = clamp(Math.hypot(...at), 0.08, ARM_REACH * 0.997);
+  const ahead = normalize(at);
+  const along = (UPPER_ARM ** 2 - FOREARM ** 2 + reach ** 2) / (2 * reach);
+  const off = Math.sqrt(Math.max(0, UPPER_ARM ** 2 - along ** 2));
+  const joint = addScaled(scale(ahead, along), normalize(reject(elbow, ahead)), off);
+  const behind = Math.atan2(-joint[2], -joint[1]) / DEG + lean - BEHIND.from;
+  if (behind <= 0) return goal;
+  const way = BEHIND.way + 0.7 * low;
+  const back = behind - way * (1 - Math.exp(-behind / way));
+  const turned = (v: Vec3, degrees: number): Vec3 =>
+    rotate(axisAngle([1, 0, 0], -degrees * DEG), v);
+  const upper = turned(joint, back);
+  const wrist = add(upper, turned(sub(scale(ahead, reach), joint), back * FOLLOWS));
+  return { ...goal, at: wrist, elbow: normalize(reject(upper, normalize(wrist))) };
+};
+
 /** Direction, reach, elbow, turn and flex as one interpolable row (arcs, not chords). */
 export const packArm = ({ at, elbow, turn, flex }: ArmGoal): number[] => {
   const reach = Math.hypot(...at);

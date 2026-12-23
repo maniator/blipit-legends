@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { pitchCount } from "../utils/broadcastManager";
+import { setFull, useDeviceThatCanFill } from "../utils/deviceSpace";
 import {
   enter3D,
   fastForward,
@@ -255,6 +256,28 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     // The change is shown like any other play, so it needs the game to be running.
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await expect(page.getByTestId("broadcast-scorebug")).toContainText("Lee", { timeout: 30_000 });
+  });
+
+  test("full screen says when the device is full, and how to make room", async ({ page }) => {
+    // As on an iPhone, where the picture fills the page instead. That can be resized.
+    await page.addInitScript(() => {
+      Object.assign(Element.prototype, { requestFullscreen: undefined });
+    });
+    await useDeviceThatCanFill(page);
+    await enter3D(page);
+    await startGameIn3D(page);
+    await page.getByRole("button", { name: "Full screen" }).click();
+    await setFull(page, true);
+    const tag = page.getByRole("button", { name: "Game not saved: device full" });
+    await expect(tag).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    for (const [name, width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      await expect.poll(() => layoutProblems(page, TOUCH_TARGET), { message: name }).toEqual([]);
+    }
+    await tag.click();
+    await expect(page.getByRole("dialog")).toContainText("Free up space");
   });
 
   test("the clock on a decision stops while a dialog or scrolling hides it", async ({ page }) => {
