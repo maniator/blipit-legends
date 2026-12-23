@@ -212,16 +212,15 @@ describe("Plays shown again by themselves", () => {
     });
 
     it("go on to the outs when stopping the ball was only half of it", () => {
-      const more = robbed.filter(({ script }) => {
-        const { event, significance } = script;
-        const caught = event.kind === "pitch" && event.outs === 1 && battedBallOf(event)?.caught;
-        return !caught && significance >= 0.4;
+      const stopped = robbed.filter(({ script: { event } }) => {
+        return !(event.kind === "pitch" && event.outs === 1 && battedBallOf(event)?.caught);
       });
-      for (const { script } of more)
-        expect(replaysFor(script, LIKE_TV), `#${script.event.seq}`).toHaveLength(2);
-      const small = robbed.filter(({ script }) => script.significance < 0.4);
-      for (const { script } of small) expect(replaysFor(script, LIKE_TV)).toHaveLength(1);
-      expect(more.length + small.length).toBeGreaterThan(3);
+      expect(stopped.length).toBeGreaterThan(0);
+      for (const { script } of stopped) {
+        const clips = (significance: number) => replaysFor({ ...script, significance }, LIKE_TV);
+        expect(clips(0.3), `#${script.event.seq}`).toHaveLength(1);
+        expect(clips(1), `#${script.event.seq}`).toHaveLength(2);
+      }
     });
 
     it("are left out when it got nobody out", () => {
