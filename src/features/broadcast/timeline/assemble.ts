@@ -249,10 +249,16 @@ export const sendOff = (
   const near =
     distance(player.at, inside) <= distance(outside, inside) || behindRail(player.at, player.team);
   // From inside they take whichever doorway is nearer.
-  const ways = (["batter", "exit_0"] as const).map((role) => wayOff(player.team, role).slice(2));
-  const [before, hidden] = near
-    ? ways.sort((a, b) => distance(player.at, a[1]) - distance(player.at, b[1]))[0]
-    : usual;
+  const ways = (["batter", "exit_0"] as const).map((role) => {
+    const [before, hidden] = wayOff(player.team, role).slice(2);
+    return { door: doorFor(role), before, hidden };
+  });
+  const [usualBefore, usualHidden] = usual as [GroundPoint, GroundPoint];
+  const choice = near
+    ? ways.sort((a, b) => distance(player.at, a.hidden) - distance(player.at, b.hidden))[0]
+    : { door: doorFor(player.role), before: usualBefore, hidden: usualHidden };
+  if (!choice) return false;
+  const { door: chosenDoor, before, hidden } = choice;
   const past = near && distance(player.at, hidden) < distance(before, hidden);
   const way = [
     player.at,
@@ -263,7 +269,7 @@ export const sendOff = (
   const [at, ...via] = edits ? lastPart(way, (gone - t0) * HUSTLE) : way;
   const cut = distance(at, player.at) > EDITED;
   // Through the opening one after the other.
-  const door = `${player.team} ${doorFor(player.role)}`;
+  const door = `${player.team} ${chosenDoor}`;
   const taken = arrivals.get(door) ?? [];
   const metres = routeLength([at, ...via]);
   const below = Math.min(metres, routeLength([inside, before, hidden]));
@@ -688,16 +694,26 @@ export const assemble = (
   const arrivals = new Map<string, number[]>();
   for (const { track } of draft.actors.values()) {
     if (track.team === null) continue;
-    const { inside } = dugoutDoor(track.team, doorFor(track.role));
+    const doors = (["plate", "outfield"] as const).map((door) => ({
+      door,
+      inside: dugoutDoor(track.team!, door).inside,
+    }));
     const out = track.path.find(
-      ({ at }, i) => i > 0 && distance(track.path[0].at, at) > 0.1 && distance(at, inside) < 1,
+      ({ at }, i) =>
+        i > 0 &&
+        distance(track.path[0].at, at) > 0.1 &&
+        doors.some(({ inside }) => distance(at, inside) < 1),
     );
-    const door = `${track.team} ${doorFor(track.role)}`;
-    if (out)
+    if (out) {
+      const by = doors.reduce((best, one) =>
+        distance(out.at, one.inside) < distance(out.at, best.inside) ? one : best,
+      );
+      const door = `${track.team} ${by.door}`;
       arrivals.set(door, [
         ...(arrivals.get(door) ?? []),
         ...[0, IN_TURN, 2 * IN_TURN].map((later) => out.t + later),
       ]);
+    }
   }
   [...leaving]
     .sort((a, b) => exitSeconds(a) - exitSeconds(b))

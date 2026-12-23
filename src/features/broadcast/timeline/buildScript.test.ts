@@ -226,3 +226,11 @@ describe("pacing", () => {
     expect(realistic).toBeLessThan(22);
   });
 });
+
+describe("seat continuity", () => {
+  it("does not mark the first shown play as a skip when there is no prior stage", () => {
+    const first = playGame(11).events.find((event) => event.kind !== "session")!;
+    const script = buildPlayScript(first, { stage: null, pacing: "realistic", fromStands: true });
+    expect(script.skips).toBeFalsy();
+  });
+});

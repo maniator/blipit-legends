@@ -34,3 +34,14 @@ it.each([12, 18, 25, 32, 45])(
     }
   },
 );
+
+it("an away stretch with room for one look keeps only the opening skyline", () => {
+  const looks = coverWait(fresh, {
+    occasion: "stretch",
+    seconds: 1,
+    vary: cosmeticFor("stretch away one"),
+    away: true,
+  });
+  expect(looks).toHaveLength(1);
+  expect(looks[0].kind).toBe("skyline");
+});

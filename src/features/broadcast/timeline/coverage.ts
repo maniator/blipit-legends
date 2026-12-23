@@ -128,7 +128,9 @@ export const coverWait = (
     const others = [...middle, look("skyline"), look("scoreboard")];
     const tour = apart(shuffle(vary, others, room - 2));
     const whole = [look("overview"), ...tour, look("pitcher_close", "P")];
-    return away ? [look("skyline"), ...whole.slice(1).slice(1 - room)] : whole.slice(-room);
+    if (!away) return whole.slice(-room);
+    if (room <= 1) return [look("skyline")];
+    return [look("skyline"), ...whole.slice(-(room - 1))];
   }
   if (occasion === "break") return coverBreak(vary, { room, away });
 

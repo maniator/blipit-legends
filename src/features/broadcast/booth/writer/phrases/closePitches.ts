@@ -108,7 +108,11 @@ export const CLOSE_PITCH: Record<Announcer, Lines> = {
       ["calm", "{ifStrike}It's in there."],
       ["calm", "{ifBall}It never got to the zone."],
     ],
-    missed: [["calm", "That call got away."]],
+    missed: [
+      ["calm", "That call got away."],
+      ["calm", "That one slipped by the umpire."],
+      ["calm", "The call was missed there."],
+    ],
     bothWrong: [
       ["amused", "{ifCalledRight}The umpire beat us both."],
       ["surprised", "{ifMissed}That one fooled everybody."],

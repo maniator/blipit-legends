@@ -18,7 +18,7 @@ const nameOf = ({ team, playerId, role }: Pick<ActorTrack, "team" | "playerId" |
  * field already, or gone from it. Somebody who never looks away would see them jump.
  */
 export const skipsAhead = (stage: Stage | null, { actors }: PlayScript): boolean => {
-  if (!stage) return true;
+  if (!stage) return false;
   const team = stage.coaches;
   const coaches =
     team === undefined
