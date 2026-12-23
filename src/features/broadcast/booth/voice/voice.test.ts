@@ -1,3 +1,4 @@
+import { track } from "@feat/broadcast/analytics/events";
 import type { GameRecordings } from "@feat/broadcast/booth/recorded/oneVoice";
 import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,8 @@ import { createPausableTimers } from "./pausable";
 import { phonemize, toKokoroSymbols } from "./phonemes";
 import type { FromWorker, ToWorker } from "./protocol";
 import { createSynthPool } from "./synthPool";
+
+vi.mock("@feat/broadcast/analytics/events", () => ({ track: vi.fn() }));
 
 const line = (text: string, priority = 10): BoothLine => ({
   speaker: "play_by_play",
@@ -293,6 +296,7 @@ describe("studio voices on trial", () => {
     expect(engine.kind).toBe("recorded");
     expect(onKindChange.mock.calls.length).toBeGreaterThan(1);
     expect(onKindChange.mock.lastCall?.[0]).toBe("recorded");
+    expect(track).toHaveBeenLastCalledWith("broadcast_voices_failed", { reason: "broken" });
     engine.dispose();
   });
 
@@ -358,6 +362,7 @@ describe("studio voices on trial", () => {
     expect(engine.kind).toBe("device");
     expect(worker.terminated).toBe(true);
     expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
+    expect(track).toHaveBeenLastCalledWith("broadcast_voices_failed", { reason: "slow" });
 
     worker = new FakeWorker();
     const next = createVoiceEngine({ output: () => null, pack: readyPack });

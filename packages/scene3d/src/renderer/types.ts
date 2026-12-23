@@ -18,8 +18,8 @@ export interface TeamLook {
   home: boolean;
   /** Short text for the cap and chest. */
   abbreviation: string;
-  /** What the logo is drawn from. */
-  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
+  /** What the logo and the jersey are drawn from. */
+  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo" | "jersey">;
 }
 
 export interface CharacterSpec {
@@ -132,17 +132,21 @@ export interface TeamRoster {
   playing: readonly string[];
 }
 
-/** A team's logos as SVG. */
+/** A team's logos as SVG. One that is missing isn't worn. */
 export interface TeamDrawings {
   /** Worn on the left sleeve. */
-  mascot: string;
-  /** Worn on the front of caps and batting helmets. */
-  letter: string;
+  mascot?: string;
+  /** Worn on the front of caps and batting helmets, in place of a plain letter. */
+  letter?: string;
+  /** Worn on the front of the jersey, in place of the abbreviation. */
+  chest?: { picture: string; size: ChestLogoSize };
 }
+/** A small logo sits over the heart; a big one fills the front. */
+export type ChestLogoSize = "small" | "big";
 
 /** Draws a team's logos in the colors it wears on the field. Null for a team that wears none. */
 export type DrawLogos = (
-  look: Pick<TeamLook, "logo" | "primary" | "secondary">,
+  look: Pick<TeamLook, "logo" | "primary" | "secondary" | "home">,
 ) => Promise<TeamDrawings | null>;
 
 export type LoadCharacterLibrary = (options: {

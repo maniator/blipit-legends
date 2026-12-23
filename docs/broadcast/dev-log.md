@@ -2,6 +2,23 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Jerseys with the logo on the front
+
+- The front of a jersey has the hat logo over the heart instead of the abbreviation, unless the team's user picked something else in the editor: the short name, a small mascot or a big one. Teams that took their logo off keep the short name.
+- The stripes can be picked too, or none. Automatic ones are the same as before for every team (`packages/league/src/teams/jerseyStripes.ts`, compared with the old code for 5,000 pairs of colors).
+- The logo on the chest is a third drawing on the team's texture, so a team now has one texture for home and one for the road. On white and gray the letter wears the club's color, since the cream of the cap would vanish there. On a shirt of its own color a mascot has a wider light line around it.
+- Letters show until the drawings are ready. No file is downloaded for any of this.
+
+## 2026-12-22 — A run that looks like a sprint
+
+- Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `packages/scene3d/scripts/motion/recorded/running.py` now spreads the difference over the stride.
+- Starts are low (44 degrees of lean) with short, quick steps, and a start goes on as the run itself (`runsOn`), so no foot skids where one takes over from the other. Runners pull up more gently.
+- The arms swing harder at speed, and a runner at full speed never straightens one: the elbow keeps at least 45 degrees.
+- The "second elbow" as the bat drops was the forearm: the bat pointed straight behind the hitter, which wrung the hand right round (up to 180 degrees). The bat now trails and falls beside him, and `regressions/arms` measures the forearm of every hitter in a game.
+- Runners who score slow down past the plate, not on it, and go round the first baseman when they set off from the lead. Nobody runs a liner faster because it will be caught.
+- Beside openly licensed film of a big leaguer on the bases, stride, heels and arms match; ours leans forward a little less, left as it is because the owner likes the look. Known leftovers: the last steps of a steal speed up too much, and the turn at first is flat.
+- The first clip had the elbows swinging back level with the shoulders, and the owner did not like it. The recorded quick runner's arms were already that high, and driving them harder made it worse. `elbowDown` in `motion/arms.ts` now slows an upper arm down behind the ribs. On the film the elbow stays about half an upper arm below the shoulder, as ours does now.
+
 ## 2026-12-22 — Pants that look sewn
 
 - The first try smoothed the whole crotch, and the owner was not sure: it looked molded. Now only the spot the cloth solver pinches is eased, and the folds that run into it stay.
@@ -11,6 +28,14 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Shoes came through long pants at the heels. `over_shoes` in `clothing.py` lifts the hem off them.
 - Pants get 200 more triangles nearby (150 for the high ones) and more where knees and hips bend. Shirts get 30% more in the far model, or the league's mark lost its shape there. All files together shrink by about 34 KB.
 - `renderer/characters/gear.test.ts` measures the knot, the tab and the heels, and fails on the old files. Real phones not tried.
+
+## 2026-12-22 — A real baseball
+
+- The ball was a plain white sphere that glowed. It now has off-white leather, one raised seam in the shape and length of a real one, and 108 red stitches on each side. The shader sews them (`packages/scene3d/src/renderer/scene/baseball.ts`), so they stay sharp in a close-up. Nothing is downloaded. Size and place are as before.
+- It turns with the hand that holds it, gripped across the seams, and spins in flight. The bend of the pitch gives the direction (backspin on a fastball, topspin on a curve) and its speed the rate: about 2,300 turns a minute at 95 mph. Grounders roll (`timeline/ballTurn.ts`). At full speed the stitches run together ; a slow replay shows them turning.
+- It still glows a little from far away, so that it can be followed on a phone.
+- Reviewed with the BMAD code review and a game review. From them came a seam that shows from the television cameras too (the leather was overexposed), four seams a turn on fastballs, and blur only across the way the ball spins. Not there: a printed stamp.
+- Tests: `renderer/scene/baseball.test.ts` and `regressions/ballSpin.test.ts`. Real phones not tried.
 
 ## 2026-12-22 — Team logos on uniforms
 
@@ -44,6 +69,24 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - What the bench says before a pitch depends only on what everybody can see by then; the review found that it could rule out some results. Tested by swapping the result.
 - Umpires' calls are unchanged.
 
+## 2026-12-22 — Nobody in the dugout in replays
+
+- The owner: "In the instant replays the dugout is empty!!" People were only seated for the live cameras known to show them, and a replay looks from somewhere else. Bullpens had the same fault. Both now have their people from the start of a play to its end, whichever camera is on.
+- Base coaches were missing during intentional walks, and the designated hitter vanished from the bench while the team was in the field. Both stay now.
+- With the bench always there, fielders brushed past teammates at the start of a half inning. They now leave one after the other, whoever is nearest to the opening first.
+- Whoever is never seen in a play no longer gets a body, so fewer are built in a game. The most people in one picture went from 22 to 36, measured on whole games; no real phone tried.
+- After a win in the field, fewer teammates come out to shake hands, since relievers are in the bullpen and not in the dugout as well.
+- Held by `regressions/fullDugouts.test.ts`, which looks through every automatic replay and every angle of the Replay button in a complete game.
+
+## 2026-12-22 — More ways to take a hit by pitch
+
+- Asked by the owner: "Hit by pitch should have more reactions?", with real ones watched first. One openly licensed video of a hit batter and four photos were looked at frame by frame, next to written accounts.
+- Nine reactions instead of two: over the ribs, a sore leg, the arm, walks it off, stares, hops, a knee, falls, fired up. `timeline/plunkReaction.ts` picks by where the ball gets him, its speed, the hitter's temper and a late, close game. Nobody publishes how often each happens, so the odds are our estimate.
+- The ball hits what it reaches first at the height the engine recorded. Before, nearly all of them ended on the back leg.
+- The ball drops beside him, or comes off a bone out in front. The catcher comes over to somebody who is down, the pitcher looks away, and home fans boo a hard one.
+- Reviewed by three separate reviewers. They found a sideways jump three seconds after the hit, the wrong leg being nursed and a ball going through the front leg; `regressions/recordedPitches.test.ts` now holds all three.
+- Left: he jogs to first without a limp, and the bat leaves his hand through the body on the way, as after any walk.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
@@ -70,6 +113,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Naftali saw fingers "all over the place" on the bat, a free hand that "looks broken", an index and a little finger that did not wrap, and bats going through hips. The old fit bent each finger by its own odd amount: one middle joint 28°, the next 81°, up to 14 mm from the handle.
 - `scripts/broadcast/characters/grip.py` now lays the skin of every finger against the handle for four angles between handle and hand, and brings every tip past half way around it. Fingers take an eighth of a second to close or let go. The game goes from one to the next as a swing turns the bat in the hands (`rig.hold`). Hands that hold nothing hang in one relaxed curl, for everybody on the field.
 - A free hand opens before it takes the bat, reaches round the handle and then closes; it used to pass through it half shut. Stepping in, a hitter taps the plate with one hand and the other joins as the bat comes up. With both on a bat that low, the top wrist had to fold back by 80°.
+- Pitchers and fielders were compared with openly licensed film of professionals. The recorded men lean toward their throwing arm as they let go; `tipped` brings the trunk over to the glove side, which is what lifts the release from 1.5 to 1.8 m. The glove arm is no longer the recorded one (`gloveArm`).
 - A ball in the throwing hand has two fingers over it and the thumb under it (`rig.holdBall`), for as long as `ballInHand` says there is one. It used to sit on the knuckles of a half-closed fist.
 - A bat carried in one hand lies across the palm. Runners hold it up in front, and dejected hitters let it hang beside the leg. Before, it went up to 7 cm into a runner's legs in about a third of the pictures.
 - The ear guard of a helmet is on the ear toward the pitcher. It followed the throwing hand, which was right-handed for every hitter; now `equipment.earFlap` says which ear, and runners keep the one they batted with.

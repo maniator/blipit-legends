@@ -1,7 +1,18 @@
-import { type ArmGoal, joints, packArm, unpackArm } from "../arms";
+import type { Vec3 } from "../../field/geometry";
+import { type ArmGoal, hand, joints, packArm, unpackArm } from "../arms";
 import type { ArmKey } from "../clip";
 import { buildTrack, type Keys, sampleTrack, type Track } from "../tracks";
-import { lerp, smooth } from "../vec";
+import type { Quat } from "../types";
+import {
+  axisAngle,
+  conjugate,
+  DEG,
+  fromYawPitchRoll,
+  lerp,
+  multiply,
+  smooth,
+  toYawPitchRoll,
+} from "../vec";
 import fielding from "./fielding.json";
 import { armOf, LEFT_ARM, RIGHT_ARM, unpack } from "./people";
 
@@ -86,6 +97,46 @@ export const mixMoment = (
 /** 0 before `from`, 1 after `to`, eased in between. */
 export const rise = (t: number, from: number, to: number): number =>
   smooth((t - from) / (to - from));
+
+/** The share of a sideways lean that comes from the hips. */
+const OVER_HIPS = 0.4;
+
+/** Hips and chest, in degrees, tipped sideways as seen from home plate. */
+export const tipped = (
+  { hips, chest }: Pick<Moment, "hips" | "chest">,
+  degrees: number,
+): Pick<Moment, "hips" | "chest"> => {
+  const turn = (angles: readonly number[]): Quat =>
+    fromYawPitchRoll(angles.map((v) => v * DEG) as unknown as Vec3);
+  const angles = (q: Quat, near: readonly number[]): number[] =>
+    toYawPitchRoll(q).map((v, i) => {
+      const found = v / DEG;
+      return found - 360 * Math.round((found - near[i]) / 360);
+    });
+  const roll = (k: number): Quat => axisAngle([0, 0, 1], -degrees * k * DEG);
+  const [below, above] = [turn(hips), turn(chest)];
+  const newHips = multiply(roll(OVER_HIPS), below);
+  const newChest = multiply(conjugate(newHips), multiply(roll(1), multiply(below, above)));
+  return { hips: angles(newHips, hips), chest: angles(newChest, chest) };
+};
+
+/** The elbow leads to the target at the height of the shoulder, the glove hanging a little lower. */
+const POINTED = hand("l", [0.42, -0.14, 0.22], { elbow: [0.6, 0.6, -0.4], turn: 60, flex: 10 });
+/** Then the elbow is pulled in beside the ribs and the chest comes to the glove. */
+const TUCKED = hand("l", [0.02, 0.02, 0.28], { elbow: [0.6, -0.6, -0.55], turn: -20, flex: 15 });
+
+/**
+ * The glove arm of a hard throw. The recorded men are amateurs: they swing the glove up past the face
+ * and let it drop to the knee before the ball is gone. Professionals point it and tuck it.
+ */
+export const gloveArm = (
+  recorded: ArmGoal,
+  t: number,
+  { opens, plant, release }: Record<"opens" | "plant" | "release", number>,
+): ArmGoal => {
+  const pointed = mixArm(recorded, POINTED, rise(t, opens, (opens + plant) / 2));
+  return mixArm(pointed, TUCKED, rise(t, plant - 0.04, release + 0.02));
+};
 
 export interface PlayedKeys {
   pelvis: Keys;

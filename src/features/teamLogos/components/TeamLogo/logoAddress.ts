@@ -1,3 +1,5 @@
+import { svgAddress } from "@shared/utils/svgAddress";
+
 import type { LogoTeam, LogoVariant } from "../../art/types";
 
 /** Enough for a few seasons of teams, or for the editor's list of mascots. */
@@ -25,7 +27,7 @@ export const logoAddress = (
   ]);
   const known = kept.get(key);
   if (known) return known;
-  const address = `data:image/svg+xml,${encodeURIComponent(drawMascot(team, variant))}`;
+  const address = svgAddress(drawMascot(team, variant));
   if (kept.size >= MOST_KEPT) kept.delete(kept.keys().next().value!);
   kept.set(key, address);
   return address;

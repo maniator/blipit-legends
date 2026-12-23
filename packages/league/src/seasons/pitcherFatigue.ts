@@ -106,8 +106,8 @@ export function computePitcherFatigueUpdates(
       newAvailability = isBackToBack
         ? constants.rpBackToBackFloor
         : lookupRecovery(role, 0, constants);
-      // Count starts of SPs only (tracks rotation cycle order); relief work is not a start.
-      if (role === "SP" && started.has(ps.playerId)) {
+      // Whose turn it is follows from the starts; relief work is not a start.
+      if (started.has(ps.playerId)) {
         newStartsThisSeason += 1;
       }
     } else {

@@ -43,7 +43,8 @@ const requestsOf = (events: PlayEvent[]) => {
 
 const broadcast = (run: BoothRequest[], recordings?: ClipLibrary): Said[] => {
   const writer = createCommentaryWriter(undefined, recordings);
-  writer.reset(run[0].event.before);
+  // The words follow from this name, which is otherwise a new one on every run.
+  writer.reset({ ...run[0].event.before, gameInstanceId: "test-game" });
   return run.map((request) => ({ request, lines: writer.write(request) }));
 };
 

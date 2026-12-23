@@ -55,7 +55,7 @@
             "@id": "https://blipit.net/#site",
             "url": "https://blipit.net/",
             "name": "BlipIt Baseball Legends",
-            "alternateName": ["BlipIt", "BlipIt Legends"],
+            "alternateName": "BlipIt Legends",
             "inLanguage": "en",
             "publisher": {
               "@id": "https://gumlark.com/#studio"
@@ -119,8 +119,13 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
 
-    <!-- How the game is used, on the live site only: docs/analytics.md -->
-    <script defer src="/visits.js"></script>
+    <!-- How the game is used, docs/analytics.md -->
+    <script
+      defer
+      src="/visits.js"
+      data-version="%VITE_APP_VERSION%"
+      data-sha="%VITE_APP_SHA%"
+    ></script>
   </head>
   <body>
     <div id="game"></div>

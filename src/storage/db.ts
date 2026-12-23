@@ -40,6 +40,7 @@ import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 // Required for any collection that specifies `migrationStrategies`.
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
+import { watchOpening, watchWrites } from "./deviceSpace";
 import type {
   BatterGameStatRecord,
   CompletedGameRecord,
@@ -254,7 +255,7 @@ const isUpgradeFailure = (err: unknown): boolean => {
  * each other's way. A second tab waits, and then finds the upgrade finished.
  */
 const openAlone = async (): Promise<BallgameDb> => {
-  const open = () => initDb(getRxStorageDexie());
+  const open = () => watchOpening(() => initDb(watchWrites(getRxStorageDexie())));
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   return locks ? await locks.request("ballgame-open-db", open) : open();
 };

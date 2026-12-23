@@ -1,12 +1,15 @@
+import { MOBILE_FIELD } from "@feat/gameplay/components/Diamond/styles";
+import { Controls, DecisionArea } from "@feat/gameplay/components/GameControls/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log.
+ * is never obscured by the log. Phones lower than about 760px give some of it to the field and
+ * the pause button.
  */
-const MOBILE_LOG_HEIGHT = "33dvh";
+const MOBILE_LOG_HEIGHT = "clamp(27dvh, 66dvh - 250px, 33dvh)";
 
 /**
  * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
@@ -61,6 +64,18 @@ const broadcastFrame = css`
   }
 `;
 
+/** On phones the field comes before the controls, or a small one shows a game without its field. */
+const classicFrame = css`
+  ${mq.mobile} {
+    /* A control that gets focus is scrolled clear of the stats over the bottom. */
+    scroll-padding-bottom: calc(${MOBILE_LOG_HEIGHT} + 16px);
+
+    > ${Controls}, > ${DecisionArea} {
+      order: 1;
+    }
+  }
+`;
+
 export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   color: ${({ theme }) => theme.colors.textPrimary};
   display: flex;
@@ -85,7 +100,7 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
   }
 
-  ${({ $broadcast }) => $broadcast && broadcastFrame}
+  ${({ $broadcast }) => ($broadcast ? broadcastFrame : classicFrame)}
 `;
 
 export const GameBody = styled.div<{ $single?: boolean }>`
@@ -109,8 +124,7 @@ export const GameBody = styled.div<{ $single?: boolean }>`
   }
 
   ${mq.mobile} {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     overflow: hidden;
     margin-top: ${({ theme }) => theme.spacing.sm};
     gap: 0;
@@ -122,7 +136,8 @@ export const FieldPanel = styled.div`
 
   ${mq.mobile} {
     flex: 1;
-    min-height: 0;
+    /* From the outfield down to home plate. */
+    min-height: calc(${MOBILE_FIELD} * 1.08);
     display: flex;
     flex-direction: column;
   }

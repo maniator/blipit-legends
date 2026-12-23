@@ -5,6 +5,8 @@ import {
   pickChampion,
   playoffGamesToAdd,
   restAfterDaysOff,
+  seasonByPlayingTeam,
+  seasonsOfSameLeague,
 } from "@blipit/league";
 import type {
   SeasonGameRecord,
@@ -119,10 +121,16 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
  */
 async function repairLastFinal(db: BallgameDb): Promise<void> {
   const seasons = await readStored<SeasonRecord>(db.seasons, {});
-  const last = seasons.sort((a, b) => b.createdAt - a.createdAt).at(0);
-  if (last?.status !== "complete" || !hasPlayoffs(last)) return;
-  // Only one season is played at a time.
-  if (seasons.some(({ status }) => status === "active")) return;
+  // Leagues run side by side, so the last one to end needn't be the last one that began.
+  const last = seasons
+    .filter(({ status }) => status === "complete")
+    .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+    .at(0);
+  if (!last || !hasPlayoffs(last)) return;
+  // It can't go on once its league has begun another season, or its teams play somewhere else.
+  if (seasonsOfSameLeague(last, seasons).at(-1)?.id !== last.id) return;
+  const playing = seasonByPlayingTeam(seasons);
+  if (last.leagues.some(({ teamIds }) => teamIds.some((id) => playing.has(id)))) return;
   const doc = await db.seasons.findOne(last.id).exec();
   if (!doc) return;
 

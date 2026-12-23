@@ -168,7 +168,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
         {managedStory && <Story>{managedStory}</Story>}
       </Words>
       <Uniform viewBox="0 0 120 150" $outline={textOn(colors.primary)} aria-hidden="true">
-        <UniformDrawing colors={colors} letters={names.short} site="home" />
+        <UniformDrawing team={logo} colors={colors} letters={names.short} site="home" />
       </Uniform>
     </Card>
   );

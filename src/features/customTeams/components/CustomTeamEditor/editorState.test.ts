@@ -171,7 +171,7 @@ describe("validateEditorState", () => {
 
   it("requires abbreviation when name is set", () => {
     const state = { ...initEditorState(), name: "Eagles", abbreviation: "" };
-    expect(validateEditorState(state)).toContain("abbreviation");
+    expect(validateEditorState(state)).toContain("Short name");
   });
 
   it("rejects abbreviation shorter than 2 chars", () => {

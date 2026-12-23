@@ -265,8 +265,10 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   const offense = event.battingTeam;
   const defense = (1 - offense) as 0 | 1;
   const good = event.kind === "steal" ? event.success : event.outs === 0 && event.result !== null;
+  // Nobody claps for a hitter in pain; what the crowd does about that comes with the blow.
+  const plunked = event.kind === "pitch" && event.recorded?.call === "hitBatter" && !event.runs;
   const reaction: CrowdReaction | null =
-    event.kind === "pitch" && !event.result
+    plunked || (event.kind === "pitch" && !event.result)
       ? null
       : big > 0.65
         ? "roar"

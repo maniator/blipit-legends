@@ -30,7 +30,7 @@ export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
-  /** Somebody watches from the stands, so the dugouts and bullpens are in view the whole time. */
+  /** Somebody watches from the stands, who can hear the bullpens and look at them any time. */
   fromStands?: boolean;
   /** Who may relieve whom, for the bullpens. */
   plans?: PitchingPlans;
@@ -62,7 +62,7 @@ const keyOf = (event: PlayEvent): string => {
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false, plans } = options;
   const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
-  const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
+  const bench = (seconds: number) => ({ stage, seconds });
   const draft = new ScriptDraft(event.before);
   draft.significance = significanceOf(event);
 
@@ -84,8 +84,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
     fillPens(draft, event, pens(seconds));
-    const fromBench = event.kind === "pinch_hitter" || event.kind === "pinch_runner";
-    if (fromStands || fromBench) fillBench(draft, event, bench(seconds));
+    fillBench(draft, event, bench(seconds));
     return draft.finish(event, seconds);
   }
 
@@ -99,8 +98,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
+    postCoaches(draft, event, { ...assembly, contactAt: null, over: end });
     fillPens(draft, event, pens(end));
-    if (fromStands) fillBench(draft, event, bench(end));
+    fillBench(draft, event, bench(end));
     return draft.finish(event, end);
   }
 

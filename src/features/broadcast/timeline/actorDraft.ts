@@ -75,6 +75,8 @@ interface Move {
   then?: MotionName;
   from?: number;
   carry?: boolean;
+  /** Seconds to full speed; without it a short way is started faster than a long one. */
+  ramp?: number;
   /** Where the way came from and where it goes on to, so two moves in a row make one curve. */
   behind?: GroundPoint;
   onward?: GroundPoint;
@@ -265,6 +267,16 @@ export class ActorDraft {
     if (this.isCarried(t)) this.cut(t);
   }
 
+  /** Plans something only to look at how it goes, and takes all of it back. */
+  rehearse<T>(look: () => T): T {
+    const { track, carrying } = this;
+    const before = { ...track, path: [...track.path], segments: [...track.segments] };
+    const seen = look();
+    Object.assign(track, before);
+    this.carrying = carrying;
+    return seen;
+  }
+
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
   aimSwing(t: number, aim: MotionParams["aim"]): void {
     this.track.segments = this.track.segments.map((s) =>
@@ -420,6 +432,7 @@ export class ActorDraft {
     then = "stand",
     from,
     carry,
+    ramp,
     behind,
     onward,
     gait,
@@ -428,7 +441,7 @@ export class ActorDraft {
     watch,
   }: Move): void {
     const here = this.cut(t0);
-    const moved = travel([here.at, ...via], { t0, t1, from, carry, behind, onward });
+    const moved = travel([here.at, ...via], { t0, t1, from, carry, ramp, behind, onward });
     if (!moved) {
       if (yaw !== undefined) this.face(t0, yaw);
       this.loop(then, t0);
@@ -442,7 +455,7 @@ export class ActorDraft {
     if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
       this.loop("stand", t0);
-      this.go({ t0: set, t1, via, yaw, then, carry, behind, onward, gait });
+      this.go({ t0: set, t1, via, yaw, then, carry, ramp, behind, onward, gait });
       return;
     }
     // Turn into the run over the first steps instead of snapping.

@@ -3,6 +3,7 @@ import * as React from "react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { exportCustomPlayer } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { sendEvent } from "@shared/utils/analytics";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +28,7 @@ const dndCallbacks = vi.hoisted(() => [] as Array<(e: unknown) => void>);
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
@@ -174,6 +176,7 @@ describe("CustomTeamEditor — create mode", () => {
 
     expect(mockCreate).toHaveBeenCalled();
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith("ct_created"));
+    expect(sendEvent).toHaveBeenLastCalledWith("team_saved", { how: "new" });
   });
 
   it("add bench player and interact with PlayerRow handlers", async () => {
@@ -330,6 +333,7 @@ describe("CustomTeamEditor — edit mode", () => {
       expect.not.objectContaining({ name: expect.any(String) }),
     );
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith("ct_edit"));
+    expect(sendEvent).toHaveBeenLastCalledWith("team_saved", { how: "edit" });
   });
 });
 
@@ -714,6 +718,28 @@ describe("CustomTeamEditor — importPlayer cross-team conflict (edit mode)", ()
       const inputs = screen.getAllByDisplayValue("New Import Player");
       expect(inputs.length).toBeGreaterThan(0);
     });
+  });
+
+  it("keeps other unsaved work when the page reloads after an import", async () => {
+    const updatedAt = "2026-12-22T23:59:00.000Z";
+    vi.mocked(CustomTeamStore.importPlayer).mockResolvedValue({
+      status: "success",
+      finalLocalId: "mock-player-id",
+      updatedAt,
+    });
+    const { unmount } = renderEditor({ team: editTeam });
+    const file = new File([makePlayerJson({ name: "New Import Player" })], "player.json");
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("import-lineup-player-input"), {
+        target: { files: [file] },
+      });
+    });
+    await screen.findByDisplayValue("New Import Player");
+    unmount();
+    renderEditor({ team: { ...editTeam, updatedAt } });
+    expect(screen.getByTestId("custom-team-kept-draft")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("New Import Player")).toBeInTheDocument();
+    sessionStorage.clear();
   });
 });
 

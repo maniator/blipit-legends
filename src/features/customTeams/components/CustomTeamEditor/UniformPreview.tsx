@@ -1,12 +1,14 @@
 import * as React from "react";
 
 import UniformDrawing from "@feat/customTeams/components/UniformDrawing";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 
 import type { TeamColors } from "@storage/types";
 
 import { UniformCaption, UniformFigure, UniformRow, UniformSvg } from "./teamColorsStyles";
 
 type Props = {
+  team: TeamWithLogo;
   colors: TeamColors;
   abbreviation: string;
 };
@@ -16,14 +18,18 @@ const SITES = [
   { site: "road", label: "Road" },
 ] as const;
 
-const UniformPreview: React.FunctionComponent<Props> = ({ colors, abbreviation }) => {
-  const letters = abbreviation.trim() || "BL";
+/** The short name on a jersey, also before one is typed. */
+export const lettersOf = (abbreviation: string): string =>
+  (abbreviation.trim() || "BL").toUpperCase();
+
+const UniformPreview: React.FunctionComponent<Props> = ({ team, colors, abbreviation }) => {
+  const letters = lettersOf(abbreviation);
   return (
     <UniformRow>
       {SITES.map(({ site, label }) => (
         <UniformFigure key={site}>
           <UniformSvg viewBox="0 0 120 150" aria-hidden="true" data-testid={`uniform-${site}`}>
-            <UniformDrawing colors={colors} letters={letters} site={site} />
+            <UniformDrawing team={team} colors={colors} letters={letters} site={site} />
           </UniformSvg>
           <UniformCaption>{label}</UniformCaption>
         </UniformFigure>

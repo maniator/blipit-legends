@@ -10,7 +10,7 @@ const drawingIn = async (logo: Locator) =>
   (await logo.getAttribute("src"))?.replace(/mascot-clip-\d+/g, "mascot-clip");
 
 test.describe("Team colors", () => {
-  test("picked colors, mascot and plain uniforms are saved and survive a reload", async ({
+  test("picked colors, mascot, jersey and plain caps are saved and survive a reload", async ({
     page,
   }) => {
     await resetAppState(page);
@@ -29,7 +29,12 @@ test.describe("Team colors", () => {
     const preview = page.getByTestId("team-logo-section").getByTestId("team-logo").first();
     const purpleFox = await drawingIn(preview.locator("img"));
     expect(purpleFox).toContain("svg");
-    await page.getByLabel("Wear the logo on caps and jerseys in 3D").uncheck();
+    await page.getByLabel("Wear the logo on caps and sleeves in 3D").uncheck();
+    const front = page.getByTestId("ct-jersey-front");
+    const stripes = page.getByTestId("ct-jersey-stripes");
+    await expect(front.getByRole("radio", { name: "Short name" })).toBeChecked();
+    await front.getByRole("radio", { name: "Big mascot" }).check();
+    await stripes.getByRole("radio", { name: "Pinstripes" }).check();
     await page.getByTestId("custom-team-save-button").click();
 
     const row = page.getByTestId("custom-team-list-item").filter({ hasText: "Color Testers" });
@@ -46,6 +51,8 @@ test.describe("Team colors", () => {
       page.getByTestId("mascot-picker").getByRole("radio", { name: "Fox", exact: true }),
     ).toBeChecked();
     await expect(page.getByTestId("logo-on-uniforms")).not.toBeChecked();
+    await expect(front.getByRole("radio", { name: "Big mascot" })).toBeChecked();
+    await expect(stripes.getByRole("radio", { name: "Pinstripes" })).toBeChecked();
 
     // Every swatch stays inside the screen, on phones too.
     const { overflow } = await page

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { watchOpening } from "@storage/deviceSpace";
+
 const report = vi.fn();
 let reportError: (error: unknown, handled?: boolean) => void;
 let reportErrors: () => void;
@@ -45,6 +47,15 @@ it("sends what went wrong and where in the game's code", async () => {
       },
     },
   ]);
+});
+
+it("sends errors in the help's own code with the page they were on", async () => {
+  const { setOpenRoute } = await import("./analytics");
+  setOpenRoute("/help/saves/");
+  const file = `${window.location.origin}/help/_astro/page.1.js`;
+  reportError(thrown(new RangeError("Invalid array length"), file));
+  expect(await sent()).toMatchObject([{ stacktrace: { frames: [{ filename: file }] } }]);
+  expect(report.mock.calls[0][2]).toBe("/help/saves/");
 });
 
 it.each([
@@ -113,4 +124,14 @@ it("stays quiet where nothing is reported", async () => {
   delete window.blipitReport;
   reportError(thrown(new TypeError("a")));
   await nothingSent();
+});
+
+it("leaves a full device to storage_full, but not the browser's small storage", async () => {
+  const quota = () => thrown(new Error("The quota has been exceeded."));
+  await watchOpening(() => Promise.reject(quota())).catch(() => undefined);
+  reportError(new Error("Could not write game", { cause: quota() }));
+  await nothingSent();
+  await watchOpening(async () => "db");
+  reportError(quota());
+  await sent();
 });

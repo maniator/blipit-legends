@@ -63,6 +63,9 @@ export const outerEdge = beside([
   [-0.12, 0.12],
 ]);
 
+/** Seconds to run this far to cover a bag, getting going and stopping included. */
+export const secondsToCover = (metres: number): number => metres / 5.6 + 0.5;
+
 /** Seconds after contact at which whoever covers a bag sets off for it. */
 const COVERS_AFTER = REACT + 0.1;
 /** The catcher lets the hitter out of the box first. */
@@ -245,6 +248,15 @@ export const fieldBall = (
 /** Metres from a bag within which the fielder with the ball has it to himself. */
 const TAKES_THE_BAG = 2;
 
+/** Behind the bag, or across it from whoever picks the ball up right there. */
+const clearOf = (ball: GroundPoint | null, bag: Bag): GroundPoint => {
+  const behind = behindBag(bag);
+  if (!ball || distance(ball, behind) > 1) return behind;
+  const [x, z] = bagSpot(bag);
+  const k = 1.3 / Math.max(0.3, distance([x, z], ball));
+  return [x + (x - ball[0]) * k, z + (z - ball[1]) * k];
+};
+
 /** Everyone without the ball still moves with the play. */
 export const supportPlay = (
   draft: ScriptDraft,
@@ -265,16 +277,15 @@ export const supportPlay = (
     const t0 = contactAt + breaksFor(bag, who);
     // A runner waiting to tag up has the near side of the bag.
     // So has whoever picks the ball up right there: they throw from the bag, or step on it.
-    const taken =
-      plan.fielded &&
-      distance(offBag(bag), [plan.fielded.at[0], plan.fielded.at[2]]) < TAKES_THE_BAG;
-    const spot = taken || tagging.includes(bag) ? behindBag(bag) : offBag(bag);
+    const ball: GroundPoint | null = plan.fielded && [plan.fielded.at[0], plan.fielded.at[2]];
+    const taken = ball && distance(offBag(bag), ball) < TAKES_THE_BAG;
+    const spot = taken || tagging.includes(bag) ? clearOf(ball, bag) : offBag(bag);
     const metres = distance(actor.setsOffFrom(t0).at, spot);
     if (metres < 0.4) continue;
     const from = plan.fielded ? plan.fielded.at : ([0, 0, -60] as const);
     actor.go({
       t0,
-      t1: t0 + metres / 5.6 + 0.5,
+      t1: t0 + secondsToCover(metres),
       via: [spot],
       yaw: yawToward(spot, [from[0], from[2]]),
       then: "field_ready",

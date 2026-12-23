@@ -1,3 +1,7 @@
+import { VOICES_INDEX, VOICES_PREFIX } from "@feat/broadcast/offline/cacheNames";
+
+import { keepInCache, NoSpaceError, removeCache } from "@storage/deviceSpace";
+
 import { forgetSlowDevice } from "./slowDevice";
 
 /**
@@ -20,7 +24,7 @@ export type PackState =
   | { status: "available"; bytes: number }
   | { status: "downloading"; loaded: number; bytes: number }
   | { status: "ready"; bytes: number }
-  | { status: "failed"; message: string; bytes: number };
+  | { status: "failed"; message: string; bytes: number; noSpace?: boolean };
 
 export interface VoicePack {
   getState(): PackState;
@@ -34,8 +38,6 @@ export interface VoicePack {
   read(name: string): Promise<Blob>;
   files(): string[];
 }
-
-const PREFIX = "ballgame-booth-voices-";
 
 const isManifest = (value: unknown): value is PackManifest => {
   const m = value as PackManifest | null;
@@ -81,12 +83,12 @@ export const createVoicePack = (
     return next;
   };
   const total = () => manifest?.files.reduce((sum, f) => sum + f.bytes, 0) ?? 0;
-  const open = () => caches.open(`${PREFIX}${manifest?.version}`);
+  const open = () => caches.open(`${VOICES_PREFIX}${manifest?.version}`);
   const keyOf = (name: string) => `${baseUrl}${name}`;
 
   const loadManifest = async (): Promise<PackManifest | null> => {
     const url = keyOf("manifest.json");
-    const index = await caches.open(`${PREFIX}index`);
+    const index = await caches.open(VOICES_INDEX);
     try {
       const response = await fetch(url, { cache: "no-cache" });
       // Unknown paths fall back to the app's HTML, so a status of 200 proves nothing.
@@ -142,13 +144,15 @@ export const createVoicePack = (
         });
         const digest = hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
         if (digest !== file.sha256) throw new Error(`${file.name} arrived damaged`);
-        await cache.put(keyOf(file.name), new Response(blob));
+        const headers = { "content-length": String(file.bytes) };
+        await keepInCache(cache, keyOf(file.name), new Response(blob, { headers }), "voices");
         loaded = start + file.bytes;
       }
       return set({ status: "ready", bytes });
     } catch (error) {
       if (signal?.aborted) return set({ status: "available", bytes });
-      return set({ status: "failed", message: (error as Error).message, bytes });
+      const noSpace = error instanceof NoSpaceError;
+      return set({ status: "failed", message: (error as Error).message, bytes, noSpace });
     }
   };
 
@@ -165,9 +169,9 @@ export const createVoicePack = (
         if (!manifest) return set({ status: "unavailable" });
         const cache = await open();
         // Only one version is ever kept.
-        const current = [`${PREFIX}${manifest.version}`, `${PREFIX}index`];
+        const current = [`${VOICES_PREFIX}${manifest.version}`, VOICES_INDEX];
         for (const name of await caches.keys()) {
-          if (!name.startsWith(PREFIX) || current.includes(name)) continue;
+          if (!name.startsWith(VOICES_PREFIX) || current.includes(name)) continue;
           try {
             await adoptUnchanged(await caches.open(name), cache, manifest.files);
           } catch {
@@ -191,7 +195,7 @@ export const createVoicePack = (
     },
     async remove() {
       if (!manifest) return;
-      await caches.delete(`${PREFIX}${manifest.version}`);
+      await removeCache(`${VOICES_PREFIX}${manifest.version}`);
       forgetSlowDevice();
       set({ status: "available", bytes: total() });
     },

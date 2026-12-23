@@ -118,6 +118,10 @@ All simulation randomness flows through `src/shared/utils/rng.ts` (mulberry32 PR
 - **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `src/features/broadcast` reads the game and tells it what to draw.
 - Run `yarn lint:fix` after adding imports to auto-sort them.
 
+## Visits by Claude don't count
+
+- Open `blipit.net` and `staging.blipit.net` with `?count=off`, in every new browser tab, so that the visit stays out of the players' numbers. Only to check the counting itself, use `?count=test&utm_source=setup_<word>`, in as few visits as that takes. How it works: `docs/analytics.md`, "Tests and AI visits".
+
 ## Testing Notes
 
 - Unit tests co-located with source files; `@test/testHelpers` for shared setup.

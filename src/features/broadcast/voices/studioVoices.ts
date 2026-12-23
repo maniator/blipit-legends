@@ -9,6 +9,7 @@ import { VOICE_NAMES, voiceFile } from "@feat/broadcast/booth/voice/voiceNames";
  */
 let shared: VoicePack | null = null;
 let running: AbortController | null = null;
+let download: Promise<unknown> = Promise.resolve();
 
 const createReportedPack = (): VoicePack => {
   const pack = createVoicePack(
@@ -38,11 +39,15 @@ export const downloadStudioVoices = async (): Promise<void> => {
   const mine = new AbortController();
   running = mine;
   try {
-    await studioVoicePack().download(mine.signal);
+    download = studioVoicePack().download(mine.signal);
+    await download;
   } finally {
     if (running === mine) running = null;
   }
 };
 
 /** Files that already arrived are kept, so a later download continues from there. */
-export const stopStudioVoices = (): void => running?.abort();
+export const stopStudioVoices = async (): Promise<void> => {
+  running?.abort();
+  await download.catch(() => undefined);
+};

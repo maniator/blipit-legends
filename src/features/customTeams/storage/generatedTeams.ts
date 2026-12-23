@@ -61,7 +61,7 @@ async function planTeams(db: BallgameDb, generated: GeneratedLeagueTeam[], chose
     const free = copies.find(({ id }) => !lockedIds.has(id));
     if (!free && copies.length > 0) {
       throw new Error(
-        `The ${copies[0].city} ${copies[0].name} are playing in another season. Finish or abandon it first, or pick another seed.`,
+        `The ${copies[0].city} ${copies[0].name} are playing in another league. Finish or abandon that season first, or pick another seed.`,
       );
     }
     return free;

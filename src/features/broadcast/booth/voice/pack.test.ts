@@ -11,22 +11,27 @@ let isFull = false;
 let tooBig = "nothing";
 
 const createFakeCaches = () => {
+  let diskIsFull = false;
   const stores = new Map<string, Map<string, Response>>();
   return {
     stores,
+    fill: () => void (diskIsFull = true),
     open: async (name: string) => {
       const store = stores.get(name) ?? new Map<string, Response>();
       stores.set(name, store);
       return {
         match: async (key: string) => store.get(key)?.clone(),
         put: async (key: string, value: Response) => {
+          if (diskIsFull) throw new DOMException("Unexpected internal error.", "UnknownError");
           if (isFull || key.endsWith(tooBig))
             throw new DOMException("no room", "QuotaExceededError");
           store.set(key, value);
         },
+        keys: async () => [...store.keys()],
         delete: async (key: string) => store.delete(key),
       };
     },
+    has: async (name: string) => stores.has(name),
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
   };
@@ -139,6 +144,13 @@ describe("voice pack", () => {
     expect((await createVoicePack(BASE, ["a.bin"]).check()).status).toBe("ready");
     expect((await createVoicePack(BASE, ["a.bin", "c.bin"]).check()).status).toBe("unavailable");
     expect([...fakeCaches.stores.keys()].some((name) => name.endsWith("-1"))).toBe(true);
+  });
+
+  it("says so when the device is full", async () => {
+    const pack = createVoicePack();
+    await pack.check();
+    fakeCaches.fill();
+    expect(await pack.download()).toMatchObject({ status: "failed", noSpace: true });
   });
 
   it("clears an older version and can be removed", async () => {

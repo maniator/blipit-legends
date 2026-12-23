@@ -1,5 +1,27 @@
 import styled from "styled-components";
 
+/** Quiet, because it stands next to the buttons that go on with the season. */
+export const AbandonButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnXl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
+  border: none;
+  border-radius: ${({ theme }) => theme.radii.lg};
+  background: none;
+  color: ${({ theme }) => theme.colors.dangerText};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.dangerHoverBg};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+`;
+
 export const DangerButton = styled.button`
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderDanger};
@@ -9,13 +31,7 @@ export const DangerButton = styled.button`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
-  position: relative;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:disabled {
     opacity: 0.45;
@@ -37,13 +53,7 @@ export const CancelButton = styled.button`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
-  position: relative;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:disabled {
     opacity: 0.45;
@@ -72,6 +82,7 @@ export const AbandonDialog = styled.dialog`
 
 export const AbandonDialogActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.md};
   justify-content: flex-end;
   margin-top: ${({ theme }) => theme.spacing.lg};

@@ -5,6 +5,14 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 ## Accessibility
 
 - **Contrast, tier 3.** The less important low-contrast text was never listed in `docs/style-guide.md` (story 9.1).
+- On small screens and at high zoom, the fixed volume bar covers most of a focused button. `scroll-padding-bottom` with the bar's height would help.
+- Starting a season disables its button, which loses the keyboard focus (`NextSeasonButton`, `NextChampionBanner`).
+- Season setup: the groups of radio buttons and checkboxes have no names for screen readers.
+- League pages have no `main` landmark, every page has the same title, and a champion banner's label leaves out its record and date.
+
+## Saves
+
+- Importing a bundle with an active season checks for teams that are taken outside the season lock (`saveStore.ts`). No screen uses this import yet; fix it before one does.
 
 ## 3D Broadcast
 
@@ -28,6 +36,7 @@ File names are relative to `src/features/broadcast/`.
 - Heavy builds have hips and thighs that are too wide and swollen bent arms. Check after story 12.3. Not confirmed.
 - Two opponents can share a face, and teams of more than 20 can have twins. Not confirmed.
 - White flecks on the catcher's leg guards, a gray road uniform that is too light by day, and "Jr." and very long names on backs. Not confirmed.
+- A team imported without an abbreviation shows "BL" on its jersey in the team editor, but its initials in 3D (`scene/teamLooks.ts`), so the automatic stripes can differ too (story 21.15).
 
 ### Park and picture
 
@@ -85,11 +94,25 @@ From the code review of story 21.10:
 
 - Once a team is deleted, its finished seasons draw it in automatic colors with the mascot from its name, and career stats and saved games show no logo for it. Saving the colors and mascot when a season ends would fix the seasons.
 
+## Home page and leagues
+
+From the reviews of story 19.39, all older than that change:
+
+- The leagues page lists the leagues in play by when they were started, and home by when they were played last. The same order on both would be easier to follow.
+- After a change of page the keyboard focus is on nothing, and the tab's title is the same on every page, so a screen reader doesn't say that the page changed.
+
 ## Leagues in two tabs
 
 From the code review of story 19.28, older than that change. Not confirmed:
 
 - In a browser without Web Locks, a tab can write older standings over those another tab has just stored. The next game of those teams, or opening the season again, puts it right, but a season that has just ended keeps them. `settleSeason` could compare with the stored team records instead of the ones the tab knows.
+
+## A full device
+
+From the game review of story 16.18:
+
+- When the database can't be opened, the notice says so, but the teams and setup pages behind it still say "No custom teams yet", and a season page stays on "Loading…".
+- On a 360 by 640 phone the notice covers part of Play Ball on the setup page until it is dismissed.
 
 ## Ideas not picked yet
 

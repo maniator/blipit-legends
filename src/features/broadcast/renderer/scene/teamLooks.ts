@@ -20,7 +20,7 @@ interface SavedLook {
   abbreviation?: string;
   /** Each player's shirt number, by player id. */
   numbers?: Readonly<Record<string, number>>;
-  /** What its logo is drawn from. */
+  /** What its logo and jersey are drawn from. */
   logo?: TeamWithLogo;
 }
 /** By team id. */

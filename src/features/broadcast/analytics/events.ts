@@ -60,6 +60,8 @@ export type BroadcastEvents = {
   /** The viewer skipped a play or asked to see it again. */
   broadcast_moment: { moment: "skip" | "replay"; play: PlayName };
   broadcast_download: { item: "voices" | "offline_3d"; step: DownloadStep };
+  /** This device's announcer voices were given up in this game: too slow, or an error. */
+  broadcast_voices_failed: { reason: "slow" | "broken" };
   /** A game was watched to its end in 3D. */
   broadcast_game_finished: Pick<ViewerChoices, "pace" | "manager">;
   /** 3D was left, or given up on while loading. Not sent when the browser closes the page first. */

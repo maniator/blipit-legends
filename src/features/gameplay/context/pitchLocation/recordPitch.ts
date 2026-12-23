@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { peekSeed } from "@shared/utils/rng";
 
 import type { GameAction, State } from "../gameStateTypes";
@@ -17,7 +17,7 @@ import type { PitchRecord, RecordedPitchOutcome } from "./types";
 
 interface PitchPayload {
   swung?: boolean;
-  pitchType?: PitchType;
+  pitchType?: OldPitchType;
   battedBallType?: BattedBallType;
 }
 
