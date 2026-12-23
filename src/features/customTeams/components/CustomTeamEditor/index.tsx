@@ -3,6 +3,7 @@ import * as React from "react";
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { sendEvent } from "@shared/utils/analytics";
 import { teamColorsOf } from "@shared/utils/teamColors";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
@@ -206,10 +207,12 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           ...(!onlyLooks && { roster: input.roster }),
         });
         forgetDraft(editedId);
+        sendEvent("team_saved", { how: "edit" });
         onSave(team.id);
       } else {
         const id = await createTeam(input, { id: newTeamId });
         forgetDraft(editedId);
+        sendEvent("team_saved", { how: "new" });
         onSave(id);
       }
     } catch (e) {

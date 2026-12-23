@@ -417,6 +417,6 @@ describe("ManageTeamsScreen — deleting", () => {
     });
     renderAt("/teams");
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/playing in your active season/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/playing in a league right now/);
   });
 });

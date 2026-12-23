@@ -64,6 +64,20 @@ describe("a rested bullpen", () => {
     expect(comes(saves, [arm("only", 0, 0)])).toBe("only");
   });
 
+  it("spares whoever starts one of the next games", () => {
+    const starter = { ...arm("starter", 8), startsSoon: true };
+    for (const spot of [saves, close, lost]) {
+      expect(comes(spot, [starter, arm("tired", -5, 0.1)])).toBe("tired");
+      expect(comes(spot, [starter])).toBe("starter");
+    }
+    const tiredPitcher = structuredClone(lost) as Situation;
+    tiredPitcher.teams[1].pitches = 150;
+    const hook = (pen: Player[]) =>
+      hookBrain(tiredPitcher, 1, arm("p", 0), pen, batter, { starter: true, innings: 9 });
+    expect(hook([starter])).toBeNull();
+    expect(hook([starter, arm("r", 0)])).toBe("r");
+  });
+
   it("gives a lost game to the least of the rested arms", () => {
     const pen = [arm("ace", 8), arm("least", -8), arm("tired", -9, 0.2)];
     expect(comes(lost, pen)).toBe("least");

@@ -7,17 +7,21 @@ import type {
   Phase,
   PitchFlight,
   PlayerId,
+  Question,
   Setup,
   Side,
   SwingAnswer,
   TeamNow,
 } from "../contract";
-import { sheetProblem } from "../people";
+import { kindsOf, PITCH_KINDS, playerOf, sheetProblem } from "../people";
 import { isUmpire } from "../physics";
 import { ENGINE_VERSION } from "../steps";
 
-/** Layout of a saved game. Goes up when a field changes meaning; old layouts are then upgraded. */
-export const SAVE_FORMAT = 1;
+/**
+ * Layout of a saved game. Goes up when a field changes meaning, or can hold something that an older
+ * app doesn't know. 2: seven kinds of pitches, and the question for one lists the pitcher's own.
+ */
+export const SAVE_FORMAT = 2;
 
 /** A half inning that is over, with everything that happened in it. */
 export interface ClosedHalf {
@@ -122,7 +126,7 @@ const isSpot = (spot: unknown): boolean =>
 const isCount = (value: number, most: number): boolean =>
   Number.isInteger(value) && value >= 0 && value <= most;
 
-const KINDS: unknown[] = ["fastball", "curveball", "slider", "changeup"];
+const KINDS: readonly unknown[] = PITCH_KINDS;
 const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "power"];
 
 const isWholeTeam = (team: TeamNow): boolean =>
@@ -214,6 +218,18 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
   );
 };
 
+/** In layout 1 a person who had to choose a pitch wasn't told which ones the pitcher throws. */
+const withKinds = (setup: Setup, open: Question | null): Question | null => {
+  if (open?.kind !== "pitch" || Array.isArray(open.context.kinds)) return open;
+  const pitcher = open.seat.role === "player" ? open.seat.id : "";
+  const kinds = kindsOf(playerOf(setup, open.seat.side, pitcher));
+  return {
+    ...open,
+    context: { ...open.context, kinds },
+    ifSilent: { ...open.ifSilent, kind: kinds[0]! },
+  };
+};
+
 /**
  * Opens a saved game to play on. Never throws: a file from a newer app, a finished game and a
  * broken one each say so. A game from an older engine goes on under this one, and says so.
@@ -236,7 +252,8 @@ export const openSaved = (saved: unknown): Opened => {
     versions[versions.length - 1] === ENGINE_VERSION
       ? snapshot!.continuedBy
       : [...snapshot!.continuedBy, ENGINE_VERSION];
-  const game: Game = { ...snapshot!, continuedBy, setup };
+  const open = withKinds(setup, snapshot!.open);
+  const game: Game = { ...snapshot!, continuedBy, setup, open };
   return { ok: true, running: { game, book, current, closed: [] } };
 };
 

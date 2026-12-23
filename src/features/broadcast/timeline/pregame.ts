@@ -11,6 +11,8 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { assemble } from "./assemble";
 import { fillBench } from "./bench";
+import type { PitchingPlans } from "./bullpen";
+import { fillPens } from "./bullpen";
 import { postCoaches } from "./coaches";
 import { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
@@ -106,6 +108,8 @@ export interface PregameOptions {
   fromStands?: boolean;
   /** Someone can be heard reading the batting orders. */
   read?: boolean;
+  /** Who may relieve whom, for the bullpens. */
+  plans?: PitchingPlans;
 }
 
 const planFor = ({ pacing, fromStands, read = true }: PregameOptions): Rundown => {
@@ -184,7 +188,7 @@ const shotsOf = (state: State, plan: Rundown): Shot[] => {
 /** Everything before the first pitch, from the two teams taking the field. Reveals nothing. */
 export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScript => {
   const state = event.before;
-  const { pacing, fromStands } = options;
+  const { pacing, fromStands = false, plans } = options;
   const plan = planFor(options);
   const draft = new ScriptDraft(state);
   const assembly = assemble(draft, state, { stage: null, pacing, wait: plan.ready });
@@ -210,6 +214,7 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
   });
 
   postCoaches(draft, event, { ...assembly, contactAt: null, over: duration });
-  fillBench(draft, event, { stage: null, throughout: fromStands ? duration : null });
+  fillPens(draft, event, { stage: null, plans, seconds: duration, fromStands });
+  fillBench(draft, event, { stage: null, seconds: duration });
   return { ...draft.finish(event, duration), boards: boardsOf(state, plan) };
 };

@@ -5,7 +5,7 @@
  * and the batted-ball type, which the ball-in-play model launches from the bat.
  */
 
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 
 import type { Strategy } from "../playerTypes";
 
@@ -97,11 +97,11 @@ export interface ResolveBattedBallOptions {
   fatigueFactor?: number;
   hardContactMultiplier?: number;
   /** The pitch that was hit. Breaking and off-speed pitches are beaten into the ground more. */
-  pitchType?: PitchType;
+  pitchType?: OldPitchType;
 }
 
 /** Added to the type roll, so a positive number means more grounders. */
-const PITCH_GROUND_TILT: Record<PitchType, number> = {
+const PITCH_GROUND_TILT: Record<OldPitchType, number> = {
   fastball: -3,
   slider: 1,
   curveball: 4,

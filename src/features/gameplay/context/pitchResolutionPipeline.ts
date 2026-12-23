@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { selectPitchType } from "@feat/gameplay/constants/pitchTypes";
 import {
   buildHandednessMatchup,
@@ -42,7 +42,7 @@ export function resolvePitch({
   const currentBalls = currentState.balls;
 
   // 1. Select pitch type based on current count.
-  const pitchType: PitchType = selectPitchType(currentBalls, currentStrikes, getRandomInt(100));
+  const pitchType: OldPitchType = selectPitchType(currentBalls, currentStrikes, getRandomInt(100));
 
   // Look up batter contact/power mods.
   const battingTeam = currentState.atBat as 0 | 1;

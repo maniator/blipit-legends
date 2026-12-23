@@ -151,7 +151,7 @@ describe("saveGeneratedTeams", () => {
     const [locked] = generate("one", { count: 1 });
     const [other] = generate("two", { count: 1 });
     await expect(saveGeneratedTeams(db, [other, locked])).rejects.toThrow(
-      /are playing in another season/,
+      /are playing in another league/,
     );
     expect(await readTeams()).toHaveLength(1);
   });
