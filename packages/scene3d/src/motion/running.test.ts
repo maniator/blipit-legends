@@ -45,6 +45,7 @@ describe.each([3.5, 4.5, 5.3, 6.2, 7, 8.2])("a steady run at %d m/s", (speed) =>
   it.each([0, 0.5, 1])("holds itself as recorded runners do, style %d", (style) => {
     const { lean, shoulders, hips, head } = measure(speed, style);
     expect(mean(lean)).toBeGreaterThan(2);
+    // Shoulders come forward a little as the elbows stay in.
     expect(mean(lean)).toBeLessThan(14.5);
     expect(reach(shoulders)).toBeGreaterThan(14);
     expect(reach(shoulders)).toBeLessThan(42);

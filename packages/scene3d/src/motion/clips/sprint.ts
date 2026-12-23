@@ -73,7 +73,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   /** The recorded run, as the body has it `share` of a step after a landing. */
   const running = (landed: "L" | "R", share: number) => {
     const { step } = runningRows(topSpeed, 0);
-    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step);
+    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step, true);
   };
   // From the first landing on, the body is the recorded runner's, bent low at the start.
   const low = (t: number): number => 1 - grow(t);

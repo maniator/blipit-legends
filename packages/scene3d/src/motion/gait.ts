@@ -363,6 +363,8 @@ export interface GaitMoment {
   footfalls?: readonly Footfall[];
   turning?: number;
   way?: MotionParams["way"];
+  /** Leaves the arms as recorded, for clips that bend the trunk further and hold them back after. */
+  freeArms?: boolean;
 }
 
 /**
@@ -389,7 +391,7 @@ const RECORDED_PACE = 0.95;
 
 export const gaitFrame = (
   gait: Gait,
-  { travelled, speed, style, footfalls, turning = 0, way }: GaitMoment,
+  { travelled, speed, style, footfalls, turning = 0, way, freeArms }: GaitMoment,
 ): Frame => {
   // The step under way: the last landing at or before this point.
   let n = Math.floor((2 * travelled) / gait.stride);
@@ -498,8 +500,8 @@ export const gaitFrame = (
     pelvis: pelvisAt,
     chestRot: [chest[0] * DEG, (chest[1] + lean - inHips) * DEG, chest[2] * DEG + bank * 0.35],
     look: [12 * Math.sin(gaze * DEG) + 5 * bank, 1.62, 12],
-    armL: elbowDown(armL, bent),
-    armR: elbowDown(armR, bent),
+    armL: freeArms ? armL : elbowDown(armL, bent),
+    armR: freeArms ? armR : elbowDown(armR, bent),
     footL: within(footL, "l"),
     footR: within(footR, "r"),
     gripL: 0.55,
@@ -512,10 +514,16 @@ export const gaitFrame = (
  * A steady run `ahead` metres past a landing of the left foot, as rows for clips that take over
  * from a run or hand over to one: turns and heel lift in degrees, feet as x, height, z, yaw, lift.
  */
-export const runningRows = (speed: number, ahead: number, style = 0.5) => {
+export const runningRows = (speed: number, ahead: number, freeArms = false) => {
   const length = stepLength(RUN, speed);
   const footfalls = Array.from({ length: 6 }, (_, i) => ({ at: i * length, speed, push: 0 }));
-  const frame = gaitFrame(RUN, { travelled: 2 * length + ahead, speed, style, footfalls });
+  const frame = gaitFrame(RUN, {
+    travelled: 2 * length + ahead,
+    speed,
+    style: 0.5,
+    footfalls,
+    freeArms,
+  });
   const degrees = (turns: Vec3): number[] => turns.map((v) => v / DEG);
   const foot = ({ ball, yaw, pitch }: FootGoal): number[] => [...ball, yaw / DEG, pitch / DEG];
   return {
