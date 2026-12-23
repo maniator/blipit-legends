@@ -72,7 +72,8 @@ const sheet = {
   texture: new Texture() as CanvasTexture,
   rect: () => [0, 0, 1, 1] as const,
   count: 4,
-  parkName: 0,
+  house: () => 0,
+  calm: [],
 };
 const fences = createFences(design, sheet, built.painted, built.metal);
 fences.group.updateMatrixWorld(true);

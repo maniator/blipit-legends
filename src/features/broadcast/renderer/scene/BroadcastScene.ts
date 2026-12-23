@@ -376,6 +376,8 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
+      const { inning, atBat } = frame.script.event.before;
+      this.park.turnSign((inning - 1) * 2 + atBat);
       if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors

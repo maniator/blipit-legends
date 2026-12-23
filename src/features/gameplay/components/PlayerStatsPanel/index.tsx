@@ -11,10 +11,13 @@ import {
   computeBattingStatsFromLogs,
   emptyBatterStat,
 } from "@shared/utils/stats/computeBattingStatsFromLogs";
+import { errorsLine } from "@shared/utils/stats/errorsLine";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
+import { SrOnly } from "../LineScore/styles";
 import PlayerDetails, { type BatterStat } from "./PlayerDetails";
 import {
+  ErrorsNote,
   ModeToggle,
   PanelHeadingRow,
   PanelToggle,
@@ -82,6 +85,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     gameInstanceId,
     countsAs,
     slotHistory,
+    errorLog,
   } = useGameContext();
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
   const [collapsed, setCollapsed] = React.useState(false);
@@ -228,6 +232,15 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
       ? (slotHistory?.[activeTeam][slotNum - 1] ?? []).filter((id) => id !== lineupIds[slotNum - 1])
       : [];
 
+  const errors = errorsLine(
+    errorLog
+      .filter(({ team }) => team === activeTeam)
+      .map(({ playerId, position }) => ({
+        playerId,
+        name: playerOverrides[activeTeam][playerId]?.nickname?.trim() || position,
+      })),
+  );
+
   const selectedStats = selectedSlot != null ? getSlotStats(selectedSlot) : null;
   const selectedName =
     selectedSlot != null ? slotNames[selectedSlot - 1] || `Batter ${selectedSlot}` : "";
@@ -316,6 +329,12 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
               })}
             </tbody>
           </StatsTable>
+          {statsMode === "game" && errors && (
+            <ErrorsNote data-testid="errors-note">
+              <strong aria-hidden="true">E:</strong>
+              <SrOnly>Errors:</SrOnly> {errors}
+            </ErrorsNote>
+          )}
           <PlayerDetails
             slot={selectedSlot}
             name={selectedName}
