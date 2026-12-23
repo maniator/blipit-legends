@@ -366,6 +366,7 @@ export class Defense {
       ? Math.min(Math.max(release, pivoting.release), arrive - 0.25)
       : Math.min(release, arrive - 0.15);
     const target = draft.throwTo({
+      stillComing: true,
       from,
       to,
       release: leaves,
