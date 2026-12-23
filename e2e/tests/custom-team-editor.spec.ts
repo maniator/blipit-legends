@@ -35,7 +35,10 @@ test.describe("The guide for a new team", () => {
     await expect(page.getByTestId("custom-team-save-button")).toBeHidden();
 
     await page.getByTestId("custom-team-next-step").click();
-    await expect(page.getByTestId("team-step-look")).toHaveAttribute("aria-current", "step");
+    // The first 3D picture can hold the page up for seconds where there is no graphics card.
+    await expect(page.getByTestId("team-step-look")).toHaveAttribute("aria-current", "step", {
+      timeout: 15_000,
+    });
     await expect(page.getByRole("heading", { name: "Colors, jersey and mascot" })).toBeFocused();
     await page.getByTestId("custom-team-next-step").click();
     await expect(page.getByTestId("custom-team-lock-warning")).toBeVisible();

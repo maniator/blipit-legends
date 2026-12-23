@@ -47,7 +47,8 @@ export const openRoster = async (page: Page): Promise<Locator> => {
   const card = page.getByTestId("team-card-lineup");
   await expect(lineup.or(step).or(card).first()).toBeVisible({ timeout: 15_000 });
   if (!(await lineup.isVisible())) await step.or(card).click();
-  await expect(lineup).toBeVisible();
+  // The first 3D picture can hold the page up for seconds where there is no graphics card.
+  await expect(lineup).toBeVisible({ timeout: 15_000 });
   return lineup;
 };
 

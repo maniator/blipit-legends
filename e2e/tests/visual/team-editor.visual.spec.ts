@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
@@ -8,7 +8,7 @@ import {
 } from "../../utils/helpers";
 
 /** Shared snapshot diff tolerance for all visual snapshots in this file. */
-const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05 } as const;
+const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05, timeout: 20_000 } as const;
 
 /**
  * File-level beforeEach: mock Date.now() to a fixed timestamp so that
@@ -56,6 +56,12 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //     landscape) inside a describe block with test.use() so it does not pollute
 //     the device-level viewports for other tests.
 //   • Saves modal: desktop + iphone-15 only (sufficient coverage of the row layout).
+
+/** The editor's picture has the players in 3D, which take a while without a graphics card. */
+const waitForPlayers = (page: Page) =>
+  expect(page.locator('[data-testid="uniform-model"][data-ready="true"]')).toBeVisible({
+    timeout: 60_000,
+  });
 
 /** Helper: navigate to Manage Teams, click Create, click Generate Defaults, and
  *  fill in a deterministic team name. Returns once the name input is stable. */
@@ -168,6 +174,7 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
 
       // Snapshot just the editor shell element to keep the screenshot stable
       // regardless of what is behind the semi-transparent overlay.
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -217,6 +224,7 @@ test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () =>
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-editor-narrow-landscape.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -257,6 +265,7 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "edit-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -299,6 +308,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
       expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-desktop-empty.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -336,6 +346,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
       expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-desktop-filled.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -504,6 +515,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "teams-new-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -536,6 +548,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await expect(page.getByTestId("team-card-name")).toContainText("Route Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "teams-id-edit-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
