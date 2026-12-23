@@ -29,15 +29,17 @@ def trim_sleeves(athlete, v, f, w, m, skin):
     fold = lambda p: np.abs(p[:, :1]) * [1, 0, 0] + p * [0, 1, 1]  # noqa: E731
     limb = [i for i, name in enumerate(athlete.joints) if name.startswith(("upperarm", "lowerarm"))]
     # The arm between points is found on many small faces, so cloth isn't drawn to the corners of large ones.
-    fine, faces, share = subdivide(skin["v"], skin["f"], skin["w"][:, limb].sum(1, keepdims=True), levels=2)
-    arm = fold(fine[share[:, 0] > 0.75])
+    fine, faces, bare = subdivide(skin["v"], skin["f"], skin["w"][:, limb].sum(1, keepdims=True), levels=2)
+    arm = fold(fine[bare[:, 0] > 0.75])
     on = np.flatnonzero(along > 0.05)
     near = Nearest(arm).blend(fold(v[on]), arm, 3)
     gap = fold(v[on]) - near
     far = np.linalg.norm(gap, axis=1, keepdims=True)
     closer = HANG * (1 - np.exp(-far / HANG))
+    # The shirt's side is below the shoulder as well, and stays where it is.
+    share = w[on][:, limb].sum(1)
     move = np.zeros_like(v)
-    move[on] = gap * (closer / np.maximum(far, 1e-6) - 1) * ramp(along[on], 0.08, 0.42)[:, None]
+    move[on] = gap * (closer / np.maximum(far, 1e-6) - 1) * (ramp(along[on], 0.08, 0.42) * ramp(share, 0.3, 0.7))[:, None]
     side = np.where(v[:, 0] < 0, -1, 1)[:, None] * [1, 0, 0] + [0, 1, 1]
     v = v + smooth(move, f, 5) * side
     # One straight end across the arm, instead of wherever the cloth slid to.

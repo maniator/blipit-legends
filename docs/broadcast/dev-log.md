@@ -8,6 +8,8 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - `trim_sleeves` in `clothing.py` takes in what hangs farther than about 1.5 cm from the arm, keeps the folds, and cuts the hem straight. The end is now 38 cm around.
 - `kept` in `lod.py` holds a ring of points around each sleeve's end at every level. Without it the simpler models lost a corner there and the arm showed through from behind, as it had before. The far model gets a few more triangles, so that the marks on the sleeves stay whole.
 - Reviewed with the BMAD code review and a game review; the ring came from them.
+- `regressions/waiting.test.ts` caught that the first version also pulled the sides of the shirt out toward the arms, which then hung less straight. Only cloth that moves with the arm is taken in now.
+- The cloth texture keeps its scale (`CLOTH_SCALE` in `build.py`), so the pants stay exactly as they were.
 - `renderer/characters/gear.test.ts` measures the end of each sleeve at every level. The files grow by about 7 KB. Real phones were not checked.
 
 ## 2026-12-22 — Pants that look sewn
