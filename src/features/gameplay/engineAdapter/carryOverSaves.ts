@@ -33,7 +33,7 @@ import { appLog } from "@shared/utils/logger";
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateGameInstanceId } from "@storage/generateId";
 import { findStoredDocs, readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
-import type { SaveRecord, TeamRecord } from "@storage/types";
+import type { SaveRecord, SeasonGameRecord, TeamRecord } from "@storage/types";
 
 import { type CarriedGame, carryOver } from "./carryOver";
 
@@ -280,7 +280,7 @@ export const carryOverAll = async (): Promise<void> => {
     });
   }
   // In-progress league games that are only in the database (no local note yet).
-  const inProgress = await findStoredDocs<{ id: string; status: string }>(db.seasonGames, {
+  const inProgress = await findStoredDocs<SeasonGameRecord>(db.seasonGames, {
     status: "in_progress",
   });
   for (const { id } of inProgress) {

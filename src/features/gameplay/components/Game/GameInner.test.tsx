@@ -920,22 +920,19 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         },
       }),
     },
-  ])(
-    "does not save a game when the engine $why",
-    async ({ newEngine }) => {
-      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-      const createSave = vi.fn().mockResolvedValue("save_1");
-      vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
-      const { container } = render(
-        <GameProviderWrapper newEngine={newEngine}>
-          <GameInner pendingGameSetup={pendingSetup} />
-        </GameProviderWrapper>,
-      );
-      await act(async () => {});
-      expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "off");
-      expect(createSave).not.toHaveBeenCalled();
-    },
-  );
+  ])("does not save a game when the engine $why", async ({ newEngine }) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const createSave = vi.fn().mockResolvedValue("save_1");
+    vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
+    const { container } = render(
+      <GameProviderWrapper newEngine={newEngine}>
+        <GameInner pendingGameSetup={pendingSetup} />
+      </GameProviderWrapper>,
+    );
+    await act(async () => {});
+    expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "off");
+    expect(createSave).not.toHaveBeenCalled();
+  });
 
   it("asks before a reload only while a game on the engine can't be saved", async () => {
     let tell: Parameters<NewEngine["begin"]>[2] = () => {};

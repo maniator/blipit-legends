@@ -7,7 +7,6 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
 import { broadcastSupport } from "@feat/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
-import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";
 import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
 import Diamond from "@feat/gameplay/components/Diamond";
@@ -71,7 +70,7 @@ import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
-import { getSeed, peekSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
+import { getSeed, peekSeed, reinitSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 import { useLocalStorage } from "usehooks-ts";
 

@@ -2,8 +2,8 @@ import { openSaved, type Running } from "@blipit/engine";
 import { problemsIn } from "@blipit/engine/testing";
 import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
 import type { State } from "@feat/gameplay/context/index";
-import { checkGameInvariants } from "@feat/gameplay/context/invariants";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import { checkGameInvariants } from "@feat/gameplay/context/invariants";
 import { throwPitch } from "@feat/gameplay/context/newEngine";
 import reducer from "@feat/gameplay/context/reducer";
 import { findPitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
@@ -90,7 +90,15 @@ describe("a saved game goes on where it stands", () => {
   it("keeps the inning, the count, the score and the runners, then finishes", () => {
     const old = underway();
     const { view, running } = reopen(carryOver(old, "game", SEED)!);
-    for (const field of ["inning", "atBat", "outs", "balls", "strikes", "score", "baseLayout"] as const)
+    for (const field of [
+      "inning",
+      "atBat",
+      "outs",
+      "balls",
+      "strikes",
+      "score",
+      "baseLayout",
+    ] as const)
       expect(view[field], field).toEqual(old[field]);
     expect(running.game.now.bases[0]?.id).toBe(old.baseRunnerIds[0]);
     expect(checkGameInvariants(view)).toEqual([]);

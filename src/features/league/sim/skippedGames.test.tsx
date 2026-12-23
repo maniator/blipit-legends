@@ -5,6 +5,7 @@
 import "fake-indexeddb/auto";
 
 import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
+import type { State } from "@feat/gameplay/context/index";
 import { summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";

@@ -104,7 +104,11 @@ export const playGame = (
 /** A lineup swap the picture can describe, without asking the engine to play the pitch. */
 export const swapBatter = (
   state: State,
-  { teamIdx, lineupIdx, benchPlayerId }: { teamIdx: 0 | 1; lineupIdx: number; benchPlayerId: string },
+  {
+    teamIdx,
+    lineupIdx,
+    benchPlayerId,
+  }: { teamIdx: 0 | 1; lineupIdx: number; benchPlayerId: string },
 ): State => {
   const lineup = state.lineupOrder.map((ids) => [...ids]) as [string[], string[]];
   const bench = state.rosterBench.map((ids) => [...ids]) as [string[], string[]];

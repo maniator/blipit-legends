@@ -69,10 +69,9 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
     timeout: 15_000,
   });
   if (!options.withoutNewEngine)
-    await expect(
-      page.locator('[data-engine="on"]'),
-      "the engine plays every new game",
-    ).toHaveCount(1);
+    await expect(page.locator('[data-engine="on"]'), "the engine plays every new game").toHaveCount(
+      1,
+    );
   await expectNoRawIdsVisible(page);
 }
 
