@@ -1203,6 +1203,7 @@ The owner on 2026-12-22: "We need to allow for multiple leagues happening at onc
 
 - **Done when:** You can start a league while others play. A team plays in one league at a time: the setup shows which league a team is in, and neither a new league, the next season nor an import can take it. Between seasons a team is free, and "Play season 2" names a team that has joined another league. The leagues page has a card for every league in play, with its day, standings, next games or open playoff series, and lists the leagues between seasons. After an abandoned season, both pages say that it is over, and from season 2 on they offer to start that season over, from day 1. The home page says how many leagues are in play. Buttons and setup say "league" where a new league is meant.
 - **Not in this story:** trades between leagues, mergers, and starting an abandoned first season over (a new league does the same).
+- **Pull request:** [#513](https://github.com/maniator/blipit-legends/pull/513)
 
 ### Story 19.39: A way to your leagues from the home page
 
@@ -1249,6 +1250,7 @@ The owner on 2026-12-22, about the career stats page: "it should be broken down 
 - **Done when:** A team's page has its record in every season of every league, with playoffs and exhibitions apart, and one pick changes every number on the page. A player's page is the back of a baseball card with a line for each season, also when opened from a league. The lines add up, forfeits and old games included. What was never saved is said, not guessed. Nothing changes in what is saved.
 - **The card's career line** counts regular seasons only, as on real cards. Playoffs and exhibitions have lines of their own.
 - **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
+- **Pull request:** [#504](https://github.com/maniator/blipit-legends/pull/504)
 
 ## Epic 20: Extra 3D features
 

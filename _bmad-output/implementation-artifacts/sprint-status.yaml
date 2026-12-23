@@ -238,9 +238,8 @@ development_status:
     description: "Story 12.20: PR 447"
 
   12-26-pitchers-and-fielders-move-like-the-professionals:
-    status: in-progress
-    priority: P1
-    description: "Story 12.26: PR 488, a draft"
+    status: done
+    description: "Story 12.26: PR 488"
 
   12-27-nobody-vanishes-between-innings:
     status: in-progress
@@ -248,9 +247,8 @@ development_status:
     description: "Story 12.27: PR 490, a draft"
 
   12-28-more-reactions-to-a-hit-by-pitch:
-    status: in-progress
-    priority: P1
-    description: "Story 12.28: PR 505, a draft"
+    status: done
+    description: "Story 12.28: PR 505"
 
   12-21-the-league-mark-on-every-uniform:
     status: done
@@ -355,14 +353,12 @@ development_status:
     description: "Story 13.17: PR 442"
 
   13-18-full-dugouts-in-replays:
-    status: in-progress
-    priority: P1
-    description: "Story 13.18: PR 501, a draft"
+    status: done
+    description: "Story 13.18: PR 501"
 
   13-19-a-real-baseball:
-    status: in-progress
-    priority: P1
-    description: "Story 13.19: PR 507, a draft"
+    status: done
+    description: "Story 13.19: PR 507"
 
   epic-13-retrospective:
     status: optional
@@ -727,9 +723,8 @@ development_status:
     description: "Story 18.23: PR 471"
 
   18-24-seven-kinds-of-pitches-and-speed-that-comes-back-off-the-bat:
-    status: in-progress
-    priority: P1
-    description: "Story 18.24: PR 502, a draft"
+    status: done
+    description: "Story 18.24: PR 502"
 
   epic-18-retrospective:
     status: optional
@@ -871,9 +866,8 @@ development_status:
     description: "Story 19.33: PR 473"
 
   19-35-several-leagues-at-once:
-    status: in-progress
-    priority: P1
-    description: "Story 19.35: Each team in one league at a time, and a card for every league in play"
+    status: done
+    description: "Story 19.35: PR 513"
 
   19-39-a-way-to-your-leagues-from-the-home-page:
     status: in-progress
@@ -904,9 +898,8 @@ development_status:
     description: "LATER: an idea of the owner, after 19.7 and several leagues at once. Its rules first. Story 19.37"
 
   19-38-career-stats-by-league-and-season-and-player-cards:
-    status: review
-    priority: P1
-    description: "Story 19.38: a team's record by season, a picker of games, and player pages like the back of a baseball card"
+    status: done
+    description: "Story 19.38: PR 504"
 
   epic-19-retrospective:
     status: optional
@@ -1077,7 +1070,7 @@ development_status:
   22-20-every-build-says-which-release-it-is:
     status: in-progress
     priority: P1
-    description: "Story 22.20: Number and commit on events, saves and /version.json"
+    description: "Story 22.20: PR 498 is in. Left: see it once on the live site"
 
   22-16-a-staging-site:
     status: in-progress
@@ -1092,17 +1085,16 @@ development_status:
   22-18-know-where-visits-come-from-and-how-long-they-last:
     status: in-progress
     priority: P1
-    description: "Story 22.18: Arrivals, installed app, time played, studio link, help page errors"
+    description: "Story 22.18: PR 497 is in. Left: see it once on the live site"
 
   22-19-know-what-managers-leagues-and-teams-do-and-leave-tests-out:
     status: in-progress
     priority: P1
-    description: "Story 22.19: Decisions, leagues, teams, failed saves, stuck games; ?count=off and ?count=test"
+    description: "Story 22.19: PR 497 is in. Left: see it once on the live site"
 
   22-21-faster-checks:
-    status: review
-    priority: P1
-    description: "Story 22.21: Less machine time and even parts for the checks on GitHub, PR 514"
+    status: done
+    description: "Story 22.21: PR 514"
 
   epic-22-retrospective:
     status: optional
