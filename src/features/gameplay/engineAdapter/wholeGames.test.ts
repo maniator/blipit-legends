@@ -197,11 +197,19 @@ describe("whole games on the new engine", () => {
   });
 
   it("a result says how many innings an extra-inning game took", () => {
-    const game = startNewEngineGame(1);
-    game.playOut();
-    const { innings, lineScore } = summarizeGame(game.view());
-    expect(innings).toBe(10);
-    expect(lineScore[0]).toHaveLength(10);
+    // About one game in ten is tied after nine. Which ones changes with every tuning of the engine.
+    const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
+    for (const seed of seeds) {
+      const game = startNewEngineGame(seed);
+      game.playOut();
+      const lastPitch = game.events().findLast((event) => event.kind === "pitch");
+      if (!lastPitch || lastPitch.before.inning <= 9) continue;
+      const { innings, lineScore } = summarizeGame(game.view());
+      expect(innings).toBe(lastPitch.before.inning);
+      expect(lineScore[0]).toHaveLength(innings);
+      return;
+    }
+    expect.unreachable("no game went to extra innings");
   });
 
   it("the same seed plays the same game", () => {
