@@ -931,9 +931,8 @@ development_status:
     description: "Story 21.9: PR 428"
 
   21-10-a-logo-for-every-team:
-    status: review
-    priority: P2
-    description: "Story 21.10: PR 464 in the app. 3D caps and jerseys in review"
+    status: done
+    description: "Story 21.10: PR 464 in the app, PR 494 on 3D caps and sleeves"
 
   21-15-choose-the-teams-jerseys:
     status: in-progress
