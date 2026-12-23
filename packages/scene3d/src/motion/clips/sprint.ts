@@ -1,4 +1,4 @@
-import { type ArmGoal } from "../arms";
+import { type ArmGoal, elbowDown } from "../arms";
 import type { ArmKey } from "../clip";
 import { RUN, runningRows, swingRows } from "../gait";
 import type { Keys } from "../tracks";
@@ -73,7 +73,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   /** The recorded run, as the body has it `share` of a step after a landing. */
   const running = (landed: "L" | "R", share: number) => {
     const { step } = runningRows(topSpeed, 0);
-    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step);
+    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step, true);
   };
   // From the first landing on, the body is the recorded runner's, bent low at the start.
   const low = (t: number): number => 1 - grow(t);
@@ -89,8 +89,10 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     pelvis.push([t, x, pose.pelvis[1] - 0.1 * low(t), z]);
     hips.push([t, heading + pose.hips[0], pose.hips[1] + lean * 0.65, pose.hips[2]]);
     chest.push([t, pose.chest[0], pose.chest[1] + lean * 0.35, pose.chest[2]]);
-    if (t > (plan.through ? plan.through[0] + 0.1 : 0)) armL.push([t, pose.armL]);
-    armR.push([t, pose.armR]);
+    const held = (arm: ArmGoal): ArmGoal =>
+      elbowDown(arm, pose.hips[1] + pose.chest[1] + lean, lean);
+    if (t > (plan.through ? plan.through[0] + 0.1 : 0)) armL.push([t, held(pose.armL)]);
+    armR.push([t, held(pose.armR)]);
   };
   plants.forEach((t, i) => {
     const g = grow(t);

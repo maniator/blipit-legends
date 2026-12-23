@@ -252,17 +252,17 @@ The pants looked crumpled between the legs, and a first try at smoothing them lo
 - **Done when:** The legs meet at a seam, folds are soft, and the shoes stay under the hem, standing, pitching, running and in the crouch, by day and at night. `gear.test.ts` measures it.
 - **Pull request:** [#482](https://github.com/maniator/blipit-legends/pull/482)
 
-### Story 12.23: A run that looks like a sprint
-
-The owner on 2026-12-22 about the run: "Much better than before, but still doesn't look like running 100%", and "When the batter throws the bat and then runs, somehow his arm gains a second elbow".
-
-- **Done when:** Starts are low and quick, arms pump without straightening, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
-
 ### Story 12.24: Catchers who give signs
 
 The owner on 2026-12-22: "the catcher is giving no hand signals".
 
 - **Done when:** The catcher gives finger signs from the crouch that match the pitch that comes. The pitcher nods, or now and then shakes one off. With a runner on second there is a longer sequence. The game is not slowed down, and faster speeds may skip it. The owner has seen a clip.
+
+### Story 12.25: A run that looks like a sprint
+
+The owner on 2026-12-22 about the run: "Much better than before, but still doesn't look like running 100%", and "When the batter throws the bat and then runs, somehow his arm gains a second elbow". On 2026-12-23 about the first clip: "We got the running down pat, but now the arms look absolutely terrible. I'm not sure why the elbows are going all the way up to the top of the shoulders."
+
+- **Done when:** Starts are low and quick, arms pump without straightening, elbows stay well below the shoulders, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
 
 ## Epic 13: A ballpark and picture that pass for television
 

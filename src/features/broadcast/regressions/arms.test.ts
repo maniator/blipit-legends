@@ -101,3 +101,37 @@ it("runs with bent arms, however fast", () => {
   expect(fast).toBeGreaterThan(500);
   expect(problems.slice(0, 10)).toEqual([]);
 }, 300_000);
+
+const STARTS = /^(runner_break|runner_tag_break|bat_drop_run|bat_bunt_run)$/;
+/**
+ * Naftali, 2026-12-23: "the arms look absolutely terrible. I'm not sure why the elbows are going all
+ * the way up to the top of the shoulders." They swung back level with them. A big leaguer on film
+ * keeps them about half an upper arm lower.
+ */
+it("keeps the elbows of everybody who runs well below the shoulders", () => {
+  const problems: string[] = [];
+  let checked = 0;
+  for (const script of game)
+    for (const track of script.actors)
+      for (const { motion, t0, t1 } of track.segments) {
+        if (!/^(run|jog)$/.test(motion) && !STARTS.test(motion)) continue;
+        // The bat has to leave the hands first.
+        const from = t0 + (motion.startsWith("bat_") ? 0.5 : 0);
+        for (let t = from; t < Math.min(t1, script.duration); t += FRAME * 3) {
+          if (sampleRoot(track, t).speed < 3) continue;
+          // An arm that goes up for a high five is another matter.
+          if (track.reaches.some((reach) => Math.abs(reach.t - t) < 1)) continue;
+          checked++;
+          const joints = jointsOf(sampleActor(track, t).pose);
+          for (const side of SIDES) {
+            const below = joints[`upperarm_${side}`][1] - joints[`lowerarm_${side}`][1];
+            if (below < 0.08)
+              problems.push(
+                `${label(script, `${track.role} ${side}`, t)} ${motion}: ${(below * 100).toFixed(0)} cm`,
+              );
+          }
+        }
+      }
+  expect(checked).toBeGreaterThan(5000);
+  expect(problems.length, problems.slice(0, 40).join("\n")).toBe(0);
+}, 300_000);
