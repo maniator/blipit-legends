@@ -2,6 +2,15 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 1.3.0
+
+- Making a team is now a guide in three steps, and a saved team has one page with its look, lineup, bench and pitchers.
+- You see every player in 3D while you edit them, in your team's uniform.
+- You can rename a saved team, its city and its players.
+- Deleting something, or leaving with unsaved changes, asks in the game's own window.
+- The play-by-play reads more naturally, without long dashes in the middle of its lines.
+- In 3D, a runner who gets to second or third stays with the bag when the ball is coming, instead of running far past it.
+
 ## 1.2.0
 
 - The ballpark in 3D has new signs on the outfield wall, beside the first-base dugout and behind home plate, where the sign changes each half inning.
