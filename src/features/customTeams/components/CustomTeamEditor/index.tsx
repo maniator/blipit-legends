@@ -44,6 +44,8 @@ type Props = {
   /** Existing team to edit. Undefined means create-new mode. */
   team?: TeamWithRoster;
   onSave: (id: string) => void;
+  /** The saved team changed while it is still open: an imported player is saved at once. */
+  onTeamChanged?: () => void;
   onCancel: () => void;
 };
 
@@ -64,7 +66,12 @@ const draftText = (state: EditorState): string => {
   ]);
 };
 
-const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCancel }) => {
+const CustomTeamEditor: React.FunctionComponent<Props> = ({
+  team,
+  onSave,
+  onTeamChanged,
+  onCancel,
+}) => {
   const [kept, setKept] = React.useState(() => readDraft(team?.id, team?.updatedAt));
   const [savedState] = React.useState(() => initEditorState(team));
   const [state, dispatch] = React.useReducer(editorReducer, kept?.state ?? savedState);
@@ -96,11 +103,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
   const existingPlayerIds = React.useMemo(
     () =>
       new Set([
-        ...(team?.roster.lineup.map((p) => p.id) ?? []),
-        ...(team?.roster.bench?.map((p) => p.id) ?? []),
-        ...(team?.roster.pitchers.map((p) => p.id) ?? []),
+        ...savedState.lineup.map((p) => p.id),
+        ...savedState.bench.map((p) => p.id),
+        ...savedState.pitchers.map((p) => p.id),
       ]),
-    [team],
+    [savedState],
   );
 
   const savedNumbers = React.useMemo(
@@ -128,6 +135,13 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
 
   const handleExportPlayer = usePlayerExport();
 
+  const handleTeamSaved = React.useCallback(
+    (updatedAt: string) => {
+      setSavedAt(updatedAt);
+      onTeamChanged?.();
+    },
+    [onTeamChanged],
+  );
   const handleImportPlayerFile = useImportPlayerFile({
     teamId: team?.id,
     allTeams,
@@ -136,7 +150,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     pitchers: state.pitchers,
     dispatch,
     setPendingPlayerImport,
-    onTeamSaved: setSavedAt,
+    onTeamSaved: handleTeamSaved,
   });
 
   // Pre-bind per-section handlers; useMemo caches the curried function return values.

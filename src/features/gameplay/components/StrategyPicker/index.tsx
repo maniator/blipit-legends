@@ -70,9 +70,9 @@ const StrategyPicker: React.FunctionComponent<Props> = ({
     if (!decisionWaiting || !asSheet || !sheetRef.current) return;
     close();
     // The decision's buttons appear where the sheet was. A press already on its way to the sheet
-    // must not answer it.
+    // must not answer it, or open the sheet again on top of it.
     const swallow = (e: MouseEvent) => {
-      if (e.detail === 0 || pickerRef.current?.contains(e.target as Node)) return;
+      if (e.detail === 0) return;
       e.preventDefault();
       e.stopPropagation();
     };

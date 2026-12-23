@@ -173,7 +173,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
                 Fill the {openCount} open {openCount === 1 ? "spot" : "spots"}
               </GenerateBtn>
             )}
-            {state.replacedRoster && (
+            {!!state.replacedRosters?.length && (
               <GenerateBtn
                 type="button"
                 onClick={() => dispatch({ type: "UNDO_DRAFT" })}

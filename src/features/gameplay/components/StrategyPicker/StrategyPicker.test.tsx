@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -135,8 +135,13 @@ describe("StrategyPicker on a phone", () => {
     await userEvent.click(document.body);
     document.body.removeEventListener("click", pressed);
     expect(pressed).not.toHaveBeenCalled();
-    // It can still be opened while the question waits.
+    // Nor does it open the sheet again over the question.
     await userEvent.click(button());
-    expect(screen.getByTestId("strategy-sheet")).toBeInTheDocument();
+    expect(screen.queryByTestId("strategy-sheet")).not.toBeInTheDocument();
+    // A moment later it can be opened while the question waits.
+    await waitFor(async () => {
+      await userEvent.click(button());
+      expect(screen.getByTestId("strategy-sheet")).toBeInTheDocument();
+    });
   });
 });
