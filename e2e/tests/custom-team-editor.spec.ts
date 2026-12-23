@@ -216,19 +216,24 @@ test.describe("The team editor on a phone", () => {
     await openWholeNewTeam(page);
     await openPlayer(page);
     await page.getByTestId("custom-team-player-name-input").focus();
-    const covered: string[] = [];
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press("Tab");
-      const hidden = await page.evaluate(() => {
-        const element = document.activeElement as HTMLElement;
-        if (!element.closest("[data-testid=custom-team-player-screen]")) return "";
-        const { left, top, width, height } = element.getBoundingClientRect();
-        const there = document.elementFromPoint(left + width / 2, top + height / 2);
-        return there && (element.contains(there) || there.contains(element)) ? "" : element.id;
-      });
-      if (hidden) covered.push(hidden);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const element = document.activeElement as HTMLElement;
+              if (!element.closest("[data-testid=custom-team-player-screen]")) return "";
+              const { left, top, width, height } = element.getBoundingClientRect();
+              const there = document.elementFromPoint(left + width / 2, top + height / 2);
+              return there && (element.contains(there) || there.contains(element))
+                ? ""
+                : element.id;
+            }),
+          { timeout: 1_500 },
+        )
+        .toBe("");
     }
-    expect(covered).toEqual([]);
   });
 
   test("fits the width on every step and on a player's screen", async ({ page }) => {

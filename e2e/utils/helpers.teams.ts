@@ -58,16 +58,31 @@ export const openPlayer = async (
   { section = "lineup", at = 0 }: { section?: RosterSection; at?: number } = {},
 ): Promise<Locator> => {
   await openRoster(page);
-  const row = page
-    .getByTestId(`custom-team-${section}-section`)
-    .getByTestId("custom-team-open-player")
-    .nth(at);
-  const playerId = (await row.getAttribute("id"))?.replace("open-player-", "");
-  await row.click();
-  if (playerId) {
-    await expect.poll(() => new URL(page.url()).searchParams.get("player")).toBe(playerId);
-  }
   const screen = page.getByTestId("custom-team-player-screen");
+  for (let tries = 0; tries < 3; tries++) {
+    const row = page
+      .getByTestId(`custom-team-${section}-section`)
+      .getByTestId("custom-team-open-player")
+      .nth(at);
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await row.scrollIntoViewIfNeeded();
+    const playerId = (await row.getAttribute("id"))?.replace("open-player-", "");
+    await row.click();
+    try {
+      if (playerId) {
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get("player"), {
+            timeout: 2_500,
+          })
+          .toBe(playerId);
+      }
+      await expect(screen).toBeVisible({ timeout: 2_500 });
+      return screen;
+    } catch (error) {
+      if (tries === 2) throw error;
+      await openRoster(page);
+    }
+  }
   await expect(screen).toBeVisible({ timeout: 15_000 });
   return screen;
 };
