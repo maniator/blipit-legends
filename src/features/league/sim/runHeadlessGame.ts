@@ -76,7 +76,7 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-/** Where the new engine can't be loaded, or can't play a game, the old one does, as on screen. */
+/** The earlier engine no longer plays. A skipped game that the new engine cannot play fails. */
 const playToTheEnd = async (
   options: HeadlessGameOptions,
 ): Promise<HeadlessGame & { onNewEngine: boolean }> => {
@@ -85,10 +85,9 @@ const playToTheEnd = async (
     const game = await runNewEngineGameSim(options);
     if (game) return { ...game, onNewEngine: true };
   } catch (err) {
-    // The seed would fail the same way every time, and the season could never go on.
-    appLog.error("[runHeadlessGame] the old engine plays, because the new one failed:", err);
+    appLog.error("[runHeadlessGame] the new engine failed to play the game:", err);
   }
-  return { ...runHeadlessGameSim(options), onNewEngine: false };
+  throw new Error("The new engine cannot play this game");
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
