@@ -53,8 +53,9 @@ it("gives the sign for the pitch that comes, in time for the pitcher's nod", () 
     const nods = answer.t0 + markers.call!;
     expect(given.t0 + signs[0].at, `${where} looks in`).toBeGreaterThan(answer.t0 + 0.4);
     const last = signs[signs.length - 1];
-    expect(given.t0 + last.at, where).toBeLessThan(nods - 0.3);
-    expect(given.t0 + last.at, where).toBeGreaterThan(nods - 0.7);
+    const over = given.t0 + last.at + last.shown;
+    expect(over, where).toBeLessThan(nods);
+    expect(over, where).toBeGreaterThan(nods - 0.2);
     if (answer.motion === "pitch_sign_shake") {
       // Shaken off: something else first, and then what he throws.
       expect(signs.length, where).toBeGreaterThan(1);
@@ -66,7 +67,8 @@ it("gives the sign for the pitch that comes, in time for the pitcher's nod", () 
         signs.map(({ fingers }) => fingers),
         where,
       ).toContain(FINGERS[pitch]);
-      if (signs.length > 1) seen.rows++;
+      expect(signs.length, where).toBeGreaterThan(2);
+      seen.rows++;
     } else {
       expect(
         signs.map(({ fingers }) => fingers),
@@ -87,7 +89,7 @@ it("holds out as many fingers as the sign has, from the crouch", () => {
     const talk = talkOf(script);
     if (!talk) continue;
     for (const { at, fingers } of talk.signs) {
-      const t = talk.given.t0 + at + 0.33;
+      const t = talk.given.t0 + at + 0.08;
       const { pose } = sampleActor(talk.catcher, t);
       const hand = pose.fingers?.[talk.catcher.throws === "R" ? 1 : 0] ?? [];
       const where = `#${script.event.seq} at ${t.toFixed(1)}`;
@@ -98,4 +100,17 @@ it("holds out as many fingers as the sign has, from the crouch", () => {
     }
   }
   expect(checked).toBeGreaterThan(20);
+});
+
+it("is down in the crouch whenever the pitcher takes a sign", () => {
+  let checked = 0;
+  for (const script of [...film(42), ...film(7)]) {
+    const [catcher, pitcher] = ["C", "P"].map((who) => script.actors.find((a) => a.role === who));
+    const answer = pitcher?.segments.find(({ motion }) => /^pitch_sign_/.test(motion));
+    if (!catcher || !answer) continue;
+    const nods = answer.t0 + getMotionInfo(answer.motion, answer.params).markers.call!;
+    expect(sampleActor(catcher, nods).pose.pelvis[1], `#${script.event.seq}`).toBeLessThan(0.65);
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(100);
 });

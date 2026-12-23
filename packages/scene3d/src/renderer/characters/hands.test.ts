@@ -215,3 +215,20 @@ it("opens the fingers of a hand that is about to take a bat", () => {
   expect(curl(0)).toBeGreaterThan(50);
   expect(curl(1)).toBeLessThan(curl(0) * 0.35);
 });
+
+it("shows a sign with its fingers apart as the pitcher sees it", () => {
+  for (const fingers of [2, 3, 4]) {
+    const rig = new CharacterRig();
+    const sign = { signs: [{ at: 0.65, fingers, shown: 0.8 }], side: "R" as const };
+    const pose = sampleMotion("catcher_signs", 0.85, sign);
+    rig.apply(solvePose(pose, REST_SKELETON));
+    rig.root.updateMatrixWorld(true);
+    // He faces the mound, so across the view is x.
+    const tips = ["index", "middle", "ring", "pinky"]
+      .slice(0, fingers)
+      .map((name) => new Vector3().setFromMatrixPosition(rig.bone(`${name}_3_r`).matrixWorld).x);
+    for (let k = 1; k < tips.length; k++)
+      expect(tips[k - 1] - tips[k], `${k} of ${fingers}`).toBeGreaterThan(0.017);
+    rig.dispose();
+  }
+});

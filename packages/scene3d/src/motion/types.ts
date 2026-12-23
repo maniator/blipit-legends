@@ -8,10 +8,10 @@ import type { Vec3 } from "../field/geometry";
  */
 export type Quat = readonly [x: number, y: number, z: number, w: number];
 
-/** Goal-space pose. The solver turns it into bone rotations with two-bone IK. */
 /** How straight each finger is held out: 0 as the grip has it … 1 straight. */
 export type Fingers = readonly [index: number, middle: number, ring: number, pinky: number];
 
+/** Goal-space pose. The solver turns it into bone rotations with two-bone IK. */
 export interface BodyPose {
   pelvis: Vec3;
   /** yaw (about y), pitch (about x, positive leans forward), roll (about z). */
@@ -214,8 +214,8 @@ export interface MotionParams {
   way?: (ahead: number) => { x: number; z: number; yaw: number };
   /** Stable 0–1 values from the player's identity, for personal style. */
   style?: number;
-  /** `catcher_signs`: how many fingers to show, and when, in seconds from the start. */
-  signs?: readonly { at: number; fingers: number }[];
+  /** `catcher_signs`: how many fingers to show, when, in seconds from the start, and how long. */
+  signs?: readonly { at: number; fingers: number; shown: number }[];
   /** `pitch_sign_nod`: seconds longer that the pitcher reads a row of signs. */
   reads?: number;
   /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */

@@ -107,21 +107,24 @@ const takeSign = (draft: ScriptDraft, { set, armed, vary, ...coming }: TakesSign
   // Nobody takes a sign with their back to the catcher.
   const earliest = Math.max(armed + 0.8, 1.5, pitcher.arrival);
   const fits = (sign: MotionName) => set - pitcher.lasts(sign) >= earliest;
-  // Shaking one off takes longer; without the time for it they agree at once.
-  const motion =
-    vary.chance(0.25) && fits("pitch_sign_shake") ? "pitch_sign_shake" : "pitch_sign_nod";
-  if (!fits(motion)) return false;
   const { event, pitch } = coming;
+  const watched = Boolean(event.before.baseLayout[1]);
+  // Shaking one off takes longer; without the time for it they agree at once. With somebody on
+  // second it would show him which sign counts.
+  const shakes = vary.chance(0.25) && !watched && fits("pitch_sign_shake");
+  const motion = shakes ? "pitch_sign_shake" : "pitch_sign_nod";
+  if (!fits(motion)) return false;
   const own = cosmeticFor(`signs:${event.before.gameInstanceId ?? ""}:${event.seq}`);
-  // With somebody on second the real sign is hidden in a row, if there is time to read one.
+  // He hides the real sign in a row then, and gives none without the time for it.
   const free = Math.max(earliest, draft.get("C").idleFrom + 0.7);
-  const room = 1 + Math.floor((set - pitcher.lasts(motion) - free) / ROW);
-  const hides = Boolean(event.before.baseLayout[1]) && motion === "pitch_sign_nod";
-  const row = hides ? Math.max(1, Math.min(own.pick([3, 4, 4]), room)) : 1;
-  const reads = (row - 1) * ROW;
+  const spare = set - pitcher.lasts(motion) - free;
+  const most = Math.floor(spare / ROW.quick) + 1;
+  const row = !watched ? 1 : most < ROW.least ? 0 : Math.min(own.pick([3, 4, 4]), most);
+  const every = row > 1 ? Math.min(ROW.slow, spare / (row - 1)) : ROW.slow;
+  const reads = Math.max(0, row - 1) * every;
   const start = set - pitcher.lasts(motion) - reads;
   pitcher.play(motion, start, "pitch_set", { reads });
-  return giveSigns(draft, { pitch, row, reads, answer: motion, start, set, vary: own });
+  return giveSigns(draft, { pitch, row, every, reads, answer: motion, start, set, vary: own });
 };
 
 const turnedFrom = (a: number, b: number): number =>

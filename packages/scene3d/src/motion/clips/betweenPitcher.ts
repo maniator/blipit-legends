@@ -205,24 +205,23 @@ export const pitchSignShake: ClipBuilder = ({ style }) =>
 
 /** Seconds from the start of the catcher's signs until the hand is where the first can be given. */
 export const SIGNS_FROM = 0.65;
-/** Seconds that fingers are out. */
-export const SIGN_SHOWN = 0.42;
 /** Seconds from the end of the last sign until the hand is out of the way again. */
 export const SIGNS_AWAY = 0.95;
 
 /** One to four fingers down between the thighs, the mitt screening them from the bases. */
 export const catcherSigns: ClipBuilder = ({ style, signs: given }) => {
   const shown = given ?? [
-    { at: SIGNS_FROM, fingers: 1 + Math.round(style * 2) },
-    { at: SIGNS_FROM + 0.55, fingers: 2 },
+    { at: SIGNS_FROM, fingers: 1 + Math.round(style * 2), shown: 0.45 },
+    { at: SIGNS_FROM + 0.55, fingers: 2, shown: 0.45 },
   ];
   const between = (dy: number) =>
-    pin("r", [-0.07, 0.46 + dy, 0.17], { elbow: [0.8, 0.8, 0.1], turn: 5, flex: 5 });
+    pin("r", [-0.07, 0.46 + dy, 0.17], { elbow: [0.8, 0.8, 0.1], turn: -15, flex: 5 });
   // From beside the shin the hand goes round the knee and over the thigh, not through them.
   const round = pin("r", [-0.56, 0.52, 0], { elbow: [0.9, 0, -0.5], turn: 25, flex: 8 });
   const over = pin("r", [-0.36, 0.7, 0.18], { elbow: [0.9, 0.1, -0.4], turn: 40, flex: 5 });
   const screen = pin("l", [0.36, 0.52, 0.42], { elbow: [0.9, 0.1, 0], turn: 10, flex: 5 });
-  const last = shown[shown.length - 1].at + SIGN_SHOWN;
+  const final = shown[shown.length - 1];
+  const last = final.at + final.shown;
   const out = (count: number, tips = 0): number[] =>
     [1, 2, 3, 4].map((finger) => (finger <= count ? 1 - (finger > 2 ? tips : 0) : 0));
   return gesture({
@@ -243,10 +242,10 @@ export const catcherSigns: ClipBuilder = ({ style, signs: given }) => {
     armR: [
       [0.18, round],
       [0.36, over],
-      ...shown.flatMap(({ at }): [number, ReturnType<typeof between>][] => [
+      ...shown.flatMap(({ at, shown: seconds }): [number, ReturnType<typeof between>][] => [
         [at - 0.05, between(0.02)],
         [at + 0.1, between(0)],
-        [at + SIGN_SHOWN, between(0)],
+        [at + seconds, between(0)],
       ]),
       [last + 0.3, over],
       [last + 0.55, round],
@@ -259,18 +258,18 @@ export const catcherSigns: ClipBuilder = ({ style, signs: given }) => {
     fingersR: [
       [0, 0, 0, 0, 0],
       // A fist between two signs, so that the same one twice counts as two.
-      ...shown.flatMap(({ at, fingers }) => [
+      ...shown.flatMap(({ at, fingers, shown: seconds }) => [
         [at - 0.06, 0, 0, 0, 0],
         [at + 0.06, ...out(fingers)],
         // Four fingers wiggle, to be told from three.
-        ...(fingers === 4
+        ...(fingers === 4 && seconds > 0.35
           ? [
               [at + 0.15, ...out(4, 0.45)],
               [at + 0.24, ...out(4)],
             ]
           : []),
-        [at + SIGN_SHOWN - 0.09, ...out(fingers)],
-        [at + SIGN_SHOWN, 0, 0, 0, 0],
+        [at + seconds - 0.06, ...out(fingers)],
+        [at + seconds, 0, 0, 0, 0],
       ]),
     ],
   });

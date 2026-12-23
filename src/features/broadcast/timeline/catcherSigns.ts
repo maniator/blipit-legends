@@ -1,4 +1,4 @@
-import { SHAKES_EVERY, SIGN_SHOWN, SIGNS_FROM } from "@blipit/scene3d/motion/clips/betweenPitcher";
+import { SHAKES_EVERY, SIGNS_FROM } from "@blipit/scene3d/motion/clips/betweenPitcher";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
@@ -13,8 +13,12 @@ export const FINGERS: Record<PitchType, number> = {
   changeup: 4,
 };
 
-/** Seconds from one sign of a row to the next. */
-export const ROW = 0.5;
+/** Fewest signs that hide one, and the seconds from each to the next: hurried, and at leisure. */
+export const ROW = { least: 3, quick: 0.36, slow: 0.52 };
+/** Seconds of a fist between two signs. */
+const FIST = 0.1;
+/** Seconds that a sign on its own is held. */
+const HELD = { least: 0.5, most: 0.85 };
 /** Seconds between getting down and reaching in: a hand that sets off sooner turns back halfway. */
 const SETTLES = 0.4;
 /** The longest a catcher is down before the pitcher comes set, unless the signs take longer. */
@@ -26,6 +30,8 @@ interface Sign {
   /** Seconds in the play. */
   at: number;
   fingers: number;
+  /** Seconds that they are out. */
+  shown: number;
 }
 
 export interface SignsAsked {
@@ -33,6 +39,8 @@ export interface SignsAsked {
   pitch: PitchType;
   /** Signs in a row, one of them the real one. Somebody on second looks right in. */
   row: number;
+  /** Seconds from one of them to the next. */
+  every: number;
   /** How the pitcher takes it, and when he starts and comes set. */
   answer: MotionName;
   start: number;
@@ -44,29 +52,37 @@ export interface SignsAsked {
 
 /** Every sign in order; the last ends as the pitcher nods. */
 const signsFor = (
-  { pitch, row, vary }: Pick<SignsAsked, "pitch" | "row" | "vary">,
+  { pitch, row, every, vary }: Pick<SignsAsked, "pitch" | "row" | "every" | "vary">,
   { agreed, shakes }: { agreed: number; shakes: number },
 ): Sign[] => {
   const others = [1, 2, 3, 4].filter((fingers) => fingers !== FINGERS[pitch]);
-  const last = agreed - SEEN - SIGN_SHOWN;
+  const end = agreed - SEEN;
+  const held = (most = HELD.most): number => vary.range(HELD.least, most);
   // What he shakes off is another pitch each time, and the one he throws comes last.
   if (shakes > 0) {
     const first = Math.floor(vary.next() * others.length);
-    return Array.from({ length: shakes + 1 }, (_, k) => ({
-      at: last - (shakes - k) * SHAKES_EVERY,
-      fingers: k === shakes ? FINGERS[pitch] : others[(first + k) % others.length],
-    }));
+    return Array.from({ length: shakes + 1 }, (_, k) => {
+      const shown = held(SHAKES_EVERY - 0.35);
+      const fingers = k === shakes ? FINGERS[pitch] : others[(first + k) % others.length];
+      return { at: end - (shakes - k) * SHAKES_EVERY - shown, fingers, shown };
+    });
+  }
+  if (row === 1) {
+    const shown = held();
+    return [{ at: end - shown, fingers: FINGERS[pitch], shown }];
   }
   const real = Math.floor(vary.next() * row);
   return Array.from({ length: row }, (_, k) => ({
-    at: last - (row - 1 - k) * ROW,
+    at: end - (row - k) * every + FIST,
     fingers: k === real ? FINGERS[pitch] : 1 + Math.floor(vary.next() * 4),
+    shown: every - FIST,
   }));
 };
 
 /**
  * The catcher gets down and gives the sign for the pitch that is coming, with the mitt hung out as
- * a screen. Returns false when he is still busy, for the caller to get him down.
+ * a screen. Without the time for it he is at least down when the pitcher looks in. Returns false when
+ * he is still busy, for the caller to get him down.
  */
 export const giveSigns = (
   draft: ScriptDraft,
@@ -78,12 +94,23 @@ export const giveSigns = (
     (call - draft.get("P").markerOf("pitch_sign_nod", "call")) / SHAKES_EVERY,
   );
   const free = Math.max(0.5, catcher.idleFrom);
+  const down = Math.max(free, set - SIGNING);
+  // A bare sign with somebody looking right at it would give the pitch away.
+  if (asked.row === 0) {
+    if (down > start + reads + call) return false;
+    catcher.loop("catcher_crouch", down);
+    return true;
+  }
   const signs = signsFor(asked, { agreed: start + reads + call, shakes });
   const from = signs[0].at - SIGNS_FROM;
-  if (from - SETTLES < free) return false;
-  catcher.loop("catcher_crouch", Math.max(free, Math.min(set - SIGNING, from - SETTLES)));
+  if (from - SETTLES < free) {
+    if (down > start + reads + call) return false;
+    catcher.loop("catcher_crouch", down);
+    return true;
+  }
+  catcher.loop("catcher_crouch", Math.min(down, from - SETTLES));
   catcher.play("catcher_signs", from, "catcher_crouch", {
-    signs: signs.map(({ at, fingers }) => ({ at: at - from, fingers })),
+    signs: signs.map((sign) => ({ ...sign, at: sign.at - from })),
   });
   return true;
 };
