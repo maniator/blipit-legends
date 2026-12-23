@@ -4,11 +4,12 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 
 ## 2026-12-22 — A run that looks like a sprint
 
-- Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `scripts/broadcast/motion/recorded/running.py` now spreads the difference over the stride.
+- Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `packages/scene3d/scripts/motion/recorded/running.py` now spreads the difference over the stride.
 - Starts are low (44 degrees of lean) with short, quick steps, and a start goes on as the run itself (`runsOn`), so no foot skids where one takes over from the other. Runners pull up more gently.
 - The arms swing harder at speed, and a runner at full speed never straightens one: the elbow keeps at least 45 degrees.
 - The "second elbow" as the bat drops was the forearm: the bat pointed straight behind the hitter, which wrung the hand right round (up to 180 degrees). The bat now trails and falls beside him, and `regressions/arms` measures the forearm of every hitter in a game.
-- Not compared with pictures of ballplayers yet. Known leftovers: the last steps of a steal speed up too much, the turn at first is flat, and a runner on first can brush a first baseman who sets off across his lane.
+- Runners who score slow down past the plate, not on it, and go round the first baseman when they set off from the lead. Nobody runs a liner faster because it will be caught.
+- Beside openly licensed film of a big leaguer on the bases, stride, heels and arms match; ours leans forward a little less, left as it is because the owner likes the look. Known leftovers: the last steps of a steal speed up too much, and the turn at first is flat.
 
 ## 2026-12-22 — Dives, catches at the wall, tag-ups and late throws
 

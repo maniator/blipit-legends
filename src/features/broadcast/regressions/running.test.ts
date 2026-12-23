@@ -210,6 +210,8 @@ it("keeps going past the plate after scoring, and never brakes on it", () => {
   const problems: string[] = [];
   let scored = 0;
   for (const script of [...game, ...filmGame(3), ...filmGame(11)]) {
+    // Whoever scores the run that wins it stops on purpose, to turn round for the hitter.
+    if ("endsGame" in script.event && script.event.endsGame) continue;
     for (const track of script.actors) {
       if (!/^(batter|runner_)/.test(track.role)) continue;
       const over = track.segments.find(({ motion, t0 }) => {
