@@ -45,8 +45,8 @@ export const vitestArguments = ([kind, ...rest], seconds = readLong()) => {
     const coverage = rest.some((argument) => argument.startsWith("--changed"))
       ? []
       : ["--coverage"];
-    // Vitest compares these with the whole path of a file.
-    const long = Object.keys(seconds).map((file) => `--exclude=**/${file}`);
+    // Unlike file names, Vitest reads these from its own root, which is src/.
+    const long = Object.keys(seconds).map((file) => `--exclude=${file.replace(/^src\//, "")}`);
     return ["run", ...coverage, ...long, ...rest];
   }
   const [, part, count] = (kind === "long" && rest[0]?.match(/^([1-9]\d*)\/([1-9]\d*)$/)) || [];

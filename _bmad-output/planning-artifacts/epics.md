@@ -1388,7 +1388,7 @@ The owner on 2026-12-22, about the code moving into packages: "And then we can h
 The owner on 2026-12-22, about the checks on GitHub: "because this is ridiculous, it's so slow."
 
 - **Done when:** The checks of a full run take clearly less machine time, and the slowest one is no longer about twice as long as the others. No test is dropped, no check stops being required, and the coverage limits stay.
-- **Depends on:** 22.13
+- **Depends on:** 22.15
 
 ## Epic 23: Later, once the current work is in
 

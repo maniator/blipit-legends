@@ -153,6 +153,8 @@ jobs:
         run: node scripts/browser-tests.mjs ${{ matrix.shardIndex }}/${{ matrix.shardTotal }} ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }}
         env:
           CI: true
+          # Every part would name its report the same, and the merged one would keep only the last.
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.browser }}-${{ matrix.shardIndex }}.zip
 
       # Post a one-line summary to the GitHub Actions job summary for quick visibility.
       - name: Post job summary

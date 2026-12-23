@@ -42,7 +42,7 @@ npx playwright test --project=determinism
 
 Traces are captured on the first retry of a failed test (CI) and on any failure when
 retries are configured locally. Screenshots are captured on all failures. Videos are
-retained for failed tests.
+retained for failed tests locally, and recorded only on the first retry in CI.
 
 ```bash
 # Open the HTML report with inline traces and screenshots

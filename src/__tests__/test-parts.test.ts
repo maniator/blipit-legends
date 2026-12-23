@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { deal, listTests } from "../../scripts/browser-tests.mjs";
+import long from "../../scripts/long-unit-tests.json";
 import { split, vitestArguments } from "../../scripts/unit-tests.mjs";
+
+const SPECS = import.meta.glob<string>("../../e2e/tests/**/*.spec.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 const LONG = { "src/a.test.ts": 50, "src/b.test.ts": 40, "src/c.test.ts": 30, "src/d.test.ts": 5 };
 
@@ -18,7 +25,7 @@ describe("the unit tests in parts", () => {
     expect(vitestArguments(["counted", "--reporter=dot"], { "src/a.test.ts": 50 })).toEqual([
       "run",
       "--coverage",
-      "--exclude=**/src/a.test.ts",
+      "--exclude=a.test.ts",
       "--reporter=dot",
     ]);
   });
@@ -39,6 +46,10 @@ describe("the unit tests in parts", () => {
     ]);
   });
 
+  it("lists long files of the app only, because the parts exclude them from its folder", () => {
+    expect(Object.keys(long).filter((file) => !file.startsWith("src/"))).toEqual([]);
+  });
+
   it("runs nothing, rather than everything, for a part without files", () => {
     expect(vitestArguments(["long", "2/2"], { "src/a.test.ts": 50 })).toBeNull();
   });
@@ -54,6 +65,7 @@ describe("the unit tests in parts", () => {
 describe("the browser tests in parts", () => {
   const spec = (title: string, ...projects: string[]) => ({
     title,
+    file: "home.spec.ts",
     tests: projects.map((projectName) => ({ projectName })),
   });
   const report = (title: string) => ({
@@ -77,6 +89,21 @@ describe("the browser tests in parts", () => {
 
   it.each(["a › b", " a", "a\nb"])("refuses a name that Playwright would not find: %j", (title) => {
     expect(() => listTests(report(title))).toThrow(/can't find/);
+  });
+
+  it("leaves out a group without a name, as Playwright does", () => {
+    const group = { title: "", file: "home.spec.ts", specs: [spec("starts", "desktop")] };
+    expect(
+      listTests({ suites: [{ title: "home.spec.ts", file: "home.spec.ts", suites: [group] }] }),
+    ).toEqual(["[desktop] › home.spec.ts › starts"]);
+  });
+
+  it("has no tests that must stay together, which dealing would separate", () => {
+    const together = Object.entries(SPECS).filter(([, code]) => /["']serial["']/.test(code));
+    // Neither of these runs in the parts.
+    expect(
+      together.map(([file]) => file).filter((file) => !/broadcast|take-screenshots/.test(file)),
+    ).toEqual([]);
   });
 
   it("deals every test out once", () => {

@@ -1,7 +1,7 @@
 interface Suite {
   title: string;
   file: string;
-  specs?: { title: string; tests: { projectName: string }[] }[];
+  specs?: { title: string; file: string; tests: { projectName: string }[] }[];
   suites?: Suite[];
 }
 
