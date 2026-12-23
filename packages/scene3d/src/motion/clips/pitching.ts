@@ -1,6 +1,7 @@
 import { hand } from "../arms";
 import { styled } from "../clip";
 import {
+  gloveArm,
   mixMoment,
   type Moment,
   playTake,
@@ -8,6 +9,7 @@ import {
   recordedMoment,
   rise,
   throwingWrist,
+  tipped,
 } from "../recorded/fielding";
 import type { Keys } from "../tracks";
 import { lerp } from "../vec";
@@ -76,6 +78,8 @@ interface Tempo {
   end: number;
   /** Height of the lifted foot. */
   kick: number;
+  /** Whose delivery it is. */
+  style: number;
   /** Steps back off the rubber with the front foot before the leg kick. */
   rocker: boolean;
 }
@@ -102,9 +106,39 @@ const setMoment: Moment = {
   armR: setArmR,
 };
 
+/** Glove and ball together in front of the chest while the knee is up. */
+const gathered = (style: number): Pick<Moment, "armL" | "armR"> => {
+  const high = styled(style, -0.14, 0.04);
+  const elbow = [0.75, -0.65, 0] as const;
+  return {
+    armL: hand("l", [-0.12, high, 0.34], { elbow, turn: 10, flex: 20 }),
+    armR: hand("r", [-0.09, high - 0.01, 0.31], { elbow, turn: 10, flex: 25 }),
+  };
+};
+
+/**
+ * Degrees each recorded man's trunk is brought over toward the glove side as the ball leaves, so
+ * that it leans about 30 that way (13 toward the arm as the front foot lands), as measured on
+ * hundreds of professionals. That is what lifts the ball to where they let it go: the recorded men
+ * release it 30 centimetres lower.
+ */
+const OVER = { pitchA: 15, pitchB: 44 } as const;
+/** How far the front leg braces and lifts the hips again as the ball leaves. */
+const BRACED = { pitchA: 0.1, pitchB: 0.03 } as const;
+/** Degrees the trunk goes on down after the ball is gone, hips and chest. */
+const BOW = { pitchA: [12, 14], pitchB: [20, 22] } as const;
+/** How far the back foot flies up behind meanwhile. */
+const BACK_KICK = 0.42;
+/** Some throw themselves after the ball less than others. */
+const thrownAfter = (style: number): number => lerp(0.65, 1, (style * 2) % 1);
+/** How much taller they stand on the back leg than the recorded men while the knee is up. */
+const TALL = 0.05;
+/** What is left of the height of the recorded front foot on its way down the mound. */
+const LOW_STEP = 0.4;
+
 /** A recorded pitcher from the set position to the fielding position in front of the mound. */
 const delivery = (tempo: Tempo): AuthoredClip => {
-  const { take, lift, top, plant, release: r, land, end, kick, rocker } = tempo;
+  const { take, lift, top, plant, release: r, land, end, kick, rocker, style } = tempo;
   const events = recordedEvents(take);
   const pace: Keys = [
     [0, events.lift - (rocker ? lift * 0.62 : lift)],
@@ -116,6 +150,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     [land, events.land],
     [end, events.land + 0.2],
   ];
+  const after = thrownAfter(style);
   const landed = recordedMoment(take, events.land);
   // The throw carries him on: the back foot comes down past the front one, which has to catch up.
   const exit = {
@@ -137,18 +172,38 @@ const delivery = (tempo: Tempo): AuthoredClip => {
       ...recorded,
       pelvis: strided(
         recorded.pelvis,
-        LOWER * rise(t, top, plant - 0.05) * (1 - rise(t, r + 0.1, land)),
+        LOWER * rise(t, top, plant - 0.14) * (1 - rise(t, r + 0.1, land)) -
+          TALL * rise(t, lift, top - 0.1) * (1 - rise(t, top + 0.05, top + 0.3)) -
+          BRACED[take] * rise(t, plant - 0.02, r) * (1 - rise(t, r + 0.06, r + 0.3)),
       ),
       footL: strided(recorded.footL),
       footR: strided(recorded.footR),
+      armL: gloveArm(recorded.armL, t, { opens: top + 0.04, plant, release: r }),
       armR: throwingWrist(recorded.armR, t - r),
     };
+    // Over the front leg as the arm comes round.
+    const over = rise(t, plant - 0.06, r - 0.01) * (1 - rise(t, r + 0.08, r + 0.4));
+    moment = { ...moment, ...tipped(moment, OVER[take] * over) };
     // The recorded men kick the leg out straight; the foot is brought in under the knee.
     const hung = 0.75 * rise(t, lift, top) * (1 - rise(t, top, plant - 0.08));
     moment = {
       ...moment,
       footL: mixMoment(moment, { ...moment, footL: HANGING(kick) }, { footL: hung }).footL,
     };
+    // Then it goes down first and out along the slope, rather than over a hurdle.
+    const [outX, high, far, ...turnedOut] = moment.footL;
+    const low = high * lerp(1, LOW_STEP, rise(t, top + 0.02, top + 0.2));
+    // Its knee stays a little bent until the heel is about to land.
+    const back = 0.06 * rise(t, top + 0.12, plant - 0.18) * (1 - rise(t, plant - 0.14, plant));
+    const out = [outX, Math.max(low, Math.min(high, 0.05)), far - back, ...turnedOut];
+    moment = { ...moment, footL: out };
+    // The ball stays in the glove until the knee comes down.
+    const together = rise(t, lift * 0.4, lift + 0.1) * (1 - rise(t, top + 0.02, top + 0.24));
+    moment = mixMoment(
+      moment,
+      { ...moment, ...gathered(style) },
+      { armL: together, armR: together },
+    );
     if (!rocker) {
       // It is picked up before it goes anywhere.
       const [x, y, ...rest] = moment.footL;
@@ -168,12 +223,22 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     const [x, y, ...rest] = settled.footL;
     const step = 0.06 * rise(t, land - 0.03, land + 0.12) * (1 - rise(t, land + 0.18, end - 0.06));
     // The back foot stays clear of the dirt until it is where it is going.
-    const [backX, backY, ...turned] = settled.footR;
+    const [backX, backY, backZ, ...turned] = settled.footR;
     const clear = 0.03 * rise(t, r + 0.2, r + 0.3) * (1 - rise(t, land - 0.12, land - 0.02));
+    // The throw pulls the chest down over the front leg, and the back foot flies up.
+    const bow = after * rise(t, r - 0.02, r + 0.24) * (1 - rise(t, r + 0.4, end - 0.06));
+    const kicked = after * BACK_KICK * rise(t, r + 0.06, r + 0.26) * (1 - rise(t, r + 0.27, land));
+    // It is dragged off the rubber by the hips, and its knee bends as it goes up.
+    const dragged =
+      0.06 * rise(t, plant - 0.04, r - 0.06) * (1 - rise(t, r + 0.1, r + 0.4)) + 0.3 * kicked;
+    const [hipYaw, hipBend, hipRoll] = settled.hips;
+    const [yaw, bend, roll] = settled.chest;
     return {
       ...settled,
+      hips: [hipYaw, hipBend + BOW[take][0] * bow, hipRoll],
+      chest: [yaw, bend + BOW[take][1] * bow, roll],
       footL: [x, y + step, ...rest],
-      footR: [backX, backY + clear, ...turned],
+      footR: [backX, backY + clear + kicked, backZ + dragged, ...turned],
     };
   };
   const played = playTake({ take, pace, from: 0, to: end, shape });
@@ -222,9 +287,10 @@ export const pitchWindup: ClipBuilder = ({ style }) =>
     top: 1.12,
     plant: 1.66,
     release: 1.8,
-    land: 2.3,
+    land: 2.38,
     end: 2.75,
     kick: styled(style, 0.5, 0.66),
+    style,
     rocker: true,
   });
 
@@ -236,9 +302,10 @@ export const pitchStretch: ClipBuilder = ({ style }) =>
     top: 0.42,
     plant: 0.88,
     release: 1.02,
-    land: 1.52,
+    land: 1.6,
     end: 1.97,
     kick: styled(style, 0.26, 0.4),
+    style,
     rocker: false,
   });
 

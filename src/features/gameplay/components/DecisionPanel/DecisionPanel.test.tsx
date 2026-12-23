@@ -1,7 +1,10 @@
 import * as React from "react";
 
+import { reportDecisions } from "@feat/gameplay/analytics/managerDecisions";
+import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { sendEvent } from "@shared/utils/analytics";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +12,8 @@ import { makeContextValue } from "@test/testHelpers";
 
 import DecisionPanel from ".";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
+vi.mock("@feat/gameplay/analytics/timePlayed", () => ({ reportCommand: vi.fn() }));
 vi.mock("@feat/gameplay/utils/announce", () => ({
   playDecisionChime: vi.fn(),
   setAnnouncementVolume: vi.fn(),
@@ -32,6 +37,40 @@ const setDocumentHidden = (hidden: boolean) => {
 };
 
 describe("DecisionPanel", () => {
+  it("reports an answer as an order from the player, but not a skip", () => {
+    const ctx = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    renderWithContext(<DecisionPanel strategy="balanced" />, ctx);
+    fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+    expect(reportCommand).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /yes, bunt/i }));
+    expect(reportCommand).toHaveBeenCalledOnce();
+  });
+
+  it("counts what became of each question", () => {
+    vi.useFakeTimers();
+    const ask = (pitchKey: number) =>
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ pitchKey, pendingDecision: { kind: "bunt" } }),
+      ).unmount;
+    reportDecisions();
+    vi.mocked(sendEvent).mockClear();
+    let leave = ask(101);
+    fireEvent.click(screen.getByRole("button", { name: /yes, bunt/i }));
+    leave();
+    leave = ask(102);
+    fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+    leave();
+    leave = ask(103);
+    act(() => vi.advanceTimersByTime(60_000));
+    leave();
+    vi.useRealTimers();
+    reportDecisions();
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["manager_decisions", { shown: 3, answered: 1, passed: 1, timed_out: 1 }],
+    ]);
+  });
+
   it("renders nothing when pendingDecision is null", () => {
     const { container } = renderWithContext(
       <DecisionPanel strategy="balanced" />,

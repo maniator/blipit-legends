@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import * as managerDecisions from "@feat/gameplay/analytics/managerDecisions";
+import * as timePlayed from "@feat/gameplay/analytics/timePlayed";
 import {
   GameProviderWrapper,
   useAuthoritativeGameContext,
@@ -131,13 +133,39 @@ describe("substitutions in 3D Broadcast", () => {
   });
 
   it("can be made at once while the teams are introduced", () => {
+    const reportCommand = vi.spyOn(timePlayed, "reportCommand");
     const { stage, seen, batter } = setup(true);
     act(() => stage.introduce(seen.lastSeq));
     expect(seen.gate).toMatchObject({ ready: false, open: true });
     openPanel();
     expect(screen.queryByTestId("substitution-wait")).toBeNull();
+    expect(reportCommand).not.toHaveBeenCalled();
     fireEvent.click(subIn());
     expect(seen.live.lineupOrder[0][0]).not.toBe(batter);
+    expect(reportCommand).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [0, 1],
+    [3, 0],
+  ])("answers a question about the batter at spot %i, counted %i times", (lineupIdx, times) => {
+    const decisionEnded = vi.spyOn(managerDecisions, "decisionEnded");
+    const { seen } = setup(false);
+    const candidates = [{ id: "bench-a", name: "A", contactMod: 0, powerMod: 0 }];
+    const pendingDecision = {
+      kind: "pinch_hitter",
+      candidates,
+      teamIdx: 0,
+      lineupIdx,
+      pitchIdx: 0,
+    };
+    const { dispatch, dispatchLog: _log, log: _lines, ...state } = seen.live;
+    const payload = { ...state, pendingDecision } as never;
+    act(() => dispatch({ type: "restore_game", payload }));
+    openPanel();
+    fireEvent.click(subIn());
+    expect(decisionEnded.mock.calls).toEqual(Array(times).fill(["answered"]));
+    decisionEnded.mockRestore();
   });
 
   it("holds the next pitch while the panel is open and lets it go afterwards", () => {

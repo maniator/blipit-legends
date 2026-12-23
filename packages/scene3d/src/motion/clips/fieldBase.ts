@@ -10,14 +10,40 @@ import {
   GATHER,
   gatherL,
   gatherR,
+  heldReady,
   key,
   READY,
   readyArmL,
   readyArmR,
   STAND,
   still,
+  stillArm,
 } from "./shared";
 import { throwArms, throwBody } from "./throwing";
+
+/** On the bag and facing the thrower: tall, knees soft, the open glove up as a target. */
+const TARGET = {
+  pelvis: [0, 0.88, 0.2],
+  hips: [0, 12, 0],
+  chest: [0, 8, 0],
+  footL: [0.16, 0, 0.42, 8, 0],
+  footR: [-0.06, 0.02, 0.0, -36, 14],
+} as const;
+const targetL = hand("l", [-0.02, -0.04, 0.44], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 });
+const targetR = hand("r", [0.02, -0.2, 0.34], { elbow: [0.7, -0.6, -0.3], turn: -20 });
+
+export const fieldTarget: ClipBuilder = ({ style }) => ({
+  ...heldReady(style, 0.3),
+  pelvis: still(TARGET.pelvis),
+  hips: still(TARGET.hips),
+  chest: still(TARGET.chest),
+  look: still(BALL_LOOK),
+  armL: stillArm(targetL),
+  armR: stillArm(targetR),
+  footL: still(TARGET.footL),
+  footR: still(TARGET.footR),
+  waves: [{ on: "chest", at: 1, size: 0.8, cycles: 3 }],
+});
 
 /** Foot on the bag (the origin), long step toward the throw, glove at full reach. */
 export const fieldStretchFirst: ClipBuilder = () => {
@@ -29,7 +55,7 @@ export const fieldStretchFirst: ClipBuilder = () => {
     touch: "footR",
     reach: { marker: "catch", with: "glove", before: 0.35, after: 0.25 },
     pelvis: [
-      [0, 0, 0.88, 0.2],
+      key(0, TARGET.pelvis),
       [0.18, 0, 0.86, 0.22],
       [0.4, 0.02, 0.68, 0.52],
       [c, 0.03, 0.5, 0.74],
@@ -38,7 +64,7 @@ export const fieldStretchFirst: ClipBuilder = () => {
       [1.45, 0, STAND.pelvis[1], 0.55],
     ],
     hips: [
-      [0, 0, 12, 0],
+      key(0, TARGET.hips),
       [0.4, -14, 18, 0],
       [c, -26, 24, 0],
       [c + 0.12, -26, 22, 0],
@@ -46,7 +72,7 @@ export const fieldStretchFirst: ClipBuilder = () => {
       key(1.45, STAND.hips),
     ],
     chest: [
-      [0, 0, 8, 0],
+      key(0, TARGET.chest),
       [0.4, -6, 14, 0],
       [c, -12, 24, 0],
       [c + 0.12, -10, 20, 0],
@@ -54,7 +80,7 @@ export const fieldStretchFirst: ClipBuilder = () => {
     ],
     look: still(BALL_LOOK),
     armL: [
-      [0, readyArmL],
+      [0, targetL],
       [0.4, pin("l", [0.05, 1.0, 1.05], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 })],
       [c, pin("l", [0.03, 0.98, 1.6], { elbow: [0.6, -0.8, 0], turn: 10, flex: -38 })],
       [c + 0.12, pin("l", [0.03, 0.96, 1.5], { elbow: [0.6, -0.8, 0], turn: 10, flex: -10 })],
@@ -62,14 +88,14 @@ export const fieldStretchFirst: ClipBuilder = () => {
       [1.45, readyArmL],
     ],
     armR: [
-      [0, readyArmR],
+      [0, targetR],
       [0.4, hand("r", [0.2, -0.3, 0.1], { elbow: [0.6, -0.3, -0.7], turn: 30 })],
       [c, hand("r", [0.32, -0.28, -0.06], { elbow: [0.6, 0, -0.8], turn: 40 })],
       [1.05, gatherR],
       [1.45, readyArmR],
     ],
     footL: [
-      [0, 0.16, 0, 0.42, 8, 0],
+      key(0, TARGET.footL),
       [0.2, 0.16, 0, 0.42, 8, 14],
       [0.36, 0.12, 0.12, 0.94, 4, -4],
       [0.5, 0.08, 0, 1.42, 4, 0],
@@ -78,7 +104,7 @@ export const fieldStretchFirst: ClipBuilder = () => {
       [1.26, 0.15, 0, 0.67, 12, 0],
     ],
     footR: [
-      [0, -0.06, 0.02, 0.0, -36, 14],
+      key(0, TARGET.footR),
       [0.25, -0.06, 0.02, 0.0, -40, 24],
       [c, -0.06, 0.02, 0.0, -60, 64],
       [0.95, -0.06, 0.02, 0.0, -56, 56],
@@ -143,7 +169,7 @@ export const fieldTag: ClipBuilder = () => {
     armR: [
       [0, readyArmR],
       [c, hand("r", [-0.04, -0.12, 0.36], { elbow: [0.7, -0.7, 0] })],
-      [touch, hand("r", [0.2, -0.34, 0.1], { elbow: [0.6, -0.2, -0.8], turn: 30 })],
+      [touch, hand("r", [-0.02, -0.24, 0.27], { elbow: [0.7, -0.65, -0.2], turn: 10 })],
       [1.4, gatherR],
     ],
     footL: [

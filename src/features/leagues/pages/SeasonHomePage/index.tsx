@@ -3,9 +3,10 @@ import * as React from "react";
 import { divisionsOf, hasPlayoffs } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
+import AbandonedSeason from "@feat/leagues/components/AbandonedSeason";
 import LeagueChampions from "@feat/leagues/components/LeagueChampions";
 import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
-import { NextSteps } from "@feat/leagues/components/NextSeasonButton/styles";
+import { NextSteps, StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
 import Playoffs from "@feat/leagues/components/Playoffs";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
@@ -256,14 +257,23 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             disabled={simulating || launchingGame || skippingAhead}
           />
 
-          <SeasonMeta>
-            <GameDayRow>{playoffs ?? `Day ${day} / ${totalDays}`}</GameDayRow>
-            <SeasonProgress
-              value={day}
-              max={totalDays}
-              aria-label={`Season progress: day ${day} of ${totalDays}`}
-            />
-          </SeasonMeta>
+          {season.status === "abandoned" ? (
+            <AbandonedSeason season={season}>
+              <NextSteps>
+                <NextSeasonButton season={season} />
+                <StepLink to="/leagues/new">Start a new league</StepLink>
+              </NextSteps>
+            </AbandonedSeason>
+          ) : (
+            <SeasonMeta>
+              <GameDayRow>{playoffs ?? `Day ${day} / ${totalDays}`}</GameDayRow>
+              <SeasonProgress
+                value={day}
+                max={totalDays}
+                aria-label={`Season progress: day ${day} of ${totalDays}`}
+              />
+            </SeasonMeta>
+          )}
 
           {hasPlayoffsBegun && (
             <Playoffs
@@ -276,12 +286,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
           {!hasDivisions && standings}
         </>
-      )}
-
-      {season.status === "abandoned" && (
-        <NextSteps>
-          <NextSeasonButton season={season} />
-        </NextSteps>
       )}
 
       {season.status === "active" && !hasPlayoffsBegun && (

@@ -2,7 +2,7 @@ import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { benchSpot, distance } from "@blipit/scene3d/field/geometry";
 import { BEHIND_RAIL } from "@blipit/scene3d/motion/clips/railSpot";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
-import type { ActorRole, Shot } from "@blipit/scene3d/timeline/types";
+import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
@@ -40,8 +40,6 @@ export const PLAYER_FACES = 20;
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
 const LOOSE = 0.09;
-/** Longest anyone stays drawn after the last picture that shows them. */
-const LINGER = 6;
 /** Seconds after the news before anyone in the dugout chats again. */
 const SUNK_IN = 5;
 
@@ -50,27 +48,14 @@ type Seats = (string | null | undefined)[];
 const AWAY = 0;
 const HOME = 1;
 
-/** Whose dugout a picture shows, if any. Home uses the first-base side. */
-const seenIn = ({ kind, focus }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
-  if (kind === "dugout") return [batting];
-  if ((kind === "gathering" || kind === "greeting") && Math.abs(focus?.[0] ?? 0) > 5)
-    return [focus![0] < 0 ? AWAY : HOME];
-  if (kind === "first_base_side") return [AWAY];
-  if (kind === "third_base_side") return [HOME];
-  return kind === "batter_close" || kind === "face_close" || kind === "player_close"
-    ? [AWAY, HOME]
-    : [];
-};
-
 /**
  * Teammates with nothing to do now: hitters waiting their turn, then reserves, then those who
  * have left the game. Relievers wait in the bullpen.
  */
 export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
   const known = [
-    ...(team === state.atBat
-      ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
-      : []),
+    // With the team in the field, this leaves the designated hitter.
+    ...Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i)),
     ...(state.rosterBench?.[team] ?? []),
     ...(state.substitutedOut?.[team] ?? []),
   ];
@@ -187,19 +172,15 @@ export const seatsFor = (
 };
 
 /**
- * Fills the dugouts with teammates who are not on the field, for as long as a camera may see
- * them. Nobody is animated where no camera looks. Someone still on the way in from the last play
- * takes a seat after this one. For somebody in the stands, who can look at any time, `throughout` is
- * how long the play lasts.
+ * Fills the dugouts with teammates who are not on the field, for the whole play of `seconds`,
+ * whichever cameras are on the air: replays, highlights and people in the stands look at it from
+ * elsewhere. Someone still on the way in from the last play takes a seat after this one.
  */
 export const fillBench = (
   draft: ScriptDraft,
   event: PlayEvent,
-  { stage, throughout }: { stage: Stage | null; throughout: number | null },
+  { stage, seconds }: { stage: Stage | null; seconds: number },
 ): void => {
-  const { before } = event;
-  const always = throughout !== null;
-  const shots = [...draft.shots].sort((a, b) => a.t - b.t);
   const mates = new Map(
     [...draft.actors.values()]
       .filter(({ track }) => track.role.startsWith("mate_"))
@@ -208,22 +189,13 @@ export const fillBench = (
 
   const pitcher = draft.actors.get("P");
   for (const team of [AWAY, HOME] as const) {
-    const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
-    if (!visits.length && !always) continue;
-    const last = visits[visits.length - 1]?.t ?? 0;
-    const next = shots.find(({ t }) => t > last)?.t ?? Infinity;
-    const [from, until] = always ? [0, Infinity] : [visits[0].t, Math.min(next, last + LINGER)];
-    const happy =
-      team === event.battingTeam &&
-      event.kind === "pitch" &&
-      event.runs > 0 &&
-      (always || last > draft.revealAt);
+    const happy = team === event.battingTeam && event.kind === "pitch" && event.runs > 0;
     const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
       if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
       if (mate) {
         // Sits here until it is time to run out and celebrate.
-        mate.track.visible = [Math.min(from, mate.track.visible[0]), mate.track.visible[1]];
+        mate.track.visible = [0, mate.track.visible[1]];
         return null;
       }
       const role = `bench_${team * SEATS + i}` as ActorRole;
@@ -236,22 +208,20 @@ export const fillBench = (
         equipment: { glove: "none", head: "cap" },
         idle: seatIdle(i),
       });
-      actor.track.visible = [from, until];
+      actor.track.visible = [0, Infinity];
       return actor;
     });
     const sets = pitcher ? (deliveryOf(pitcher.track)?.set ?? draft.revealAt) : draft.revealAt;
     const hurt =
       (event.kind === "pitch" ? fortune(event) : 0) * (team === event.battingTeam ? 1 : -1) < 0;
-    // They stay in their seats after the play, but have talked for long enough.
-    const quiet = throughout ?? until;
     for (const rest of ["sit_bench", "rail_lean"] as const) {
       const pairs = row.filter((_, i) => PLACES[i].rest === rest);
       // They stop to watch the pitch, and take it up again once the play has sunk in.
       const seed = `${event.seq}:${team}`;
-      chatter(pairs, { seed, rest, from, until: Math.min(until, sets), laughs: true });
-      const after = Math.max(from, draft.revealAt + SUNK_IN);
+      chatter(pairs, { seed, rest, from: 0, until: sets, laughs: true });
+      const after = draft.revealAt + SUNK_IN;
       if (!happy)
-        chatter(pairs, { seed: `${seed}:after`, rest, from: after, until: quiet, laughs: !hurt });
+        chatter(pairs, { seed: `${seed}:after`, rest, from: after, until: seconds, laughs: !hurt });
     }
     // Last, because whatever is planned earlier would push it out.
     if (happy)

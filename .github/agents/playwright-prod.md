@@ -57,7 +57,7 @@ https://blipit.net  (production)
 
 ```js
 // ✅ Correct
-await page.goto("http://localhost:3456");
+await page.goto("http://localhost:3456/?count=off"); // Keeps this visit out of the players' numbers.
 await page.goto("http://localhost:3456/exhibition/new");
 
 // ❌ Wrong — ERR_BLOCKED_BY_CLIENT

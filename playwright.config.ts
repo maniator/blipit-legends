@@ -19,6 +19,7 @@ const NEW_ENGINE_SPECS = [
   "game-analytics",
   "help-page",
   "home",
+  "keep-teams",
   "layout",
   "league",
   "league-box-score",
@@ -64,7 +65,8 @@ export default defineConfig({
     storageState: introSeenAt("http://localhost:5173"),
     trace: "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // Recording every test, only to throw nearly all videos away, took a third of the time.
+    video: isCI ? "on-first-retry" : "retain-on-failure",
   },
   projects: [
     // ── Determinism tests ──────────────────────────────────────────────────

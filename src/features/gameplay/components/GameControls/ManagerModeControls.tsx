@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { decisionEnded } from "@feat/gameplay/analytics/managerDecisions";
+import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -46,6 +48,7 @@ const SubstitutionButton: React.FunctionComponent<{
     baseLayout,
     baseRunnerIds,
     teams: gameTeams,
+    pendingDecision,
   } = useGameContext();
   const teamId = gameTeams[managedTeam];
   const teamDoc = useTeamWithRoster(teamId);
@@ -96,6 +99,15 @@ const SubstitutionButton: React.FunctionComponent<{
               : null
           }
           onSubstitute={(payload) => {
+            reportCommand();
+            // Replacing the batter in question here answers it. Other questions stay open.
+            if (
+              pendingDecision?.kind === "pinch_hitter" &&
+              pendingDecision.teamIdx === managedTeam &&
+              payload.kind === "batter" &&
+              payload.lineupIdx === pendingDecision.lineupIdx
+            )
+              decisionEnded("answered");
             dispatch({
               type: "make_substitution",
               payload: { teamIdx: managedTeam, strategy, ...payload },

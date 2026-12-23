@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { renameSeason } from "@feat/league/storage/leagueStore";
 import { SEASON_NAME_MAX_LENGTH } from "@feat/league/utils/seasonName";
+import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
@@ -15,8 +16,6 @@ import {
   SeasonTitle,
   StatusChip,
 } from "./styles";
-
-const STATUS_LABELS = { active: "Active", complete: "Complete", abandoned: "Abandoned" } as const;
 
 interface Props {
   season: Pick<SeasonRecord, "id" | "name" | "status">;

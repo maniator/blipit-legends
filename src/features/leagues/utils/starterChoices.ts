@@ -1,4 +1,9 @@
-import { getPitcherFatigueConstants, isPlayoffGame, selectPitchers } from "@blipit/league";
+import {
+  getPitcherFatigueConstants,
+  isPlayoffGame,
+  resolveRole,
+  selectPitchers,
+} from "@blipit/league";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -17,7 +22,7 @@ export interface Starter {
   daysSincePitching: number;
   /** How many games from now this pitcher is rested. 0 when rested already. */
   readyIn: number;
-  /** Tired pitchers can't be chosen: today's game wouldn't make them pitch any worse. */
+  /** Tired pitchers can't be chosen. */
   isRested: boolean;
   /** Whose turn it is, and who starts when nobody is chosen. */
   isNext: boolean;
@@ -55,7 +60,7 @@ export const seasonPitching = async (
   return seasons;
 };
 
-/** A team's starters in roster order. Empty when it has none, or no record of their rest. */
+/** A team's starters in roster order. Empty without a record of their rest. */
 export async function starterChoices(
   db: BallgameDb,
   seasonTeamId: string,
@@ -80,9 +85,13 @@ export async function starterChoices(
 
   return pitchers.flatMap(({ id, name, pitchingRole }) => {
     const state = stateOf.get(id);
-    const isStarter = pitchingRole === "SP" || pitchingRole === "SP/RP";
-    if (!state || !isStarter) return [];
-    const isRested = state.pitcherAvailability >= spEligibilityThreshold;
+    // One who does both can be chosen, also when five others take turns.
+    const isInRotation = resolveRole(id, { pitchers }) === "SP";
+    if (!state || !(isInRotation || pitchingRole === "SP/RP")) return [];
+    // A reliever is ready to relieve again sooner than to start.
+    const isRested =
+      state.pitcherAvailability >= spEligibilityThreshold &&
+      (isInRotation || state.pitcherDaysRest >= daysToRest);
     return {
       id,
       name,

@@ -1,7 +1,9 @@
+export { cardFact, type CardFactInput } from "./cardFact";
 export {
   careerBattingTotals,
   rowsOfSeason,
   summarizeCareer,
+  summarizeGames,
   totalBattingByPlayer,
   totalPitchingByPlayer,
 } from "./careers";
@@ -20,5 +22,10 @@ export {
   type PitcherGameResult,
 } from "./pitcherGameStats";
 export { computeSaveHoldBS, type SaveHoldBSResult } from "./saveHoldBS";
-export { type SeasonLeader, type SeasonLeaderKind, seasonLeaders } from "./seasonLeaders";
+export {
+  LONGEST_SEASON,
+  type SeasonLeader,
+  type SeasonLeaderKind,
+  seasonLeaders,
+} from "./seasonLeaders";
 export type * from "./types";

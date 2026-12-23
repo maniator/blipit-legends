@@ -148,6 +148,24 @@ export function summarizeCareer(teamId: string, games: CompletedGameRecord[]): T
     (a, b) => a.playedAt - b.playedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 
+  return summarizeGames(
+    docs.map((doc) => {
+      // When homeTeamId === awayTeamId (self-matchup import), isHome is always true,
+      // so runsFor = homeScore and runsAgainst = awayScore. This is deterministic
+      // and intentional; the dedup above ensures such a game is counted exactly once.
+      const isHome = doc.homeTeamId === teamId;
+      return {
+        runsFor: isHome ? doc.homeScore : doc.awayScore,
+        runsAgainst: isHome ? doc.awayScore : doc.homeScore,
+      };
+    }),
+  );
+}
+
+/** W/L/T, runs, streak and the last ten of one team's games, given in the order they were played. */
+export function summarizeGames(
+  games: readonly { runsFor: number; runsAgainst: number }[],
+): TeamCareerSummary {
   let wins = 0;
   let losses = 0;
   let ties = 0;
@@ -157,13 +175,7 @@ export function summarizeCareer(teamId: string, games: CompletedGameRecord[]): T
   // Track each game's result ("W", "L", or "T") in chronological order.
   const gameResults: ("W" | "L" | "T")[] = [];
 
-  for (const doc of docs) {
-    // When homeTeamId === awayTeamId (self-matchup import), isHome is always true,
-    // so runsScored = homeScore and runsAllowed = awayScore. This is deterministic
-    // and intentional; the dedup above ensures such a game is counted exactly once.
-    const isHome = doc.homeTeamId === teamId;
-    const rs = isHome ? doc.homeScore : doc.awayScore;
-    const ra = isHome ? doc.awayScore : doc.homeScore;
+  for (const { runsFor: rs, runsAgainst: ra } of games) {
     runsScored += rs;
     runsAllowed += ra;
     if (rs > ra) {
