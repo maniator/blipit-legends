@@ -1017,6 +1017,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 onOpenChange={setDetailsOpen}
                 data-testid="game-details"
               >
+                <LineScore tableOnly />
                 {details}
               </Fold>
             ) : (

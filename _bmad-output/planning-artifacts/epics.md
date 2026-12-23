@@ -1231,6 +1231,13 @@ The owner on 2026-12-22: "There's no way to view leagues from the homepage. You 
 - **Depends on:** 19.35
 - **Pull request:** [#503](https://github.com/maniator/blipit-legends/pull/503)
 
+### Story 19.40: See who made errors
+
+The owner on 2026-12-22, watching in 3D: "There was an error, how do I see that stat?"
+
+- **Done when:** In 3D, the stats under the picture start with the score by inning, with runs, hits and errors, and the weather. Under each team's batting stats, a line names the fielders who made errors, with a number for more than one, and there is no line without errors. New league box scores have the same line. A last half inning that the home team didn't need shows an X, not a 0. Nothing is shown before the play is over on screen.
+- **Not in this story:** errors in career stats, and the names for league games that finished before it.
+
 ### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.

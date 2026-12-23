@@ -610,6 +610,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     expect(height).toBeGreaterThanOrEqual(44);
     await openGameDetails(page);
     await expect(page.getByTestId("player-stats-panel")).toBeVisible();
+    const score = details.getByRole("table", { name: "Runs by inning" });
+    await expect(score.getByRole("columnheader", { name: "Errors" })).toBeVisible();
 
     // The words for a screen reader are inside the picture, where full screen keeps them.
     await skipIntroductions(page);

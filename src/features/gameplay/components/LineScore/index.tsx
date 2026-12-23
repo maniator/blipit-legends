@@ -7,6 +7,7 @@ import { readingText } from "@feat/gameplay/context/pitchLocation";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
+import { isLastHalfUnplayed, UNPLAYED_HALF } from "@shared/utils/stats/unplayedHalf";
 
 import {
   BsoGroup,
@@ -45,7 +46,12 @@ function getCellValue(
   return inningRuns[team][n - 1] ?? 0;
 }
 
-const LineScore: React.FunctionComponent = () => {
+type Props = {
+  /** Leaves out the count, where the picture already shows it. */
+  tableOnly?: boolean;
+};
+
+const LineScore: React.FunctionComponent<Props> = ({ tableOnly = false }) => {
   const {
     teams,
     teamLabels,
@@ -91,6 +97,15 @@ const LineScore: React.FunctionComponent = () => {
     return doc.name.trim().toUpperCase().slice(0, 3) || "???";
   };
 
+  const isUnplayed =
+    gameOver &&
+    atBat === 1 &&
+    isLastHalfUnplayed({
+      awayRuns: score[0],
+      homeRuns: score[1],
+      homeRunsByInning: inningRuns[1],
+      innings: inning,
+    });
   const displayInnings = gameOver && atBat === 0 ? inning - 1 : inning;
   const totalInnings = Math.max(9, displayInnings);
   const inningCols = Array.from({ length: totalInnings }, (_, i) => i + 1);
@@ -102,49 +117,67 @@ const LineScore: React.FunctionComponent = () => {
   const situation = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
   const countText = lastPitch ? `${situation}. Last pitch: ${lastPitch}` : situation;
 
+  const table = (
+    <Table aria-label="Runs by inning">
+      <thead>
+        <tr>
+          <TeamTh>Team</TeamTh>
+          {inningCols.map((n) => (
+            <Th key={n} $accent={n === inning}>
+              {n}
+            </Th>
+          ))}
+          <DividerTd as="th" />
+          <Th $accent>R</Th>
+          <Th $accent>H</Th>
+          <Th $accent aria-label="Errors">
+            E
+          </Th>
+        </tr>
+      </thead>
+      <tbody>
+        {([0, 1] as const).map((team) => (
+          <tr key={team}>
+            <TeamTd $active={atBat === team} title={fullLabel(team)}>
+              <TeamLogo team={teamDocs[team]} size={20} gap />
+              <TeamMobileLabel>{compactLabel(team)}</TeamMobileLabel>
+              <TeamFullLabel>{fullLabel(team)}</TeamFullLabel>
+            </TeamTd>
+            {inningCols.map((n) => {
+              const val =
+                isUnplayed && team === 1 && n === inning
+                  ? UNPLAYED_HALF
+                  : getCellValue(team, n, inning, atBat as 0 | 1, gameOver, inningRuns);
+              return (
+                <Td key={n} $active={n === inning && atBat === team} $dim={val === "-"}>
+                  {val}
+                </Td>
+              );
+            })}
+            <DividerTd />
+            <Td $accent>{score[team]}</Td>
+            <Td $accent>{hits(team)}</Td>
+            <Td $accent>{errors(team)}</Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+  const weatherLine = weather && (
+    <WeatherLine data-testid="weather">{describeWeather(weather)}</WeatherLine>
+  );
+  if (tableOnly) {
+    return (
+      <Wrapper data-testid="score-table">
+        {table}
+        {weatherLine}
+      </Wrapper>
+    );
+  }
+
   return (
     <Wrapper data-testid="scoreboard">
-      <Table>
-        <thead>
-          <tr>
-            <TeamTh>Team</TeamTh>
-            {inningCols.map((n) => (
-              <Th key={n} $accent={n === inning}>
-                {n}
-              </Th>
-            ))}
-            <DividerTd as="th" />
-            <Th $accent>R</Th>
-            <Th $accent>H</Th>
-            <Th $accent aria-label="Errors">
-              E
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {([0, 1] as const).map((team) => (
-            <tr key={team}>
-              <TeamTd $active={atBat === team} title={fullLabel(team)}>
-                <TeamLogo team={teamDocs[team]} size={20} gap />
-                <TeamMobileLabel>{compactLabel(team)}</TeamMobileLabel>
-                <TeamFullLabel>{fullLabel(team)}</TeamFullLabel>
-              </TeamTd>
-              {inningCols.map((n) => {
-                const val = getCellValue(team, n, inning, atBat as 0 | 1, gameOver, inningRuns);
-                return (
-                  <Td key={n} $active={n === inning && atBat === team} $dim={val === "-"}>
-                    {val}
-                  </Td>
-                );
-              })}
-              <DividerTd />
-              <Td $accent>{score[team]}</Td>
-              <Td $accent>{hits(team)}</Td>
-              <Td $accent>{errors(team)}</Td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+      {table}
       <BsoRow role="status" aria-live="polite" aria-atomic="true" aria-label={countText}>
         <SrOnly>{countText}</SrOnly>
         <BsoGroup>
@@ -173,7 +206,7 @@ const LineScore: React.FunctionComponent = () => {
         {inning > 9 && !gameOver && <ExtraInningsBanner>EXTRA INNINGS</ExtraInningsBanner>}
         {gameOver && <GameOverBanner data-testid="game-over-banner">FINAL</GameOverBanner>}
       </BsoRow>
-      {weather && <WeatherLine data-testid="weather">{describeWeather(weather)}</WeatherLine>}
+      {weatherLine}
     </Wrapper>
   );
 };
