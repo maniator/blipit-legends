@@ -74,6 +74,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
+  const { savedTeamId } = (location.state ?? {}) as { savedTeamId?: string };
   const [params] = useSearchParams();
   const importFileRef = React.useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
@@ -125,6 +126,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     setDeleteError(null);
     try {
       await deleteTeam(id);
+      // Or it would say so again once the team is imported.
+      if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
       setDeleteError({
         teamId: id,
@@ -149,7 +152,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     refresh();
     navigate("/teams", { state: { savedTeamId: id } });
   };
-  const { savedTeamId } = (location.state ?? {}) as { savedTeamId?: string };
   const savedTeam = teams.find(({ id }) => id === savedTeamId);
 
   const editorHeader = !isInsideEditor && (

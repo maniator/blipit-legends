@@ -28,7 +28,7 @@ GameAction → reducer → State ──────────────► s
 | `src/features/broadcast/director`    | The clock and queue of plays, and which plays get a replay                                                 |
 | `src/features/broadcast/closePitch`  | Which pitches the announcers find close, and their replay with the strike zone                             |
 | `packages/scene3d/src/motion`        | Goal-space poses, motions and the inverse-kinematics solver                                                |
-| `packages/scene3d/src/renderer`      | three.js scene; lazy-loaded, never fetched by Classic games. The team editor's uniform preview uses it too |
+| `packages/scene3d/src/renderer`      | three.js scene; lazy-loaded, never fetched by Classic games. The team editor uses it too, for its players |
 | `packages/scene3d/src/renderer/seat` | Watching from the stands: seats, where a fan looks, live picture for the big screen                        |
 | `packages/scene3d/src/renderer/eyes` | Watching as a player or umpire: whose eyes, where they look, how the view follows                          |
 | `packages/scene3d/src/bigscreen`     | Shows for the big screen, drawn as pure functions of time                                                  |

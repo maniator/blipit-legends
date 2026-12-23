@@ -175,6 +175,16 @@ describe("the form of a new team", () => {
     expect(summary).toHaveFocus();
   });
 
+  it("goes to the field a problem is about, also when its page is open already", () => {
+    open();
+    openPart("players");
+    click("custom-team-save-button");
+    fireEvent.click(screen.getByRole("button", { name: /team name/i }));
+    expect(screen.getByTestId("custom-team-name-input")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: /short name/i }));
+    expect(screen.getByTestId("custom-team-abbreviation-input")).toHaveFocus();
+  });
+
   it("leads from each problem to where it can be fixed, and drops it once it is", () => {
     open();
     openPart("players");

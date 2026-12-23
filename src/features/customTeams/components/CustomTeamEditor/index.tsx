@@ -141,6 +141,10 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   }, [part, openId]);
 
   const goTo = (next: EditorPlace, focus?: string, options?: { replace?: boolean }) => {
+    if (next.part === part && next.playerId === openId) {
+      document.getElementById(focus ?? TITLE_ID)?.focus();
+      return;
+    }
     focusNext.current = focus;
     go(next, options);
   };
@@ -166,12 +170,12 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     ? problems.filter(({ playerId }) => !openId || playerId === openId)
     : [];
   const faulty = new Set(tried ? problems.flatMap(({ playerId }) => playerId ?? []) : []);
-  const openProblem = ({ part: where, playerId }: EditorProblem) =>
+  const openProblem = ({ part: where, playerId, field }: EditorProblem) =>
     playerId
       ? openPlayer(playerId)
       : goTo(
           { part: where === "players" ? rosterPart : where },
-          where === "name" ? "ct-name" : undefined,
+          field ?? sectionHeadingId("lineup"),
         );
 
   /** Counts failed saves, so that focus goes to the reasons each time. */

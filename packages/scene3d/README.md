@@ -1,6 +1,6 @@
 # `@blipit/scene3d`
 
-Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the uniform preview in the team editor.
+Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the players in the team editor, one at a time or two for the uniforms (`src/renderer/UniformScene.ts`).
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `src/features/broadcast/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
@@ -30,7 +30,7 @@ ESLint checks the first two (`eslint.config.mjs`).
 - **Never call `Math.random()`,** and never use the game's random numbers. `cosmeticFor(text)` in `src/timeline/cosmetic.ts` gives the same variety for the same text.
 - **Never decide what happens,** or show a result before the script's `revealAt`.
 - **Keep three.js out of `field`, `motion` and `timeline`,** so that they can be tested as plain functions.
-- **Never be loaded by a Classic game.** Import `renderer/` with `import()` or for its types only. The build puts it in `assets/broadcast/`, which is downloaded when 3D is first opened and kept for offline use.
+- **Never be loaded by a Classic game.** Import `renderer/` with `import()` or for its types only. The build puts it in `assets/broadcast/`, which is downloaded when 3D or the team editor is first opened and kept for offline use.
 
 ## How to use it
 

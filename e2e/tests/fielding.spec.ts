@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import {
   dispatchClickUntil,
   importTeamsFixture,
+  openPlayer,
   resetAppState,
   showEveryPitch,
   startGameViaPlayBall,
@@ -41,7 +42,7 @@ test.describe("Hits and fielding", () => {
     const openEditor = async () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page.getByTestId("custom-team-save-button")).toBeVisible();
-      await page.getByTestId("custom-team-player-stats-toggle").first().click();
+      await openPlayer(page);
     };
     await openEditor();
 

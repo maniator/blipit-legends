@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { setFull, useDeviceThatCanFill } from "../utils/deviceSpace";
-import { importTeamsFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { goAhead, importTeamsFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 test("a game on a full device says it isn't saved, until it is again", async ({ page }) => {
   await useDeviceThatCanFill(page);
@@ -29,7 +29,7 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
   await expect(dialog).toContainText("can’t save");
   await setFull(page, false);
   await expect(dialog).toContainText("BlipIt can save again", { timeout: 30_000 });
-  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(note).toBeHidden();
   const sent = await page.evaluate(() =>
     (window as unknown as { sent: [string, { what?: string }][] }).sent
@@ -98,23 +98,24 @@ test("the notice below a page leaves its buttons within reach on a small phone",
   const remove = page.getByTestId("custom-team-delete-button").first();
   await expect(remove).toBeVisible({ timeout: 10_000 });
   await setFull(page, true);
-  page.on("dialog", (dialog) => void dialog.accept());
   await remove.click();
+  await goAhead(page);
   const notice = page.getByTestId("space-notice");
   await expect(notice).toContainText("Some teams, or changes to them, weren’t saved.");
   await notice.getByRole("button", { name: "Free up space" }).click();
   await expect(page.getByRole("dialog")).toBeInViewport();
-  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await notice.getByRole("button", { name: "Dismiss space notice" }).click();
   await expect(notice).toBeHidden();
 
   // Nothing is written here by itself, and still the window sees that there is room again.
   await remove.click();
+  await goAhead(page);
   await notice.getByRole("button", { name: "Free up space" }).click();
   await setFull(page, false);
   await expect(page.getByRole("dialog")).toContainText("BlipIt can save again", {
     timeout: 15_000,
   });
-  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(notice).toBeHidden();
 });

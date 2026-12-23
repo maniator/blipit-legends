@@ -15,6 +15,8 @@ import {
   computeTeamsSignature,
   goAhead,
   importTeamsFixture,
+  openPlayer,
+  openRoster,
   resetAppState,
 } from "../utils/helpers";
 
@@ -237,7 +239,9 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Compat Backfill Team");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Compat Backfill Team")).toBeVisible({ timeout: 10_000 });
+    await expect(
+      page.getByTestId("custom-team-list").getByText("Compat Backfill Team"),
+    ).toBeVisible({ timeout: 10_000 });
 
     const downloadPromise = page.waitForEvent("download");
     await page.getByTestId("export-all-teams-button").click();
@@ -297,7 +301,9 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Compat Duplicate Team");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Compat Duplicate Team")).toBeVisible({ timeout: 10_000 });
+    await expect(
+      page.getByTestId("custom-team-list").getByText("Compat Duplicate Team"),
+    ).toBeVisible({ timeout: 10_000 });
 
     const downloadPromise = page.waitForEvent("download");
     await page.getByTestId("export-all-teams-button").click();
@@ -412,36 +418,32 @@ test.describe(
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Team A");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText(/Team A$/)).toBeVisible({ timeout: 15_000 });
-
-      // Open Team A editor and export the first lineup player
-      await page.getByTestId("custom-team-edit-button").first().click();
-      await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible({ timeout: 10_000 });
-      // Wait explicitly for the export button — this guarantees that Team A's
-      // players have been fully loaded from the DB into the editor state before
-      // we attempt to export.  On slow CI runners there is a brief window where
-      // the lineup section element is visible but the player rows (and their
-      // export buttons) have not yet rendered from the async DB hydration.
-      await expect(page.getByTestId("export-player-button").first()).toBeVisible({
+      await expect(page.getByTestId("custom-team-list").getByText(/Team A$/)).toBeVisible({
         timeout: 15_000,
       });
 
+      // Open Team A editor and export the first lineup player
+      await page.getByTestId("custom-team-edit-button").first().click();
+      await openPlayer(page);
+
       const downloadPromise = page.waitForEvent("download");
-      await page.getByTestId("export-player-button").first().click();
+      await page.getByTestId("export-player-button").click();
       const download = await downloadPromise;
 
       const playerPath = path.join(testInfo.outputDir, "team-a-player.json");
       await download.saveAs(playerPath);
 
       // ── Step 2: Navigate back and create Team B ──────────────────────────────
-      await page.getByTestId("manage-teams-editor-back-button").click();
+      await page.getByTestId("custom-team-cancel-button").click();
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Team B");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Team B")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("custom-team-list").getByText("Team B")).toBeVisible({
+        timeout: 15_000,
+      });
 
       // Open Team B editor
       // Find Team B's list item by text and click its edit button to avoid any
@@ -453,7 +455,7 @@ test.describe(
         .filter({ hasText: "Team B" })
         .getByTestId("custom-team-edit-button")
         .click();
-      await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible({ timeout: 10_000 });
+      await openRoster(page);
 
       // ── Step 3: Attempt to import Team A's player into Team B ─────────────────
       await page.getByTestId("import-lineup-player-input").setInputFiles(playerPath);

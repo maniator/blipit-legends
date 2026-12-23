@@ -230,8 +230,12 @@ const announcementsFor = ({ lineup, bench, pitchers }: EditorState): Announcemen
   };
   return {
     onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${nameOf(active.id)} is over ${nameOf(over.id)}.` : undefined,
+    onDragOver: ({ active, over }) => {
+      if (!over) return undefined;
+      // Said right after the start too, in place of the words above.
+      if (active.id === over.id) return `Holding ${nameOf(active.id)}, in their own place.`;
+      return `${nameOf(active.id)} is over ${nameOf(over.id)}.`;
+    },
     onDragEnd: ({ active, over }) =>
       over ? `Dropped ${nameOf(active.id)} at ${nameOf(over.id)}.` : `${nameOf(active.id)} stays.`,
     onDragCancel: ({ active }) => `${nameOf(active.id)} stays.`,

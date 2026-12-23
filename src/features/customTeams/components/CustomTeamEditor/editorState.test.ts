@@ -339,7 +339,11 @@ describe("validateEditorState", () => {
     };
     expect(listEditorProblems(state)).toEqual([
       { part: "players", playerId: state.lineup[1].id, text: "Catcher is taken twice: P1 and P2." },
-      { part: "players", playerId: state.lineup[3].id, text: "Shortstop is taken twice: P3 and P4." },
+      {
+        part: "players",
+        playerId: state.lineup[3].id,
+        text: "Shortstop is taken twice: P3 and P4.",
+      },
       { part: "players", text: "Nobody in the lineup plays Right Field, DH." },
     ]);
   });

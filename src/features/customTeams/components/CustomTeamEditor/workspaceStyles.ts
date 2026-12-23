@@ -31,12 +31,19 @@ const DESKTOP_COLUMNS: Record<Layout, ReturnType<typeof css>> = {
   `,
 };
 
-/** One column on phones and tablets. On a desktop the 3D picture stays beside the choices. */
+/** Places with a picture to look at while choosing. */
+const isLookedAt = (layout: Layout): boolean => layout !== "team" && layout !== "players";
+
+/** One column on phones and tablets. Beside each other on a desktop and on a sideways phone. */
 export const Workspace = styled.div<{ $layout: Layout }>`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing.lg};
   align-items: start;
+
+  ${mq.phoneLandscape} {
+    ${({ $layout }) => isLookedAt($layout) && "grid-template-columns: 2fr 3fr;"}
+  }
 
   ${mq.desktop} {
     gap: ${({ theme }) => theme.spacing.xl};
@@ -68,7 +75,14 @@ export const Picture = styled.div<{ $layout: Layout }>`
     `}
 
   ${mq.phoneLandscape} {
-    position: static;
+    ${({ $layout }) =>
+      isLookedAt($layout) &&
+      css`
+        position: sticky;
+        top: ${({ theme }) => theme.spacing.sm};
+        height: min(100dvh - 80px, 230px);
+        box-shadow: none;
+      `}
   }
 
   ${mq.desktop} {
@@ -86,6 +100,10 @@ export const Picture = styled.div<{ $layout: Layout }>`
 `;
 
 export const Side = styled.div`
+  &:empty {
+    display: none;
+  }
+
   ${mq.desktop} {
     grid-area: side;
   }

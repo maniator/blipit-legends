@@ -534,6 +534,8 @@ const isUnnamed = ({ name }: EditorPlayer) => !name.trim();
 export interface EditorProblem {
   text: string;
   part: "name" | "players";
+  /** The id of the field to go to, when it is about one. */
+  field?: "ct-name" | "ct-abbrev";
   /** The one to open, when it is about somebody. */
   playerId?: string;
 }
@@ -541,11 +543,17 @@ export interface EditorProblem {
 /** What is wrong with the team's own names. */
 export function listTeamInfoProblems(state: EditorState): EditorProblem[] {
   const problems: EditorProblem[] = [];
-  if (!state.name.trim()) problems.push({ text: "Team name is required.", part: "name" });
+  if (!state.name.trim())
+    problems.push({ text: "Team name is required.", part: "name", field: "ct-name" });
   const abbrev = state.abbreviation.trim();
-  if (!abbrev) problems.push({ text: "Short name is required (2–3 characters).", part: "name" });
-  else if (abbrev.length < 2 || abbrev.length > 3)
-    problems.push({ text: "Short name must be 2–3 characters.", part: "name" });
+  if (abbrev.length < 2 || abbrev.length > 3)
+    problems.push({
+      text: abbrev
+        ? "Short name must be 2–3 characters."
+        : "Short name is required (2–3 characters).",
+      part: "name",
+      field: "ct-abbrev",
+    });
   return problems;
 }
 
