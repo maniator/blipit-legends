@@ -3,7 +3,7 @@ import { GameContext } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 import { reinitSeed } from "@shared/utils/rng";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeContextValue } from "@test/testHelpers";
 
@@ -18,6 +18,8 @@ const show = (overrides: Partial<ContextValue> = {}) =>
 const everyPitch = () => fireEvent.click(screen.getByRole("button", { name: "Show every pitch" }));
 
 describe("PlayByPlay", () => {
+  beforeEach(() => localStorage.clear());
+
   it("shows a line for each play, the newest first, with its runs", () => {
     show({
       plays: [

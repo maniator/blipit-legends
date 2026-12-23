@@ -47,5 +47,8 @@ describe("PlayAnnouncer", () => {
     expect(spoken()).toBeEmptyDOMElement();
     rerender(at({ gameInstanceId: "g2", plays: [line("Bo Reed walks"), line("Cy Lane walks")] }));
     expect(spoken()).toBeEmptyDOMElement();
+    const older = Array.from({ length: 40 }, () => line("Di Moss walks"));
+    rerender(at({ gameInstanceId: "g2", plays: older }));
+    expect(spoken()).toBeEmptyDOMElement();
   });
 });

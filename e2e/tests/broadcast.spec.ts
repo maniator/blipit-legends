@@ -273,7 +273,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(panel).toBeAttached();
     await page.keyboard.press("Escape");
 
-    // Held sideways, the page scrolls far enough to take the whole decision away.
+    // Held sideways and with the stats open, the page scrolls the whole decision away.
+    await openGameDetails(page);
     await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 5000);
     await expect(stopped).toBeAttached();
@@ -304,7 +305,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
           // The smallest screens have to scroll the panel to reach this one.
           const substitution = page.getByRole("button", { name: "Substitution" });
           await substitution.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
-          await expect(substitution).toBeInViewport({ ratio: 1 });
+          // At the very end of the page, a tenth of a pixel is lost to rounding.
+          await expect(substitution).toBeInViewport({ ratio: 0.99 });
           await page.getByRole("button", { name: "Close manager" }).click();
           await expect(decision).toBeInViewport({ ratio: 0.5 });
         });

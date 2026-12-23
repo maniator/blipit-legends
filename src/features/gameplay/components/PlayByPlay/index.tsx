@@ -3,6 +3,7 @@ import * as React from "react";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { type PlayLine, playLinesOf } from "@feat/gameplay/context/playLines";
 import { currentSeedStr } from "@shared/utils/saves";
+import { useLocalStorage } from "usehooks-ts";
 
 import { SrOnly } from "../LineScore/styles";
 import { Area, EmptyState, GameSeed, HeadingRow, Line, Log, Runs, Tag, Toggle } from "./styles";
@@ -61,7 +62,8 @@ const EveryPitch: React.FunctionComponent = () => {
 const PlayByPlay: React.FunctionComponent = () => {
   const state = useGameContext();
   const lines = playLinesOf(state);
-  const [everyPitch, setEveryPitch] = React.useState(false);
+  // Remembered, because going from Classic to 3D or back builds this anew.
+  const [everyPitch, setEveryPitch] = useLocalStorage("playByPlayEveryPitch", false);
   const areaRef = React.useRef<HTMLDivElement>(null);
   const count = everyPitch ? state.log.length : lines.length;
 
@@ -75,7 +77,7 @@ const PlayByPlay: React.FunctionComponent = () => {
     <section aria-label="Play-by-play">
       <HeadingRow>
         <span>Play-by-play</span>
-        <Toggle type="button" onClick={() => setEveryPitch((every) => !every)}>
+        <Toggle type="button" onClick={() => setEveryPitch(!everyPitch)}>
           {everyPitch ? "Show plays only" : "Show every pitch"}
         </Toggle>
       </HeadingRow>
