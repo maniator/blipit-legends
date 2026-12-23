@@ -63,6 +63,13 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Scoreboard cut off on an upright phone                  | `regressions/cameras`                                |
 | Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
 | Knees in the air as a run or jog begins                 | `regressions/running`                                |
+| Run jolts on every left step                            | `motion/running`                                     |
+| Feet skid as the first steps become a run               | `regressions/running`                                |
+| Knee flies out to the side at the bag                   | `regressions/running`                                |
+| Runner sets off faster when a liner will be caught      | `timeline/catches`                                   |
+| Two infielders on one spot behind second                | `timeline/catches`                                   |
+| A second elbow as the batter drops the bat              | `regressions/arms`                                   |
+| Arms flung straight at full speed                       | `regressions/arms`                                   |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |

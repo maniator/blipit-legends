@@ -83,7 +83,7 @@ const MOVES_IN = 0.5;
 const CLOSE = 1.1;
 
 /** Speed at the end of the first strides from the plate, m/s. */
-const OUT_OF_BOX = 7;
+const OUT_OF_BOX = 6.5;
 
 /** Drops the bat and gets out of the box. */
 const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
@@ -529,8 +529,11 @@ const advanceSafely = (
       waitOnBag(draft, role, { base, contactAt, lands, at: waiting.at });
     }
     if (runner.stays) {
-      if (CAUGHT.has(event.result ?? "") && event.before.outs === 2)
-        runAnyway(draft, role, { from: runner.bag, start: contactAt + SETS_OFF, lands, around });
+      if (CAUGHT.has(event.result ?? "") && event.before.outs === 2) {
+        const run = { from: runner.bag, start: contactAt + SETS_OFF, lands, around };
+        const over = runAnyway(draft, role, run);
+        if (over !== null) headIn(draft, role, { t: over + SCORED, team, jog: true });
+      }
       // Whoever tagged up and thinks better of it comes off a few steps all the same.
       else {
         // With the ball right in front of him he holds where he is until it is thrown.
