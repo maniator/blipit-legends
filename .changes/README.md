@@ -1,6 +1,6 @@
 # Change notes
 
-A pull request that changes what players get adds one file here, named after its branch (`claude/new-scorebug` becomes `claude-new-scorebug.md`). It never edits the version.
+A change to what players get comes with one file here, named after its branch (`claude/new-scorebug` becomes `claude-new-scorebug.md`). It never edits the version.
 
 ```
 ---
@@ -21,6 +21,7 @@ Would a player notice anything different?
 
 - Each line is one bullet, one sentence or two, and ends with a period. Players read it in the changelog and with the release, so use plain words and no code talk.
 - Documents, tests and checks alone need no note.
+- A batch pull request holds many changes. Each brings its own file, named after the change (`claude-new-scorebug.md`), so that nothing gets lost and one change can be taken out again with its note. The check only sees whether the batch has any note, so whoever adds a change to a batch looks for its file.
 - A note that is on `master` belongs to the pull request that brought it. A later pull request from the same branch adds `<branch>-2.md`.
 
 `yarn release:check` tells whether your branch needs a note. How a release is made: "Versioning" in [CONTRIBUTING.md](../CONTRIBUTING.md#versioning).
