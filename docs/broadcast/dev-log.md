@@ -29,6 +29,12 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The cloth texture keeps its scale (`CLOTH_SCALE` in `build.py`), so the pants stay exactly as they were.
 - `renderer/characters/gear.test.ts` measures the end of each sleeve at every level. The files grow by about 7 KB. Real phones were not checked.
 
+## 2026-12-22 — Dives and leaps come back in slow motion
+
+- A dive or a leap that gets somebody out is shown again by itself, close on the fielder: dives from a low camera, leaps from high up. Diving stops that start a ground out count too. There are about two every three games; leaps are much rarer. A double play, or an out that matters, is shown after the dive.
+- Realistic pace only, unless the play is big enough for Brisk anyway. All the rules for replays hold: none while a manager has to decide.
+- `director/replays.test.ts` checks such plays from many games, with the ball in the picture as it reaches the glove. Ten dives and four leaps were looked at frame by frame.
+
 ## 2026-12-22 — Pants that look sewn
 
 - The first try smoothed the whole crotch, and the owner was not sure: it looked molded. Now only the spot the cloth solver pinches is eased, and the folds that run into it stay.
