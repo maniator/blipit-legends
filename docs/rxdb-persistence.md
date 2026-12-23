@@ -118,8 +118,9 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - A league game has the id of its scheduled game and `seasonGameId` set, whatever that id looks like. It is on no list of saves and takes the place of none.
   - The season's pages find it by its note in `localStorage` (`seasonGameProgress.ts`), written at every half inning and when the page goes away. `noteKeptEngineGames` writes the note again if only the database has the game.
   - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishNewEngineGame.ts`).
-  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats, as for today's engine.
+  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats, as for the earlier engine.
 - When the page goes away, the exact position also goes to `gameLeft` in `sessionStorage`, as for today's games. `openStored` takes whichever of the two is further along, and the other one if that is damaged.
+- A game that was left while the device is full is tried again for a minute, every five seconds (`gameSaver.ts`). Opening it again in that minute stores it first.
 
 - `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
 - A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. **Players can save these games now, so every change of meaning needs a new number and an upgrade step.**

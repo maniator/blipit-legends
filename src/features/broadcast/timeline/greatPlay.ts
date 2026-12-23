@@ -25,13 +25,20 @@ export const GREATNESS: Record<GreatPlay, number> = {
 
 const CAUGHT = new Set<PitchEvent["result"]>(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
 
-const metresTo = (plan: BattedPlan, from: GroundPoint): number =>
+/** Who takes the ball, and how: worked out by the picture, or recorded by the engine. */
+type Taken = Pick<BattedPlan, "fielder"> & {
+  fielded: Pick<NonNullable<BattedPlan["fielded"]>, "at" | "motion"> | null;
+};
+/** Whose ball it is, and where it first comes down. */
+type Struck = Pick<BattedPlan, "fielder"> & { lands: GroundPoint | null };
+
+const metresTo = (plan: Taken, from: GroundPoint): number =>
   plan.fielded ? distance(from, [plan.fielded.at[0], plan.fielded.at[2]]) : 0;
 
 /** The outs that a fielder had to earn, told by what the picture shows. Null for a routine one. */
 export const greatPlayOf = (
   event: PitchEvent,
-  plan: BattedPlan,
+  plan: Taken,
   from: GroundPoint,
 ): GreatPlay | null => {
   if (!event.outs || !plan.fielded) return null;
@@ -60,8 +67,11 @@ const IN_THE_AIR = new Set<PitchEvent["contact"]>([
  * An outfielder is after a ball in the air. Goes by the way it was hit and where it first comes
  * down, like the picture, and never by who gets it: hits and home runs count the same as outs.
  */
-export const isChased = (event: PitchEvent, plan: BattedPlan, from: GroundPoint): boolean => {
-  const [flight] = plan.segments;
-  if (!plan.fielder.endsWith("F") || !IN_THE_AIR.has(event.contact)) return false;
-  return flight?.kind === "flight" && distance(from, [flight.to[0], flight.to[2]]) > CHASED;
+export const isChased = (
+  event: PitchEvent,
+  { fielder, lands }: Struck,
+  from: GroundPoint,
+): boolean => {
+  if (!fielder.endsWith("F") || !IN_THE_AIR.has(event.contact)) return false;
+  return lands !== null && distance(from, lands) > CHASED;
 };

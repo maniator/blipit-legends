@@ -1,7 +1,6 @@
 import { GameContext } from "@feat/gameplay/context/index";
 import type { PitchNote } from "@feat/gameplay/context/newEngine";
 import { PitchNotesContext } from "@feat/gameplay/context/newEngine";
-import { setEngineTrial } from "@feat/gameplay/engineAdapter/switch";
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -34,15 +33,15 @@ const renderCard = (notes: PitchNote[], pitchKey: number) =>
 describe("PitchNoteCard", () => {
   afterEach(() => localStorage.clear());
 
-  it("shows the last pitch to whoever tries out the new engine", () => {
-    setEngineTrial(true);
+  it("shows the last pitch to whoever asked for it", () => {
+    localStorage.setItem("_newEngineTrial", "1");
     renderCard([note], 5);
     expect(screen.getByTestId("pitch-note")).toHaveTextContent("Sam Hill: slider, 86 mph");
     expect(screen.getByTestId("pitch-note")).toHaveTextContent("Swing and a miss.");
   });
 
   it("never tells more than the picture has shown", () => {
-    setEngineTrial(true);
+    localStorage.setItem("_newEngineTrial", "1");
     renderCard([note, { ...note, pitchKey: 5, batter: "Al Next" }], 5);
     expect(screen.getByTestId("pitch-note")).toHaveTextContent("Sam Hill");
     expect(screen.queryByText(/Al Next/)).not.toBeInTheDocument();
@@ -52,7 +51,7 @@ describe("PitchNoteCard", () => {
     const { unmount } = renderCard([note], 5);
     expect(screen.queryByTestId("pitch-note")).not.toBeInTheDocument();
     unmount();
-    setEngineTrial(true);
+    localStorage.setItem("_newEngineTrial", "1");
     renderCard([], 0);
     expect(screen.queryByTestId("pitch-note")).not.toBeInTheDocument();
   });

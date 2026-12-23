@@ -25,6 +25,8 @@ import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
 
+/** Seconds before a throw comes in between which whoever it is for turns to it. */
+const SQUARES = { first: 0.75, latest: 0.3 };
 /** Radians: how far round to the next base someone already stands as the ball comes. */
 const HALF_OPEN = 0.7;
 /** A throw on from a base turns by whole steps, so that a few versions of it serve every game. */
@@ -49,6 +51,8 @@ interface Throw {
   clear?: boolean;
   /** There is time to stop and turn before the throw begins. */
   unhurried?: boolean;
+  /** Whoever it is for may still be on the way: the turn to the ball waits until they are there. */
+  stillComing?: boolean;
   /** Where the receiver throws it next, in the same motion. */
   onward?: GroundPoint;
   /** What each of them does afterwards. */
@@ -166,6 +170,7 @@ export class ScriptDraft {
     clear,
     onward,
     unhurried,
+    stillComing = false,
     then = "stand",
     ball = this.gameBall,
     path = (hand, glove) => [flight(release, arrive, hand, glove)],
@@ -173,7 +178,7 @@ export class ScriptDraft {
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
-    const target = this.receive({ to, from, arrive, catchMotion, onward, then });
+    const target = this.receive({ to, from, arrive, catchMotion, onward, then, stillComing });
     if (throwMotion) {
       const start = Math.max(0, release - (unhurried ? 1.3 : 0.6));
       thrower.halt(start);
@@ -198,7 +203,8 @@ export class ScriptDraft {
     catchMotion,
     onward,
     then,
-  }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then">> &
+    stillComing,
+  }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then" | "stillComing">> &
     Pick<Throw, "onward">): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
@@ -210,7 +216,9 @@ export class ScriptDraft {
     const { yaw, turn } = onward
       ? squaredBetween(yawToward(here.at, source), yawToward(here.at, onward))
       : { yaw: yawToward(here.at, source), turn: 0 };
-    catcher.face(Math.max(0, arrive - 0.75), yaw, 0.25);
+    // Turning would stop someone who is still on the way to the bag.
+    const there = stillComing ? Math.min(catcher.arrival, arrive - SQUARES.latest) : 0;
+    catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);
     catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then, turn });
     const point = catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
     catcher.reach("glove", arrive, point);
