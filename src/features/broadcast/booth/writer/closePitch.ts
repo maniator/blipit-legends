@@ -94,6 +94,15 @@ const doubts = (look: CloseLook, who: Announcer): boolean => {
   return view !== "unsure" && view !== look.called;
 };
 
+/** Offline, a device may not have what they say over a replay. */
+export const canDiscuss = ({ deck }: Booth): boolean =>
+  ([WALT, JIM] as const).every((who) =>
+    deck.offers(
+      CLOSE_PITCH_SENTENCES[who].map(({ text }) => text),
+      who,
+    ),
+  );
+
 /** While the pitch comes in again: what it looked like the first time. */
 export const breakdown = (booth: Booth, { close, available }: BoothRequest): BoothLine[] => {
   if (!close) return [];

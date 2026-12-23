@@ -18,6 +18,12 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
     "He got there! He dove for it, and he got there!",
     "Full dive, and it's in the glove! What an effort!",
   ],
+  stop: [
+    "He dives, he stops it, and he throws him out! What a play!",
+    "A diving stop, he's up, and he got him! Unbelievable!",
+    "He dives for it, he's got it, and he gets the out! Oh, what a play!",
+    "Down he goes to stop it, and he still throws him out!",
+  ],
   leap: [
     "Up he goes, and he's got it! What a catch!",
     "He jumps, and he pulls it down! Oh, what a grab!",
@@ -67,6 +73,7 @@ export const GREAT_PLAY_REACTION: Record<GreatPlay, string[]> = {
     "That's dirt from his chin to his belt!",
     "Oh my goodness! How did he get to that one?",
   ],
+  stop: [...ANY, "That's dirt from his chin to his belt!"],
   leap: CATCH,
   run: [
     ...ANY,

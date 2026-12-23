@@ -4,6 +4,7 @@ import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { BattedPlan } from "./battedBall";
+import { DIVES } from "./handling";
 
 /** Metres to the ball that make a catch on the run, or a stop, worth raising a voice for. */
 const LONG_RUN = 14;
@@ -14,12 +15,15 @@ const CHASED = 9;
 /** How big a moment the glove work makes of a play. A routine out is 0.1, and 0.4 earns a replay. */
 export const GREATNESS: Record<GreatPlay, number> = {
   dive: 0.5,
+  stop: 0.5,
   leap: 0.5,
   run: 0.4,
   hole: 0.4,
   turn: 0,
   snag: 0.4,
 };
+
+const CAUGHT = new Set<PitchEvent["result"]>(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
 
 const metresTo = (plan: BattedPlan, from: GroundPoint): number =>
   plan.fielded ? distance(from, [plan.fielded.at[0], plan.fielded.at[2]]) : 0;
@@ -33,8 +37,9 @@ export const greatPlayOf = (
   if (!event.outs || !plan.fielded) return null;
   const { motion } = plan.fielded;
   if (event.result === "double_play") return "turn";
-  if (motion === "field_dive") return "dive";
-  if (motion === "field_leap") return "leap";
+  // On a ball in the air it is a catch. On the ground the throw still has to beat the runner.
+  if (DIVES.has(motion)) return CAUGHT.has(event.result) ? "dive" : "stop";
+  if (motion === "field_leap" || motion === "field_wall_leap") return "leap";
   const outfield = plan.fielder.endsWith("F");
   if (event.result === "line_out" && !outfield) return "snag";
   if (outfield && motion === "field_catch_run" && metresTo(plan, from) > LONG_RUN) return "run";

@@ -242,7 +242,7 @@ export interface Shot {
  * Glove work beyond the routine: a dive, a leap, a long run, a long throw from the backhand side,
  * a double play, a liner snagged in the infield.
  */
-export type GreatPlay = "dive" | "leap" | "run" | "hole" | "turn" | "snag";
+export type GreatPlay = "dive" | "stop" | "leap" | "run" | "hole" | "turn" | "snag";
 
 export interface BattedDirection {
   toward: "left" | "left_center" | "center" | "right_center" | "right";

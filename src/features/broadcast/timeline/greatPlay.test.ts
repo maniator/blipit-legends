@@ -1,3 +1,4 @@
+import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -10,6 +11,7 @@ import type { BoothLine } from "../booth/types";
 import { hasAdvance } from "../booth/writer/advances";
 import { CHASE, GREAT_PLAY } from "../booth/writer/phrases/greatPlays";
 import { buildPlayScript } from "./buildScript";
+import { DIVES } from "./handling";
 
 const GAMES = 6;
 const greatCalls = Object.values(GREAT_PLAY).flat();
@@ -18,7 +20,7 @@ const wordsOf = (lines: BoothLine[]) => lines.map(({ text }) => text).join(" ");
 const isGreatCall = (text: string) => greatCalls.some((words) => text.includes(words));
 
 describe("great plays, over whole games", () => {
-  const outs: { event: PitchEvent; motions: string[]; great: string | null | undefined }[] = [];
+  const outs: { event: PitchEvent; motions: MotionName[]; great: string | null | undefined }[] = [];
   const inTheAir: { event: PitchEvent; chased: boolean }[] = [];
   const lateCues: string[] = [];
   const aired: AiredBeat[] = [];
@@ -38,7 +40,7 @@ describe("great plays, over whole games", () => {
           inTheAir.push({ event, chased: script.hit.chased === true });
         if (!event.outs) continue;
         const fielder = script.actors.find(({ role }) => role === script.hit?.fielder);
-        const motions = fielder?.segments.map(({ motion }) => motion as string) ?? [];
+        const motions = fielder?.segments.map(({ motion }) => motion) ?? [];
         outs.push({ event, motions, great: script.hit?.great });
       }
     }
@@ -53,10 +55,14 @@ describe("great plays, over whole games", () => {
 
   it("include every dive and leap in the picture", () => {
     const flying = outs.filter(({ motions }) =>
-      motions.some((motion) => motion === "field_dive" || motion === "field_leap"),
+      motions.some((motion) => DIVES.has(motion) || /^field_(wall_)?leap$/.test(motion)),
     );
-    expect(flying.length).toBeGreaterThan(0);
+    expect(flying.length).toBeGreaterThan(3);
     expect(flying.filter(({ great }) => !great)).toEqual([]);
+    // Nobody makes a catch on a ground ball.
+    const grounders = outs.filter(({ event }) => event.result === "ground_out");
+    expect(grounders.filter(({ great }) => great === "dive" || great === "leap")).toEqual([]);
+    expect(grounders.some(({ great }) => great === "stop")).toBe(true);
   });
 
   it("get a call of their own, and routine outs never do", () => {

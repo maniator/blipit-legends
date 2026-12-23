@@ -170,6 +170,17 @@ describe("close pitches over whole games", () => {
     }
   });
 
+  it("talks about the play as usual when the words for the replay are not on the device", () => {
+    const lacking = {
+      covers: () => true,
+      find: (who: Announcer, text: string) => (LISTED[who].has(text) ? null : ["clip"]),
+    } as unknown as ClipLibrary;
+    const said = requests
+      .flatMap(({ tv }) => broadcast(tv, lacking))
+      .filter(({ request: r }) => r.beat === "aftermath" && r.close && r.shownAgain);
+    expect(said.some(({ lines }) => lines.length > 0)).toBe(true);
+  });
+
   it("never speaks of a replay or a picture where there is none", () => {
     for (const { request, lines } of heard.flat()) {
       expect(["breakdown", "verdict"]).not.toContain(request.beat);

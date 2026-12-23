@@ -65,7 +65,7 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
   const { event, significance } = request;
   const great = request.ball?.great;
   // The replay follows, and they will have plenty to say about it then.
-  if (request.close && request.shownAgain) return [];
+  if (request.close && request.shownAgain && closePitch.canDiscuss(booth)) return [];
   if (event.kind === "steal") return steal(booth, event);
   if (event.kind !== "pitch" || !event.result || event.endsGame) return [];
   const { deck } = booth;
