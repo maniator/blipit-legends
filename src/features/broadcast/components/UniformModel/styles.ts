@@ -51,12 +51,14 @@ export const ModelNote = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
 
+/** At their feet, where the buttons cover nobody's face. */
 export const TurnButtons = styled.div`
   position: absolute;
-  top: ${({ theme }) => theme.spacing.sm};
-  right: ${({ theme }) => theme.spacing.sm};
+  bottom: ${({ theme }) => theme.spacing.sm};
+  left: 50%;
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
+  transform: translateX(-50%);
 `;
 
 export const TurnButton = styled.button`

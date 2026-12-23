@@ -1,17 +1,16 @@
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { click, openLook, openPart, renderEditor, rows } from "@test/helpers/teamEditor";
+
+import { makeBlankBatter, makeBlankPitcher } from "./blankPlayers";
 import { editorReducer, initEditorState, listEditorProblems, openSpots } from "./editorState";
-import CustomTeamEditor from "./index";
-import { makeBlankBatter, makeBlankPitcher } from "./RosterSections";
 
 const createTeam = vi.fn();
 vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: () => ({ teams: [], loading: false, createTeam, updateTeam: vi.fn() }),
 }));
-
-window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 const draft = generateDefaultCustomTeamDraft(7);
 const typeName = (value: string) =>
@@ -138,7 +137,7 @@ describe("starting a team", () => {
       bench: hitters as never,
       pitchers: [makeBlankPitcher()] as never,
     };
-    expect(listEditorProblems(state).filter((text) => /stat cap/.test(text))).toEqual([]);
+    expect(listEditorProblems(state).filter(({ text }) => /stat cap/.test(text))).toEqual([]);
   });
 
   it("refuses more than nine in the lineup", () => {
@@ -148,19 +147,21 @@ describe("starting a team", () => {
       section: "lineup",
       player: { ...makeBlankBatter(), name: "One Too Many" },
     });
-    expect(listEditorProblems(extra)).toEqual([expect.stringMatching(/lineup has 10 players/)]);
+    expect(listEditorProblems(extra)).toEqual([
+      { part: "players", text: expect.stringMatching(/lineup has 10 players/) },
+    ]);
   });
 });
 
 describe("the form of a new team", () => {
   beforeEach(() => createTeam.mockReset().mockResolvedValue("ct_1"));
-  const open = (onCancel = vi.fn()) =>
-    render(<CustomTeamEditor onSave={vi.fn()} onCancel={onCancel} />);
-  const click = (id: string) => fireEvent.click(screen.getByTestId(id));
+  const open = (onCancel = vi.fn()) => renderEditor({ onCancel });
 
   it("lists everything that is wrong at once", () => {
     open();
+    openPart("players");
     click("custom-team-add-lineup-player-button");
+    click("custom-team-player-done");
     click("custom-team-save-button");
     const summary = screen.getByTestId("custom-team-editor-error-summary");
     const problems = within(summary).getAllByRole("listitem");
@@ -168,13 +169,50 @@ describe("the form of a new team", () => {
       expect.stringMatching(/team name/i),
       expect.stringMatching(/short name/i),
       expect.stringMatching(/must have a name/i),
-      expect.stringMatching(/missing position/i),
+      expect.stringMatching(/nobody in the lineup plays/i),
     ]);
     expect(createTeam).not.toHaveBeenCalled();
+    expect(summary).toHaveFocus();
+  });
+
+  it("leads from each problem to where it can be fixed, and drops it once it is", () => {
+    open();
+    openPart("players");
+    click("custom-team-add-lineup-player-button");
+    click("custom-team-player-done");
+    click("custom-team-save-button");
+    fireEvent.click(screen.getByRole("button", { name: /must have a name/i }));
+    const name = screen.getByTestId("custom-team-player-name-input");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(name, { target: { value: "Sam Reyes" } });
+    // Only this player's problems show here, and there are none left.
+    expect(screen.queryByTestId("custom-team-editor-error-summary")).toBeNull();
+    click("custom-team-player-done");
+    fireEvent.click(screen.getByRole("button", { name: /team name/i }));
+    expect(screen.getByTestId("custom-team-name-input")).toHaveFocus();
+  });
+
+  it("goes through three steps, and offers to save as soon as nothing is missing", () => {
+    open();
+    expect(screen.queryByTestId("custom-team-save-button")).toBeNull();
+    click("custom-team-next-step");
+    expect(screen.getByTestId("team-step-look")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    click("custom-team-next-step");
+    expect(screen.queryByTestId("custom-team-next-step")).toBeNull();
+    click("custom-team-fill-roster-button");
+    expect(rows()).toHaveLength(18);
+    click("custom-team-previous-step");
+    openPart("name");
+    fireEvent.change(screen.getByTestId("custom-team-name-input"), {
+      target: { value: "Pickles" },
+    });
+    expect(screen.getByTestId("custom-team-save-button")).toBeInTheDocument();
   });
 
   it("says before saving what can't change afterwards", () => {
     open();
+    openPart("players");
     expect(screen.getByTestId("custom-team-lock-warning")).toHaveTextContent(
       /ratings can’t change. Names can/,
     );
@@ -195,9 +233,11 @@ describe("the form of a new team", () => {
 
   it("keeps a change to nothing but the logo on the uniforms", () => {
     const { unmount } = open();
+    openLook("mascot");
     fireEvent.click(screen.getByRole("checkbox", { name: /logo/i }));
     unmount();
     open();
+    openLook("mascot");
     expect(screen.getByRole("checkbox", { name: /logo/i })).not.toBeChecked();
   });
 
@@ -234,11 +274,13 @@ describe("the form of a new team", () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
-  it("shows one line of stats for each generated player until asked for more", () => {
+  it("shows a line for each generated player, and all of one after a tap", () => {
     open();
     click("custom-team-regenerate-defaults-button");
-    expect(screen.queryAllByRole("slider")).toHaveLength(0);
-    fireEvent.click(screen.getAllByTestId("custom-team-player-stats-toggle")[0]);
+    openPart("players");
+    expect(rows()).toHaveLength(18);
+    expect(rows()[0]).toHaveTextContent(/Contact \d+ · Power \d+ · Speed \d+/);
+    fireEvent.click(rows()[0]);
     expect(screen.getAllByRole("slider")).toHaveLength(5);
   });
 });

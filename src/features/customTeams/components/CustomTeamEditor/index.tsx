@@ -30,10 +30,10 @@ import {
   EditorKicker,
   EditorTitle,
   ErrorMsg,
-  FieldHint,
   GenerateBtn,
   KeptNote,
   SaveBar,
+  SaveBarHint,
   SaveBtn,
 } from "./styles";
 import { TeamCards } from "./TeamCards";
@@ -174,11 +174,15 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           where === "name" ? "ct-name" : undefined,
         );
 
-  /** Set when a save fails, so that focus goes to the reasons once they are on the page. */
+  /** Counts failed saves, so that focus goes to the reasons each time. */
   const [failures, setFailures] = React.useState(0);
   React.useEffect(() => {
     if (failures > 0) document.getElementById(ERRORS_ID)?.focus();
   }, [failures]);
+  const { error } = state;
+  React.useEffect(() => {
+    if (error) document.getElementById(ERRORS_ID)?.focus();
+  }, [error]);
 
   const save = async () => {
     if (problems.length > 0) {
@@ -203,11 +207,13 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         bench: state.bench.map(withLook),
         pitchers: state.pitchers.map(withLook),
       };
+      const id = changes
+        ? teamId
+        : await createTeam(editorStateToCreateInput(looked), { id: teamId });
       if (changes) await updateTeam(teamId, updatesFor(looked, changes));
-      else await createTeam(editorStateToCreateInput(looked), { id: teamId });
       forget();
       sendEvent("team_saved", { how: isNew ? "new" : "edit" });
-      onSave(teamId);
+      onSave(id);
     } catch (e) {
       isSaved.current = false;
       dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
@@ -325,15 +331,15 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         </KeptNote>
       )}
 
-      {(state.error || shownProblems.length > 0) && (
+      {(error || shownProblems.length > 0) && (
         <ErrorMsg
           id={ERRORS_ID}
-          role="group"
-          aria-label="What to fix"
+          role={error ? "alert" : "group"}
+          aria-label={error ? undefined : "What to fix"}
           tabIndex={-1}
           data-testid="custom-team-editor-error-summary"
         >
-          <ErrorText error={state.error} problems={shownProblems} onOpen={openProblem} />
+          <ErrorText error={error} problems={shownProblems} onOpen={openProblem} />
         </ErrorMsg>
       )}
 
@@ -420,11 +426,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
 
       <SaveBar>
         {isNew && (open || part === "players") && (
-          <FieldHint data-testid="custom-team-lock-warning">
+          <SaveBarHint data-testid="custom-team-lock-warning">
             After saving, players’ main ratings can’t change. Names can.
-          </FieldHint>
+          </SaveBarHint>
         )}
-        <ButtonRow>
+        <ButtonRow $toEnd={isNew && Boolean(open)}>
           {isNew && !open && step > 0 ? (
             <CancelBtn
               type="button"

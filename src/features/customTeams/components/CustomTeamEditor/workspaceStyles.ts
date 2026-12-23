@@ -80,7 +80,7 @@ export const Picture = styled.div<{ $layout: Layout }>`
     height: ${({ $layout }) =>
       $layout === "team" || $layout === "players"
         ? "280px"
-        : "clamp(300px, 100dvh - 260px, 560px)"};
+        : "clamp(300px, 100dvh - 390px, 560px)"};
     box-shadow: none;
   }
 `;
@@ -333,7 +333,7 @@ export const PlayerNavButton = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.xl};
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     opacity: 0.4;
     cursor: not-allowed;
   }

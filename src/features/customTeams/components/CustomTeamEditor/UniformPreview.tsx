@@ -12,6 +12,8 @@ type Props = {
   colors: TeamColors;
   abbreviation: string;
   homeOnly?: boolean;
+  /** Off where the picture around it has its own. */
+  captions?: boolean;
 };
 
 const SITES = [
@@ -28,6 +30,7 @@ const UniformPreview: React.FunctionComponent<Props> = ({
   colors,
   abbreviation,
   homeOnly = false,
+  captions = true,
 }) => {
   const letters = lettersOf(abbreviation);
   return (
@@ -37,7 +40,7 @@ const UniformPreview: React.FunctionComponent<Props> = ({
           <UniformSvg viewBox="0 0 120 150" aria-hidden="true" data-testid={`uniform-${site}`}>
             <UniformDrawing team={team} colors={colors} letters={letters} site={site} />
           </UniformSvg>
-          <UniformCaption>{label}</UniformCaption>
+          {captions && <UniformCaption>{label}</UniformCaption>}
         </UniformFigure>
       ))}
     </UniformRow>

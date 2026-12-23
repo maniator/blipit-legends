@@ -7,10 +7,12 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 
 import { makePlayer } from "@test/helpers/customTeams";
+import { setScreen } from "@test/helpers/teamEditor";
 
 import ManageTeamsScreen from "./index";
 
 it("keeps an imported player and other unsaved work when the editor is left and opened again", async () => {
+  setScreen(false);
   const id = await CustomTeamStore.createCustomTeam({
     name: "Otters",
     abbreviation: "OTT",
@@ -25,18 +27,25 @@ it("keeps an imported player and other unsaved work when the editor is left and 
     </MemoryRouter>,
   );
   fireEvent.click(await screen.findByTestId("custom-team-edit-button"));
-  const [number] = await screen.findAllByTestId("custom-team-player-number-input");
-  fireEvent.change(number, { target: { value: "77" } });
+  const openLineup = async () => fireEvent.click(await screen.findByTestId("team-card-lineup"));
+  await openLineup();
+  fireEvent.click(screen.getByTestId("custom-team-open-player"));
+  fireEvent.change(screen.getByTestId("custom-team-player-number-input"), {
+    target: { value: "77" },
+  });
+  fireEvent.click(screen.getByTestId("team-editor-back"));
   const player = makePlayer({ id: "p_second", name: "Second Player" });
   fireEvent.change(screen.getByTestId("import-lineup-player-input"), {
     target: { files: [new File([exportCustomPlayer(player)], "player.json")] },
   });
-  await screen.findByDisplayValue("Second Player");
+  await screen.findByText("Second Player");
 
+  fireEvent.click(screen.getByTestId("team-editor-back"));
   fireEvent.click(screen.getByTestId("manage-teams-editor-back-button"));
   fireEvent.click(await screen.findByTestId("custom-team-edit-button"));
-  expect(await screen.findByDisplayValue("Second Player")).toBeInTheDocument();
-  expect(screen.getByDisplayValue("77")).toBeInTheDocument();
+  await openLineup();
+  expect(await screen.findByText("Second Player")).toBeInTheDocument();
+  expect(screen.getByText("77")).toBeInTheDocument();
   const saved = async () => (await CustomTeamStore.getCustomTeam(id))?.roster.lineup;
   await waitFor(async () => expect(await saved()).toHaveLength(2));
 });

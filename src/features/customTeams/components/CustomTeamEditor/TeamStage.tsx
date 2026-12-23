@@ -81,10 +81,16 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   const label = player
     ? `${[player.name.trim() || "New player", positionName(player.position)].filter(Boolean).join(", ")}, in the home uniform`
     : "Players in the home and road uniforms";
-  const drawing = (
-    <UniformPreview team={team} colors={colors} abbreviation={abbreviation} homeOnly={!!player} />
-  );
   const shows3D = canShow3D && wants3D;
+  const drawing = (
+    <UniformPreview
+      team={team}
+      colors={colors}
+      abbreviation={abbreviation}
+      homeOnly={!!player}
+      captions={!shows3D && !player}
+    />
+  );
 
   return (
     <StageFrame data-testid="team-stage">

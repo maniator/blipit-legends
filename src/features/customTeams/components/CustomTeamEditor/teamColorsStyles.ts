@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 import { FieldHint } from "./styles";
@@ -28,6 +29,12 @@ export const UniformSvg = styled.svg`
   display: block;
   width: 112px;
   height: 140px;
+
+  ${mq.desktop} {
+    width: 160px;
+    height: 200px;
+  }
+
   padding: ${({ theme }) => theme.spacing.xs};
   background: ${({ theme }) => theme.colors.fieldGrass};
   border-radius: ${({ theme }) => theme.radii.lg};

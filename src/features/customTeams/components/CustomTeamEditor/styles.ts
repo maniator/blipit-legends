@@ -138,7 +138,7 @@ export const StatRow = styled.div`
 export const StatLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.textHint};
-  width: ${({ theme }) => theme.spacing.s40};
+  width: 56px;
   flex-shrink: 0;
 `;
 
@@ -286,9 +286,9 @@ export const NumberError = styled.p`
   margin: 0 0 ${({ theme }) => theme.spacing.s6};
 `;
 
-export const ButtonRow = styled.div`
+export const ButtonRow = styled.div<{ $toEnd?: boolean }>`
   display: flex;
-  justify-content: space-between;
+  justify-content: ${({ $toEnd }) => ($toEnd ? "flex-end" : "space-between")};
   gap: ${({ theme }) => theme.spacing.md};
   flex-wrap: wrap;
 `;
@@ -450,6 +450,10 @@ export const FieldHint = styled.p`
   color: ${({ theme }) => theme.colors.textHint};
   margin: ${({ theme }) => theme.spacing.s3} 0 0;
   line-height: 1.3;
+`;
+
+export const SaveBarHint = styled(FieldHint)`
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
 `;
 
 /** Says what a roster section is for, under its heading. */

@@ -11,6 +11,7 @@ import {
   editorReducer,
   editorStateToCreateInput,
   initEditorState,
+  listEditorProblems,
   makePlayerId,
   validateEditorState,
 } from "./editorState";
@@ -259,7 +260,7 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
-    expect(err).toContain("SS");
+    expect(err).toContain("Shortstop");
   });
 
   it("reports all missing positions when multiple are absent", () => {
@@ -270,12 +271,8 @@ describe("validateEditorState", () => {
       lineup: [makePlayer("P1", "C"), makePlayer("P2", "1B")],
     };
     const err = validateEditorState(state);
-    expect(err).toContain("2B");
-    expect(err).toContain("3B");
-    expect(err).toContain("SS");
-    expect(err).toContain("LF");
-    expect(err).toContain("CF");
-    expect(err).toContain("RF");
+    for (const name of ["Second Base", "Third Base", "Shortstop"]) expect(err).toContain(name);
+    for (const name of ["Left Field", "Center Field", "Right Field"]) expect(err).toContain(name);
   });
 
   it("valid state with full lineup and extra bench players passes", () => {
@@ -319,8 +316,8 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
-    expect(err).toContain("C");
-    expect(err).toContain("duplicate");
+    expect(err).toContain("Catcher");
+    expect(err).toContain("taken twice");
   });
 
   it("reports all duplicate positions when multiple are duplicated in lineup", () => {
@@ -340,10 +337,11 @@ describe("validateEditorState", () => {
         makePlayer("P9", "CF"),
       ],
     };
-    const err = validateEditorState(state);
-    expect(err).toContain("C");
-    expect(err).toContain("SS");
-    expect(err).toContain("duplicate");
+    expect(listEditorProblems(state)).toEqual([
+      { part: "players", playerId: state.lineup[1].id, text: "Catcher is taken twice: P1 and P2." },
+      { part: "players", playerId: state.lineup[3].id, text: "Shortstop is taken twice: P3 and P4." },
+      { part: "players", text: "Nobody in the lineup plays Right Field, DH." },
+    ]);
   });
 
   it("rejects starting lineup missing a required position", () => {
@@ -366,8 +364,8 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
-    // RF is duplicated → duplicate error fires first
-    expect(err).toContain("RF");
+    // Right field is taken twice, which comes first
+    expect(err).toContain("Right Field");
   });
 
   it("reports missing positions when lineup has no duplicates but is missing positions", () => {
@@ -391,7 +389,7 @@ describe("validateEditorState", () => {
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
     expect(err).toContain("DH");
-    expect(err).toContain("missing");
+    expect(err).toContain("Nobody in the lineup plays");
   });
 
   it("hitter within cap passes validation", () => {
