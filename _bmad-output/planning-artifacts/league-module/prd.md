@@ -7,11 +7,11 @@ status: approved by Naftali on 2026-12-21; steps 1 to 3 are done
 
 # Teams, saves, leagues and stats
 
-_Also a [page with drawn diagrams](https://claude.ai/artifact/PwcsnVd6sQvE6VfckhSs53). This file is the source. Change it here first. Decisions and their reasons are in the [decision log](decision-log.md). The game itself is covered by the [new engine's requirements](https://claude.ai/artifact/E1S2tfgn9vGnHsvwAcgxbE)._
+_Also a [page with drawn diagrams](https://claude.ai/artifact/PwcsnVd6sQvE6VfckhSs53). This file is the source. Change it here first. Decisions and their reasons are in the [decision log](decision-log.md). The game itself is covered by the [engine's requirements](https://claude.ai/artifact/E1S2tfgn9vGnHsvwAcgxbE)._
 
 ## In short
 
-**Two more modules beside the new engine, not one and not four.** The engine plays one game. Everything around it splits in two:
+**Two more modules beside the engine, not one and not four.** The engine plays one game. Everything around it splits in two:
 
 - **League** (`@blipit/league`) knows the rules between games: teams, stats, schedules, rest, standings, champions, and later injuries and trades.
 - **Storage** (`@blipit/storage`) keeps it all on the device: saves, upgrades, backup and restore. It makes no baseball decisions.
@@ -127,7 +127,7 @@ erDiagram
 - **A team is a team in every season it plays.** Two seasons with the same team add up to one career.
 - **A league game is one id in three places:** its place in the schedule, the game itself, and its finished record. So a scheduled game can never be played twice.
 - **A stat row names the game, the team and the player.** From it you can get to a career, a season line or a box score.
-- **An exhibition game has no season.** League games on the new engine are known by their id, which starts with `sg_`. League games you watched on today's engine were filed under an exhibition-style id, so those are found by their seed and both teams.
+- **An exhibition game has no season.** League games on the engine are known by their id, which starts with `sg_`. League games you watched on today's engine were filed under an exhibition-style id, so those are found by their seed and both teams.
 
 ### Two moments when things are frozen
 
@@ -197,7 +197,7 @@ _Serves UJ-1 and UJ-3._
 - **LG-6.** Season and career numbers are always counted from stat rows. No second total is stored that could disagree. _Check: delete everything that can be worked out again, reopen, and see the same pages._
 - **LG-7.** League, exhibition and playoff numbers can be told apart, and playoff games never count in the standings. _Check: a season's lines equal the sum of its own games only, including a season half played before the switch._
 - **LG-8.** The first release adds runs scored for hitters, and wins and losses for pitchers on season pages. Rates such as ERA use real earned runs from the engine. Today every run counts as earned.
-- **LG-9.** A number that wasn't recorded shows "–", never zero. _Check: a season half played on the old engine shows "–" for its new columns._
+- **LG-9.** A number that wasn't recorded shows "–", never zero. _Check: a season half played on a previous version shows "–" for its new columns._
 
 ### Seasons
 
@@ -279,7 +279,7 @@ Naftali approved that tired pitchers do worse, by up to 12%, in new seasons. Thi
 - The lowest number from the last five days counts. A pitcher who pitched on each of the last two days is at 0.
 - Starters are preferred at 0.75 or more and relievers at 0.50 or more. Below that they pitch only when nobody better is left.
 
-These are baseball judgment, not fitted to real data. They get tuned once the new engine's pitch counts are in range. Today's table knows only days, so 15 pitches cost as much as 45.
+These are baseball judgment, not fitted to real data. They get tuned once the engine's pitch counts are in range. Today's table knows only days, so 15 pitches cost as much as 45.
 
 ## What is stored
 
@@ -288,12 +288,12 @@ The database library limits how many tables are open at once: 16 in the version 
 | Moment                      | Tables open | What changes                                                 |
 | --------------------------- | ----------- | ------------------------------------------------------------ |
 | Today                       | 11          |                                                              |
-| With the new engine         | 13          | Its two tables arrive                                        |
-| Once the old engine is gone | 11          | Old saves are opened only to view them                       |
+| With the engine         | 13          | Its two tables arrive                                        |
+| Once a previous version is gone | 11          | Old saves are opened only to view them                       |
 | With injuries               | 12          | A list of roster moves: injured, called up, traded, returned |
 | Kept free                   | 13          | An archive of old seasons, opened only when needed           |
 
-Until the old engine is gone, no table is added and RxDB isn't upgraded. The old-save viewer, the archive and a full backup each open their extra tables, copy what they need, and close them again. They never hold them open together.
+Until a previous version is gone, no table is added and RxDB isn't upgraded. The old-save viewer, the archive and a full backup each open their extra tables, copy what they need, and close them again. They never hold them open together.
 
 Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift the limit. Pull request 248 started that and was closed on 2026-12-22; the idea is story 23.11 in [epics.md](../epics.md). With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
 
@@ -305,8 +305,8 @@ Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift th
 | `seasonGames`                                           | A scheduled game            | League     | Its result also names the winning, losing and saving pitcher                                                                                                    |
 | `seasonPlayerState`                                     | A pitcher's rest            | League     | Hitters join with wear and injuries. Today's key includes the team, so a trade copies the player's rest to the new team in the same step                        |
 | `completedGames`, `batterGameStats`, `pitcherGameStats` | A finished game; a stat row | League     | [An upgrade](#when-tables-change) before release 3                                                                                                              |
-| `engineGames`, `engineEvents`                           | A game on the new engine    | Engine     | See the engine's requirements                                                                                                                                   |
-| `saves`, `events`                                       | A game on the old engine    | Nobody new | They leave with it and stay readable                                                                                                                            |
+| `engineGames`, `engineEvents`                           | A game on the engine    | Engine     | See the engine's requirements                                                                                                                                   |
+| `saves`, `events`                                       | A game on a previous version    | Nobody new | They leave with it and stay readable                                                                                                                            |
 
 ### When tables change
 
@@ -365,9 +365,9 @@ flowchart LR
 | **7. Contracts**                     | A salary for every player and a payroll limit for every team. Between seasons, players whose contract ended can sign elsewhere. Planned for later after Naftali's question of December 22               | Its own requirements round comes first. Then: no signing or trade goes over the limit, and nobody is on two teams             |
 | **8. Waiting on a condition**        | Kept in the plan, last. See [below](#waiting-on-a-condition)                                                                                                                                            | The condition is met                                                                                                          |
 
-Release 1 has no date of its own: it is ready when the new engine is.
+Release 1 has no date of its own: it is ready when the engine is.
 
-**Releases 2 and 3 don't wait for it.** Naftali, on December 22: build all of it now, in parallel with the engine. A league needs only the score and stats of a finished game, whichever engine played it. So the final, longer seasons, 16 teams and full playoffs are built on the main branch and go live for new seasons as each part is ready. "Play season 2" comes before them. What does wait for the new engine is tired pitchers doing worse, so until then only rested starters can be chosen for the final. A part that needs a [table upgrade](#when-tables-change) waits for backup and restore (step 6); the final, longer seasons and the schedule for 16 teams need none.
+**Releases 2 and 3 don't wait for it.** Naftali, on December 22: build all of it now, in parallel with the engine. A league needs only the score and stats of a finished game, whichever engine played it. So the final, longer seasons, 16 teams and full playoffs are built on the main branch and go live for new seasons as each part is ready. "Play season 2" comes before them. What does wait for the engine is tired pitchers doing worse, so until then only rested starters can be chosen for the final. A part that needs a [table upgrade](#when-tables-change) waits for backup and restore (step 6); the final, longer seasons and the schedule for 16 teams need none.
 
 ### Why the final comes before injuries
 
@@ -441,11 +441,11 @@ Each step is its own pull request to the main branch with a code review and a ga
 flowchart LR
   a["1. Safety net:<br/>recorded results, a real old database"] --> c["3. League module:<br/>move teams, stats, season rules"]
   b["2. Today's bugs fixed<br/>on the main branch"] --> c
-  c --> d["4. Settle games<br/>from the new engine"]:::core
+  c --> d["4. Settle games<br/>from the engine"]:::core
   e["Engine pieces 1 and 3"] --> d
   d --> f["5. App storage refactor"] --> g["6. Backup and restore"]
   d --> h["7. New-season rules:<br/>rest, pitchers who bat"]
-  g & h --> i["New engine is the default<br/>for every new game"]
+  g & h --> i["Engine is the default<br/>for every new game"]
   c --> j["8. Season 2, home games,<br/>ties, final, playoffs"]
   classDef core fill:#17633a,color:#fff
 ```
@@ -467,9 +467,9 @@ Step 3 leaves some rules in the app, to follow with the steps that change them:
 - The career pages have their own copies of some totals and of the ERA and WHIP sums (`usePlayerCareerData.ts`, `useCareerStatsSorting.ts`, `PlayerDetails.tsx`, `careerBook.ts`).
 - What makes a roster complete is in the team editor (`editorState.ts`). LG-4 needs it.
 - When two generated teams are the same one is in `generatedTeams.ts`. LG-3 changes it.
-- `buildGameStatRows.ts` and `computeBattingStatsFromLogs.ts` read the old engine and go away with it.
+- `buildGameStatRows.ts` and `computeBattingStatsFromLogs.ts` read a previous version and go away with it.
 
-Steps 5 to 7 finish before anyone can choose the new engine. Its plan asks for every check to pass by then, FR-32 and FR-34 included.
+Steps 5 to 7 finish before anyone can choose the engine. Its plan asks for every check to pass by then, FR-32 and FR-34 included.
 
 ## How we will know it works
 

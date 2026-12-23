@@ -76,7 +76,7 @@ import { currentSeedStr } from "@shared/utils/saves";
 import { useLocalStorage } from "usehooks-ts";
 
 import { dismissUnsaved } from "@storage/deviceSpace";
-import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
+import { generateGameInstanceId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
@@ -170,7 +170,7 @@ const leagueGameText = (why: NotOpened): string | null =>
     ? "To go on with the season, choose Simulate for this game on the schedule."
     : null;
 
-/** Only the new engine finds a league game under its own id. */
+/** Only the engine finds a league game under its own id. */
 const withId = (kept: SeasonGameProgress): ResumableGame => ({
   ...kept,
   id: kept.engineGame ? kept.setup.seasonGameId : "",
@@ -372,7 +372,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [gameOver, onGameOver]);
 
   // Reactive saves list — used for auto-resume detection on initial load.
-  const { saves, createSave } = useSaveStore();
+  const { saves } = useSaveStore();
 
   // Set rxAutoSave once when the first seed-matched save appears in the reactive list.
   // Skip auto-restore when navigating via "Load Saved Game" — the user explicitly chose a save.
@@ -459,14 +459,14 @@ const GameInner: React.FunctionComponent<Props> = ({
       isMountedRef.current = false;
     };
   }, []);
-  /** Whether it is a game of the old engine that goes on on the new one. */
+  /** Whether it is a game of a previous version that goes on on the new one. */
   const isMoved = React.useCallback(
     (save: ResumableGame) => !save.onNewEngine && !save.engineGame && newEngine !== null,
     [newEngine],
   );
 
   /**
-   * Puts a saved game on screen, with the settings it was saved with. A game on the new engine has
+   * Puts a saved game on screen, with the settings it was saved with. A game on the engine has
    * to be read first, so that one follows a moment later.
    *
    * @returns Whether it is on screen.
@@ -485,7 +485,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             ? sanitizeManagerDecisionValues(setup.decisionValues)
             : getDefaultDecisionValues(),
         );
-        // On the new engine a season game's id is no save: its result goes to the season.
+        // On the engine a season game's id is no save: its result goes to the season.
         const isKeptLeagueGame = Boolean(
           setup.seasonGameId && (game.onNewEngine || game.engineGame),
         );
@@ -536,14 +536,14 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       const { stateSnapshot: snap } = save;
       if (!snap) return false;
-      // The earlier engine no longer plays. If the new engine is not loaded,
+      // A previous version no longer plays. If the engine is not loaded,
       // an old save cannot be continued.
       if (!isMoved(save)) return showNotOpened(save, "no engine");
       return newEngine!
         .carryOver(save)
         .catch((err: unknown) => {
           if (err instanceof SaveIsGone) return "gone" as const;
-          appLog.error("GameInner: could not move the game to the new engine", err);
+          appLog.error("GameInner: could not move the game to the engine", err);
           return null;
         })
         .then((moved) => {
@@ -551,7 +551,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           if (turn !== shownRef.current || !isMountedRef.current) return false;
           if (moved === "gone") return showNotOpened(save, "missing");
           if (moved) return openOnNewEngine(moved);
-          // Too old to migrate, or the new engine cannot take it.
+          // Too old to migrate, or the engine cannot take it.
           // Unfinished old games become view-and-export only (decision log).
           if (gameBeingSavedRef.current || currentKeeper()) leaveGameBeingSaved();
           return showNotOpened(save, "damaged");
@@ -586,15 +586,19 @@ const GameInner: React.FunctionComponent<Props> = ({
     void showSave(rxAutoSave);
   }, [rxAutoSave, customTeamsLoading, showSave]);
 
-  // The old engine only plays where the new one could not be loaded, or can't play these teams.
-  // So who saves a game, and what to report, is known once it has started.
-  const saveStartedRef = React.useRef<((isNew: boolean) => void) | null>(null);
-  const reportStartedRef = React.useRef<((isNewEngine: boolean) => void) | null>(null);
+  // Who stores a game, and what to report, is known once it has started.
+  const saveStartedRef = React.useRef<((isEngineGame: boolean) => void) | null>(null);
+  const reportStartedRef = React.useRef<((isEngineGame: boolean) => void) | null>(null);
   React.useEffect(() => {
     const save = saveStartedRef.current;
     const report = reportStartedRef.current;
     saveStartedRef.current = null;
     reportStartedRef.current = null;
+    if (save && !isNewEngineGame) {
+      setGameActive(false);
+      setNotOpened({ why: "no engine", name: "", isLeagueGame: Boolean(seasonGameIdRef.current) });
+      return;
+    }
     save?.(isNewEngineGame);
     report?.(isNewEngineGame);
     // One start at a time: the key changes together with the game.
@@ -629,8 +633,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const handleStart = (
     start: ExhibitionGameSetup,
-    { saveId, gameInstanceId }: Pick<StartedGame, "saveId" | "gameInstanceId"> = {
-      saveId: generateSaveId(),
+    { gameInstanceId }: { gameInstanceId: string } = {
       gameInstanceId: generateGameInstanceId(),
     },
   ) => {
@@ -684,63 +687,22 @@ const GameInner: React.FunctionComponent<Props> = ({
 
     dispatchLog({ type: "log", payload: describeWeather(weatherForSeed(peekSeed())) });
 
-    // Create a new RxDB save for this session (fire-and-forget).
-    // currentSeedStr() returns the seed that was already initialized for this
-    // page load — it does NOT generate a new one.
-    // Skip for league season games (pendingGameSetup.disableSave === true) —
-    // those are tracked via seasonGames records and must not appear in the
-    // general Load Saved Game list. Career stats still commit via gameInstanceId.
-    const saveNewGame = () => {
-      const setup: GameSaveSetup = {
-        strategy,
-        managedTeam,
-        managerMode: managedTeam !== null,
-        homeTeam,
-        awayTeam,
-        decisionValues: sanitizeManagerDecisionValues(currentDecisionValues ?? {}),
-      };
-      keepStartedGame({ saveId, gameInstanceId, setup: { ...start, seed: currentSeedStr() } });
-      const beingSaved: { leftAt?: GameProgress } = {};
-      gameBeingSavedRef.current = beingSaved;
-      const gameSetup = {
-        homeTeamId: homeTeam,
-        awayTeamId: awayTeam,
-        seed: currentSeedStr(),
-        setup,
-      };
-      const meta = { id: saveId, name: `${awayTeamLabel} vs ${homeTeamLabel}` };
-      keepTrying(
-        `save ${saveId}`,
-        () => createSave(gameSetup, meta),
-        () => !beingSaved.leftAt,
-      )
-        .then(async (id) => {
-          if (!beingSaved.leftAt) {
-            rxSaveIdRef.current = id;
-            gameBeingSavedRef.current = null;
-          }
-          // Without this first snapshot, a game left in its first half could not be loaded.
-          const { pitchKey, summary } = beingSaved.leftAt ?? captureProgress();
-          await SaveStore.updateProgress(id, pitchKey, summary);
-        })
-        .catch((err: unknown) => {
-          appLog.error("GameInner: could not save the new game", err);
+    if (onNewEngine && (!pendingGameSetup?.disableSave || seasonGameId)) {
+      saveStartedRef.current = (isEngineGame) => {
+        if (!isEngineGame) return;
+        rxSaveIdRef.current = seasonGameId ? null : gameInstanceId;
+        keepStartedGame({
+          saveId: seasonGameId ?? gameInstanceId,
+          gameInstanceId,
+          setup: { ...start, seed: currentSeedStr() },
         });
-    };
-    const isSave = !pendingGameSetup?.disableSave;
-    if (isSave || seasonGameId) {
-      if (onNewEngine) {
-        saveStartedRef.current = (isNew) => {
-          if (!isNew) return isSave ? saveNewGame() : undefined;
-          rxSaveIdRef.current = seasonGameId ? null : gameInstanceId;
-          newGameKeeper.begin({
-            name: `${awayTeamLabel} vs ${homeTeamLabel}`,
-            seed: currentSeedStr(),
-            createdAt: Date.now(),
-            seasonGameId,
-          });
-        };
-      } else if (isSave) saveNewGame();
+        newGameKeeper.begin({
+          name: `${awayTeamLabel} vs ${homeTeamLabel}`,
+          seed: currentSeedStr(),
+          createdAt: Date.now(),
+          seasonGameId,
+        });
+      };
     }
 
     setGameActive(true);
@@ -965,7 +927,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv $broadcast={inBroadcast} data-engine={isNewEngineGame ? "new" : "classic"}>
+      <GameDiv $broadcast={inBroadcast} data-engine={isNewEngineGame ? "on" : "off"}>
         {!inBroadcast && <LineScore />}
         {/* 3D has its own, because in full screen only the picture is there. */}
         {!inBroadcast && <PlayAnnouncer />}

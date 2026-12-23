@@ -25,7 +25,7 @@ The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
 
-Every project plays its games on the new engine; `startGameViaPlayBall` checks that. `new-engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
+Every project plays its games on the engine; `startGameViaPlayBall` checks that. `engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
 
 Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
 

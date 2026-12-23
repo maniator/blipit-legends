@@ -42,7 +42,7 @@ export interface State {
   gameInstanceId?: string;
   /**
    * The id that the result is counted under, when it isn't the game's own: two saves of one game
-   * of the old engine became two games, and only the first to end counts.
+   * of a previous version became two games, and only the first to end counts.
    */
   countsAs?: string;
   inning: number;
@@ -58,7 +58,7 @@ export interface State {
   hitType?: Hit;
   gameOver: boolean;
   /**
-   * What the official scorer of the new engine decided. Set when one of its games is over; the
+   * What the official scorer of the engine decided. Set when one of its games is over; the
    * rest of its box score is worked out from the logs below, as it is for every game.
    */
   officialScore?: OfficialScore;
@@ -73,7 +73,7 @@ export interface State {
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
   defensiveShift: boolean; // moves the infielders toward the batter's pull side
-  /** Where the new engine has the fielders wait for the pitch, metres from home; `z` is negative. */
+  /** Where the engine has the fielders wait for the pitch, metres from home; `z` is negative. */
   fielderSpots?: Partial<Record<string, readonly [x: number, z: number]>>;
   defensiveShiftOffered: boolean; // prevents re-offering shift during the same half-inning
   batterIndex: [number, number]; // 0–8 position in the 9-batter lineup per team
@@ -187,7 +187,7 @@ export interface State {
   atBatPitches?: PitchRecord[];
   /**
    * Everyone who held each batting slot, first one first, so that a hitter who was replaced stays
-   * in the batting stats. Set by the new engine only. [away, home]
+   * in the batting stats. Set by the engine only. [away, home]
    */
   slotHistory?: [string[][], string[][]];
 }

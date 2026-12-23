@@ -35,7 +35,7 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     // Step 6: Assert the app shell rendered (not a network error page)
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
 
-    // Step 7: A game starts, and on the new engine, which is a file of its own.
+    // Step 7: A game starts, and on the engine, which is a file of its own.
     await startGameViaPlayBall(page, { seed: "offline" });
     await waitForLogLines(page, 3);
 

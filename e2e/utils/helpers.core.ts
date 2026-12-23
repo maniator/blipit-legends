@@ -191,7 +191,7 @@ export interface GameConfig {
   managedTeam?: "0" | "1";
   /** Teams to import and play with. The default pair has no bench and one pitcher each. */
   teamsFixture?: string;
-  /** For a page that can't load the new engine, so the game starts on the earlier one. */
+  /** The engine chunk is blocked, so a game cannot start. */
   withoutNewEngine?: boolean;
   /** Ids of the visitors and the home team in the default fixture. Without it the screen picks, not always the same way. */
   teams?: readonly [away: string, home: string];

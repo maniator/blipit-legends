@@ -3,7 +3,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { startNewEngineGame } from "./newEngine";
 import { takeTurn } from "./takeTurn";
 
-/** Every event of one complete game on the new engine, managed by the computer. */
+/** Every event of one complete game on the engine, managed by the computer. */
 export const playNewEngineGame = async (seed: number): Promise<PlayEvent[]> => {
   const game = startNewEngineGame(seed);
   const events: PlayEvent[] = [];

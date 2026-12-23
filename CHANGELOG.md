@@ -11,7 +11,7 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 ## 1.1.0
 
-- A new engine plays every new game: fielders and runners decide each play, so a runner can be thrown out going for an extra base. Games you already started finish as they began.
+- The engine plays every new game: fielders and runners decide each play, so a runner can be thrown out going for an extra base. Games you already started finish as they began.
 - Run several leagues at once. The home page has a button for each, so you're back in your season with one press.
 - Two announcers with recorded voices, Walt and Jim, call Classic games.
 - Games are saved after every pitch, not every half-inning.

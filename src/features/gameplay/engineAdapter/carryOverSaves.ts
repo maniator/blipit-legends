@@ -1,5 +1,5 @@
 /**
- * Moves the unfinished games of the old engine, and its other saves, to the new one. Every game
+ * Moves the unfinished games of a previous version, and its other saves, to the new one. Every game
  * is written in its new form before the old one is deleted, so one that can't be moved, or that
  * the app closes on, is still there as it was.
  */
@@ -260,7 +260,7 @@ export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null
     return moved;
   });
 
-/** Moves every unfinished game of the earlier engine, including in-progress league games. The one open in this tab is moved when it is opened. */
+/** Moves every unfinished game of a previous version, including in-progress league games. The one open in this tab is moved when it is opened. */
 export const carryOverAll = async (): Promise<void> => {
   const db = await getDb();
   const saves = await findStoredDocs<SaveRecord>(db.saves, {});

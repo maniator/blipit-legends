@@ -13,7 +13,7 @@ import {
 } from "@test/helpers/newEngine";
 
 /*
- * Whole games on the new engine, read through the state that today's screens use. The engine's own
+ * Whole games on the engine, read through the state that today's screens use. The engine's own
  * box score says what that state has to add up to.
  */
 
@@ -29,7 +29,7 @@ const fastTeams = () => {
   return { playerOverrides };
 };
 
-describe("whole games on the new engine", () => {
+describe("whole games on the engine", () => {
   const games: NewEngineGame[] = [];
   const problems: string[] = [];
   const events: ReturnType<NewEngineGame["events"]> = [];

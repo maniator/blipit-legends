@@ -1,7 +1,7 @@
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
 /**
- * Whether a game of the old engine can go on on the new one. Those saved before February 25, 2026
+ * Whether a game of a previous version can go on on the new one. Those saved before February 25, 2026
  * can't, because they don't say who pitches.
  *
  * Part of the app's first download, so nothing here may load the engine.

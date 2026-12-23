@@ -73,7 +73,7 @@ export default defineConfig(({ mode }) => ({
             )
           )
             return "assets/broadcast/[name]-[hash].js";
-          // A name of its own, so a browser test can play without the new engine.
+          // A name of its own, so a browser test can play without the engine.
           if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
             return "assets/engineAdapter-[hash].js";
           if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";

@@ -4,20 +4,12 @@
  */
 import "fake-indexeddb/auto";
 
-import * as React from "react";
-
 import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
-import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
-import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
-import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
-import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
+import { summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
-import { random, reinitSeed } from "@shared/utils/rng";
-import { act, renderHook } from "@testing-library/react";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -79,49 +71,6 @@ const buildSetup = async (gameId: string) =>
     null,
   );
 
-const pitcherRoles = [AWAY, HOME].map((id) => {
-  const key = id.replace("st_", "");
-  return Object.fromEntries(
-    PITCHER_IDS.map((pitcher) => [`${key}_${pitcher}`, pitcher.startsWith("sp") ? "SP" : "RP"]),
-  );
-}) as [Record<string, "SP" | "RP">, Record<string, "SP" | "RP">];
-
-/** Plays a game through React, as the game screen does. */
-const watch = (setup: Awaited<ReturnType<typeof buildSetup>>): State => {
-  const decisionValues = getDefaultDecisionValues();
-  const { result } = renderHook(
-    () => {
-      const { dispatch, dispatchLog, log: _log, ...currentState } = useGameContext();
-      const pitch = usePitchDispatch({
-        dispatch,
-        currentState,
-        managerMode: false,
-        strategy: "balanced",
-        managedTeam: 0,
-        skipDecision: false,
-        dispatchLog,
-        allTeamPitcherRoles: pitcherRoles,
-        decisionValues,
-      });
-      return { dispatch, currentState, pitch };
-    },
-    {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <GameProviderWrapper>{children}</GameProviderWrapper>
-      ),
-    },
-  );
-  reinitSeed(setup.seed!);
-  act(() => {
-    result.current.dispatch({ type: "reset" });
-    result.current.dispatch({ type: "setTeams", payload: buildSetTeamsPayload(setup) });
-  });
-  for (let i = 0; i < 2000 && !result.current.currentState.gameOver; i++) {
-    act(() => result.current.pitch());
-  }
-  return result.current.currentState;
-};
-
 beforeEach(async () => {
   db = await createTestDb(getRxStorageMemory());
   vi.mocked(getDb).mockResolvedValue(db);
@@ -171,24 +120,7 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("playing a skipped game", () => {
-  it.each(["sg_1", "sg_2", "sg_3"])("ends %s exactly as if it had been watched", async (id) => {
-    const setup = await buildSetup(id);
-
-    // Today's engine writes the play-by-play only for a game on screen.
-    const { plays, ...watched } = watch(setup);
-    expect(plays?.length).toBeGreaterThan(0);
-    const skipped = runHeadlessGameSim({
-      setup: { ...setup, seed: setup.seed! },
-      pitcherRoles,
-    }).finalState;
-
-    expect(watched.gameOver).toBe(true);
-    // Career stats are stored under this id, so a game counts once however it is played.
-    expect(watched.gameInstanceId).toBe(id);
-    expect(skipped).toEqual(watched);
-  });
-
+describe("what a skipped game leaves behind", () => {
   it("tells the game how rested each pitcher is", async () => {
     const tired = { selector: { playerId: "home_rp1" } };
     await (await db.seasonPlayerState.findOne(tired).exec())!.patch({ pitcherAvailability: 0.3 });
@@ -198,20 +130,6 @@ describe("playing a skipped game", () => {
     expect(away.away_rp1.condition).toBe(1);
   });
 
-  it("does not disturb the random numbers of a game being played on screen", async () => {
-    const setup = await buildSetup("sg_1");
-    reinitSeed("live");
-    const undisturbed = [random(), random(), random()];
-
-    reinitSeed("live");
-    const before = random();
-    runHeadlessGameSim({ setup: { ...setup, seed: setup.seed! }, pitcherRoles });
-
-    expect([before, random(), random()]).toEqual(undisturbed);
-  });
-});
-
-describe("what a skipped game leaves behind", () => {
   it("stores a box score and stats that add up to the result", async () => {
     const outcome = await skip("sg_1");
     if (outcome.status !== "completed") throw new Error(outcome.status);
@@ -225,7 +143,7 @@ describe("what a skipped game leaves behind", () => {
     expect(lineScore.map(sum)).toEqual([awayScore, homeScore]);
 
     const [run] = await readStoredDocs(db.completedGames, ["sg_1"]);
-    expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
+    expect(run.schemaVersion, "played by the engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const batters = await db.batterGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     const pitchers = await db.pitcherGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     for (const [i, teamId] of ["ct_away", "ct_home"].entries()) {

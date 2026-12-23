@@ -82,8 +82,8 @@ describe("GameHistoryStore.commitCompletedGame", () => {
 
   it.each([
     ["another end of it, from a file", { schemaVersion: 2, homeScore: 99 }, { schemaVersion: 2 }],
-    ["the old engine's end of it", { schemaVersion: 1 }, { schemaVersion: 2 }],
-    ["the new engine's end of it", { schemaVersion: 2 }, { schemaVersion: 1 }],
+    ["a previous version's end of it", { schemaVersion: 1 }, { schemaVersion: 2 }],
+    ["the engine's end of it", { schemaVersion: 2 }, { schemaVersion: 1 }],
   ])("doesn't mix a counted game with %s", async (_, later, first) => {
     await store.commitCompletedGame("g", { ...gameMeta, ...first }, [makeStatRow("g", "p1")]);
     await store.commitCompletedGame("g", { ...gameMeta, ...later }, [makeStatRow("g", "p2")]);

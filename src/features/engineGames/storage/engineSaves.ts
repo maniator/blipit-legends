@@ -1,5 +1,5 @@
 /**
- * Games on the new engine as the lists of saved games show them, next to those of the old engine.
+ * Games on the engine as the lists of saved games show them, next to those of a previous version.
  *
  * Part of the app's first download, so nothing here may load the engine.
  */
@@ -45,7 +45,7 @@ export const engineGamesAsSaves = (records: EngineGameRecord[]): SaveRecord[] =>
 export const listEngineSaves = async (db: BallgameDb): Promise<SaveRecord[]> =>
   engineGamesAsSaves(await findStoredDocs(db.engineGames, { seasonGameId: "" }));
 
-/** The games that go on from this save of the old engine, last played first. */
+/** The games that go on from this save of a previous version, last played first. */
 export const findCarriedFrom = async (
   db: BallgameDb,
   saveId: string,
@@ -87,7 +87,7 @@ export const KNOWN_SAVE_FORMAT = 2;
 const signatureOf = (header: unknown, events: unknown): string =>
   fnv1a(EXPORT_KEY + JSON.stringify({ header, events }));
 
-/** The game as a file, or null when no game on the new engine has this id. */
+/** The game as a file, or null when no game on the engine has this id. */
 export const exportEngineGame = async (db: BallgameDb, id: string): Promise<string | null> => {
   const [record] = await readStoredDocs(db.engineGames, [id]);
   if (!record) return null;

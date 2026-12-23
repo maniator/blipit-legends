@@ -19,7 +19,7 @@ const MAX_COMMIT_RETRIES = 3;
 type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "settle">;
 
 /**
- * A result of the new engine is on the disk before it is counted, and marked as counted after. If
+ * A result of the engine is on the disk before it is counted, and marked as counted after. If
  * the app closes in between, it is counted when the game is opened again.
  */
 const countAndSettle = async (keeper: ResultKeeper, count: () => Promise<void>): Promise<void> => {
@@ -53,7 +53,7 @@ export const useGameHistorySync = (
   wasAlreadyFinalOnLoad: boolean,
   /** Set while a league season game is played. */
   seasonGameIdRef?: React.MutableRefObject<string | undefined>,
-  /** What keeps the game on screen, if the new engine plays it. */
+  /** What keeps the game on screen, if the engine plays it. */
   currentKeeper?: () => ResultKeeper | null,
   /** Whether the game can be stored at the moment. When it can again, its result is counted. */
   canBeStored = true,
@@ -95,7 +95,7 @@ export const useGameHistorySync = (
     // Fall back to saveId as a safeguard. If both are absent bail out.
     const gameId = seasonGameIdRef?.current ?? state.countsAs ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
-    // Two games on the new engine can count as one, and each of them has to be settled.
+    // Two games on the engine can count as one, and each of them has to be settled.
     const ownId = state.gameInstanceId ?? gameId;
     const inFlight = inFlightRef.current;
     if (committedRef.current === ownId || inFlight.has(ownId)) return;
@@ -106,7 +106,7 @@ export const useGameHistorySync = (
     const gameMeta = {
       playedAt: Date.now(),
       seed: getSeed()?.toString(36) ?? "",
-      // The new engine has dice of its own. Counting a game again must find the same run.
+      // The engine has dice of its own. Counting a game again must find the same run.
       rngState: isNewEngineGame ? null : getRngState(),
       homeTeamId: state.teams[1],
       awayTeamId: state.teams[0],
@@ -122,7 +122,7 @@ export const useGameHistorySync = (
 
     const isLeagueGame = Boolean(seasonGameIdRef?.current);
     const count = () => {
-      // On the old engine, useSeasonGameSync stores the result of a league game.
+      // On a previous version, useSeasonGameSync stores the result of a league game.
       if (isLeagueGame && isNewEngineGame) return countLeagueGame(gameId, state, gameMeta);
       const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
       const commit = isLeagueGame ? commitSeasonGameStats : GameHistoryStore.commitCompletedGame;

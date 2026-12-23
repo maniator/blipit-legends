@@ -6,12 +6,12 @@
 - 8:01 PM: "the ui and how everything looks is separate." Screens stay.
 - 8:00 PM: skipped league games must be really played.
 - 8:02 PM: write a GDS PRD, debate it in party mode with a swarm; publish as an artifact with architecture diagrams.
-- 8:16 PM: build it, as a monorepo with the engine as its own package, and eventually retire the old engine.
-- 8:17 PM: remove the old engine as soon as the new one is ready, since this is a beta. No 90-day wait. Unfinished old games become view and export only.
+- 8:16 PM: build it, as a monorepo with the engine as its own package, and eventually retire a previous version.
+- 8:17 PM: remove a previous version as soon as the new one is ready, since this is a beta. No 90-day wait. Unfinished old games become view and export only.
 - 8:17 PM: spell out the database and leagues, and commit the requirements to the repository.
 - 8:23 PM: asked whether to use an open source event emitter. Answer below.
 - 8:34 PM: "Lgtm too" to the database and leagues section and its league changes (no restart, rotation, all games tire pitchers; for new seasons tired pitchers do worse, head-to-head tiebreak, even home games, pitchers bat with the DH off).
-- 8:34 PM: leaving a league game loses it today. The new engine gets its own requirement for that, FR-36.
+- 8:34 PM: leaving a league game loses it today. The engine gets its own requirement for that, FR-36.
 - 8:36 PM: "The engine is the gameplay, not the stats etc." Teams, stats and leagues become a second package with its own PRD.
 - Earlier: playing it yourself is not V1 but must be supportable. Challenges approved, then paused.
 
@@ -32,7 +32,7 @@
 
 ## Settled in party mode, rounds 3 and 4 (Cloud, Link, Samus, Buck, John), 2026-12-21
 
-- Two new collections, `engineGames` and `engineEvents`. No existing collection changes its layout; `schemaVersion: 2` marks finished games and player rows made by the new engine.
+- Two new collections, `engineGames` and `engineEvents`. No existing collection changes its layout; `schemaVersion: 2` marks finished games and player rows made by the engine.
 - Each collection is its own IndexedDB database, so nothing can be written to two of them as one step. A pitch is therefore one write to one record. Events move to `engineEvents` between half innings.
 - A league game's `engineGames` id is its `seasonGames` id, so one fixture can't have two games. A live record beats the schedule's status.
 - A finished game is one record holding everything that follows from it. The rest is updated from it in a fixed order with finished values, and repeated on startup until it is marked settled.
@@ -62,14 +62,14 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 ## Backlog league plans, checked 2026-12-21
 
 - Sources: `league-mode-distillate/`, `docs/pre-v2-backlog.md`, `docs/league-v1-followup/08-deferred-to-v2.md`. None is blocked.
-- RxDB 17.7.2 allows 13 open collections, against 16 in our 17.0.0-beta.7. After the old engine goes, `saves` and `events` are opened only on demand.
+- RxDB 17.7.2 allows 13 open collections, against 16 in our 17.0.0-beta.7. After a previous version goes, `saves` and `events` are opened only on demand.
 - Seasons of 480 to 1,440 games are planned, so skipped games keep no play list, and totals are recounted only for the two teams that played.
 - Replaying a game from its seed works only on the engine version that played it. Later, the stored play list is shown.
 - Awards need putouts, assists and errors per fielder and inherited runners per pitcher, so the book records them.
 
 ## After the approval, 2026-12-21 evening
 
-- Naftali: "make sure the new engine has all the other fixes we are working on (or just make all of them there instead of doing 2x the work)". Written fixes finish in today's game, everything not yet written goes only into the new engine, and prd.md lists each fix with its test as a condition for removing the old engine.
+- Naftali: "make sure the engine has all the other fixes we are working on (or just make all of them there instead of doing 2x the work)". Written fixes finish in today's game, everything not yet written goes only into the engine, and prd.md lists each fix with its test as a condition for removing a previous version.
 - Pull request 331 finishes in today's game. Both threads recommend it: it is hours from done, and piece 3 starts from its rules. "Add real hit locations and fielding" then takes piece 3.
 - Naftali: "ai manager should be deterministic as possible". The computer manager rolls no dice (FR-37). It sends a runner when the forecast clears its threshold, higher with nobody out or the game apart; bunts from the 7th with nobody out, tied or down one, a runner on and a below-average bat; walks a batter only when the next one is clearly worse; and changes pitchers at a fixed count that trouble lowers.
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
@@ -77,15 +77,15 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 
 ## Pull request 270, 2026-12-22
 
-- 6:22 AM ET, Naftali: "we should take over 270 and incorporate it into the new engine". At 6:24 AM it got its own thread, "Bring PR 270 into new engine".
+- 6:22 AM ET, Naftali: "we should take over 270 and incorporate it into the engine". At 6:24 AM it got its own thread, "Bring PR 270 into engine".
 - 270 was written by Copilot in May and carries on from 264, which was closed unmerged. It is about pages, seasons and team storage, not gameplay, so no engine interface changes.
 - An architect, a developer, a designer and a player went through it. The list of what is kept, who builds it and what is left behind is in prd.md, "Brought over from pull request 270".
 - The ideas are built again on today's code. 270's own files are older than the fixes for reloading and resuming.
 
 ## Checked against the backlog, 2026-12-22
 
-- Naftali, 6:14 AM ET: pieces merge as they pass review. Making the new engine the default, and removing the old one, each need a separate yes.
-- Naftali, 2026-12-21 10:04 PM: challenges come "much later after the new engine is settled". So the old engine's removal doesn't wait for them.
+- Naftali, 6:14 AM ET: pieces merge as they pass review. Making the engine the default, and removing the old one, each need a separate yes.
+- Naftali, 2026-12-21 10:04 PM: challenges come "much later after the engine is settled". So a previous version's removal doesn't wait for them.
 - Skipped league games are really played in today's game too, by [379](https://github.com/maniator/blipit-legends/pull/379).
 - The stories, their order and what each one needs are Epic 18 in `epics.md`.
 
@@ -124,7 +124,7 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 
 ## Piece 4, Manager Mode and the screens, 2026-12-22
 
-- The screens don't change to fit the new engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
+- The screens don't change to fit the engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
 - It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on. League games stayed on today's engine until piece 5 could keep their results; they follow the switch too now.
 - Its games were not saved and did not count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
 - Three additions to the engine's interface, agreed with "Replace the game engine": a game can be moved on to `"now"`, so that several changes fit between two pitches; the last choice of a player is kept as `Game.chosen`; and a pinch hitter can be sent up with a style.
@@ -136,16 +136,16 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - Switching a tactic off doesn't close a question that is already open. That is today's behavior too.
 - One pinch hitter sent up from the prompt makes one entry in the decision log, the answer. An answer nobody gave in time is logged as `skip:timeout`.
 - An order the engine refuses is written to the developer log with its reason. The screens stay silent, as today.
-- Where the new engine is on but can't be loaded, or can't play the teams, today's engine plays and the game is saved as usual.
-- Browser tests that load a save with a waiting decision can't run on the new engine. In the browser, `new-engine.spec.ts` starts new games that ask before the first pitch, about the shift. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
-- Hitters tire on the new engine by today's numbers, from about the fourth turn at bat, so that the prompt's "fatigue" is what happens. Found in the review: turns were counted and had no effect.
+- Where the engine is on but can't be loaded, or can't play the teams, today's engine plays and the game is saved as usual.
+- Browser tests that load a save with a waiting decision can't run on the engine. In the browser, `engine.spec.ts` starts new games that ask before the first pitch, about the shift. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
+- Hitters tire on the engine by today's numbers, from about the fourth turn at bat, so that the prompt's "fatigue" is what happens. Found in the review: turns were counted and had no effect.
 - The pinch-hitter list keeps today's order. The computer picks by the engine's own.
 
 ## Piece 2: pitch, swing and call, 2026-12-22
 
 - The pitcher picks a pitch and a target by the count, the batter's side and what this batter has already seen. The ball then misses the target by an amount that depends on control and tiredness. The batter judges where it will cross and when, from a look that a good breaking ball spoils, and swings at what he thinks he sees. Contact, a foul, a miss and how the ball leaves the bat all come from how far off the bat was.
 - `Situation.thrown` is new, agreed with "Replace the game engine": the pitches this batter has seen from this pitcher. It is empty again for a pinch hitter or a new pitcher in the middle of a count.
-- A foul 25 degrees up or more, and no more than 100 degrees from center, is a `Launch` past the foul line, so that a fielder can catch it. Asked for by "Build fielding in new engine".
+- A foul 25 degrees up or more, and no more than 100 degrees from center, is a `Launch` past the foul line, so that a fielder can catch it. Asked for by "Build fielding in engine".
 - Umpires: each misses at their own rate and has a tight, average or wide zone. Misses happen at the edges.
 - Protect gives up power for contact. So does everyone with two strikes, but much less.
 - The computer runs on the first pitch only with a chance well above what it needs, and otherwise waits for a count that suits it. The rule uses the count and how far above its threshold the chance is, and no dice.
@@ -245,16 +245,16 @@ Asked for by Naftali, together with staying close to the majors.
 
 ## The switch (2026-12-22)
 
-- **Naftali: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
-- **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
-- **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
+- **Naftali: "Shouldn't we just use the engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
+- **Two pull requests:** one makes it the default, one removes a previous version. The second waits until unfinished old games are carried over.
+- **Rosters a previous version took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
 - **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
 
-## Old games move to the new engine (December 22, 2026)
+## Old games move to the engine (December 22, 2026)
 
-- 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
-- `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one the old engine would have thrown.
-- **What can't be carried over**, because the old engine never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
+- 1:34 PM: Naftali wants only the engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
+- `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one a previous version would have thrown.
+- **What can't be carried over**, because a previous version never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
 - A save that doesn't say who bats or pitches stays as it is.
 - Two saves of the same game become two games. Only the first to end counts in career stats.
 - A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
@@ -264,8 +264,8 @@ Asked for by Naftali, together with staying close to the majors.
 
 - League games tell the engine how rested each pitcher is, from the season's own record. It uses this for how well they pitch and for which reliever the computer brings in.
 - Five pitchers take turns starting: everybody marked SP, then those marked SP/RP, then the others until there are five. A staff of fewer than seven keeps two for relief, so its starters are still tired most days. The team editor makes a team of five pitchers, so more of them would help there. Before, the first one started every game, or everybody marked SP/RP took turns. A season in progress with such a team does this from its next game on, and its starters are rested after about three games.
-- On the new engine the computer doesn't use those who take turns in relief (`startsSoon`), as it never did with pitchers marked SP. Without that, 87% of the starts of such teams were made by a tired pitcher, because they had relieved in between. A manager can still bring them in. Today's engine still uses them in relief.
-- A blown save is now "the other team caught up while this pitcher was in". The log of a game on the new engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
+- On the engine the computer doesn't use those who take turns in relief (`startsSoon`), as it never did with pitchers marked SP. Without that, 87% of the starts of such teams were made by a tired pitcher, because they had relieved in between. A manager can still bring them in. Today's engine still uses them in relief.
+- A blown save is now "the other team caught up while this pitcher was in". The log of a game on the engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
 - Saves go by the whole official rule: also one out with the tying run on base, at bat or on deck, or three innings with any lead. The winning pitcher gets no save or hold. The review measured that one official save in four was missing. A hold still needs a win, which is stricter than the majors.
 - The list of relievers in Manager Mode says who is fresh, tired or spent. The computer always knew.
 - Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.

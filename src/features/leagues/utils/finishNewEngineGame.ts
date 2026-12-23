@@ -1,5 +1,5 @@
 /**
- * The end of a league game that was watched or managed on the new engine. The game itself is on
+ * The end of a league game that was watched or managed on the engine. The game itself is on
  * the disk with its result, so when the app closes before all of this is done, it is done again
  * when the league pages open. Doing it twice changes nothing.
  */
@@ -46,7 +46,7 @@ export const countFinishedLeagueGames = async (db: BallgameDb): Promise<void> =>
     if (seasonGameId === "" || !view?.gameOver) continue;
     try {
       await countLeagueGame(seasonGameId, view, storedResult(view, game));
-      // Loads the new engine, which the pages around a game have no other use for.
+      // Loads the engine, which the pages around a game have no other use for.
       const { EngineGameStore } = await import("@feat/engineGames/storage/engineGameStore");
       await EngineGameStore.settle(id);
     } catch (err) {

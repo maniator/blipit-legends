@@ -62,7 +62,7 @@ File names are relative to `src/features/broadcast/`.
 
 ## Regular game
 
-Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [new engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
+Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
 
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
@@ -75,7 +75,7 @@ From the review of [#448](https://github.com/maniator/blipit-legends/pull/448):
 - The choices of a substitute, a pinch hitter and a starting pitcher don't show shirt numbers yet.
 - A second tab that still has an old roster can leave two teammates in the same number until the app loads again.
 
-From the review of [#441](https://github.com/maniator/blipit-legends/pull/441), for the new engine: nobody leaps in vain for a ball out of reach, and the play-by-play doesn't tell about a leap that misses.
+From the review of [#441](https://github.com/maniator/blipit-legends/pull/441), for the engine: nobody leaps in vain for a ball out of reach, and the play-by-play doesn't tell about a leap that misses.
 
 ## Usage reports
 
@@ -123,5 +123,5 @@ Nobody has approved these:
 - A bat boy and fresh baseballs
 - Season stakes in the opening (needs story 19.2)
 - Day turning to night during a game (rebuilds the whole park, so it could freeze)
-- Win probability (needs the new engine's odds)
+- Win probability (needs the engine's odds)
 - A home run derby

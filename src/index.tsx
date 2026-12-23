@@ -40,7 +40,7 @@ window.setTimeout(() => {
 }, UPDATE_DELAY_MS);
 
 /**
- * Unfinished games of the old engine go on on the new one, and games that were over when the app
+ * Unfinished games from a previous version go on here, and games that were over when the app
  * closed get into the career stats.
  */
 const MOVE_GAMES_DELAY_MS = 3_000;

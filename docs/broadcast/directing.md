@@ -88,7 +88,7 @@ automatically" in the settings turns them off.
 
 `closePitch/closeLook.ts` decides which taken pitches the announcers find close. Each of them judges
 the pitch by eye, so either can be wrong about a call that was right, or the other way round. It
-needs what the new engine records (where the pitch crossed, apart from the call), so games on the
+needs what the engine records (where the pitch crossed, apart from the call), so games on the
 older engine have none of this. None of it changes the game, and the same game has the same talk.
 
 - **A glance:** the strike zone, the way of the pitch and where it crossed appear over the live

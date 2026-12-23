@@ -104,7 +104,7 @@ export const useRxdbGameSync = (
 
   const saveProgress = React.useCallback(
     (saveId: string, when: string) => {
-      // The new engine's games are stored by `useNewGameKeeper`.
+      // The engine's games are stored by `useNewGameKeeper`.
       if (isNewEngineGameRef.current) return;
       const { pitchKey: position, summary } = captureProgress();
       // An old tab with this game must not undo what was played in another one.
@@ -115,7 +115,7 @@ export const useRxdbGameSync = (
     },
     [captureProgress],
   );
-  // What was done in a new engine's game must not end up in the save that is loaded after it.
+  // What was done in the engine's game must not end up in the save that is loaded after it.
   const wasNewEngineGameRef = React.useRef(isNewEngineGame);
   React.useEffect(() => {
     if (wasNewEngineGameRef.current && !isNewEngineGame) actionBufferRef.current.length = 0;

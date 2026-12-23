@@ -69,7 +69,7 @@ export const WATCHING: ManagerChoices = {
   decisionValues: DEFAULT_MANAGER_DECISION_VALUES,
 };
 
-/** A new engine whose games stand still and are never stored. */
+/** The engine whose games stand still and are never stored. */
 export const makeIdleEngine = (change: Partial<NewEngine> = {}): NewEngine => ({
   start: (state) => ({ view: { ...state }, notes: [] }),
   act: (game) => ({ game, lines: [], events: [] }),
@@ -91,12 +91,12 @@ export const makeIdleKeeper = (id = "game"): GameKeeper => ({
   settle: async () => {},
 });
 
-/** For screens that only ask whether the new engine plays. */
+/** For screens that only ask whether the engine plays. */
 export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]), notes: [] };
 
 type EngineGame = Session["running"]["game"];
 
-/** A game on the new engine, behind the same reducer that the screens use. */
+/** A game on the engine, behind the same reducer that the screens use. */
 export const startNewEngineGame = (seed = 1, payload: Record<string, unknown> = {}) => {
   const log: string[] = [];
   const write = (action: LogAction) => {

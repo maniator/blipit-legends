@@ -7,7 +7,7 @@ This is the backlog: every epic, with what each story is and when it is done. Cu
 - Bigger work has its own requirements. Stories link to them instead of repeating them. Where there are none, "Done when" is a short summary, and the pull request has the details.
 - Paused and later work stays here, and its line in the status file starts with PAUSED or LATER.
 - Every unfinished story has a priority in the status file: P1 is now, P2 is next, P3 is later.
-- New gameplay goes only into the new engine (epic 18). In today's engine, only crashes, lost data and wrong scores are still fixed. League rules (epic 19) are a module of their own and are built beside both, by the owner's word of 2026-12-22.
+- New gameplay goes only into the engine (epic 18). In today's engine, only crashes, lost data and wrong scores are still fixed. League rules (epic 19) are a module of their own and are built beside both, by the owner's word of 2026-12-22.
 - A story number is never used twice. New stories get the next free number in their epic, so numbers don't show the order of work. 23.10 is now part of 19.12.
 
 ## Accessibility sprints (epics 1 to 10)
@@ -243,7 +243,7 @@ The owner on 2026-12-22: "Hit by pitch should have more reactions?"
 The owner on 2026-12-22 asked for the proper hand grip for every pitch type, and for real gravity and air resistance on pitches, hits, catches and throws from base to base.
 
 - **Done when:** Each of the seven pitches is held as in reference photos. The ball in 3D slows down in the air, falls and bends as a real one does, from the hand to the glove, and never changes where or when the engine says that it arrives. The owner has seen a video.
-- **In parts:** 3D first, from the numbers the new engine has now. Speed lost on the way to the plate and on throws comes into the engine's own record after 18.18.
+- **In parts:** 3D first, from the numbers the engine has now. Speed lost on the way to the plate and on throws comes into the engine's own record after 18.18.
 
 ### Story 12.30: Every pitcher has a form of his own
 
@@ -515,7 +515,7 @@ Manager Mode can send a pinch runner, in Classic and in 3D (MGR-3).
 
 Pitches already land where the engine says ([#354](https://github.com/maniator/blipit-legends/pull/354)). Since 17.3, hits also go in the engine's direction and to its fielder; the distance is still made up for the picture (`timeline/battedBall.ts`). Left: check that against the engine's record, each umpire's name in 3D and a steady look.
 
-- **Done when:** The ball crosses the plate and lands where the engine says, checked by tests. The plate umpire's name shows once before the first pitch, and the same umpire has the same face and build in every game, checked by a test. The code reads typed play events only, so that the new engine can feed it (18.6).
+- **Done when:** The ball crosses the plate and lands where the engine says, checked by tests. The plate umpire's name shows once before the first pitch, and the same umpire has the same face and build in every game, checked by a test. The code reads typed play events only, so that the engine can feed it (18.6).
 
 ### Story 14.10: Team colors in 3D
 
@@ -528,7 +528,7 @@ Pitches already land where the engine says ([#354](https://github.com/maniator/b
 
 The owner asked on 2026-12-22 for replays of called third strikes and other close pitches, "or what the announcers think is close": the zone and the pitch coming in, while the announcers discuss whether it was a strike, like on TV. This replaces the small box with a dot for each pitch.
 
-- **Done when:** On the new engine, a close pitch shows the zone over the live picture for a moment after the call, and the big ones get a slow replay with the zone. The announcers say what they thought before the picture shows it, and can be wrong. What is drawn and said always matches the engine's record, checked by tests, and nothing gives a call away early. The same game has the same talk, and the game itself never changes. A manager's decision comes before a replay, any press ends one, and the replay setting turns them off. Every line is recorded in the announcers' own voices.
+- **Done when:** On the engine, a close pitch shows the zone over the live picture for a moment after the call, and the big ones get a slow replay with the zone. The announcers say what they thought before the picture shows it, and can be wrong. What is drawn and said always matches the engine's record, checked by tests, and nothing gives a call away early. The same game has the same talk, and the game itself never changes. A manager's decision comes before a replay, any press ends one, and the replay setting turns them off. Every line is recorded in the announcers' own voices.
 
 ### Story 14.12: Announcers who sound like people
 
@@ -719,7 +719,7 @@ Every screen, Classic included, at 360x640, 640x360, 390x844 and tablet size. Th
 
 ## Epic 16: Regular game fixes
 
-Fixes for today's engine. Only crashes, lost data and wrong scores are still fixed here, and other gameplay goes into epic 18. What a fix here protects must also hold on the new engine, so it goes on the list in the [new engine PRD](new-engine/prd.md).
+Fixes for today's engine. Only crashes, lost data and wrong scores are still fixed here, and other gameplay goes into epic 18. What a fix here protects must also hold on the engine, so it goes on the list in the [engine PRD](new-engine/prd.md).
 
 ### Story 16.1: Count kept after a caught stealing
 
@@ -767,7 +767,7 @@ Games reopen with their teams after a reload or an early save.
 
 About a quarter of strikeouts should be looking.
 
-- **Done when:** Over 1,000 games of the custom test teams, 22% to 28% of strikeouts are looking, and strikeouts and walks stay at 20% to 24% and 7.5% to 9.5% of plate appearances. Starter teams are not covered; the new engine fixes those (18.2).
+- **Done when:** Over 1,000 games of the custom test teams, 22% to 28% of strikeouts are looking, and strikeouts and walks stay at 20% to 24% and 7.5% to 9.5% of plate appearances. Starter teams are not covered; the engine fixes those (18.2).
 - **Pull request:** [#330](https://github.com/maniator/blipit-legends/pull/330), through [#384](https://github.com/maniator/blipit-legends/pull/384)
 
 ### Story 16.10: Skipped season games are really played
@@ -860,14 +860,14 @@ Pitch, batter and weather decide where the ball goes, and a fielder has to get i
 
 ### Story 17.4: Ball and strike challenges
 
-Umpires miss some calls, and each team can challenge two, kept when won. The owner on 2026-12-21: "We can do that much later after the new engine is settled". It gets built fresh on the new engine. On 2026-12-22 the owner agreed to close [#313](https://github.com/maniator/blipit-legends/pull/313), which was made for the old one, and to keep the feature for later.
+Umpires miss some calls, and each team can challenge two, kept when won. The owner on 2026-12-21: "We can do that much later after the engine is settled". It gets built fresh on the engine. On 2026-12-22 the owner agreed to close [#313](https://github.com/maniator/blipit-legends/pull/313), which was made for the old one, and to keep the feature for later.
 
 What #313 worked out (last commit [`bb3cf5bc`](https://github.com/gumlark/blipit-legends/commit/bb3cf5bc23419602c8548b0dc016d0772b7df6a8), its branch is deleted):
 
 - **Missed calls:** about 7% of called pitches, 5% to 9% depending on the umpire, and called strikes more often than called balls.
 - **Challenges:** two for each team, kept when won, and one more in an extra inning for a team that has none left. The computer challenges for teams nobody manages.
 - **The question:** "Called strike 3. Challenge it?", only for a call against your team that looks close or wrong. A switch turns challenges off. The call is held until the answer, never applied and undone, and replacing its batter or pitcher settles it first.
-- **Measured on the old engine:** 4.2 challenges a game with 54% won, and slightly more walks and runs. On the new engine it has to be tuned again.
+- **Measured on a previous version:** 4.2 challenges a game with 54% won, and slightly more walks and runs. On the engine it has to be tuned again.
 - **Later:** challenges on outs at the bases.
 
 - **Depends on:** 18.7
@@ -882,7 +882,7 @@ Challenge safe and out calls.
 
 ## Epic 18: New game engine
 
-Replace today's engine with one where every player decides for themselves, with all of Manager Mode kept. Requirements: [new engine PRD](new-engine/prd.md); FR, NFR and item numbers below are its. Its list "Fixes that must carry over" is the only copy of that list; add new ones there. Order: 18.2 to 18.5, then 18.8 to 18.16 and 18.6, then 18.18 and last 18.7.
+Replace today's engine with one where every player decides for themselves, with all of Manager Mode kept. Requirements: [engine PRD](new-engine/prd.md); FR, NFR and item numbers below are its. Its list "Fixes that must carry over" is the only copy of that list; add new ones there. Order: 18.2 to 18.5, then 18.8 to 18.16 and 18.6, then 18.18 and last 18.7.
 
 ### Story 18.1: Core and referee
 
@@ -907,13 +907,13 @@ Real ball flight, walls, dives, relays, foul pop-ups, bunts, and runners thrown 
 
 ### Story 18.4: Manager Mode and today's screens
 
-Exhibition games on the new engine behind the hidden switch `_newEngine`.
+Exhibition games on the engine behind the hidden switch `_newEngine`.
 
 - **Done when:** Items 1 to 27, 29 to 39 and pinch runners pass, no order is lost in 10,000 games, and the browser project `new-engine` is green (FR-16, FR-17, FR-18 without closing the app, FR-20, FR-21, FR-23; every carry-over line marked piece 4). Item 28 passes for pausing on phones; its saves part, and items 40 to 42, belong to 18.8 to 18.10.
 - **Depends on:** 18.1
 - **Pull request:** [#374](https://github.com/maniator/blipit-legends/pull/374)
 
-### Story 18.5: A place to store games of the new engine
+### Story 18.5: A place to store games of the engine
 
 Two new collections, one save per pitch, one tab per game. Not used by a screen yet.
 
@@ -924,12 +924,12 @@ Two new collections, one save per pitch, one tab per game. Not used by a screen 
 
 Connects 18.5 to the screens: auto-save, Saves page, resume after a reload, career stats.
 
-- **Done when:** The tests listed as `NEEDS_SAVES` in `playwright.config.ts` run on the new engine and pass; 1,000 of 1,000 games continue exactly when closed anywhere, prompt open included; stats are stored once with engine version 2; items 28 (saves), 40 and 41 pass; a second tab is told the game is open elsewhere; the three save slots are shared by both engines with the warning before a fourth; a whole game at Instant speed leaves the error log empty; the browser is asked to keep the data (FR-18, FR-24, FR-26, FR-28, FR-33; carry-over 320 lines 6, 8 and 11, 350 lines 1 and 3, 358). After closing and reopening the app, Home offers Resume for an unfinished game and opens it at the same point.
+- **Done when:** The tests listed as `NEEDS_SAVES` in `playwright.config.ts` run on the engine and pass; 1,000 of 1,000 games continue exactly when closed anywhere, prompt open included; stats are stored once with engine version 2; items 28 (saves), 40 and 41 pass; a second tab is told the game is open elsewhere; the three save slots are shared by both engines with the warning before a fourth; a whole game at Instant speed leaves the error log empty; the browser is asked to keep the data (FR-18, FR-24, FR-26, FR-28, FR-33; carry-over 320 lines 6, 8 and 11, 350 lines 1 and 3, 358). After closing and reopening the app, Home offers Resume for an unfinished game and opens it at the same point.
 - **In parts:** save and resume, with the Saves page and Home; stats counted once; second tab, save slots and a full device
 - **Depends on:** 18.4, 18.5
 - **Pull request:** [#450](https://github.com/maniator/blipit-legends/pull/450)
 
-### Story 18.9: Skipped season games on the new engine
+### Story 18.9: Skipped season games on the engine
 
 Swaps only the part that plays one game. The settling written for 16.10 (`settleSeason`) stays. This is step 4, "settling", of the [league PRD](league-module/prd.md), so it also brings LG-6 to LG-9.
 
@@ -938,13 +938,13 @@ Swaps only the part that plays one game. The settling written for 16.10 (`settle
 - **Depends on:** 18.3, 18.5, and the league package (19.11)
 - **Pull request:** [#460](https://github.com/maniator/blipit-legends/pull/460)
 
-### Story 18.10: Watched and managed season games on the new engine
+### Story 18.10: Watched and managed season games on the engine
 
-- **Done when:** FR-36 passes from all three ways back; FR-30 passes with watched, managed and skipped games mixed; a skipped and a watched game leave the same records (FR-27); season totals add up over 100 seasons (FR-31); a game abandoned in the seventh inning never counts (LG-15); a second tab can only look, and offers "Play here instead" (LG-16); two league games left halfway both resume; "Save current game" can't make a copy that counts its stats twice; a league game keeps its seed and season link after a reload; the clean-up of stuck games never touches it; watched games tire pitchers; the `@league` browser tests run on the new engine (FR-16 item 28 for watched games, item 42).
+- **Done when:** FR-36 passes from all three ways back; FR-30 passes with watched, managed and skipped games mixed; a skipped and a watched game leave the same records (FR-27); season totals add up over 100 seasons (FR-31); a game abandoned in the seventh inning never counts (LG-15); a second tab can only look, and offers "Play here instead" (LG-16); two league games left halfway both resume; "Save current game" can't make a copy that counts its stats twice; a league game keeps its seed and season link after a reload; the clean-up of stuck games never touches it; watched games tire pitchers; the `@league` browser tests run on the engine (FR-16 item 28 for watched games, item 42).
 - **Depends on:** 18.8 and 18.9
 - **Pull request:** [#460](https://github.com/maniator/blipit-legends/pull/460)
 
-### Story 18.11: Real gloves, weather and errors reach the new engine
+### Story 18.11: Real gloves, weather and errors reach the engine
 
 [#374](https://github.com/maniator/blipit-legends/pull/374) hands over the Fielding rating and the weather. Left are hitters' condition, pitchers' rest, and the proof that each one counts.
 
@@ -958,7 +958,7 @@ The rates of 18.2 and 18.3 were measured apart: 18.2 without the new fielders, 1
 
 Starters on generated league teams also stay in too long. In 5,000 games on today's engine they average 7.4 innings and 105 pitches, and 20% of them reach 10 strikeouts. The majors are near 5.25 innings and 5%, figures still to be checked at their source. The main cause is the generator, which gives starters 72 to 90 stamina where the tuning teams have 60. Too few walks add to it. Today's engine isn't tuned for this; the new one hasn't been measured.
 
-Scores are too close as well. Over all 12,148 major league games from 2021 to 2025 (Retrosheet), 28.4% were won by one run, 27.9% by five or more, and 13.2% were shutouts. The new engine, over 758 games on the code of 18.3, had 33.5%, 20.2% and 13.3%.
+Scores are too close as well. Over all 12,148 major league games from 2021 to 2025 (Retrosheet), 28.4% were won by one run, 27.9% by five or more, and 13.2% were shutouts. The engine, over 758 games on the code of 18.3, had 33.5%, 20.2% and 13.3%.
 
 - **Done when:** Each number in the table under "How real it must be" was read at its source page, with the date noted; 10,000 games between average teams are inside every row; shutouts, blowouts and one-run games have rows in that table too, with a source; stock, starter, generated and strong teams each keep strikeouts and walks in range; innings per start and the share of starts with 10 or more strikeouts have rows too, and generated league teams are inside them; steals are offered to the teams that ship, and each 5-point band with 5,000 tries succeeds within 2 points of its forecast (FR-19).
 - **In parts:** check the source numbers, which can start today; pitch and contact; how long starters last, right after 18.3; fielding; leads, running and steals. Lock each before the next
@@ -982,7 +982,7 @@ Checks run small on every change. This runs them at the PRD's sizes, on demand.
 
 ### Story 18.15: Old saves stay readable
 
-- **Done when:** Real saves from today's engine are listed, show teams, score, inning and play list, and export, with today's engine code not loaded, and none is changed (FR-35). Unfinished games are carried over where that is possible, as the owner asked on 2026-12-22, and a notice says beforehand which ones will be view only. An unfinished league game that can't be carried over starts again on the new engine.
+- **Done when:** Real saves from today's engine are listed, show teams, score, inning and play list, and export, with today's engine code not loaded, and none is changed (FR-35). Unfinished games are carried over where that is possible, as the owner asked on 2026-12-22, and a notice says beforehand which ones will be view only. An unfinished league game that can't be carried over starts again on the engine.
 - **Depends on:** 18.8, 18.10
 - **Pull request:** [#474](https://github.com/maniator/blipit-legends/pull/474)
 
@@ -1002,15 +1002,15 @@ Includes a track for the pitch before contact and for the home run trot, and the
 - **Depends on:** 18.3, 18.4, 18.16
 - **Pull request:** [#456](https://github.com/maniator/blipit-legends/pull/456)
 
-### Story 18.18: The new engine becomes the default
+### Story 18.18: The engine becomes the default
 
-The owner on 2026-12-22: "Shouldn't we just use the new engine? Don't offer the old one". So there is no setting to choose an engine, and story 18.17, which planned one, is dropped. It isn't merged before 18.6, 18.8, 18.9 and 18.10 are in, full games test clean, and the owner has been told what happens to unfinished games (18.15).
+The owner on 2026-12-22: "Shouldn't we just use the engine? Don't offer the old one". So there is no setting to choose an engine, and story 18.17, which planned one, is dropped. It isn't merged before 18.6, 18.8, 18.9 and 18.10 are in, full games test clean, and the owner has been told what happens to unfinished games (18.15).
 
-- **Done when:** Every new game is on the new engine, watched, managed and skipped, also offline after one visit. Every lineup today's game accepts can be played, one without a catcher included. Every line of FR-1 to FR-37 passes, height aside. The same 100 games come out alike in Chrome, Firefox and Safari, and 50 complete games finish on phone, tablet and desktop sizes. Every row of 18.12 and 18.14 passes on that build. The saved format has a version step for every later change. `baseball-rules-delta.md` and the help pages describe the new rules.
+- **Done when:** Every new game is on the engine, watched, managed and skipped, also offline after one visit. Every lineup today's game accepts can be played, one without a catcher included. Every line of FR-1 to FR-37 passes, height aside. The same 100 games come out alike in Chrome, Firefox and Safari, and 50 complete games finish on phone, tablet and desktop sizes. Every row of 18.12 and 18.14 passes on that build. The saved format has a version step for every later change. `baseball-rules-delta.md` and the help pages describe the new rules.
 - **Depends on:** 18.6, 18.8 to 18.16
 - **Pull request:** [#506](https://github.com/maniator/blipit-legends/pull/506)
 
-### Story 18.7: Remove the old engine
+### Story 18.7: Remove a previous version
 
 Last story of the epic, right after 18.18.
 
@@ -1026,27 +1026,27 @@ LATER. Leftovers of 18.2 and 18.3: height changes reach (FR-11), a pitcher cover
 
 ### Story 18.20: Home runs taken away at the wall
 
-Outfielders in the new engine run to the fence and leap for a ball that would clear it.
+Outfielders in the engine run to the fence and leap for a ball that would clear it.
 
 - **Done when:** They leap only for balls they can't catch standing, runners are ready for either result, and the finished play says so, for the play-by-play and 3D.
 - **Pull request:** [#441](https://github.com/maniator/blipit-legends/pull/441)
 
 ### Story 18.21: Checked swings, foul tips and kinds of fouls
 
-The owner asked on 2026-12-22. The new engine records no checked swings or foul tips, and most fouls are only "a foul".
+The owner asked on 2026-12-22. The engine records no checked swings or foul tips, and most fouls are only "a foul".
 
 - **Done when:** A batter can start a swing and hold up, and the umpire rules on it. A foul tip the catcher holds is a strike and the ball stays live. Every foul says what kind it was and where it went. How often each happens is measured against major league seasons, and strikeouts and walks stay in range. Saves made earlier still open, and a batter told to take never swings.
 
-### Story 18.22: The owner watches a full game on the new engine
+### Story 18.22: The owner watches a full game on the engine
 
-A link that turns the new engine on for one phone, and one that turns it off, so that it can be judged before anyone else gets it (18.18).
+A link that turns the engine on for one phone, and one that turns it off, so that it can be judged before anyone else gets it (18.18).
 
 - **Done when:** The owner can play an exhibition game to the end that way, in 3D and Classic, and sees for each pitch what the batter saw, where they aimed, how early or late they were, and what came of it. `?engine=new` and `?engine=today` switch it on and off and leave a clean address. The card never tells more than the picture has shown, and nothing changes for anybody else.
 - **Pull request:** [#452](https://github.com/maniator/blipit-legends/pull/452)
 
 ### Story 18.23: How hard each pitch was
 
-The owner asked on 2026-12-22 to "also display pitch speeds". The new engine throws every pitch at a speed of its own; today's engine doesn't, and shows none.
+The owner asked on 2026-12-22 to "also display pitch speeds". The engine throws every pitch at a speed of its own; today's engine doesn't, and shows none.
 
 - **Done when:** After every pitch its speed and kind, like "94 mph Fastball", stand in the 3D score box and next to the count in Classic and Manager Mode, with the engine's own number and name. In 3D that is from the moment the ball gets to the plate, never with a hint of the outcome. It stays inside the score box on phones, clear of the play. Games on today's engine show nothing.
 - **Depends on:** 18.3, 18.4
@@ -1068,7 +1068,7 @@ The owner on 2026-12-22: "Ya a rundown would be cool too." Today a runner who is
 
 ## Epic 19: Teams, saves, leagues and stats
 
-Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
+Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
 
 ### Story 19.1: Review the league requirements
 
@@ -1086,7 +1086,7 @@ The final check of release 1. Its safety net, recorded results of today's league
 
 Release 2 of the PRD: LG-22 to LG-25, and the playoff part of LG-7.
 
-The owner on 2026-12-22: "Build all of it now", in parallel with the new engine, because leagues are a module of their own. So it starts from `master` and goes live with today's engine, for new seasons only. League code never knows which engine played a game. Until tired pitchers pitch worse (18.11), only rested starters can be chosen.
+The owner on 2026-12-22: "Build all of it now", in parallel with the engine, because leagues are a module of their own. So it starts from `master` and goes live with today's engine, for new seasons only. League code never knows which engine played a game. Until tired pitchers pitch worse (18.11), only rested starters can be chosen.
 
 - **Depends on:** the tie-breaks and the ruleset version of 19.15, which come before it
 - **Done when:** 200 seasons each end with one champion who won exactly two games of the final. Playoff games stay out of the standings, and older seasons keep their champion. You can choose your starter and see their rest, a final game can be left and resumed, and a finished season's page shows champion, standings and leaders. The leaders come with the redrawn finished season page (pull request 444); the story stays open until both are in.
@@ -1155,7 +1155,7 @@ Move teams, stats and season rules into `@blipit/league`, with no change in beha
 
 ### Story 19.12: Storage package
 
-Everything saved goes through `@blipit/storage` (LG-21, LG-N2). Loading all teams with one query instead of one per team comes along (item 1 of [perf-big-o-audit.md](../../docs/future-tasks/perf-big-o-audit.md), the only one still worth doing). Don't move the code for old saves. So it is prepared now and merged after old games have been carried over and the old engine is gone.
+Everything saved goes through `@blipit/storage` (LG-21, LG-N2). Loading all teams with one query instead of one per team comes along (item 1 of [perf-big-o-audit.md](../../docs/future-tasks/perf-big-o-audit.md), the only one still worth doing). Don't move the code for old saves. So it is prepared now and merged after old games have been carried over and a previous version is gone.
 
 - **Depends on:** 18.9, and before it is merged 18.15 and 18.7
 - **Done when:** Only this package imports the database library, and real old databases with odd rows added all open. When one table's upgrade fails, the others still open (FR-32). The recorded results of 200 seeds still match, and coverage is 94%.
@@ -1199,7 +1199,7 @@ The owner on 2026-12-22: "From clicking on a team in a league, why cant I click 
 The owner on 2026-12-22: "how do I see a game breakdown from the league history page?" and "on wider screen shouldn't I see the full team names?" A finished score in the schedule opened nothing, and a phone held sideways still showed three-letter names.
 
 - **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit. The results on a team's page open the same pages, with full names too ("why cant I click to see the individual game stats?").
-- **Left for the new engine:** errors, the order in which substitutes came in, and saves, which today's records don't have (18.9 and 18.10)
+- **Left for the engine:** errors, the order in which substitutes came in, and saves, which today's records don't have (18.9 and 18.10)
 
 ### Story 19.19: Team salaries and a payroll limit
 
@@ -1359,13 +1359,13 @@ The owner on 2026-12-22, about the career stats page: "it should be broken down 
 
 ## Epic 20: Extra 3D features
 
-Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
+Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
 
 ### Story 20.1: Highlights after a 3D game
 
 Play the best plays in a row from the final card.
 
-- **Done when:** Five to eight plays run in a row, each with the inning and score of that moment, on an upright phone and a wide screen. Nothing hints at the result before the end. A game resumed from a save says that only the plays since then are included. `broadcast-highlights.spec.ts` passes. The code reads typed play events only, so that the new engine can feed it.
+- **Done when:** Five to eight plays run in a row, each with the inning and score of that moment, on an upright phone and a wide screen. Nothing hints at the result before the end. A game resumed from a save says that only the plays since then are included. `broadcast-highlights.spec.ts` passes. The code reads typed play events only, so that the engine can feed it.
 - **Pull request:** [#400](https://github.com/maniator/blipit-legends/pull/400)
 
 ### Story 20.2: Photo mode
@@ -1417,7 +1417,7 @@ These are live, and help doesn't mention them: the More button, "Watch from", "C
 
 The first request asked for organ and crowd sound in both Classic and 3D. Only 3D has it, though ORG-2 was marked done for both.
 
-Comes after 14.13 and 21.6, in the same thread. The sound follows what is shown on screen, so that the new engine can feed it later (18.16).
+Comes after 14.13 and 21.6, in the same thread. The sound follows what is shown on screen, so that the engine can feed it later (18.16).
 
 - **Done when:** In Classic you can turn on organ and crowd sound, with their own volume and mute. Nothing downloads until you do, and after that it works offline. Rally music plays only in a real rally. Someone has listened to a full Classic game.
 
@@ -1530,7 +1530,7 @@ Reviews, checks and pull requests from before the 3D work.
 
 ### Story 22.4: Game session refactor
 
-Bring over what is worth keeping from [#270](https://github.com/maniator/blipit-legends/pull/270), built again on today's code. The full list, with who builds what and what is left behind, is "Brought over from pull request 270" in the [new engine PRD](new-engine/prd.md).
+Bring over what is worth keeping from [#270](https://github.com/maniator/blipit-legends/pull/270), built again on today's code. The full list, with who builds what and what is left behind, is "Brought over from pull request 270" in the [engine PRD](new-engine/prd.md).
 
 - **Done when:** Each league game has its own address that leads back to its schedule. A reload resumes the game, a bookmark never starts one, and a game that can't be opened says why. Seasons can be named and renamed. A season with a missing team is refused. A manager notification opens the right page. Screen readers read the update banner properly.
 - **Pull request:** [#389](https://github.com/maniator/blipit-legends/pull/389). #270 was closed on 2026-12-22 with the owner's yes, and its branch is kept
@@ -1683,7 +1683,7 @@ Wishes and plans kept for later. Each needs its own requirements before work sta
 Pitch, swing, field and run yourself.
 
 - **Depends on:** 18.7
-- **Done when:** Requirements written. The new engine already has a seat for a person.
+- **Done when:** Requirements written. The engine already has a seat for a person.
 
 ### Story 23.2: More manager calls
 
@@ -1729,7 +1729,7 @@ New games open in 3D.
 
 Move the screens to their own package in the monorepo. The 3D parts get one of their own (22.11). The engine already has one, and the rules for teams, stats and seasons have theirs since 19.11.
 
-On 2026-12-22 the owner agreed to wait until the new engine is in. The move renames nearly every file, so new 3D work would have to pause for it, and the old code would be moved only to be deleted.
+On 2026-12-22 the owner agreed to wait until the engine is in. The move renames nearly every file, so new 3D work would have to pause for it, and the old code would be moved only to be deleted.
 
 - **Depends on:** 18.7
 - **Done when:** The app builds from the new package with no visible change.
@@ -1779,10 +1779,10 @@ The owner on 2026-12-22: "we can add a server package that anyone can run to hos
 
 RxDB, the database library, is pinned to a beta and limits how many tables can be open: 16 there, 13 in the current release. Blipit now has 13. It also can't save to two tables in one step. Dexie, which RxDB uses underneath, has neither limit.
 
-- **Starts when:** The old engine is gone (18.7), and the storage module, the only code that touches the database, is in together with backup and restore (19.12 and 19.13). Even then, only if a 14th open table is needed, a browser or security problem has no fix in an RxDB version that fits, or RxDB is shown to cause slowness or lost data.
+- **Starts when:** A previous version is gone (18.7), and the storage module, the only code that touches the database, is in together with backup and restore (19.12 and 19.13). Even then, only if a 14th open table is needed, a browser or security problem has no fix in an RxDB version that fits, or RxDB is shown to cause slowness or lost data.
 - **Start fresh:** [#248](https://github.com/maniator/blipit-legends/pull/248) is reference only. Its branch, `storage/dexie-migration-foundation-v2`, keeps the plan.
 - **Keep from it:** Old save files must still import, so their signature key `ballgame:rxdb:v1` never changes. Copy the data once, never reset it, and never write to both databases.
-- **Fix in its plan:** The copy leaves out seasons and the new engine's games. If it is cut short, the next try refuses to run. Switching back to RxDB can leave games behind on the other side. Its newer Dexie can't load beside the one RxDB brings.
+- **Fix in its plan:** The copy leaves out seasons and the engine's games. If it is cut short, the next try refuses to run. Switching back to RxDB can leave games behind on the other side. Its newer Dexie can't load beside the one RxDB brings.
 - **Done when:** A real old database, seasons included, opens with every record intact, an interrupted copy finishes on the next try, and RxDB is gone.
 
 ## Epic 24: What new users ran into

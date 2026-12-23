@@ -69,7 +69,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       if (game.status === "unknown") return { name: "notice", game };
       seasonId = game.seasonId;
       if (game.status !== "open") return { name: "notice", game };
-      // On the new engine the database has the game that was left, also when its note is gone.
+      // On the engine the database has the game that was left, also when its note is gone.
       await noteKeptEngineGames(db);
       // In the playoffs, the player also says who starts for their team, unless the game has begun.
       const mayChooseStarter =

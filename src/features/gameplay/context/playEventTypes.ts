@@ -66,7 +66,7 @@ export type RecordedStep = EventOf<
   "fielded" | "misplayed" | "missed" | "threw" | "touched" | "out" | "ballOver"
 >;
 
-/** What the new engine worked out about one pitch, for a picture that shows it as it was. */
+/** What the engine worked out about one pitch, for a picture that shows it as it was. */
 export interface RecordedPitch {
   flight: PitchFlight;
   call: Call;
@@ -97,7 +97,7 @@ export interface PitchEvent extends PlayEventBase {
   /** How the ball came off the bat; null when it was not put in play. */
   contact: BattedBallType | "bunt" | null;
   result: BattedResult | "walk" | "strikeout" | null;
-  /** Only in games on the new engine. */
+  /** Only in games on the engine. */
   recorded?: RecordedPitch;
   moves: RunnerMove[];
   outs: number;
@@ -111,7 +111,7 @@ export interface StealEvent extends PlayEventBase {
   batterId: string;
   pitcherId: string | null;
   success: boolean;
-  /** The same as that of the pitch it came on. Only in games on the new engine. */
+  /** The same as that of the pitch it came on. Only in games on the engine. */
   recorded?: RecordedPitch;
   moves: RunnerMove[];
   outs: number;

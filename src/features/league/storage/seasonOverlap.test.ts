@@ -146,7 +146,7 @@ describe("overlapping advances in one tab", () => {
     expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
     expect(await readScores(busy)).toEqual(expected);
     for (const run of await busy.completedGames.find().exec())
-      expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
+      expect(run.schemaVersion, "played by the engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
     expect(wins).toBeLessThanOrEqual(days * 4);
   });
@@ -219,9 +219,9 @@ describe("playing ahead", () => {
     expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
   });
 
-  // GitHub's slow machines need over a minute for it on the new engine.
+  // GitHub's slow machines need over a minute for it on the engine.
   it("stops after the game being played, and goes on from there with the same results", async () => {
-    // A week, or on the new engine the days that `toPlay` gives it.
+    // A week, or on the engine the days that `toPlay` gives it.
     const days = Math.min(7, daysToPlay());
     const { id, startAgain } = await startTwice();
     const whole = await startAgain();

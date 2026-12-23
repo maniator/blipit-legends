@@ -18,7 +18,7 @@ export interface Filmed {
   close: boolean;
 }
 
-/** Every pitch of a game on the new engine that got to the plate. Half the hitters may be lefties. */
+/** Every pitch of a game on the engine that got to the plate. Half the hitters may be lefties. */
 export const filmGame = async (
   seed: number,
   { lefties = false }: { lefties?: boolean } = {},

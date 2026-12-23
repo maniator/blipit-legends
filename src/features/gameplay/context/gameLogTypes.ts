@@ -39,7 +39,7 @@ export type StrikeoutEntry = {
   rbi?: number;
   /**
    * A plate appearance that is neither an at-bat nor a sacrifice fly: a sacrifice bunt or a hit
-   * batter. Set by the new engine only.
+   * batter. Set by the engine only.
    */
   noAtBat?: boolean;
   /**
@@ -87,8 +87,8 @@ export type PitcherLogEntry = {
   strikeoutsRecorded: number;
   runsAllowed: number;
   /**
-   * Whether the other team tied the game or went ahead while this pitcher was in. Absent in games
-   * of today's engine and in older saves.
+   * Whether the other team tied the game or went ahead while this pitcher was in. Absent in
+   * saves from before this was recorded.
    */
   gaveUpLead?: boolean;
   /** How many runners were on base when this pitcher came in. Absent in the same games. */

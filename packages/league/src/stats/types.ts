@@ -172,7 +172,7 @@ export type TeamCareerPitchingStatsRow = Omit<
 
 // ── One pitcher's outing ──────────────────────────────────────────────────────
 
-/** One turn on the mound, as a game reports it. Both engines hand these in. */
+/** One turn on the mound, as a game reports it. */
 export interface PitcherOuting {
   /** Team index for the PITCHING team (0 = away pitching, 1 = home pitching). */
   teamIdx: 0 | 1;
@@ -193,8 +193,8 @@ export interface PitcherOuting {
   strikeoutsRecorded: number;
   runsAllowed: number;
   /**
-   * Whether the other team tied the game or went ahead while this pitcher was in. Absent in games
-   * of today's engine and in older saves.
+   * Whether the other team tied the game or went ahead while this pitcher was in. Absent in
+   * saves from before this was recorded.
    */
   gaveUpLead?: boolean;
   /** How many runners were on base when this pitcher came in. Absent in the same games. */

@@ -65,7 +65,7 @@ describe("thirdOutView", () => {
 });
 
 describe("pitchReading", () => {
-  it("reads every pitch of a game on the new engine, the ones with a steal too", () => {
+  it("reads every pitch of a game on the engine, the ones with a steal too", () => {
     const plays = new Map<number, PlayEvent>();
     for (const seed of [11, 12, 13]) {
       const game = startNewEngineGame(seed);
@@ -88,7 +88,9 @@ describe("pitchReading", () => {
     expect([...kinds].sort()).toEqual(["pitch", "steal"]);
   });
 
-  it("has nothing to say about today's engine", () => {
-    expect(playGame(7).events.map(pitchReading).filter(Boolean)).toEqual([]);
+  it("reads the speed of a pitch played on screen", () => {
+    const readings = playGame(7).events.map(pitchReading).filter(Boolean);
+    expect(readings.length).toBeGreaterThan(0);
+    expect(readings[0]).toMatch(/^\d+ mph [A-Z]/);
   });
 });

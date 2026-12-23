@@ -71,7 +71,7 @@ describe("useRxdbGameSync", () => {
     expect(readStartedGame()).toBeNull();
   });
 
-  it("drops a new-engine game's moves instead of adding them to a save", () => {
+  it("drops an engine game's moves instead of adding them to a save", () => {
     const refs = makeRefs();
     const ctx = { current: makeContextValue({ pitchKey: 1, inning: 1 }) };
     const { rerender } = renderHook(
@@ -95,7 +95,7 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
   });
 
-  it("doesn't add a new-engine game's last moves to the save that is loaded after it", () => {
+  it("doesn't add an engine game's last moves to the save that is loaded after it", () => {
     const refs = makeRefs(null);
     const now = { onNew: true, ctx: makeContextValue({ pitchKey: 1 }) };
     const { rerender } = renderHook(

@@ -26,14 +26,9 @@ import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
-
-vi.mock("@feat/gameplay/sim/headless", async (importActual) => ({
-  ...(await importActual<typeof import("@feat/gameplay/sim/headless")>()),
-  runHeadlessGameSim: (await import("./madeUpGame")).playMadeUpGame,
-}));
 
 type Row = Record<string, unknown> & { id: string };
 

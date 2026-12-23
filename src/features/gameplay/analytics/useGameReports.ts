@@ -7,7 +7,7 @@ import { reportDecisions } from "./managerDecisions";
 
 const onOff = (on: boolean): "on" | "off" => (on ? "on" : "off");
 
-const engineName = (isNewEngine: boolean): "new" | "classic" => (isNewEngine ? "new" : "classic");
+const engineName = (playing: boolean): "on" | "off" => (playing ? "on" : "off");
 
 interface Started {
   managed: boolean;

@@ -2,7 +2,7 @@ import type { PitchKind } from "@blipit/engine";
 
 /** Every pitch that a game can show. */
 export type PitchType = PitchKind;
-/** The four that the old engine throws. */
+/** The four that a previous version throws. */
 export type OldPitchType = "fastball" | "curveball" | "slider" | "changeup";
 
 /**

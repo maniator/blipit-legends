@@ -15,7 +15,7 @@
 
 - **Seeded PRNG is sacred.** All randomness flows through `src/shared/utils/rng.ts` (mulberry32). Never use `Math.random()`. Same seed + same teams = identical play-by-play.
 - **RxDB schema changes MUST bump `version` + add `migrationStrategies`.** Same-version schema changes cause DB6 hash mismatch for all users, blocking app startup.
-- **Module cycle-free order is enforced:** `strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer`. No module may import from a module later in this chain.
+- **Play is resolved only in `packages/engine`.** `src/features/gameplay/context/` holds the picture the screens read (setup, logs, the box score). Do not add a second way to resolve a pitch.
 - **Never import `GameContext` directly** — always use the `useGameContext()` hook from `@feat/gameplay/context/index`.
 - **Service worker must NOT use RxDB** — RxDB is window-only.
 
@@ -50,7 +50,7 @@
 | Area                 | Key Files                                                                                                 |
 | -------------------- | --------------------------------------------------------------------------------------------------------- |
 | Simulation engine    | `packages/engine` (rules and decisions), `src/features/gameplay/engineAdapter/` (its link to the screens) |
-| Earlier engine       | `src/features/gameplay/context/reducer.ts` and adjacent files: old-save compatibility and load fallback   |
+| Game picture         | `src/features/gameplay/context/`: setup, lifecycle and the view types the screens read |
 | PRNG                 | `src/shared/utils/rng.ts`                                                                                 |
 | RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                            |
 | Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                                     |

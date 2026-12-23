@@ -22,10 +22,10 @@ const letPageGoOn = (): Promise<void> =>
   });
 
 /**
- * Plays the game described by `setup` on the new engine, from its seed to the last out: the same
+ * Plays the game described by `setup` on the engine, from its seed to the last out: the same
  * game that somebody who only watches would see, with the manager settings as they come. Stores
  * nothing.
- * @returns Null when the new engine can't play these teams.
+ * @returns Null when the engine can't play these teams.
  */
 export const runNewEngineGameSim = async ({
   setup,
@@ -41,7 +41,7 @@ export const runNewEngineGameSim = async ({
     try {
       return newEngine.start(setUpGame(setup), getSeed() ?? 0);
     } catch (error) {
-      appLog.error("The new engine can't play these teams:", error);
+      appLog.error("The engine can't play these teams:", error);
       return null;
     }
   });

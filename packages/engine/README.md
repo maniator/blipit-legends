@@ -79,7 +79,7 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 - Raise `ENGINE_VERSION` with a release in which the same seed can play differently. A game saved by an older version still opens, goes on under the new one, and lists it in `continuedBy`.
 - Raise `SAVE_FORMAT` when a saved field changes its meaning, and upgrade the older layout in `openSaved`.
 
-Where the app stores these games is in the [persistence page](../../docs/rxdb-persistence.md#games-on-the-new-engine).
+Where the app stores these games is in the [persistence page](../../docs/rxdb-persistence.md#games-on-the-engine).
 
 ## How it is built
 

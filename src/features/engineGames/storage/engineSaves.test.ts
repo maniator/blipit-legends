@@ -45,7 +45,7 @@ const appFor = ({ view }: NewGame, name: string): EngineGameApp => ({
   view,
 });
 
-/** Stores a game on the new engine, half an inning or more into it. */
+/** Stores a game on the engine, half an inning or more into it. */
 const storeNew = async (id: string, seasonGameId?: string) => {
   const game = startNewEngineGame(1, { gameInstanceId: id });
   const begun = game.session();
@@ -65,8 +65,8 @@ const storeClassic = (id: string) =>
   );
 const ids = async () => (await store.listSaves()).map(({ id }) => id);
 
-describe("saves of games on the new engine", () => {
-  it("are listed with those of the old engine, last played first, without league games", async () => {
+describe("saves of games on the engine", () => {
+  it("are listed with those of a previous version, last played first, without league games", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     vi.setSystemTime(2_000);
@@ -77,7 +77,7 @@ describe("saves of games on the new engine", () => {
     expect(await ids()).toEqual(["game_2", "save_1", "game_1"]);
   });
 
-  it("share the limit of three with those of the old engine", async () => {
+  it("share the limit of three with those of a previous version", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     for (const [i, id] of ["save_1", "save_2"].entries()) {

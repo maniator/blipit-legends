@@ -2,8 +2,8 @@ import type { Strategy } from "@feat/gameplay/context/index";
 
 /**
  * What each strategy does, and what it costs, next to Balanced. The words say only what whole games
- * measure in today's engine and in `packages/engine` alike (see "What a strategy is worth" in its
- * docs/decisions.md): change them together.
+ * measure in whole games (see "What a strategy is worth" in its docs/decisions.md): change them
+ * together.
  */
 export const STRATEGIES: { value: Strategy; name: string; effect: string }[] = [
   {

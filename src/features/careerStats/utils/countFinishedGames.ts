@@ -42,7 +42,7 @@ export const countFinishedGames = async (db: BallgameDb): Promise<void> => {
       const { statRows, pitcherRows } = buildGameStatRows(view, countsAs);
       const result = { ...storedResult(view, game), committedBySaveId: game.id };
       await GameHistoryStore.commitCompletedGame(countsAs, result, statRows, pitcherRows);
-      // Loads the new engine, which the pages around a game have no other use for.
+      // Loads the engine, which the pages around a game have no other use for.
       const { EngineGameStore } = await import("@feat/engineGames/storage/engineGameStore");
       await EngineGameStore.settle(game.id);
     } catch (err) {

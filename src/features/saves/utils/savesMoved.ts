@@ -1,4 +1,4 @@
-/** Old saves move to the new engine in the background, while a list of them can be on screen. */
+/** Old saves move to the engine in the background, while a list of them can be on screen. */
 const SAVES_MOVED = "ballgame:saves-moved";
 
 /** The save was deleted before it could move. */

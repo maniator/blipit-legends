@@ -14,7 +14,7 @@ export interface EngineGameApp {
   setup: GameSaveSetup;
   /** The state that the screens show. It is stored with the game, so the two always agree. */
   view: State;
-  /** The id of the old engine's game that this one goes on from. */
+  /** The id of a previous version's game that this one goes on from. */
   carriedFrom?: string;
   /** When that game had last been saved, as long as it may still have to be deleted. */
   carriedAt?: number;
@@ -29,7 +29,7 @@ export interface EngineGameBody {
   eventsKept?: true;
 }
 
-/** One game on the new engine, from the first pitch to the final result. */
+/** One game on the engine, from the first pitch to the final result. */
 export interface EngineGameRecord {
   /** For a league game this is the id of the scheduled game, so that a fixture can't have two. */
   id: string;

@@ -2,19 +2,15 @@ import { distance } from "@blipit/scene3d/field/geometry";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { withPlayEvents } from "@feat/gameplay/context/playEvents";
-import reducerFactory from "@feat/gameplay/context/reducer";
 import { expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { playGame, substitutionEvent } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
 import { routeLength } from "./route";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-
-const step = withPlayEvents(reducerFactory(() => {}));
 
 /** The hitter due up is replaced as a half inning starts. */
 const replaceFirst = (last: PlayEvent): PlayEvent | null => {
@@ -27,8 +23,7 @@ const replaceFirst = (last: PlayEvent): PlayEvent | null => {
     lineupIdx: game.batterIndex[team],
     benchPlayerId: game.rosterBench[team][0],
   };
-  const sim = { game, events: [], nextSeq: last.seq + 1 };
-  return step(sim, { type: "make_substitution", payload }).events.at(-1) ?? null;
+  return substitutionEvent(game, payload, last.seq + 1);
 };
 
 /** Found in review: sent for before the half inning, they walked out over the rail and back in. */
@@ -109,8 +104,7 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
           lineupIdx: game.batterIndex[team],
           benchPlayerId: game.rosterBench[team].find((id) => !game.lineupOrder[team].includes(id))!,
         };
-        const sim = { game, events: [], nextSeq: last.seq + sent };
-        const event = step(sim, { type: "make_substitution", payload }).events.at(-1);
+        const event = substitutionEvent(game, payload, last.seq + sent);
         if (event?.kind !== "pinch_hitter") break;
         const next = buildPlayScript(event, { stage: before, pacing: "fast" });
         expect(nearest(next), `game ${seed} #${last.seq}, number ${sent}`).toBeGreaterThan(0.7);

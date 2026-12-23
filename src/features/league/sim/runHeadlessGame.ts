@@ -17,7 +17,7 @@ import {
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
-import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
+import { summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
@@ -76,7 +76,7 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-/** The earlier engine no longer plays. A skipped game that the new engine cannot play fails. */
+/** A previous version no longer plays. A skipped game that the engine cannot play fails. */
 const playToTheEnd = async (
   options: HeadlessGameOptions,
 ): Promise<HeadlessGame & { onNewEngine: boolean }> => {
@@ -85,9 +85,9 @@ const playToTheEnd = async (
     const game = await runNewEngineGameSim(options);
     if (game) return { ...game, onNewEngine: true };
   } catch (err) {
-    appLog.error("[runHeadlessGame] the new engine failed to play the game:", err);
+    appLog.error("[runHeadlessGame] the engine failed to play the game:", err);
   }
-  throw new Error("The new engine cannot play this game");
+  throw new Error("The engine cannot play this game");
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */

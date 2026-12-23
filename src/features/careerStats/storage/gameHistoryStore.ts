@@ -42,7 +42,7 @@ export { MIN_AB_FOR_AVG_LEADER, MIN_OUTS_FOR_ERA_LEADER };
 
 /** Schema version written to every new CompletedGameRecord / stat row. */
 const HISTORY_SCHEMA_VERSION = 1;
-/** The version of games and stat rows that come from the new engine. */
+/** The version of games and stat rows that come from the engine. */
 export const NEW_ENGINE_HISTORY_VERSION = 2;
 
 /** The version of a row from a file. */

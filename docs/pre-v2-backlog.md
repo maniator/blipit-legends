@@ -28,9 +28,9 @@ feature work begins.
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | S1, a page for league games         | Built: `/game/league/:seasonGameId` (`docs/architecture.md`, "League games")                                |
 | S1, a page for exhibition games     | Dropped. `/game` stays the address of exhibition games and saves                                            |
-| S2 and S3, `GameSessionContext`     | Waits for Manager Mode and saved games on the new engine, which change the same files, then looked at again |
+| S2 and S3, `GameSessionContext`     | Waits for Manager Mode and saved games on the engine, which change the same files, then looked at again |
 | Locking the managed team            | Dropped. Switching teams in a league game is part of Manager Mode                                           |
-| One unfinished game per league game | Part of the new engine's saved games. Today only the last league game played is kept                        |
+| One unfinished game per league game | Part of the engine's saved games. Today only the last league game played is kept                        |
 
 ---
 

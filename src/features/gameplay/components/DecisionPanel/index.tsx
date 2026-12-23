@@ -184,7 +184,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       if (countdownPausedRef.current) return;
       left = left <= 1 ? DECISION_TIMEOUT_SEC : left - 1;
       setSecondsLeft(left);
-      // The new engine's log tells an answer that never came from a skip.
+      // The engine's log tells an answer that never came from a skip.
       if (left === DECISION_TIMEOUT_SEC) {
         decisionEnded("timed_out");
         dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });

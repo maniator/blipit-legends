@@ -94,7 +94,7 @@ const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): st
 
 /** Today's game says nothing on screen about a move that can't be made, so this doesn't either. */
 const refuse = (reason: string, move: unknown): void =>
-  appLog.warn(`Not possible on the new engine (${reason}):`, move);
+  appLog.warn(`Not possible on the engine (${reason}):`, move);
 
 const accepted = ({ events }: Advance): boolean => {
   const refusal = events.find((e) => e.type === "refused");

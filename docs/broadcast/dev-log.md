@@ -10,9 +10,9 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Signs on that board have letters duller than the ball. An independent code and game review found that the first version's pale letters hid the ball in the slow replay from low center field, which the board nearly fills, and that upright phones cut off the first letter.
 - `houseSigns.test.ts` checks places, shapes, drawing and turns, and that the board is in the pitching camera's picture; `regressions/turningSign.test.ts` that no half inning starts with a picture of it. Real phones were not checked.
 
-## 2026-12-22 — Plays as the new engine recorded them
+## 2026-12-22 — Plays as the engine recorded them
 
-- Asked by the owner: "Should try to show as accurate as possible in the rendered game." With the new engine, 3D still made up its own version of a ball in play: 276 of 434 went to another third of the field, runners thrown out on a hit kept standing there, and nobody ran on a wild pitch.
+- Asked by the owner: "Should try to show as accurate as possible in the rendered game." With the engine, 3D still made up its own version of a ball in play: 276 of 434 went to another third of the field, runners thrown out on a hit kept standing there, and nobody ran on a wild pitch.
 - `timeline/trackPlay.ts` and `trackRunners.ts` now follow the engine's track and steps: where the ball goes, who gets to it, who drops it, every throw, tag and turn, and everybody who runs. `gotAway.ts` does it for a ball nobody hit: wild pitches, passed balls, dropped third strikes, and steals on which more happened than one throw and one tag. A plain steal keeps its own picture, with the fielder who really took the throw.
 - The engine adapter puts `steps` beside `track` on each pitch, and the same record on a steal. Neither is saved, and results don't change. The game's view, which is saved, now also has the spots where the fielders wait. Games on the engine from before are drawn as they were.
 - A throw to somebody still running to the bag no longer stops them short of it (`scriptDraft.ts`), and an infielder makes room for a home run trot only once they have arrived (`watching.ts`).
@@ -232,7 +232,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 
 ## 2026-12-22 — Pitch speeds
 
-- In games on the new engine the score box has a line with the last pitch, "94 mph Fastball", on every size of screen. The lower-left card then leaves the name out.
+- In games on the engine the score box has a line with the last pitch, "94 mph Fastball", on every size of screen. The lower-left card then leaves the name out.
 - It appears when the ball gets to the plate (`thrownAt` in the play script, `thrown` in the Director's snapshot), before the outcome, and says nothing about it. It stays until the next play begins, which clears a left-handed batter's bat on small phones and makes the same speed twice in a row look like two pitches. At Fast it stays until the same batter's next pitch gets there, or it would be gone in under a second. A replay shows the speed of the pitch in it. On phones it makes way for a manager decision or an open panel, and at the final it goes.
 
 ## 2026-12-22 — A pregame before the first pitch

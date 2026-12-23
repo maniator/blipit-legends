@@ -497,7 +497,7 @@ describe("SavesModal", () => {
   it.each([
     { id: "game_1", said: "Game saved!" },
     { id: null, said: "Failed to save game" },
-  ])("stores a game on the new engine under its own id: $said", async ({ id, said }) => {
+  ])("stores a game on the engine under its own id: $said", async ({ id, said }) => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const store = makeMockStore();
     vi.mocked(useSaveStore).mockReturnValue(store);
@@ -570,7 +570,7 @@ describe("SavesModal", () => {
     expect(screen.queryAllByText(/wasn't loaded again/)).toHaveLength(loads ? 0 : 1);
   });
 
-  it("offers no save button in a league game on the new engine, which saves itself", async () => {
+  it("offers no save button in a league game on the engine, which saves itself", async () => {
     render(
       <GamePlaceProvider value={{ leadsTo: "schedule" }}>
         <NewEngineGameContext.Provider value={someNewGame}>

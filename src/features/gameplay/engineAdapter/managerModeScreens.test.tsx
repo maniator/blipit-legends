@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
 
 /*
- * Manager Mode's screens on the new engine, by number in the checklist of
+ * Manager Mode's screens on the engine, by number in the checklist of
  * _bmad-output/planning-artifacts/new-engine/prd.md. What the engine does with each answer is in
  * managerMode.test.ts; these check that the screens ask, wait, tell and answer as before.
  */
@@ -43,7 +43,7 @@ const EVERY_PROMPT: ManagerDecisionValues = {
   defensiveShiftEnabled: true,
 };
 
-/** The new engine, but its games start in a situation that would take long to come up by itself. */
+/** The engine, but its games start in a situation that would take long to come up by itself. */
 const startingWith = (change: (now: Situation) => void): NewEngine => ({
   ...newEngine,
   start: (state, seed) => {
@@ -140,7 +140,7 @@ const anyQuestion = () => true;
 const setHidden = (hidden: boolean) =>
   Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
 
-describe("Manager Mode's screens on the new engine", () => {
+describe("Manager Mode's screens on the engine", () => {
   let tapNotification: (data: unknown) => void;
 
   beforeEach(() => {

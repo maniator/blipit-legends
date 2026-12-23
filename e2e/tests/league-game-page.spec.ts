@@ -155,7 +155,7 @@ test.describe("League game page", { tag: "@league" }, () => {
       .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
       .map(([run]) => run);
     expect(runs).toHaveLength(2);
-    // A tester who reloaded here on the earlier engine was sent back to the ninth inning.
+    // A tester who reloaded here on a previous version was sent back to the ninth inning.
     await page.reload();
 
     await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
@@ -220,10 +220,10 @@ test.describe("League game page", { tag: "@league" }, () => {
 });
 
 /**
- * Only games on the earlier engine have a save of a league game, so the new one is kept from
+ * Only games on a previous version have a save of a league game, so the new one is kept from
  * loading here.
  */
-test.describe("Saves of league games on the earlier engine", { tag: "@league" }, () => {
+test.describe("Saves of league games on a previous version", { tag: "@league" }, () => {
   test.use({ serviceWorkers: "block" });
   test.beforeEach(async ({ page }) => {
     await page.route(/engineAdapter-.*\.js/, (route) => route.abort());

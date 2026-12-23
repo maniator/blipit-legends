@@ -66,7 +66,7 @@ describe("useSaveStore", () => {
     expect(result.current.saves[0].name).toBe("Test Save");
   });
 
-  it("shows no list before it has the games of both engines", async () => {
+  it("shows no list before it has every saved game", async () => {
     const setup = { homeTeamId: "A", awayTeamId: "B", seed: "abc", setup: {} as never };
     await testStore.createSave(setup, { id: "save_1" });
     const { session } = startNewEngineGame(1, { gameInstanceId: "game_1" });

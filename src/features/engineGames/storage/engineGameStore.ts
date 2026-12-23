@@ -1,5 +1,5 @@
 /**
- * Games on the new engine: one record per game, and one per finished half inning with its events.
+ * Games on the engine: one record per game, and one per finished half inning with its events.
  *
  * A game is one record so that a save is complete or didn't happen; the browser can't write to two
  * collections as one step. The events of a half inning are written first. If the app closes in
@@ -204,7 +204,7 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     const record = await read(id);
     if (!record || record.status === "live" || record.format > SAVE_FORMAT) return;
     if (record.status === "final") {
-      // One that was begun on the old engine has no events from before.
+      // One that was begun on a previous version has no events from before.
       const matches = !!record.body.app.carriedFrom || (await matchesItsEvents(record));
       if (!matches) {
         appLog.warn(`[engineGameStore] the events of ${id} don't match its box score; kept.`);

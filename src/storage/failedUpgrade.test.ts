@@ -16,7 +16,7 @@ const TEAM_COUNT = 60;
 const TEAMS_VERSION = teamsV1CollectionConfig.schema.version;
 const TEAMS_SCHEMA = "@feat/customTeams/storage/schemaV1";
 
-/** A game in progress on the new engine, with a half inning that is over. */
+/** A game in progress on the engine, with a half inning that is over. */
 const ENGINE_GAME = {
   id: "g_1",
   seasonGameId: "",

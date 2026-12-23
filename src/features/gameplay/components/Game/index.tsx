@@ -51,13 +51,13 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // Undefined until the new engine is loaded, null when that failed.
+  // Undefined until the engine is loaded, null when that failed.
   const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
   React.useEffect(() => {
     import("@feat/gameplay/engineAdapter")
       .then((loaded) => setNewEngine(loaded.newEngine))
       .catch((err: unknown) => {
-        appLog.error("The new engine could not be loaded, so the old engine plays:", err);
+        appLog.error("The engine could not be loaded:", err);
         setNewEngine(null);
       });
   }, []);

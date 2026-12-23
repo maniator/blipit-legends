@@ -59,7 +59,7 @@ const change = async (id: string, patch: Partial<EngineGameRecord>) => {
   await (await db.engineGames.findOne(id).exec())!.patch(patch);
 };
 
-describe("a game on the new engine", () => {
+describe("a game on the engine", () => {
   it("ends the same when it is closed and reopened again and again", async () => {
     const neverLeft = await playOn({ ...store, keep: async () => KEPT }, start());
 

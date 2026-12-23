@@ -12,7 +12,7 @@ import type { PlayEvent, SimulationState } from "./playEvents";
 import { PLAY_EVENT_BUFFER } from "./playEvents";
 
 /*
- * Where the new engine plugs in. The engine is a chunk of its own, loaded when a game page opens,
+ * Where the engine plugs in. The engine is a chunk of its own, loaded when a game page opens,
  * so nothing here may import it. See engineAdapter/ for the part that does.
  */
 
@@ -30,7 +30,7 @@ interface PlateSpot {
   y: number;
 }
 
-/** What went into one pitch, for whoever tries out the new engine. Never part of a rule. */
+/** What went into one pitch, for whoever tries out the engine. Never part of a rule. */
 export interface PitchNote {
   /** The `pitchKey` of the game before this pitch. */
   pitchKey: number;
@@ -48,7 +48,7 @@ export interface PitchNote {
   offTheBat: { milesPerHour: number; degreesUp: number } | null;
 }
 
-/** A game on the new engine. Only the engine's side knows what else is in it. */
+/** A game on the engine. Only the engine's side knows what else is in it. */
 export interface NewGame {
   /** The game as today's screens read it. */
   readonly view: State;
@@ -124,7 +124,7 @@ export interface NewEngine {
    */
   begin: (game: NewGame, labels: GameLabels, onSaving: OnSaving) => GameKeeper | null;
   /**
-   * Turns a game of the old engine into one of this engine, which goes on from where it stands,
+   * Turns a game of a previous version into one of this engine, which goes on from where it stands,
    * and stores it in the old one's place. Null when the save is too old to say who plays; it stays
    * as it is then, as it does when this rejects.
    */
@@ -157,11 +157,11 @@ const OWN_ACTIONS = ["new_engine_pitch", "new_engine_choices", "new_engine_go_on
 const SESSION_ACTIONS = ["reset", "setTeams", "restore_game"];
 
 export interface TwoEngineState extends SimulationState {
-  /** Set while the game on screen is played by the new engine. */
+  /** Set while the game on screen is played by the engine. */
   newGame: NewGame | null;
 }
 
-/** Lets a game that asks for it, when its teams are set, be played by the new engine. */
+/** Lets a game that asks for it, when its teams are set, be played by the engine. */
 export const withNewEngine =
   (
     classic: (sim: SimulationState, action: GameAction) => SimulationState,
@@ -198,17 +198,17 @@ export const withNewEngine =
       const started = engine.start(next.game, seed);
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
-      // No fallback to the earlier engine. The game simply does not start.
-      appLog.error("The new engine can't play these teams:", error);
+      // No fallback to a previous version. The game simply does not start.
+      appLog.error("The engine can't play these teams:", error);
       return sim;
     }
   };
 
-/** Empty for games on the old engine. */
+/** Empty for games on a previous version. */
 export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
 export const NewEngineGameContext = React.createContext<NewGame | null>(null);
-/** Null where the new engine isn't loaded. */
+/** Null where the engine isn't loaded. */
 export const NewEngineContext = React.createContext<NewEngine | null>(null);
 /**
  * Stores the game on screen when the player asks for it, and returns the id it is stored under, or
@@ -219,7 +219,7 @@ export const SaveNewGameContext = React.createContext<() => Promise<string | nul
 );
 
 /**
- * True while the game on screen is played by the new engine. Its state is only a picture of the
+ * True while the game on screen is played by the engine. Its state is only a picture of the
  * game for the screens, so it must never be stored as one of today's saves.
  */
 export const useIsNewEngineGame = (): boolean => React.useContext(NewEngineGameContext) !== null;

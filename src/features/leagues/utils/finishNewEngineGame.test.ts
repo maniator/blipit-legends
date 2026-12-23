@@ -122,7 +122,7 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("league games on the new engine, when the league pages open", () => {
+describe("league games on the engine, when the league pages open", () => {
   it.each([
     { id: "sg_first", wins: [0, 1] },
     // Its id looks different, and the final is not part of the standings.

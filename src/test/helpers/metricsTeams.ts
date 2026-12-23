@@ -1,13 +1,26 @@
-/** The custom teams from `e2e/fixtures/metrics-teams.json`, ready for `simulateGame`. */
+/** The custom teams from `e2e/fixtures/metrics-teams.json`, ready for a game. */
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { readFileSync } from "fs";
 import { join } from "path";
 
 import type { TeamWithRoster } from "@storage/types";
 
-import type { SimulateGameOptions } from "./simulateGame";
-
 const FIXTURE_PATH = join(process.cwd(), "e2e/fixtures/metrics-teams.json");
+
+type SideOverrides = ReturnType<typeof customTeamToPlayerOverrides>;
+
+export interface Matchup {
+  teams: [string, string];
+  setup: {
+    teams: [string, string];
+    teamLabels: [string, string];
+    playerOverrides: [SideOverrides, SideOverrides];
+    lineupOrder: [string[], string[]];
+    rosterBench: [string[], string[]];
+    rosterPitchers: [string[], string[]];
+  };
+  pitcherRoles: [Record<string, string>, Record<string, string>];
+}
 
 export const loadMetricsTeams = (): TeamWithRoster[] =>
   (JSON.parse(readFileSync(FIXTURE_PATH, "utf-8")) as { payload: { teams: TeamWithRoster[] } })
@@ -20,11 +33,8 @@ const pitcherRolesOf = (team: TeamWithRoster): Record<string, string> =>
 
 const idsOf = (players: Array<{ id: string }> = []): string[] => players.map((p) => p.id);
 
-/** Builds the setup half of `SimulateGameOptions` for two custom teams. */
-export const customMatchup = (
-  away: TeamWithRoster,
-  home: TeamWithRoster,
-): Pick<SimulateGameOptions, "teams" | "setup" | "pitcherRoles"> => ({
+/** Builds the teams, their names and their pitcher roles for two custom teams. */
+export const customMatchup = (away: TeamWithRoster, home: TeamWithRoster): Matchup => ({
   teams: [away.id, home.id],
   setup: {
     teams: [away.id, home.id],
@@ -38,9 +48,7 @@ export const customMatchup = (
 });
 
 /** A different pairing of the fixture teams for each game, every pairing in turn. */
-export const metricsMatchup = (
-  game: number,
-): Pick<SimulateGameOptions, "teams" | "setup" | "pitcherRoles"> => {
+export const metricsMatchup = (game: number): Matchup => {
   const teams = loadMetricsTeams();
   const away = game % teams.length;
   const gap = 1 + (Math.floor(game / teams.length) % (teams.length - 1));

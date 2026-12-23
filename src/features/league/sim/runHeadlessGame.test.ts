@@ -216,8 +216,7 @@ describe("SeasonGame claim flow", () => {
 
   it("PRNG is seeded from derivedSeed (same seed → same scores)", () => {
     // Verify that deriveScheduledGameSeed is deterministic.
-    // The actual PRNG consumption in runHeadlessGameSim() is tested via
-    // the snapshot test in deriveScheduledGameSeed.test.ts.
+    // The seed itself is checked in deriveScheduledGameSeed.test.ts.
     const seed1 = deriveScheduledGameSeed({
       seasonId: SEASON_ID,
       seasonRoundIdx: 0,
@@ -331,7 +330,7 @@ describe("runHeadlessGame — full flow", () => {
     await testDb.close();
   });
 
-  it("completes a scheduled game, played by the new engine", async () => {
+  it("completes a scheduled game, played by the engine", async () => {
     const { getDb } = await import("@storage/db");
 
     const testDb = await makeTestDb();

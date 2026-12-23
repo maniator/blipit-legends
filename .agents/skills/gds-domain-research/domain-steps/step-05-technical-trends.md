@@ -60,7 +60,7 @@ Search the web: "{{research_topic}} game engine technology trends innovations"
 
 - Game engine adoption rates and feature comparison
 - Rendering technology innovations (ray tracing, global illumination, etc.)
-- New engine features that affect game design possibilities
+- Engine features that affect game design possibilities
 - Open source vs commercial engine trends
 
 ### 3. Web Search for AI and Procedural Technology

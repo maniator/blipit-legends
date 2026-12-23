@@ -89,7 +89,7 @@ const recordedPitch = ({
     : undefined;
 
 /**
- * One pitch as the 3D picture, the announcers and the sounds know it. The old engine has no steal
+ * One pitch as the 3D picture, the announcers and the sounds know it. A previous version has no steal
  * during a pitch, so a steal is told as an event of its own right after it.
  */
 export const pitchEvents = (play: Play, before: State, after: State): UnnumberedPlayEvent[] => {

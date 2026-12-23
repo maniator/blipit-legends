@@ -1,18 +1,10 @@
 /**
- * Plays a whole game without a screen, for the league games a player skips.
- *
- * This file is the boundary between league code and the gameplay engine: league code imports
- * from here, never from @feat/gameplay/context/*.
- *
- * It uses the reducer and pitch handler of a game on screen, so a game that is skipped ends
- * exactly like the same game (teams, starters, seed) being watched.
+ * The boundary between league code and a game on screen. League code imports from here,
+ * never from @feat/gameplay/context/*. A skipped game is played by the engine adapter.
  */
-import type { GameAction, State } from "@feat/gameplay/context/index";
+import type { State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
-import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import reducer from "@feat/gameplay/context/reducer";
-import type { PitchHandlerOptions } from "@feat/gameplay/hooks/usePitchDispatch";
-import { createPitchHandler } from "@feat/gameplay/hooks/usePitchDispatch";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { getRngState, getSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 
@@ -26,13 +18,13 @@ export const MAX_PITCHES = 5000;
 
 export interface HeadlessGameOptions {
   setup: ExhibitionGameSetup & { seed: string };
-  /** SP/RP roles by player id, [away, home], for the AI's pitching changes. */
-  pitcherRoles: PitchHandlerOptions["allTeamPitcherRoles"];
+  /** SP/RP roles by player id, [away, home]. Kept for callers that still pass them. */
+  pitcherRoles?: [Record<string, string>, Record<string, string>];
 }
 
 export interface HeadlessGame {
   finalState: State;
-  /** PRNG position after the last pitch. Null on the new engine, which has its own. */
+  /** PRNG position after the last pitch. Null when the engine has its own. */
   rngState: number | null;
 }
 
@@ -45,33 +37,7 @@ export const setUpGame = (setup: HeadlessGameOptions["setup"]): State =>
     payload: buildSetTeamsPayload(setup),
   });
 
-const playToTheEnd = ({ setup, pitcherRoles }: HeadlessGameOptions): State => {
-  let state = setUpGame(setup);
-  const decisionValues = getDefaultDecisionValues();
-
-  for (let pitch = 0; !state.gameOver; pitch++) {
-    if (pitch >= MAX_PITCHES) {
-      throw new Error(`The game with seed ${setup.seed} did not end after ${MAX_PITCHES} pitches`);
-    }
-    // React applies the actions of a pitch only after the pitch handler has run. Applying them
-    // sooner would draw random numbers in another order and give another game.
-    const actions: GameAction[] = [];
-    createPitchHandler({
-      dispatch: (action) => actions.push(action),
-      currentState: state,
-      managerMode: false,
-      strategy: "balanced",
-      managedTeam: 0,
-      skipDecision: false,
-      allTeamPitcherRoles: pitcherRoles,
-      decisionValues,
-    })();
-    state = actions.reduce(reduce, state);
-  }
-  return state;
-};
-
-/** Plays with the seed and puts the shared PRNG back, so that a game on screen isn't disturbed. */
+/** Runs `play` with `seed` and puts the shared PRNG back, so a game on screen isn't disturbed. */
 export const withOwnRandomness = <T>(seed: string, play: () => T): T => {
   const seedBefore = getSeed();
   const rngBefore = getRngState();
@@ -83,10 +49,3 @@ export const withOwnRandomness = <T>(seed: string, play: () => T): T => {
     if (rngBefore !== null) restoreRng(rngBefore);
   }
 };
-
-/** Plays the game described by `setup` from its seed to the last out. Synchronous. */
-export const runHeadlessGameSim = (options: HeadlessGameOptions): HeadlessGame =>
-  withOwnRandomness(options.setup.seed, () => ({
-    finalState: playToTheEnd(options),
-    rngState: getRngState(),
-  }));

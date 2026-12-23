@@ -3,13 +3,13 @@ import { problemsIn } from "@blipit/engine/testing";
 import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
 import type { State } from "@feat/gameplay/context/index";
 import { checkGameInvariants } from "@feat/gameplay/context/invariants";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { throwPitch } from "@feat/gameplay/context/newEngine";
+import reducer from "@feat/gameplay/context/reducer";
 import { findPitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
-import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 import { describe, expect, it } from "vitest";
 
 import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
-import { simulateGame } from "@test/helpers/simulateGame";
 
 import { type CarriedGame, carryOver } from "./carryOver";
 import { newEngine } from "./session";
@@ -17,18 +17,32 @@ import type { Session } from "./sessionType";
 
 const SEED = 77;
 
-/** Every state that a game of the old engine went through, with both managers at work. */
-const statesOf = (seed: number): State[] => {
-  const states: State[] = [];
-  const roles = (side: string) =>
-    Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`${side}-arm${n}`, n % 4 === 1 ? "SP" : "RP"]));
-  simulateGame({
-    seed,
-    setup: makeNewEngineTeams(),
-    pitcherRoles: [roles("A"), roles("H")],
-    onStep: ({ after }) => void states.push(after),
+const started = (): State =>
+  reducer(() => {})(createFreshGameState(["away", "home"]), {
+    type: "setTeams",
+    payload: makeNewEngineTeams(),
   });
-  return states;
+
+/** A game already underway, built from the teams the screens set. */
+const underway = (over: Partial<State> = {}): State => {
+  const base = started();
+  return {
+    ...base,
+    pitchKey: 24,
+    inning: 4,
+    atBat: 1,
+    outs: 1,
+    balls: 2,
+    strikes: 1,
+    score: [2, 1],
+    inningRuns: [
+      [2, 0, 0],
+      [0, 1, 0],
+    ],
+    baseLayout: [1, 0, 0],
+    baseRunnerIds: [base.lineupOrder[1][0], null, null],
+    ...over,
+  };
 };
 
 /** Through the file or database, as every carried game goes. */
@@ -48,90 +62,86 @@ const playOut = (session: Session, afterPitch: (view: State) => void = () => {})
   return now;
 };
 
-/** The old engine never wrote down who scored a run, nor who made an out in the field. */
+/** A previous version never wrote down who scored a run, nor who made an out in the field. */
 const NOT_KNOWN = ["batters' runs don't add up", "putouts and outs differ"];
 const boxOf = ({ game, book }: Running) =>
   problemsIn(game, book).filter((problem) => !NOT_KNOWN.includes(problem));
 
-const GAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, states: statesOf(seed) }));
-const EVERY = 23;
-
-describe("a game of the old engine goes on where it stands", () => {
-  it.each(GAMES)("game $seed, stopped at many points", ({ seed, states }) => {
-    const live = states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0);
-    for (let i = seed; i < live.length; i += EVERY) {
-      const old = live[i];
-      const { view, running } = reopen(carryOver(old, "game", SEED)!);
-      const at = `state ${i}`;
-      for (const field of [
-        ...(["inning", "atBat", "outs", "balls", "strikes", "score", "baseLayout"] as const),
-        ...(["baseRunnerIds", "lineupOrder", "batterIndex", "activePitcherIdx"] as const),
-        ...(["pitcherPitchCount", "pitcherBattersFaced", "batterPlateAppearances"] as const),
-        ...(["playLog", "outLog", "strikeoutLog", "pitcherGameLog", "pitchKey"] as const),
-      ])
-        expect(view[field], `${at}: ${field}`).toEqual(old[field]);
-      for (const side of [0, 1] as const) {
-        for (const id of old.substitutedOut[side]) expect(view.substitutedOut[side]).toContain(id);
-        const { teams } = running.book;
-        expect(teams[side].line.reduce((sum, runs) => sum + runs, 0)).toBe(old.score[side]);
-        const { playLog, strikeoutLog, outLog } = old;
-        const shown = computeBattingStatsFromLogs(side, playLog, strikeoutLog, outLog);
-        const hits = Object.values(shown).reduce((sum, one) => sum + one.hits, 0);
-        expect(teams[side].hits, at).toBe(hits);
-      }
-      expect(checkGameInvariants(view)).toEqual([]);
+describe("a saved game goes on where it stands", () => {
+  it("carries the teams before the first pitch, then plays to a box score that adds up", () => {
+    const old = started();
+    const carried = carryOver(old, "game", SEED);
+    expect(carried).not.toBeNull();
+    const problems: string[] = [];
+    const { view, running } = playOut(reopen(carried!), (now) =>
+      problems.push(...checkGameInvariants(now).map(({ message }) => message)),
+    );
+    expect(problems).toEqual([]);
+    expect(boxOf(running)).toEqual([]);
+    expect(view.gameOver).toBe(true);
+    expect(view.officialScore?.winnerId).toBeTruthy();
+    expect(view.officialScore?.loserId).toBeTruthy();
+    for (const { teamIdx, result } of computePitcherGameStats(view.pitcherGameLog, view.score)) {
+      const line = running.book.teams[teamIdx].pitchers[result.pitcherId];
+      expect(line).toMatchObject({ outs: result.outsPitched, r: result.runsAllowed });
     }
   });
 
-  it.each(GAMES)(
-    "game $seed is played to its end, and its box score adds up",
-    ({ seed, states }) => {
-      const live = states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0);
-      for (const share of [0.1, 0.5, 0.8, 0.99]) {
-        const old = live[Math.floor(live.length * share)];
-        const problems: string[] = [];
-        const { view, running } = playOut(reopen(carryOver(old, "game", SEED + seed)!), (now) =>
-          problems.push(...checkGameInvariants(now).map(({ message }) => message)),
-        );
-        expect(problems).toEqual([]);
-        expect(boxOf(running)).toEqual([]);
-        expect(view.playLog.length).toBeGreaterThanOrEqual(old.playLog.length);
-        expect(view.officialScore?.winnerId).toBeTruthy();
-        expect(view.officialScore?.loserId).toBeTruthy();
-        for (const { teamIdx, result } of computePitcherGameStats(
-          view.pitcherGameLog,
-          view.score,
-        )) {
-          const line = running.book.teams[teamIdx].pitchers[result.pitcherId];
-          expect(line).toMatchObject({ outs: result.outsPitched, r: result.runsAllowed });
-        }
-      }
-    },
-  );
+  it("keeps the inning, the count, the score and the runners, then finishes", () => {
+    const old = underway();
+    const { view, running } = reopen(carryOver(old, "game", SEED)!);
+    for (const field of ["inning", "atBat", "outs", "balls", "strikes", "score", "baseLayout"] as const)
+      expect(view[field], field).toEqual(old[field]);
+    expect(running.game.now.bases[0]?.id).toBe(old.baseRunnerIds[0]);
+    expect(checkGameInvariants(view)).toEqual([]);
+    const problems: string[] = [];
+    const end = playOut(reopen(carryOver(old, "game", SEED)!), (now) =>
+      problems.push(...checkGameInvariants(now).map(({ message }) => message)),
+    );
+    expect(problems).toEqual([]);
+    expect(boxOf(end.running)).toEqual([]);
+    expect(end.view.gameOver).toBe(true);
+    expect(end.view.score[0]).toBeGreaterThanOrEqual(old.score[0]);
+  });
 
-  const everyLive = GAMES.flatMap(({ states }) =>
-    states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0),
-  );
-
-  it("still knows who started, and lets no reliever stay in like a starter", () => {
-    const relieved = everyLive.filter(({ pitcherGameLog }) => pitcherGameLog[1].length > 1);
-    expect(relieved.length).toBeGreaterThan(20);
-    for (const old of relieved.filter((_, i) => i % 40 === 0)) {
-      const { running, view } = reopen(carryOver(old, "game", SEED)!);
-      const { setup, now } = running.game;
-      const [starter, ...others] = old.pitcherGameLog[1].map(({ pitcherId }) => pitcherId);
-      expect(setup.teams[1].startingPitcher).toBe(starter);
-      expect(now.teams[1].fielders.P).toBe(others.at(-1));
-      expect(now.teams[1].bullpen).not.toContain(others.at(-1));
-      expect(now.teams[1].used).toContain(starter);
-      expect(view.activePitcherIdx).toEqual(old.activePitcherIdx);
-    }
+  it("still knows who started when a reliever is in", () => {
+    const base = underway();
+    const starter = base.pitcherGameLog[1][0].pitcherId;
+    const reliever = base.rosterPitchers[1][1];
+    const old: State = {
+      ...base,
+      activePitcherIdx: [base.activePitcherIdx[0], 1],
+      pitcherGameLog: [
+        base.pitcherGameLog[0],
+        [
+          base.pitcherGameLog[1][0],
+          {
+            ...base.pitcherGameLog[1][0],
+            pitcherId: reliever,
+            pitchesThrown: 4,
+            outsPitched: 1,
+            battersFaced: 2,
+          },
+        ],
+      ],
+    };
+    const { running, view } = reopen(carryOver(old, "game", SEED)!);
+    expect(running.game.setup.teams[1].startingPitcher).toBe(starter);
+    expect(running.game.now.teams[1].fielders.P).toBe(reliever);
+    expect(running.game.now.teams[1].used).toContain(starter);
+    expect(view.activePitcherIdx[1]).toBe(1);
   });
 
   it("goes on in extra innings with the runner on second, before the first pitch", () => {
-    const { baseLayout: _, ...ninth } = everyLive.find(
-      ({ inning, outs, balls, strikes }) => inning === 5 && outs + balls + strikes === 0,
-    )!;
+    const ninth = underway({
+      inning: 5,
+      atBat: 0,
+      outs: 0,
+      balls: 0,
+      strikes: 0,
+      baseLayout: [0, 0, 0],
+      baseRunnerIds: [null, null, null],
+    });
     const old: State = {
       ...ninth,
       inning: 10,
@@ -151,22 +161,20 @@ describe("a game of the old engine goes on where it stands", () => {
     expect(playOut(reopen(carryOver(old, "game", SEED)!)).view.gameOver).toBe(true);
   });
 
-  it("knows who would win and lose", () => {
-    for (const { states } of GAMES) {
-      const last = states.at(-1)!;
-      const [away, home] = last.pitcherGameLog.map((log) =>
-        log.map(({ pitcherId, ...line }) => ({ ...line, playerId: pitcherId })),
-      );
-      const length = last.inningRuns[0].length;
-      const lineScore = last.inningRuns.map((runs) =>
-        Array.from({ length }, (_, i) => runs[i] ?? 0),
-      ) as [number[], number[]];
-      const official = findPitchersOfRecord({ lineScore, pitchers: [away, home] });
-      const { game } = carryOver(last, "game", SEED)!;
-      expect(game.snapshot).toBeNull();
-      if (!official) continue;
-      const { toWin, toLose } = game.book.now;
-      expect({ toWin, toLose }).toEqual({ toWin: official.winnerId, toLose: official.loserId });
-    }
+  it("knows who would win and lose when the game is already over", () => {
+    const last = underway({ gameOver: true, pitchKey: 90, inning: 9, score: [4, 2] });
+    const [away, home] = last.pitcherGameLog.map((log) =>
+      log.map(({ pitcherId, ...line }) => ({ ...line, playerId: pitcherId })),
+    );
+    const length = Math.max(last.inningRuns[0].length, last.inning);
+    const lineScore = last.inningRuns.map((runs) =>
+      Array.from({ length }, (_, i) => runs[i] ?? 0),
+    ) as [number[], number[]];
+    const official = findPitchersOfRecord({ lineScore, pitchers: [away, home] });
+    const { game } = carryOver(last, "game", SEED)!;
+    expect(game.snapshot).toBeNull();
+    if (!official) return;
+    const { toWin, toLose } = game.book.now;
+    expect({ toWin, toLose }).toEqual({ toWin: official.winnerId, toLose: official.loserId });
   });
 });

@@ -63,7 +63,7 @@ const isTense = ({ before }: PitchEvent): boolean =>
 /** Same pitch, same answer, on any device and however often it is asked. */
 const judge = (event: PitchEvent): CloseLook | null => {
   const { recorded, outcome, result, before, seq } = event;
-  // Only the new engine keeps the spot apart from the call. Without that nobody can be wrong.
+  // Only the engine keeps the spot apart from the call. Without that nobody can be wrong.
   if (!recorded || event.endsGame) return null;
   const { spot } = recorded.flight;
   const off = outsideBy(spot);

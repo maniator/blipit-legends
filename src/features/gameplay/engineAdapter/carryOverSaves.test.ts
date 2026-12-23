@@ -2,7 +2,9 @@ import "fake-indexeddb/auto";
 
 import { storeEngineGameFile } from "@feat/engineGames/storage/engineSaves";
 import type { State } from "@feat/gameplay/context/index";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { throwPitch } from "@feat/gameplay/context/newEngine";
+import reducer from "@feat/gameplay/context/reducer";
 import {
   lastSeasonGameId,
   readSeasonGameProgress,
@@ -21,7 +23,6 @@ import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
-import { simulateGame } from "@test/helpers/simulateGame";
 
 import pinchHitter from "../../../../e2e/fixtures/pending-decision-pinch-hitter.json";
 import inning8 from "../../../../e2e/fixtures/pr-regression-inning8-save.json";
@@ -39,13 +40,19 @@ vi.mock("@storage/db", async (importOriginal) => ({
 
 let db: BallgameDb;
 
-const states: State[] = [];
-simulateGame({
-  seed: 3,
-  setup: makeNewEngineTeams(),
-  onStep: ({ after }) => void states.push({ ...after, gameInstanceId: "game_run" }),
+const started = reducer(() => {})(createFreshGameState(["away", "home"]), {
+  type: "setTeams",
+  payload: makeNewEngineTeams(),
 });
-const stateAt = (share: number) => states[Math.floor((states.length - 1) * share)];
+const stateAt = (share: number): State => ({
+  ...structuredClone(started),
+  pitchKey: Math.max(1, Math.round(share * 80)),
+  inning: Math.min(9, Math.max(1, Math.round(share * 8))),
+  gameInstanceId: "game_run",
+  gameOver: share >= 1,
+  score: share >= 1 ? [4, 2] : [1, 0],
+});
+const finished = stateAt(1);
 
 const setup: GameSaveSetup = {
   strategy: "power",
@@ -129,7 +136,7 @@ afterEach(async () => {
 });
 
 describe("old saves, when the app has been updated", () => {
-  it("become games on the new engine, in the same place on the list", async () => {
+  it("become games on the engine, in the same place on the list", async () => {
     const state = stateAt(0.4);
     await put(saveOf("save_1", state));
     await carryOverAll();
@@ -172,7 +179,7 @@ describe("old saves, when the app has been updated", () => {
   });
 
   it("one that is over is only looked at, and isn't counted again", async () => {
-    await put(saveOf("save_over", states.at(-1)!));
+    await put(saveOf("save_over", finished));
     await carryOverAll();
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
     const opened = await newEngine.open({ id: "game_run" }, () => {});
@@ -425,7 +432,7 @@ describe("one old game that is opened", () => {
 
     it("and does so also after the choice couldn't be stored and it was played on", async () => {
       writeSeasonGameProgress(noteOf(stateAt(0.2), true));
-      // The old engine goes on with it, and notes it without knowing about the choice.
+      // A previous version goes on with it, and notes it without knowing about the choice.
       writeSeasonGameProgress(noteOf(stateAt(0.3)));
       await carryOverAll();
       expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);

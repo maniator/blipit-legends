@@ -149,7 +149,7 @@ function buildStore(getDbFn: GetDb) {
     const events = await findStoredDocs<EventRecord>(db.events, { saveId });
     await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
   };
-  /** A list on the screen can still name a save that has moved to the new engine since. */
+  /** A list on the screen can still name a save that has moved to the engine since. */
   const currentIdOf = async (db: BallgameDb, saveId: string): Promise<string> => {
     const isThere =
       (await readStoredDocs(db.saves, [saveId])).length > 0 ||
@@ -218,7 +218,7 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
-     * Runs `store`, which stores a new game on the new engine under this id, and then makes room
+     * Runs `store`, which stores a new game on the engine under this id, and then makes room
      * for it: a full device must not cost the player another save.
      *
      * @param store Returns false when it stored nothing.
@@ -375,7 +375,7 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
-     * Deletes a save of the old engine that goes on as a game on the new one, unless somebody
+     * Deletes a save of a previous version that goes on as a game on the new one, unless somebody
      * played on or deleted it since `save` was read.
      */
     deleteMovedSave({

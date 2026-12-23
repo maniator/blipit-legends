@@ -1,12 +1,13 @@
+import { openSaved } from "@blipit/engine";
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import type { SimulationState } from "@feat/gameplay/context/playEvents";
-import { withPlayEvents } from "@feat/gameplay/context/playEvents";
-import reducerFactory from "@feat/gameplay/context/reducer";
-import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
-import { reinitSeed } from "@shared/utils/rng";
+import type { ManagerChoices } from "@feat/gameplay/context/newEngine";
+import { goOn, throwPitch } from "@feat/gameplay/context/newEngine";
+import { derivePlayEvent } from "@feat/gameplay/context/playEvents";
+import { carryOver } from "@feat/gameplay/engineAdapter/carryOver";
+import { newEngine } from "@feat/gameplay/engineAdapter/session";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { generateRoster } from "@shared/utils/roster";
-import { renderHook } from "@testing-library/react";
 
 import { makeState } from "./gameplay";
 
@@ -43,50 +44,87 @@ export interface PlayedGame {
 }
 
 /** Set to run the broadcast tests on other games than usual: this is added to every seed. */
-const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 
-/** Plays a full AI-vs-AI game through the production pitch-dispatch path. */
+/** Plays a full game through the engine, from the first pitch or from a situation already underway. */
 export const playGame = (
   seed: number,
   initial: State = makeMatchupState(),
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
 ): PlayedGame => {
-  reinitSeed((seed + OTHER_GAMES).toString(36));
-  const log: string[] = [];
-  const step = withPlayEvents(
-    reducerFactory((a) => {
-      if (a.type === "log") log.push(a.payload);
-    }),
-  );
-  let sim: SimulationState = { game: initial, events: [], nextSeq: 1 };
+  const playedSeed = seed + Number(process.env.BROADCAST_SEED ?? 0);
+  const choices: ManagerChoices = {
+    managerMode: false,
+    managedTeam: 0,
+    strategy: "balanced",
+    decisionValues,
+  };
+  const occupied = initial.baseLayout.some(Boolean);
+  const midGame =
+    initial.pitchKey > 0 ||
+    initial.inning > 1 ||
+    initial.atBat !== 0 ||
+    initial.score.some((runs) => runs > 0) ||
+    occupied ||
+    initial.outs > 0 ||
+    initial.balls > 0 ||
+    initial.strikes > 0;
+  const id = initial.gameInstanceId ?? "broadcast";
+  let session: Session;
+  if (!midGame) {
+    session = newEngine.start({ ...initial, gameInstanceId: id }, playedSeed) as Session;
+  } else {
+    const carried = carryOver(
+      { ...initial, pitchKey: initial.pitchKey || 1, gameInstanceId: id },
+      id,
+      playedSeed,
+    );
+    if (!carried) throw new Error("These teams cannot play");
+    const opened = openSaved(JSON.parse(JSON.stringify(carried.game)));
+    if (!opened.ok) throw new Error(`not opened: ${opened.why}`);
+    session = { running: opened.running, view: carried.view, closed: [], notes: [] };
+  }
   const events: PlayEvent[] = [];
   const actions: GameAction[] = [];
-  const dispatch = (action: GameAction) => {
-    const next = step(sim, action);
-    if (next.nextSeq !== sim.nextSeq) events.push(next.events[next.events.length - 1]);
+  const log: string[] = [];
+  let nextSeq = 1;
+  const take = (action: GameAction) => {
     actions.push(action);
-    sim = next;
+    const step = newEngine.act(session, action);
+    log.push(...step.lines);
+    for (const event of step.events) events.push({ ...event, seq: nextSeq++ } as PlayEvent);
+    session = step.game as Session;
   };
-  const { result, rerender, unmount } = renderHook(
-    ({ state }: { state: State }) =>
-      usePitchDispatch({
-        dispatch,
-        currentState: state,
-        managerMode: false,
-        strategy: "balanced",
-        managedTeam: 0,
-        skipDecision: false,
-        decisionValues,
-      }),
-    { initialProps: { state: sim.game } },
-  );
-  for (let i = 0; i < 3000 && !sim.game.gameOver; i++) {
-    result.current();
-    rerender({ state: sim.game });
+  for (let i = 0; i < 3000 && !session.view.gameOver; i++) {
+    take(throwPitch(choices));
+    if (session.answered) take(goOn());
   }
-  unmount();
-  return { events, actions, final: sim.game, log };
+  return { events, actions, final: session.view, log };
 };
+
+/** A lineup swap the picture can describe, without asking the engine to play the pitch. */
+export const swapBatter = (
+  state: State,
+  { teamIdx, lineupIdx, benchPlayerId }: { teamIdx: 0 | 1; lineupIdx: number; benchPlayerId: string },
+): State => {
+  const lineup = state.lineupOrder.map((ids) => [...ids]) as [string[], string[]];
+  const bench = state.rosterBench.map((ids) => [...ids]) as [string[], string[]];
+  const outId = lineup[teamIdx][lineupIdx];
+  lineup[teamIdx][lineupIdx] = benchPlayerId;
+  bench[teamIdx] = bench[teamIdx].map((id) => (id === benchPlayerId ? outId : id));
+  const baseRunnerIds = [...state.baseRunnerIds] as [string | null, string | null, string | null];
+  const onBase = baseRunnerIds.indexOf(outId);
+  if (onBase >= 0 && state.baseLayout[onBase]) baseRunnerIds[onBase] = benchPlayerId;
+  const substitutedOut = state.substitutedOut.map((ids) => [...ids]) as [string[], string[]];
+  if (!substitutedOut[teamIdx].includes(outId)) substitutedOut[teamIdx].push(outId);
+  return { ...state, lineupOrder: lineup, rosterBench: bench, baseRunnerIds, substitutedOut };
+};
+
+export const substitutionEvent = (
+  state: State,
+  payload: { teamIdx: 0 | 1; kind: "batter"; lineupIdx: number; benchPlayerId: string },
+  seq: number,
+): PlayEvent | null =>
+  derivePlayEvent(state, { type: "make_substitution", payload }, swapBatter(state, payload), seq);
 
 /** More games than this without a kind of play means that it no longer happens. */
 const MOST_GAMES = 30;

@@ -96,7 +96,7 @@ describe("useGameHistorySync", () => {
       expect(result.current.isCommitting).toBe(false);
     });
 
-    it("counts a game on the new engine between storing its result and settling it", async () => {
+    it("counts a game on the engine between storing its result and settling it", async () => {
       vi.spyOn(appLog, "error").mockImplementation(() => {});
       vi.mocked(useGameContext).mockReturnValue(
         makeContextValue({ gameOver: true, gameInstanceId: "game_1" }),

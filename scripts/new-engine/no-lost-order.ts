@@ -1,5 +1,5 @@
 /*
- * Plays whole games on the new engine with a manager who gives orders all the time, and fails if
+ * Plays whole games on the engine with a manager who gives orders all the time, and fails if
  * any order got lost. About four games a second on one core, so split a long run:
  *
  *   npx esbuild scripts/new-engine/no-lost-order.ts --bundle --platform=node \

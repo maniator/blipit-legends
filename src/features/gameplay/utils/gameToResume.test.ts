@@ -68,7 +68,7 @@ describe("hasGameToResume", () => {
   it.each([
     { stored: false, found: true },
     { stored: true, found: false },
-  ])("knows a game on the new engine without a save (had one: $stored)", async (left) => {
+  ])("knows a game on the engine without a save (had one: $stored)", async (left) => {
     const { id, seed, setup, stateSnapshot } = saveAt("mine", false);
     const engineGame = { game: {} as never, stored: left.stored, name: id, createdAt: 1 };
     keepLeftGame({ id, seed, setup, progressIdx: 1, stateSnapshot: stateSnapshot!, engineGame });

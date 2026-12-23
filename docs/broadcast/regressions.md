@@ -115,7 +115,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | "Here comes the runner!" after the slide                | `booth/writer/writer`, `booth/conductor`, `timeline/buildScript` |
 | A diving catch is called like a routine out             | `timeline/greatPlay`                                             |
 | A runner tags up and Walt only calls the catch          | `booth/writer/advances`                                          |
-| Runner who rounds a bag settles back on it              | `regressions/backOnBag` (earlier and new engines)                |
+| Runner who rounds a bag settles back on it              | `regressions/backOnBag` (both versions)                |
 
 ## Only a person can judge
 

@@ -70,8 +70,8 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   });
   if (!options.withoutNewEngine)
     await expect(
-      page.locator('[data-engine="new"]'),
-      "the new engine plays every new game",
+      page.locator('[data-engine="on"]'),
+      "the engine plays every new game",
     ).toHaveCount(1);
   await expectNoRawIdsVisible(page);
 }

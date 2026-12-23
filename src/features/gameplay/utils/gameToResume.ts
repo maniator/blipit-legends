@@ -45,7 +45,7 @@ export const hasGameToResume = async (): Promise<boolean> => {
     const game = readSeasonGameProgress(seasonGameId);
     return game !== null && (await isSeasonGameOpen(seasonGameId));
   }
-  // A game on the new engine goes on without a save, unless it had one that was deleted.
+  // A game on the engine goes on without a save, unless it had one that was deleted.
   const needsNoSave = left?.engineGame?.stored === false;
   const game = needsNoSave ? left : findMatchedSave(await SaveStore.listSaves(), left);
   return game?.stateSnapshot != null && !game.stateSnapshot.state.gameOver;

@@ -47,7 +47,7 @@ node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
 yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
-yarn packages:check # Type-check and test packages/ (the new engine, the league rules, 3D)
+yarn packages:check # Type-check and test packages/ (the engine, the league rules, 3D)
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)

@@ -105,7 +105,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
-    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
+    │   ├── engineGames/storage/    # Saved games of the engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
     │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
@@ -288,24 +288,15 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   ├── types.ts            # Umpire, GameUmpires
     │       │   ├── pool.ts             # 40 invented umpires in 10 crews; list order is part of the seed contract
     │       │   └── assignUmpires.ts    # umpiresForSeed (exhibition), umpiresForSeasonGame (series crews, daily rotation)
-    │       ├── context/                # Simulation engine — strict cycle-free dependency order
+    │       ├── context/                # The picture the screens read. Play is resolved in packages/engine
     │       │   ├── index.tsx           # GameContext, useGameContext(), State, ContextValue, GameProviderWrapper
-    │       │   │                       #   Exports: LogAction, GameAction, Strategy, DecisionType, OnePitchModifier
-    │       │   ├── strategy.ts         # stratMod(strategy, stat) — probability multipliers per strategy
-    │       │   ├── advanceRunners.ts   # advanceRunners(type, baseLayout) — pure base-advancement logic
-    │       │   ├── gameOver.ts         # checkGameOver, checkWalkoff, nextHalfInning
-    │       │   ├── playerOut.ts        # playerOut — handles out count, 3-out half-inning transitions
-    │       │   ├── ballInPlay/         # Pure model of a batted ball: launch → flight → pursuit → throws and runners
-    │       │   │                       #   policy.ts holds the players' choices; playInput.ts is the only file that reads State
-    │       │   ├── earnedRuns.ts       # Which runs are unearned
-    │       │   ├── hitBall.ts          # handleBallInPlay + applyPlay (writes a play into State); hitBall for walks and bunts
-    │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
-    │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
-    │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
-    │       │   ├── fieldingDecision.ts # detectFieldingDecision(): intentional walk for the team in the field
-    │       │   ├── handlers/           # Action-specific reducer handlers (decisions, lifecycle, setup, sim)
-    │       │   ├── pitchLocation/      # Where each pitch crossed the plate (State.atBatPitches); never affects results
-    │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)
+    │       │   ├── newEngine.ts        # Bridge to the engine adapter. Does not import the engine
+    │       │   ├── reducer.ts          # Setup and lifecycle only. Other actions leave the picture unchanged
+    │       │   ├── handlers/           # setTeams, reset, restore
+    │       │   ├── strategy.ts         # stratMod(strategy, stat), still read by the swing picture
+    │       │   ├── ballInPlay/         # Weather and how a batted ball is described
+    │       │   ├── pitchLocation/      # Where each pitch crossed the plate (State.atBatPitches)
+    │       │   └── pitchSimulation/    # How a swing is described for the picture (not who wins the play)
     │       ├── hooks/
     │       │   ├── useAutoPlayScheduler.ts  # Speech-gated setTimeout scheduler; pauses on manager decisions
     │       │   ├── useGameAudio.ts     # Victory fanfare + 7th-inning stretch audio playback

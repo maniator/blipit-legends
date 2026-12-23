@@ -661,7 +661,7 @@ development_status:
   17-4-ball-and-strike-challenges:
     status: backlog
     priority: P3
-    description: "LATER: after 18.7, built fresh on the new engine. PR 313 is closed and shows how it worked. Story 17.4"
+    description: "LATER: after 18.7, built fresh on the engine. PR 313 is closed and shows how it worked. Story 17.4"
 
   17-5-challenges-on-outs-at-the-bases:
     status: backlog
@@ -712,12 +712,12 @@ development_status:
   18-9-skipped-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.9: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
+    description: "Story 18.9: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the engine"
 
   18-10-watched-and-managed-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.10: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
+    description: "Story 18.10: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the engine"
 
   18-11-real-gloves-weather-and-errors-reach-the-new-engine:
     status: in-progress
@@ -1160,7 +1160,7 @@ development_status:
   22-19-know-what-managers-leagues-and-teams-do-and-leave-tests-out:
     status: in-progress
     priority: P1
-    description: "Story 22.19: PR 497 is in and seen on the live site. Left: staging, and a game on the new engine"
+    description: "Story 22.19: PR 497 is in and seen on the live site. Left: staging, and a game on the engine"
 
   22-21-faster-checks:
     status: done
@@ -1226,7 +1226,7 @@ development_status:
   23-8-light-and-dark-mode:
     status: backlog
     priority: P3
-    description: "LATER: after the new engine is in. Story 23.8"
+    description: "LATER: after the engine is in. Story 23.8"
 
   23-9-settings-page:
     status: backlog

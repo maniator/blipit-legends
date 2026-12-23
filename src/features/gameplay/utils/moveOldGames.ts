@@ -5,7 +5,7 @@ import {
 
 import { getDb } from "@storage/db";
 
-/** Moves the unfinished games of the old engine to the new one, which loads only if there are any. */
+/** Moves the unfinished games of a previous version to the new one, which loads only if there are any. */
 export const moveOldGames = async (): Promise<void> => {
   const isOld = (id: string) => !readSeasonGameProgress(id)?.engineGame;
   const db = await getDb();

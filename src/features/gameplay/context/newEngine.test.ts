@@ -19,7 +19,7 @@ const engineWith = (change: Partial<NewEngine> = {}): NewEngine =>
   makeIdleEngine({ start: () => started, ...change });
 
 describe("withNewEngine", () => {
-  it("leaves a game that doesn't ask for the new engine to today's", () => {
+  it("leaves a game that doesn't ask for the engine to the screens", () => {
     const start = vi.fn(() => started);
     const reduce = withNewEngine(classic, { current: engineWith({ start }) }, vi.fn());
     const sim = reduce(idle, setTeams());
@@ -29,7 +29,7 @@ describe("withNewEngine", () => {
     expect(reduce(sim, applyChoices(WATCHING))).toBe(sim);
   });
 
-  it("starts the new engine from the teams that today's code set, with the game's own seed", () => {
+  it("starts the engine from the teams that the screens set, with the game's own seed", () => {
     const start = vi.fn(() => started);
     const reduce = withNewEngine(classic, { current: engineWith({ start }) }, vi.fn());
     const sim = reduce(idle, setTeams(0));
@@ -37,17 +37,17 @@ describe("withNewEngine", () => {
     expect(sim).toMatchObject({ newGame: started, game: started.view });
   });
 
-  it("does not start the game when the new engine is missing or cannot play the teams", () => {
+  it("does not start the game when the engine is missing or cannot play the teams", () => {
     const broken = engineWith({
       start: () => {
         throw new Error("no catcher");
       },
     });
-    for (const current of [null, broken]) {
-      const sim = withNewEngine(classic, { current }, vi.fn())(idle, setTeams(7));
-      // No fallback to the old engine. The prior state is left alone.
-      expect(sim).toBe(idle);
-    }
+    const refused = withNewEngine(classic, { current: broken }, vi.fn())(idle, setTeams(7));
+    expect(refused).toBe(idle);
+    const missing = withNewEngine(classic, { current: null }, vi.fn())(idle, setTeams(7));
+    expect(missing.newGame).toBeNull();
+    expect(missing.game).toEqual(classicGame);
   });
 
   it("numbers the events, writes the lines, and changes nothing when nothing happened", () => {
@@ -66,7 +66,7 @@ describe("withNewEngine", () => {
     expect(still(sim, { type: "skip_decision" })).toBe(sim);
   });
 
-  it.each(["reset", "restore_game", "setTeams"])("hands %s back to the old engine", (type) => {
+  it.each(["reset", "restore_game", "setTeams"])("hands %s back to the screens", (type) => {
     const act = vi.fn();
     const reduce = withNewEngine(classic, { current: engineWith({ act }) }, vi.fn());
     const sim = { ...idle, newGame: started, game: started.view };

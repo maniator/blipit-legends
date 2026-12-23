@@ -1,4 +1,4 @@
-/** The speed and kind of every pitch in the 3D score box, in games on the new engine. */
+/** The speed and kind of every pitch in the 3D score box, in games on the engine. */
 import { expect, test } from "@playwright/test";
 
 import { startGameViaPlayBall } from "../utils/helpers";

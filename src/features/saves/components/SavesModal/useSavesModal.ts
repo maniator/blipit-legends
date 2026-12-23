@@ -244,7 +244,7 @@ export const useSavesModal = ({
     deleteSave,
     exportSave: exportRxdbSave,
     onDeleted: (id) => {
-      // A game of the old engine can have got another id when it was loaded.
+      // A game of a previous version can have got another id when it was loaded.
       const isOnScreen = isNewEngineGame && gameStateRest.gameInstanceId === id;
       if (currentSaveId === id || isOnScreen) onSaveIdChange(null);
     },

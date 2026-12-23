@@ -73,16 +73,11 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 
 `InstructionsModal`, `SavesModal`, and `DecisionPanel` are lazy-loaded via `React.lazy()` in `GameControls/index.tsx`.
 
-### Gameplay Context (Simulation Engine)
+### Gameplay Context
 
-`packages/engine` (`@blipit/engine`) plays every new game: rules, players' decisions and the ball. `src/features/gameplay/engineAdapter/` connects it to the screens. Gameplay changes go there.
+`packages/engine` (`@blipit/engine`) plays every game: rules, players' decisions and the ball. `src/features/gameplay/engineAdapter/` connects it to the screens. Gameplay changes go there.
 
-`src/features/gameplay/context/` holds the screens' state and the earlier engine, which remains for old saves and load fallback. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements.
-
-**Cycle-free module order (enforced — do not break):**
-`strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`
-
-No module may import from a module later in this chain.
+`src/features/gameplay/context/` holds the picture the screens read (lineups, the box score, the log). It no longer resolves a pitch. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements. Saves from before this engine are carried over when they say who pitches; older ones are view-and-export only.
 
 Auto-play is driven by `useAutoPlayScheduler` — a speech-gated `setTimeout` loop that calls `handlePitch()` and pauses for Manager Mode decisions.
 

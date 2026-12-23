@@ -35,7 +35,7 @@ it("reports a game once when its last out is made", () => {
   });
   rerender({ ...PLAYING, gameOver: true });
   expect(vi.mocked(sendEvent).mock.calls).toEqual([
-    ["game_finished", { manager: "on", view: "broadcast", engine: "new", continued: "yes" }],
+    ["game_finished", { manager: "on", view: "broadcast", engine: "on", continued: "yes" }],
   ]);
 });
 

@@ -1,5 +1,5 @@
 /**
- * Turns a game of the old engine into one that the new engine plays on, from where it stands:
+ * Turns a game of a previous version into one that the engine plays on, from where it stands:
  * inning, score, outs, count, runners, lineups, pitch counts and everything in the box score.
  */
 import {
@@ -38,7 +38,7 @@ const activePitcher = (state: State, side: Side): string | undefined =>
 /** Outs and other turns at bat that ended without a hit or a walk. */
 const isAtBat = ({ isSacFly, noAtBat }: StrikeoutEntry): boolean => !isSacFly && !noAtBat;
 
-/** A state of any age, with all that the new engine needs, or null when it has no teams to go on with. */
+/** A state of any age, with all that the engine needs, or null when it has no teams to go on with. */
 const prepare = (old: State, id: string): State | null => {
   const state = { ...backfillRestoredState(old), gameInstanceId: id, pendingDecision: null };
   if (!canCarryOver(state)) return null;
@@ -279,7 +279,7 @@ const slotsOf = (state: State, side: Side): string[][] => {
   });
 };
 
-/** The box score so far. The list of plays starts empty: the old engine didn't keep one. */
+/** The box score so far. The list of plays starts empty: a previous version didn't keep one. */
 const bookOf = (state: State, now: Situation, empty: Book): Book => {
   const { inning, atBat, score, inningRuns } = state;
   const lines = both((side) => {

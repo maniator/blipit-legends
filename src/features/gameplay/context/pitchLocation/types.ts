@@ -44,6 +44,6 @@ export interface PitchRecord {
   balls: number;
   strikes: number;
   location: PitchLocation;
-  /** Only from the new engine: today's engine throws no pitch at any speed, so never make one up. */
+  /** Speed and kind, when the engine recorded them. Never invent one. */
   reading?: PitchReading;
 }
