@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import type { LeftGame, ResumableGame } from "@feat/saves/storage/leftGame";
-import { appLog } from "@shared/utils/logger";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
@@ -194,13 +193,8 @@ export const withNewEngine =
     const seed = (action.payload as { newEngineSeed?: number } | undefined)?.newEngineSeed;
     if (action.type !== "setTeams" || seed === undefined || !engine)
       return next.game === sim.game && newGame === null ? sim : next;
-    try {
-      const started = engine.start(next.game, seed);
-      return { ...next, newGame: started, game: started.view };
-    } catch (error) {
-      appLog.error("The new engine can't play these teams, so the old engine does:", error);
-      return next;
-    }
+    const started = engine.start(next.game, seed);
+    return { ...next, newGame: started, game: started.view };
   };
 
 /** Empty for games on the old engine. */
