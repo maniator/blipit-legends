@@ -116,22 +116,27 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
   const [weightText, setWeightText] = React.useState(`${pounds}`);
   const [feetText, setFeetText] = React.useState(`${feet}`);
   const [inchesText, setInchesText] = React.useState(`${inches}`);
-  const feetValid = /^[5-7]$/.test(feetText);
-  const inchesValid =
-    /^\d{1,2}$/.test(inchesText) &&
-    Number(inchesText) <= 11 &&
-    feet * 12 + Number(inchesText) >= MIN_HEIGHT_INCHES &&
-    feet * 12 + Number(inchesText) <= MAX_HEIGHT_INCHES;
+  const validHeight = (feetValue: string, inchesValue: string) => {
+    const total = Number(feetValue) * 12 + Number(inchesValue);
+    return (
+      /^[5-7]$/.test(feetValue) &&
+      /^\d{1,2}$/.test(inchesValue) &&
+      Number(inchesValue) <= 11 &&
+      total >= MIN_HEIGHT_INCHES &&
+      total <= MAX_HEIGHT_INCHES
+    );
+  };
+  const heightIsValid = validHeight(feetText, inchesText);
   const weightIsValid = (value: string) =>
     /^\d+$/.test(value) && Number(value) >= MIN_WEIGHT_LB && Number(value) <= MAX_WEIGHT_LB;
   React.useEffect(() => setWeightText(`${pounds}`), [pounds]);
   React.useEffect(() => setFeetText(`${feet}`), [feet]);
   React.useEffect(() => setInchesText(`${inches}`), [inches]);
   const setHeight = (heightInInches: number) =>
-    set({
-      height: Math.min(215, heightInInches * CM_PER_INCH),
-      weightKg: look.weightKg ?? pounds * KG_PER_POUND,
-    });
+    set({ height: Math.min(215, heightInInches * CM_PER_INCH) });
+  const changeHeight = (nextFeet: string, nextInches: string) => {
+    if (validHeight(nextFeet, nextInches)) setHeight(Number(nextFeet) * 12 + Number(nextInches));
+  };
   const setShade = (field: "battingGloveShade" | "shoeShade", value: string) => {
     if (value !== "club" && value !== "black" && value !== "light")
       throw new Error(`Unknown equipment color: ${value}`);
@@ -186,6 +191,19 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           onChange={(tint) => set({ tint })}
           describe={complexionDescription}
         />
+      </PlayerFields>
+      <PlayerFields
+        role="group"
+        aria-label="Height and weight"
+        onBlur={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget) || heightIsValid) return;
+          setFeetText(`${feet}`);
+          setInchesText(`${inches}`);
+          onSay(
+            "Height must be between 5 feet 3 inches and 7 feet 1 inch. The previous height was kept.",
+          );
+        }}
+      >
         <MetaGroup>
           <FieldLabel htmlFor={feetId}>Height (feet)</FieldLabel>
           <TextInput
@@ -196,27 +214,14 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
             max={7}
             step={1}
             value={feetText}
-            aria-invalid={!feetValid}
-            aria-describedby={!feetValid ? `${feetId}-error` : undefined}
+            aria-invalid={!heightIsValid}
+            aria-describedby={!heightIsValid ? `${feetId}-error` : undefined}
             onChange={(event) => {
               const value = event.target.value;
               setFeetText(value);
-              if (/^[5-7]$/.test(value))
-                setHeight(
-                  Math.min(
-                    MAX_HEIGHT_INCHES,
-                    Math.max(MIN_HEIGHT_INCHES, Number(value) * 12 + inches),
-                  ),
-                );
-            }}
-            onBlur={() => {
-              if (!feetValid) {
-                setFeetText(`${feet}`);
-                onSay("Height must be between 5 feet 3 inches and 7 feet 1 inch.");
-              }
+              changeHeight(value, inchesText);
             }}
           />
-          {!feetValid && <FieldHint id={`${feetId}-error`}>Enter 5, 6, or 7 feet.</FieldHint>}
         </MetaGroup>
         <MetaGroup>
           <FieldLabel htmlFor={inchesId}>Height (inches)</FieldLabel>
@@ -224,37 +229,22 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
             id={inchesId}
             type="number"
             inputMode="numeric"
-            min={Math.max(0, MIN_HEIGHT_INCHES - feet * 12)}
-            max={Math.min(11, MAX_HEIGHT_INCHES - feet * 12)}
+            min={0}
+            max={11}
             step={1}
             value={inchesText}
-            aria-invalid={!inchesValid}
-            aria-describedby={!inchesValid ? `${inchesId}-error` : undefined}
+            aria-invalid={!heightIsValid}
+            aria-describedby={!heightIsValid ? `${feetId}-error` : undefined}
             onChange={(event) => {
               const value = event.target.value;
               setInchesText(value);
-              const total = feet * 12 + Number(value);
-              if (
-                /^\d{1,2}$/.test(value) &&
-                Number(value) <= 11 &&
-                total >= MIN_HEIGHT_INCHES &&
-                total <= MAX_HEIGHT_INCHES
-              )
-                setHeight(total);
-            }}
-            onBlur={() => {
-              if (!inchesValid) {
-                setInchesText(`${inches}`);
-                onSay("Height must be between 5 feet 3 inches and 7 feet 1 inch.");
-              }
+              changeHeight(feetText, value);
             }}
           />
-          {!inchesValid && (
-            <FieldHint id={`${inchesId}-error`}>
-              Height must be from 5 ft 3 in to 7 ft 1 in.
-            </FieldHint>
-          )}
         </MetaGroup>
+        {!heightIsValid && (
+          <FieldHint id={`${feetId}-error`}>Enter a height from 5 ft 3 in to 7 ft 1 in.</FieldHint>
+        )}
         <MetaGroup>
           <FieldLabel htmlFor={weightId}>Weight (lb)</FieldLabel>
           <TextInput
@@ -266,6 +256,14 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
             step={1}
             value={weightText}
             aria-invalid={!weightIsValid(weightText)}
+            aria-describedby={
+              [
+                !weightIsValid(weightText) ? `${weightId}-error` : "",
+                look.weightKg === undefined ? `${weightId}-estimate` : "",
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             onChange={(event) => {
               const value = event.target.value;
               setWeightText(value);
@@ -287,14 +285,18 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
             }}
           />
           {!weightIsValid(weightText) && (
-            <FieldHint>
+            <FieldHint id={`${weightId}-error`}>
               Enter a whole number from {MIN_WEIGHT_LB} to {MAX_WEIGHT_LB} lb.
             </FieldHint>
           )}
           {look.weightKg === undefined && (
-            <FieldHint>Estimated from height until you set it.</FieldHint>
+            <FieldHint id={`${weightId}-estimate`}>
+              Estimated from height until you set it.
+            </FieldHint>
           )}
         </MetaGroup>
+      </PlayerFields>
+      <PlayerFields>
         <Range
           label="Build"
           value={look.bulk}

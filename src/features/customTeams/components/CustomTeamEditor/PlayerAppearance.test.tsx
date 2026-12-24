@@ -43,13 +43,11 @@ describe("PlayerAppearance", () => {
     expect(onChange).toHaveBeenCalledWith({
       ...heightLook,
       height: 210.82,
-      weightKg: defaultPlayerWeightLb(heightLook.height) * KG_PER_POUND,
     });
     fireEvent.change(screen.getByLabelText("Height (inches)"), { target: { value: "3" } });
     expect(onChange).toHaveBeenCalledWith({
       ...heightLook,
-      height: 160.02,
-      weightKg: defaultPlayerWeightLb(heightLook.height) * KG_PER_POUND,
+      height: 190.5,
     });
     fireEvent.change(screen.getByLabelText("Weight (lb)"), { target: { value: "200" } });
     expect(onChange).toHaveBeenLastCalledWith({ ...heightLook, weightKg: 200 * 0.45359237 });
@@ -57,13 +55,32 @@ describe("PlayerAppearance", () => {
     expect(screen.queryByLabelText("Set weight")).not.toBeInTheDocument();
   });
 
+  it("keeps an estimated weight tied to height, and preserves a chosen weight", () => {
+    const onChange = vi.fn();
+    const heightLook = { ...look, height: 180.34, weightKg: undefined };
+    const { rerender } = render(
+      <PlayerAppearance look={heightLook} onChange={onChange} onSay={vi.fn()} />,
+    );
+    fireEvent.change(screen.getByLabelText("Height (feet)"), { target: { value: "6" } });
+    const updatedLook = { ...heightLook, height: 210.82 };
+    expect(onChange).toHaveBeenLastCalledWith(updatedLook);
+    rerender(<PlayerAppearance look={updatedLook} onChange={onChange} onSay={vi.fn()} />);
+    expect(screen.getByLabelText("Weight (lb)")).toHaveValue(defaultPlayerWeightLb(210.82));
+    const chosenWeightLook = { ...heightLook, weightKg: 90 };
+    rerender(<PlayerAppearance look={chosenWeightLook} onChange={onChange} onSay={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Height (feet)"), { target: { value: "6" } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...chosenWeightLook, height: 210.82 });
+  });
+
   it("reports an invalid weight and keeps the previous value", () => {
     const onChange = vi.fn();
     const onSay = vi.fn();
     render(<PlayerAppearance look={look} onChange={onChange} onSay={onSay} />);
     const weight = screen.getByLabelText("Weight (lb)");
+    expect(weight).toHaveAccessibleDescription("Estimated from height until you set it.");
     fireEvent.change(weight, { target: { value: "20" } });
     expect(weight).toHaveAttribute("aria-invalid", "true");
+    expect(weight).toHaveAccessibleDescription(expect.stringContaining("Enter a whole number"));
     fireEvent.blur(weight);
     expect(weight).toHaveValue(defaultPlayerWeightLb(look.height));
     expect(onSay).toHaveBeenCalledWith(expect.stringContaining("previous weight was kept"));
@@ -81,8 +98,27 @@ describe("PlayerAppearance", () => {
     expect(inches).toHaveAttribute("aria-invalid", "true");
     fireEvent.blur(inches);
     expect(inches).toHaveValue(0);
-    expect(onSay).toHaveBeenCalledWith("Height must be between 5 feet 3 inches and 7 feet 1 inch.");
+    expect(onSay).toHaveBeenCalledWith(
+      "Height must be between 5 feet 3 inches and 7 feet 1 inch. The previous height was kept.",
+    );
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("lets a height be corrected without silently changing the inches", () => {
+    const onChange = vi.fn();
+    render(
+      <PlayerAppearance look={{ ...look, height: 208.28 }} onChange={onChange} onSay={vi.fn()} />,
+    );
+    const feet = screen.getByLabelText("Height (feet)");
+    const inches = screen.getByLabelText("Height (inches)");
+    fireEvent.change(feet, { target: { value: "7" } });
+    expect(feet).toHaveAttribute("aria-invalid", "true");
+    expect(inches).toHaveValue(10);
+    fireEvent.blur(feet, { relatedTarget: inches });
+    expect(feet).toHaveValue(7);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(inches, { target: { value: "1" } });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ height: 215 }));
   });
 
   it("describes complexion changes relative to the selected face", () => {
