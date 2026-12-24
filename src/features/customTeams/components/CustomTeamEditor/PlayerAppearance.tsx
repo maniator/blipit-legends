@@ -6,14 +6,29 @@ import {
   PLAYER_FACES,
   type PlayerLook,
 } from "@blipit/league";
+import { CM_PER_INCH, defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
 
-import { FieldHint, FieldLabel, MetaGroup, SelectInput, StatInput } from "./styles";
+import {
+  FieldHint,
+  FieldLabel,
+  GenerateBtn,
+  MetaGroup,
+  SelectInput,
+  StatInput,
+  TextInput,
+} from "./styles";
 import { PlayerFields } from "./workspaceStyles";
 
 type Props = {
   look: PlayerLook;
   onChange: (look: PlayerLook) => void;
+  onSay: (message: string) => void;
 };
+
+const MIN_HEIGHT_INCHES = 63;
+const MAX_HEIGHT_INCHES = 85;
+const MIN_WEIGHT_LB = Math.round(MIN_PLAYER_WEIGHT_KG / KG_PER_POUND);
+const MAX_WEIGHT_LB = Math.round(MAX_PLAYER_WEIGHT_KG / KG_PER_POUND);
 
 type RangeProps = {
   label: string;
@@ -22,10 +37,20 @@ type RangeProps = {
   max: number;
   step: number;
   onChange: (value: number) => void;
+  describe?: (value: number) => string;
 };
 
-const Range: React.FunctionComponent<RangeProps> = ({ label, value, min, max, step, onChange }) => {
+const Range: React.FunctionComponent<RangeProps> = ({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  describe,
+}) => {
   const id = React.useId();
+  const description = describe?.(value) ?? `${value}`;
   return (
     <MetaGroup>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -36,25 +61,39 @@ const Range: React.FunctionComponent<RangeProps> = ({ label, value, min, max, st
         max={max}
         step={step}
         value={value}
+        aria-valuetext={description}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <output htmlFor={id}>{value}</output>
+      <output htmlFor={id}>{description}</output>
     </MetaGroup>
   );
 };
 
-export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChange }) => {
+const complexionDescription = (tint: number): string => {
+  const difference = Math.round((tint - 1) * 100);
+  if (difference === 0) return "Original complexion";
+  return `${Math.abs(difference)}% ${difference < 0 ? "darker" : "lighter"} than original`;
+};
+
+export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChange, onSay }) => {
   const faceId = React.useId();
+  const feetId = React.useId();
+  const inchesId = React.useId();
+  const weightId = React.useId();
+  const faceIndex = PLAYER_FACES.findIndex((face) => face.face === look.face);
   const hasBakedBeard = PLAYER_FACES.find((face) => face.face === look.face)?.bearded;
   const set = (patch: Partial<PlayerLook>) => onChange({ ...look, ...patch });
-  const setWeight = (enabled: boolean) => {
-    if (enabled) {
-      set({ weightKg: 85 });
-    } else {
-      const { weightKg: _weightKg, ...withoutWeight } = look;
-      onChange(withoutWeight);
-    }
-  };
+  const heightInches = Math.round(look.height / CM_PER_INCH);
+  const feet = Math.floor(heightInches / 12);
+  const inches = heightInches % 12;
+  const pounds =
+    look.weightKg === undefined
+      ? defaultPlayerWeightLb(look.height)
+      : Math.round(look.weightKg / KG_PER_POUND);
+  const [weightText, setWeightText] = React.useState(`${pounds}`);
+  const weightIsValid = (value: string) =>
+    /^\d+$/.test(value) && Number(value) >= MIN_WEIGHT_LB && Number(value) <= MAX_WEIGHT_LB;
+  React.useEffect(() => setWeightText(`${pounds}`), [pounds]);
   const setShade = (field: "battingGloveShade" | "shoeShade", value: string) => {
     if (value !== "club" && value !== "black" && value !== "light")
       throw new Error(`Unknown equipment color: ${value}`);
@@ -65,46 +104,137 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
     <details>
       <summary>Appearance and body</summary>
       <FieldHint>
-        Changing height or setting weight can slightly affect power and speed in new games: taller
-        or heavier favors power, shorter or lighter favors speed. The ratings above stay the same.
-        Face, skin tone and equipment are cosmetic. Save the team to keep your changes.
+        Height and weight can slightly affect power and speed in new games: taller or heavier favors
+        power, shorter or lighter favors speed. The ratings above stay the same. Face, skin tone and
+        equipment are cosmetic. Save the team to keep your changes.
       </FieldHint>
       <PlayerFields>
-        <MetaGroup>
-          <FieldLabel htmlFor={faceId}>Face</FieldLabel>
-          <SelectInput
-            id={faceId}
-            value={look.face}
-            onChange={(event) => {
-              const face = event.target.value;
-              const bearded = PLAYER_FACES.find((option) => option.face === face)?.bearded;
-              set({ face, ...(bearded && { beard: { goatee: 0, full: 0, scruff: 0 } }) });
-            }}
-          >
-            {PLAYER_FACES.map((face, index) => (
-              <option key={face.face} value={face.face}>
-                Face {index + 1}
-                {face.bearded ? " (beard included)" : ""}
-              </option>
-            ))}
-          </SelectInput>
+        <MetaGroup role="group" aria-labelledby={faceId}>
+          <FieldLabel as="span" id={faceId}>
+            Face
+          </FieldLabel>
+          <div>
+            <GenerateBtn
+              type="button"
+              onClick={() =>
+                set({
+                  face: PLAYER_FACES[(faceIndex + PLAYER_FACES.length - 1) % PLAYER_FACES.length]
+                    .face,
+                })
+              }
+            >
+              Previous face
+            </GenerateBtn>{" "}
+            <GenerateBtn
+              type="button"
+              onClick={() =>
+                set({ face: PLAYER_FACES[(faceIndex + 1) % PLAYER_FACES.length].face })
+              }
+            >
+              Next face
+            </GenerateBtn>
+          </div>
+          <span role="status">
+            {faceIndex + 1} of {PLAYER_FACES.length}
+            {hasBakedBeard ? ", facial hair included" : ""}
+          </span>
         </MetaGroup>
         <Range
-          label="Skin tone"
+          label="Complexion adjustment"
           value={look.tint}
           min={0.3}
           max={1.6}
           step={0.05}
           onChange={(tint) => set({ tint })}
+          describe={complexionDescription}
         />
-        <Range
-          label="Height (cm)"
-          value={look.height}
-          min={160}
-          max={215}
-          step={1}
-          onChange={(height) => set({ height, heightForGame: true })}
-        />
+        <MetaGroup>
+          <FieldLabel htmlFor={feetId}>Height (feet)</FieldLabel>
+          <SelectInput
+            id={feetId}
+            value={feet}
+            onChange={(event) => {
+              const height = Math.min(
+                MAX_HEIGHT_INCHES,
+                Math.max(MIN_HEIGHT_INCHES, Number(event.target.value) * 12 + inches),
+              );
+              set({
+                height: Math.min(215, height * CM_PER_INCH),
+                weightKg: look.weightKg ?? pounds * KG_PER_POUND,
+              });
+            }}
+          >
+            {[5, 6, 7].map((value) => (
+              <option key={value} value={value}>
+                {value} ft
+              </option>
+            ))}
+          </SelectInput>
+        </MetaGroup>
+        <MetaGroup>
+          <FieldLabel htmlFor={inchesId}>Height (inches)</FieldLabel>
+          <SelectInput
+            id={inchesId}
+            value={inches}
+            onChange={(event) =>
+              set({
+                height: Math.min(215, (feet * 12 + Number(event.target.value)) * CM_PER_INCH),
+                weightKg: look.weightKg ?? pounds * KG_PER_POUND,
+              })
+            }
+          >
+            {Array.from({ length: 12 }, (_, value) => value)
+              .filter(
+                (value) =>
+                  feet * 12 + value >= MIN_HEIGHT_INCHES && feet * 12 + value <= MAX_HEIGHT_INCHES,
+              )
+              .map((value) => (
+                <option key={value} value={value}>
+                  {value} in
+                </option>
+              ))}
+          </SelectInput>
+        </MetaGroup>
+        <MetaGroup>
+          <FieldLabel htmlFor={weightId}>Weight (lb)</FieldLabel>
+          <TextInput
+            id={weightId}
+            type="number"
+            inputMode="numeric"
+            min={MIN_WEIGHT_LB}
+            max={MAX_WEIGHT_LB}
+            step={1}
+            value={weightText}
+            aria-invalid={!weightIsValid(weightText)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setWeightText(value);
+              if (weightIsValid(value))
+                set({
+                  weightKg: Math.min(
+                    MAX_PLAYER_WEIGHT_KG,
+                    Math.max(MIN_PLAYER_WEIGHT_KG, Number(value) * KG_PER_POUND),
+                  ),
+                });
+            }}
+            onBlur={() => {
+              if (!weightIsValid(weightText)) {
+                setWeightText(`${pounds}`);
+                onSay(
+                  `Weight must be between ${MIN_WEIGHT_LB} and ${MAX_WEIGHT_LB} pounds. The previous weight was kept.`,
+                );
+              }
+            }}
+          />
+          {!weightIsValid(weightText) && (
+            <FieldHint>
+              Enter a whole number from {MIN_WEIGHT_LB} to {MAX_WEIGHT_LB} lb.
+            </FieldHint>
+          )}
+          {look.weightKg === undefined && (
+            <FieldHint>Estimated from height until you set it.</FieldHint>
+          )}
+        </MetaGroup>
         <Range
           label="Build"
           value={look.bulk}
@@ -122,32 +252,10 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           onChange={(softness) => set({ softness })}
         />
       </PlayerFields>
-      <label>
-        <input
-          type="checkbox"
-          checked={look.heightForGame === true}
-          onChange={(event) => set({ heightForGame: event.target.checked })}
-        />
-        Use height in games
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={look.weightKg !== undefined}
-          onChange={(event) => setWeight(event.target.checked)}
-        />
-        Set weight
-      </label>
-      {look.weightKg !== undefined && (
-        <Range
-          label="Weight (kg)"
-          value={look.weightKg}
-          min={MIN_PLAYER_WEIGHT_KG}
-          max={MAX_PLAYER_WEIGHT_KG}
-          step={1}
-          onChange={(weightKg) => set({ weightKg })}
-        />
-      )}
+      <FieldHint>
+        Move complexion left for darker or right for lighter. It adjusts the selected photo,
+        including its hair. Hair and eyes come with the chosen face.
+      </FieldHint>
       {hasBakedBeard ? (
         <FieldHint>This face already has facial hair that cannot be removed.</FieldHint>
       ) : (

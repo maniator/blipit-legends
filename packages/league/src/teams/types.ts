@@ -20,7 +20,7 @@ export interface PlayerKit {
  * whatever team they are on and however their ratings change.
  */
 export interface PlayerLook extends FaceLook, Body, PlayerKit {
-  /** Height was explicitly chosen for gameplay rather than generated for appearance. */
+  /** Legacy field, retained when reading earlier customization drafts. */
   heightForGame?: boolean;
   /** Measured weight in kilograms, absent for players without a chosen weight. */
   weightKg?: number;

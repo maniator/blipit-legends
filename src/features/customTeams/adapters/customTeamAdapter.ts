@@ -1,4 +1,5 @@
 import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
+import { defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
 import { BATTING_POSITIONS } from "@shared/utils/roster";
 
 import type { TeamRecord, TeamWithRoster } from "@storage/types";
@@ -111,23 +112,23 @@ function clampMod(offset: number): ModPreset {
 const isSupportedPitcherRole = (role: unknown): role is PitcherRoleLike =>
   role === undefined || role === "pitcher" || role === "SP" || role === "RP" || role === "SP/RP";
 
-const physicalOf = (
-  look: { height: number; heightForGame?: boolean; weightKg?: number } | undefined,
-) => {
-  const heightCm =
-    look?.heightForGame === true && Number.isFinite(look.height) ? look.height : undefined;
+const physicalOf = (look: { height: number; weightKg?: number } | undefined) => {
+  if (!look) return {};
+  const heightCm = Number.isFinite(look.height) ? look.height : undefined;
   const weightKg =
-    typeof look?.weightKg === "number" && Number.isFinite(look.weightKg)
+    typeof look.weightKg === "number" && Number.isFinite(look.weightKg)
       ? look.weightKg
-      : undefined;
-  return heightCm !== undefined || weightKg !== undefined
-    ? {
+      : heightCm === undefined
+        ? undefined
+        : defaultPlayerWeightLb(heightCm) * KG_PER_POUND;
+  return heightCm === undefined && weightKg === undefined
+    ? {}
+    : {
         physical: {
           ...(heightCm !== undefined && { heightCm }),
           ...(weightKg !== undefined && { weightKg }),
         },
-      }
-    : {};
+      };
 };
 
 /**

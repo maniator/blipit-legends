@@ -1,4 +1,9 @@
-import type { Body, PlayerLook } from "@blipit/league";
+import {
+  type Body,
+  type PlayerLook,
+  REFERENCE_BODY_HEIGHT_CM,
+  referenceWeightKg,
+} from "@blipit/league";
 
 /** The size and build of one person. */
 export interface Physique {
@@ -11,7 +16,7 @@ export interface Physique {
 }
 
 /** Height in centimetres of the athlete whom the models are made from. */
-export const REFERENCE_HEIGHT = 183;
+export const REFERENCE_HEIGHT = REFERENCE_BODY_HEIGHT_CM;
 
 /** The blend of body shapes that shows a body as it is saved. */
 export const shapeOf = ({
@@ -20,7 +25,7 @@ export const shapeOf = ({
   softness,
   weightKg,
 }: Body & Pick<PlayerLook, "weightKg">): Physique => {
-  const referenceWeight = 85 * (height / REFERENCE_HEIGHT) ** 2;
+  const referenceWeight = referenceWeightKg(height);
   const bulk =
     weightKg === undefined
       ? savedBulk

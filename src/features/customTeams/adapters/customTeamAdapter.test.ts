@@ -1,6 +1,8 @@
+import { setupFrom } from "@feat/gameplay/engineAdapter/teams";
 import { describe, expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
+import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import {
   customTeamToAbbreviation,
@@ -123,7 +125,7 @@ describe("customTeamToPitcherRoster", () => {
 });
 
 describe("customTeamToPlayerOverrides", () => {
-  it("passes only explicit measurements for lineup, bench and pitchers", () => {
+  it("passes displayed measurements for lineup, bench and pitchers without an opt-in", () => {
     const team = makeTeam();
     const players = [team.roster.lineup[0], team.roster.bench![0], team.roster.pitchers[0]];
     for (const player of players)
@@ -139,16 +141,37 @@ describe("customTeamToPlayerOverrides", () => {
     const overrides = customTeamToPlayerOverrides(team);
     for (const id of ["p1", "p3", "p4"])
       expect(overrides[id].physical).toEqual({ heightCm: 195, weightKg: 100 });
-    expect(overrides.p2.physical).toBeUndefined();
-    team.roster.lineup[0].look = { height: 195, heightForGame: true } as NonNullable<
+    expect(overrides.p2.physical).toEqual({ heightCm: 180, weightKg: 181 * 0.45359237 });
+    team.roster.lineup[0].look = { height: 195, heightForGame: false } as NonNullable<
       (typeof team.roster.lineup)[number]["look"]
     >;
     team.roster.bench![0].look = { height: 195, weightKg: 100 } as NonNullable<
       (typeof team.roster.lineup)[number]["look"]
     >;
     const independent = customTeamToPlayerOverrides(team);
-    expect(independent.p1.physical).toEqual({ heightCm: 195 });
-    expect(independent.p3.physical).toEqual({ weightKg: 100 });
+    expect(independent.p1.physical).toEqual({ heightCm: 195, weightKg: 213 * 0.45359237 });
+    expect(independent.p3.physical).toEqual({ heightCm: 195, weightKg: 100 });
+    team.roster.lineup[1].look = undefined;
+    expect(customTeamToPlayerOverrides(team).p2.physical).toBeUndefined();
+  });
+
+  it("uses a displayed height and weight independently in a new engine sheet", () => {
+    const roster = makeTeam();
+    const game = structuredClone(startNewEngineGame().view());
+    const id = game.lineupOrder[0][0];
+    const old = setupFrom(game, 19).teams[0].players[id].ratings;
+    const player = roster.roster.lineup[0];
+    player.look = { height: 200, heightForGame: false } as NonNullable<typeof player.look>;
+    game.playerOverrides[0][id].physical = customTeamToPlayerOverrides(roster).p1.physical;
+    const tall = setupFrom(game, 19).teams[0].players[id].ratings;
+    const defaultWeightEffect = (224 * 0.45359237 - 90) / 25;
+    expect(tall.power - old.power).toBeCloseTo(0.5 + defaultWeightEffect);
+    expect(tall.speed - old.speed).toBeCloseTo(-0.5 - defaultWeightEffect);
+    player.look = { height: 185, weightKg: 115 } as NonNullable<typeof player.look>;
+    game.playerOverrides[0][id].physical = customTeamToPlayerOverrides(roster).p1.physical;
+    const heavy = setupFrom(game, 19).teams[0].players[id].ratings;
+    expect(heavy.power - old.power).toBeCloseTo(1);
+    expect(heavy.speed - old.speed).toBeCloseTo(-1);
   });
 
   it("includes all players (lineup + bench + pitchers)", () => {

@@ -1,4 +1,10 @@
-export { type Body, type BodyRatings, drawBody } from "./bodies";
+export {
+  type Body,
+  type BodyRatings,
+  drawBody,
+  REFERENCE_BODY_HEIGHT_CM,
+  referenceWeightKg,
+} from "./bodies";
 export {
   buildRoster,
   clampPlayerStats,

@@ -253,6 +253,12 @@ describe("what the new engine is told before the first pitch", () => {
     const opened = openSaved(JSON.parse(JSON.stringify(saveGame(before))));
     expect(opened.ok).toBe(true);
     if (!opened.ok) throw new Error(opened.why);
+    const changed = structuredClone(state);
+    const id = changed.lineupOrder[0][0];
+    changed.playerOverrides[0][id].physical = { heightCm: 200, weightKg: 115 };
+    expect(setupFrom(changed, 183).teams[0].players[id].ratings).not.toEqual(
+      opened.running.game.setup.teams[0].players[id].ratings,
+    );
     expect(JSON.stringify(advance(opened.running.game, { until: "pitch" }))).toBe(
       JSON.stringify(advance(before.game, { until: "pitch" })),
     );

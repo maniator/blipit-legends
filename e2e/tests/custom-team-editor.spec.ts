@@ -154,25 +154,16 @@ test.describe("A player's screen", () => {
     const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
     await player.getByText("Appearance and body").click();
 
-    const face = player.getByLabel("Face", { exact: true });
-    const originalFace = await face.inputValue();
-    const faceValues = await face
-      .locator("option")
-      .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-    const chosenFace = faceValues.find((value) => value !== originalFace);
-    expect(chosenFace).toBeTruthy();
-    await face.selectOption(chosenFace!);
+    const face = player.getByRole("group", { name: "Face", exact: true });
+    const counter = face.getByRole("status");
+    const originalFace = await counter.innerText();
+    await face.getByRole("button", { name: "Next face" }).click();
+    await expect(counter).not.toHaveText(originalFace);
+    const chosenFace = await counter.innerText();
 
-    const height = player.getByLabel("Height (cm)");
-    const chosenHeight = (await height.inputValue()) === "190" ? "191" : "190";
-    await height.focus();
-    await height.press("Home");
-    for (let n = 160; n < Number(chosenHeight); n++) await height.press("ArrowRight");
-    await player.getByLabel("Set weight").check();
-    const weight = player.getByLabel("Weight (kg)");
-    await weight.focus();
-    await weight.press("Home");
-    for (let n = 45; n < 92; n++) await weight.press("ArrowRight");
+    await player.getByLabel("Height (feet)").selectOption("6");
+    await player.getByLabel("Height (inches)").selectOption("3");
+    await player.getByLabel("Weight (lb)").fill("203");
     await page.getByTestId("custom-team-player-done").click();
     await saveTeam(page);
 
@@ -182,10 +173,12 @@ test.describe("A player's screen", () => {
     const savedPlayer = await openPlayer(page);
     await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
     await savedPlayer.getByText("Appearance and body").click();
-    await expect(savedPlayer.getByLabel("Face", { exact: true })).toHaveValue(chosenFace!);
-    await expect(savedPlayer.getByLabel("Height (cm)")).toHaveValue(chosenHeight);
-    await expect(savedPlayer.getByLabel("Set weight")).toBeChecked();
-    await expect(savedPlayer.getByLabel("Weight (kg)")).toHaveValue("92");
+    await expect(
+      savedPlayer.getByRole("group", { name: "Face", exact: true }).getByRole("status"),
+    ).toHaveText(chosenFace);
+    await expect(savedPlayer.getByLabel("Height (feet)")).toHaveValue("6");
+    await expect(savedPlayer.getByLabel("Height (inches)")).toHaveValue("3");
+    await expect(savedPlayer.getByLabel("Weight (lb)")).toHaveValue("203");
   });
 
   test("offers every position, and readable words for how they bat and throw", async ({ page }) => {

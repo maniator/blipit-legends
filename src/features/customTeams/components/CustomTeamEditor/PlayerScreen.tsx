@@ -288,7 +288,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
 
       <PlayerStatFields player={player} isExistingPlayer={isExistingPlayer} onChange={change} />
       {look ? (
-        <PlayerAppearance look={look} onChange={(next) => change({ look: next })} />
+        <PlayerAppearance look={look} onChange={(next) => change({ look: next })} onSay={onSay} />
       ) : (
         <p role="status">This player&apos;s appearance is unavailable.</p>
       )}

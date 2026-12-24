@@ -36,8 +36,7 @@ const AVERAGE: Record<keyof PlayerStats, number> = {
 const toEngine = (above: number): number => above / 3;
 
 /**
- * A deliberately small tradeoff, in engine rating points. Legacy players without explicit
- * measurements keep precisely their old ratings, even when they have a generated visual height.
+ * A deliberately small tradeoff, in engine rating points. Missing measurements are neutral.
  */
 const physicalAdjustments = (physical: PlayerCustomization["physical"]) => {
   const bounded = (value: number) => Math.max(-1, Math.min(1, value));

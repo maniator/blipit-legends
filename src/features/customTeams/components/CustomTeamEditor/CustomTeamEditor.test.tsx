@@ -153,14 +153,14 @@ describe("CustomTeamEditor — create mode", () => {
     openPart("players");
     fireEvent.click(rows()[0]);
     fireEvent.click(screen.getByText("Appearance and body"));
-    type(screen.getByLabelText("Height (cm)"), "190");
-    fireEvent.click(screen.getByLabelText("Set weight"));
-    type(screen.getByLabelText("Weight (kg)"), "92");
+    type(screen.getByLabelText("Height (feet)"), "6");
+    type(screen.getByLabelText("Height (inches)"), "3");
+    type(screen.getByLabelText("Weight (lb)"), "203");
     click("custom-team-player-done");
     await act(async () => click("custom-team-save-button"));
     expect(createTeam.mock.calls[0][0].roster.lineup[0].look).toMatchObject({
-      height: 190,
-      weightKg: 92,
+      height: 190.5,
+      weightKg: 203 * 0.45359237,
     });
   });
 
