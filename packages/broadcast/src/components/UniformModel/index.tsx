@@ -163,12 +163,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
             </TurnButton>
           </TurnButtons>
           {allowFaceZoom && (
-            <FaceButton
-              type="button"
-              aria-pressed={faceZoom}
-              onClick={() => setFaceZoom(!faceZoom)}
-            >
-              Zoom in on face
+            <FaceButton type="button" onClick={() => setFaceZoom(!faceZoom)}>
+              {faceZoom ? "Zoom out" : "Zoom in on face"}
             </FaceButton>
           )}
         </>

@@ -71,14 +71,13 @@ describe("UniformModel", () => {
       <UniformModel label="Smith" {...team} players={[smith]} allowFaceZoom />,
     );
     const zoom = await screen.findByRole("button", { name: "Zoom in on face" });
-    expect(zoom).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(zoom);
-    expect(zoom).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
     expect(scene.zoomFace).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole("button", { name: "Turn right" }));
     expect(scene.turn).toHaveBeenLastCalledWith(Math.PI / 4);
     fireEvent.click(zoom);
-    expect(zoom).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
     expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
     fireEvent.click(zoom);
     rerender(<UniformModel label={label} {...team} />);
