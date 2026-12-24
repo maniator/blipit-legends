@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 1.3.1
+
+- Fixed how the save bar looks on manage team pages.
+
 ## 1.3.0
 
 - Making a team is now a guide in three steps, and a saved team has one page with its look, lineup, bench and pitchers.
