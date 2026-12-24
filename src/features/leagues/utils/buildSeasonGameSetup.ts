@@ -8,7 +8,7 @@
  * set to `game.derivedSeed` so that GameInner can reinitSeed at the correct
  * point in the game bootstrap sequence (after navigation, before handleStart).
  */
-import { resolveRole } from "@blipit/league";
+import { MEASUREMENT_EFFECTS_RULESET, resolveRole } from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -104,6 +104,11 @@ export async function buildSeasonGameSetup(
     withRest(db, awaySeasonTeam, awayTeam),
     withRest(db, homeSeasonTeam, homeTeam),
   ]);
+  if (rulesetVersion < MEASUREMENT_EFFECTS_RULESET) {
+    for (const players of [awayPlayers, homePlayers]) {
+      for (const player of Object.values(players)) delete player.physical;
+    }
+  }
   const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();
 
   return {

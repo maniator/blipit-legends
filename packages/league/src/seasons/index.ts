@@ -50,7 +50,11 @@ export {
 } from "./playoffs";
 export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";
-export { CURRENT_RULESET_VERSION, HEAD_TO_HEAD_RULESET } from "./rulesetVersion";
+export {
+  CURRENT_RULESET_VERSION,
+  HEAD_TO_HEAD_RULESET,
+  MEASUREMENT_EFFECTS_RULESET,
+} from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
 export {
   nextInLine,

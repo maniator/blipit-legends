@@ -7,7 +7,7 @@
  */
 import "fake-indexeddb/auto";
 
-import { parseLook } from "@blipit/league";
+import { MEASUREMENT_EFFECTS_RULESET, parseLook } from "@blipit/league";
 import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
@@ -192,6 +192,57 @@ describe("buildSeasonGameSetup", () => {
     expect(setup.playerOverrides.homePitchers).toHaveLength(1);
     expect(setup.playerOverrides.awayPitchers).toHaveLength(1);
   });
+
+  it.each([
+    { version: MEASUREMENT_EFFECTS_RULESET - 1, measurementsApply: false },
+    { version: MEASUREMENT_EFFECTS_RULESET, measurementsApply: true },
+  ])(
+    "keeps measurement effects consistent with season ruleset $version",
+    async ({ version, measurementsApply }) => {
+      await db.seasons.insert({
+        id: "season-1",
+        name: "Spring",
+        status: "active",
+        createdAt: 1,
+        completedAt: null,
+        preset: "mini",
+        seasonLength: "sprint",
+        masterSeed: "seed",
+        leagues: [],
+        currentGameDay: 0,
+        rulesetVersion: version,
+        userCustomTeamId: null,
+      });
+      const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+      const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+      const setup = await buildSeasonGameSetup(
+        db,
+        makeSeasonGameRecord(home.id, away.id),
+        home,
+        away,
+        null,
+      );
+      const store = makeCustomTeamStore(() => Promise.resolve(db));
+
+      for (const [teamId, overrides] of [
+        [homeCustomTeamId, setup.playerOverrides.home],
+        [awayCustomTeamId, setup.playerOverrides.away],
+      ] as const) {
+        const team = (await store.getCustomTeam(teamId))!;
+        for (const player of [team.roster.lineup[0], team.roster.pitchers[0]]) {
+          const physical = overrides[player.id].physical;
+          if (measurementsApply) {
+            expect(physical).toEqual({
+              heightCm: parseLook(player.look)!.height,
+              weightKg: expect.any(Number),
+            });
+          } else {
+            expect(physical).toBeUndefined();
+          }
+        }
+      }
+    },
+  );
 
   it("staffs the game from its place in the season schedule", async () => {
     const homeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);

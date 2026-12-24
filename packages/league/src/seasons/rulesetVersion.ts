@@ -13,5 +13,8 @@ export const EVEN_HOME_GAMES_RULESET = 2;
 /** From this version on, teams with the same record are put in order by the games between them. */
 export const HEAD_TO_HEAD_RULESET = 3;
 
+/** From this version on, player height and weight influence gameplay. */
+export const MEASUREMENT_EFFECTS_RULESET = 4;
+
 /** The ruleset version that will be used for all newly created seasons. */
-export const CURRENT_RULESET_VERSION = 3;
+export const CURRENT_RULESET_VERSION = MEASUREMENT_EFFECTS_RULESET;
