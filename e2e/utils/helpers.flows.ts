@@ -3,6 +3,19 @@ import { readFileSync } from "fs";
 import path from "path";
 
 import {
+  batterGameStatsV1CollectionConfig,
+  completedGamesV1CollectionConfig,
+  pitcherGameStatsV1CollectionConfig,
+} from "../../src/features/careerStats/storage/schemaV1";
+import {
+  playersV1CollectionConfig,
+  teamsV1CollectionConfig,
+} from "../../src/features/customTeams/storage/schemaV1";
+import {
+  eventsV1CollectionConfig,
+  savesV1CollectionConfig,
+} from "../../src/features/saves/storage/schemaV1";
+import {
   configureNewGame,
   DEFAULT_E2E_SEED,
   dispatchClickUntil,
@@ -120,8 +133,8 @@ export async function seedSaveFixture(
 
 /** Seeds an edited in-memory save fixture into local IndexedDB for a test. */
 export async function seedSaveData(page: Page, fixture: SaveFixtureData): Promise<void> {
-  await seedRxdbDocuments(page, "saves", 0, [fixture.header]);
-  await seedRxdbDocuments(page, "events", 0, fixture.events);
+  await seedRxdbDocuments(page, "saves", [fixture.header]);
+  await seedRxdbDocuments(page, "events", fixture.events);
 }
 
 /** Opens a locally persisted save through the normal Saves page and Load button. */
@@ -138,6 +151,16 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
   });
 }
 
+const collectionVersions = {
+  saves: savesV1CollectionConfig.schema.version,
+  events: eventsV1CollectionConfig.schema.version,
+  teams: teamsV1CollectionConfig.schema.version,
+  players: playersV1CollectionConfig.schema.version,
+  completedGames: completedGamesV1CollectionConfig.schema.version,
+  batterGameStats: batterGameStatsV1CollectionConfig.schema.version,
+  pitcherGameStats: pitcherGameStatsV1CollectionConfig.schema.version,
+};
+
 /**
  * Writes fixture records into the app's local RxDB IndexedDB collection.
  * The app must have initialized the database first; callers should navigate or
@@ -145,8 +168,7 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
  */
 export async function seedRxdbDocuments(
   page: Page,
-  collection: string,
-  schemaVersion: number,
+  collection: keyof typeof collectionVersions,
   documents: Record<string, unknown>[],
 ): Promise<void> {
   await page.evaluate(
@@ -210,7 +232,7 @@ export async function seedRxdbDocuments(
         openedDb.close();
       }
     },
-    { collectionName: collection, version: schemaVersion, rows: documents },
+    { collectionName: collection, version: collectionVersions[collection], rows: documents },
   );
 }
 
@@ -310,13 +332,11 @@ export async function importTeamsFixture(
   await seedRxdbDocuments(
     page,
     "teams",
-    6,
     teams.map(({ team }) => team),
   );
   await seedRxdbDocuments(
     page,
     "players",
-    2,
     teams.flatMap(({ players }) => players),
   );
 
@@ -327,9 +347,9 @@ export async function importTeamsFixture(
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
   }
   await expect(async () => {
-    const count = await page.evaluate(async () => {
+    const count = await page.evaluate(async (version) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("rxdb-dexie-ballgame--6--teams");
+        const request = indexedDB.open(`rxdb-dexie-ballgame--${version}--teams`);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -340,7 +360,7 @@ export async function importTeamsFixture(
       });
       db.close();
       return count;
-    });
+    }, collectionVersions.teams);
     expect(count).toBeGreaterThanOrEqual(minTeams);
   }).toPass({ timeout: 15_000, intervals: [250, 500, 1000] });
 }

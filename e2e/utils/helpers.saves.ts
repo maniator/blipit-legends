@@ -63,7 +63,7 @@ export async function importHistoryFixture(page: Page, fixtureName: string): Pro
       pitcherGameStats: Record<string, unknown>[];
     };
   };
-  await seedRxdbDocuments(page, "completedGames", 0, payload.games);
-  await seedRxdbDocuments(page, "batterGameStats", 0, payload.playerGameStats);
-  await seedRxdbDocuments(page, "pitcherGameStats", 0, payload.pitcherGameStats);
+  await seedRxdbDocuments(page, "completedGames", payload.games);
+  await seedRxdbDocuments(page, "batterGameStats", payload.playerGameStats);
+  await seedRxdbDocuments(page, "pitcherGameStats", payload.pitcherGameStats);
 }
