@@ -2,4 +2,4 @@
 level: patch
 ---
 
-- Reduced distracting stripes on hats in the player and uniform previews.
+- Fixed the shape of the brim on players' caps.

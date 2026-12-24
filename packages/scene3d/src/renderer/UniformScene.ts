@@ -93,9 +93,6 @@ export class UniformScene {
     sun.position.set(3, 7, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    // Keep the preview's coarse shadow map from striping the player's own surfaces.
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.003;
     Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
     const grass = new Mesh(new CircleGeometry(60, 48), new MeshStandardMaterial({ color: GRASS }));
     grass.rotation.x = -Math.PI / 2;
