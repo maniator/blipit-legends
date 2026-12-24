@@ -46,6 +46,8 @@ describe("HomeScreen", () => {
       />,
     );
     expect(screen.getByTestId("home-resume-current-game-button")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Active Game" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Exhibition" })).toBeInTheDocument();
   });
 
   it("calls onNewGame when New Game button is clicked", () => {

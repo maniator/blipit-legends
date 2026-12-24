@@ -11,6 +11,7 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 import { getDb } from "@storage/db";
 import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@storage/types";
 
+import AppMenu from "./AppMenu";
 import { AppVolumeBar } from "./styles";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
@@ -165,6 +166,10 @@ const AppShell: React.FunctionComponent = () => {
     navigate("/stats");
   }, [navigate]);
 
+  const handleOpenLeagues = React.useCallback(() => {
+    navigate("/leagues");
+  }, [navigate]);
+
   /** Called from /exhibition/new — navigates to /game with the setup as location state. */
   const handleStartFromExhibition = React.useCallback(
     (setup: ExhibitionGameSetup) => {
@@ -212,6 +217,18 @@ const AppShell: React.FunctionComponent = () => {
 
   return (
     <>
+      <AppMenu
+        pathname={location.pathname}
+        hasActiveSession={hasActiveSession}
+        onResumeCurrent={handleResumeCurrent}
+        onGoHome={handleBackToHome}
+        onGoExhibition={handleNewGame}
+        onGoLeagues={handleOpenLeagues}
+        onGoSaves={handleLoadSaves}
+        onGoTeams={handleManageTeams}
+        onGoStats={handleCareerStats}
+        onGoHelp={handleHelp}
+      />
       <Outlet context={outletContext} />
       {!isGameRoute && (
         <AppVolumeBar data-testid="app-volume-bar">

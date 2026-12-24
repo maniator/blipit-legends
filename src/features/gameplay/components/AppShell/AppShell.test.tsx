@@ -107,6 +107,7 @@ function renderAppShell(initialPath = "/") {
           <Route path="help" element={<div data-testid="help-page-mock" />} />
           <Route path="contact" element={<div data-testid="contact-page-mock" />} />
           <Route path="stats" element={<div data-testid="stats-page-mock" />} />
+          <Route path="leagues" element={<div data-testid="leagues-page-mock" />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -119,6 +120,16 @@ describe("AppShell", () => {
     vi.mocked(hasGameToResume).mockResolvedValue(false);
     localStorage.clear();
     sessionStorage.clear();
+    HTMLDialogElement.prototype.showModal = vi.fn().mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute("open", "");
+    });
+    HTMLDialogElement.prototype.close = vi.fn().mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      this.removeAttribute("open");
+    });
   });
 
   it("does NOT show Career Stats on home when no completed games exist", () => {
@@ -358,5 +369,37 @@ describe("AppShell", () => {
     renderAppShell("/");
     expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: /music volume/i })).toBeInTheDocument();
+  });
+
+  it("shows the global menu trigger on home and game routes", () => {
+    const { unmount } = renderAppShell("/");
+    expect(screen.getByTestId("global-menu-trigger")).toBeInTheDocument();
+    unmount();
+    renderAppShell("/game");
+    expect(screen.getByTestId("global-menu-trigger")).toBeInTheDocument();
+  });
+
+  it("opens menu and navigates to leagues", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/");
+    await user.click(screen.getByTestId("global-menu-trigger"));
+    await user.click(screen.getByTestId("global-menu-item-leagues"));
+    expect(screen.getByTestId("leagues-page-mock")).toBeInTheDocument();
+  });
+
+  it("marks the current route in the global menu", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/saves");
+    await user.click(screen.getByTestId("global-menu-trigger"));
+    expect(screen.getByTestId("global-menu-item-saves")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows active game section in the global menu when a session exists", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/game");
+    await user.click(screen.getByTestId("game-session-started-mock"));
+    await user.click(screen.getByTestId("back-to-home-mock"));
+    await user.click(screen.getByTestId("global-menu-trigger"));
+    expect(screen.getByTestId("global-menu-item-resume")).toBeInTheDocument();
   });
 });
