@@ -25,11 +25,14 @@ The log of the regular game names no batters. Check order, positions and substit
 
 One game proves little about runs, homers or walks. Pitches add up faster, so count them in the log. From general knowledge, in the majors about a third of the pitches a batter takes are called strikes, about a quarter of strikeouts are looking, and a plate appearance lasts just under four pitches. Report a gap of half again or more, and confirm it over more games.
 
-For a change to odds, run the calibration harness on both branches and compare:
+For a change to engine-package odds, run its documented rate and major-league checks on the target branch and the review branch:
 
 ```bash
-yarn test src/test/calibration/simHarness.test.ts src/test/calibration/customTeamMetrics.test.ts
+ENGINE_GAMES=1500 yarn workspace @blipit/engine test
+ENGINE_GAMES=1600 yarn test src/features/gameplay/engineAdapter/majors.test.ts
 ```
+
+`src/test/calibration/customTeamMetrics.test.ts` measures the earlier engine; use it only when the change affects that compatibility path. Confirm the tested commit's package layout and test commands, especially when reviewing a workspace move such as #536.
 
 Major League figures for 2026, worked out from StatMuse league totals about 70% through the season. Refresh them when they matter to a decision.
 
@@ -45,4 +48,4 @@ Earlier measurements of this simulator are in `.github/docs/qa-run-scoring-basel
 
 ## Same seed, same game
 
-Play one seed on both branches without `--manage`. (With it, the countdown sometimes answers first and the games part ways.) If the logs differ, the change altered the game. That is Blocking unless the pull request says it means to.
+Play one seed on both branches with the same teams, rules, and manager answers. (With `--manage`, the countdown sometimes answers first and the games part ways.) If the logs differ, the change altered the game. That is Blocking unless the pull request says it means to. Engine-package draws are purpose-keyed; the earlier engine's random stream is sequential, so first confirm which path the tested commit uses.
