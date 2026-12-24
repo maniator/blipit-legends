@@ -78,7 +78,7 @@ import { useLocalStorage } from "usehooks-ts";
 import { dismissUnsaved } from "@storage/deviceSpace";
 import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
-import type { GameSaveSetup, SaveRecord, TeamWithRoster } from "@storage/types";
+import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
 import { FieldPanel, GameBody, GameDiv, LogPanel, StealClampNotice } from "./styles";
 
@@ -130,40 +130,6 @@ const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, s
   if (setup.seasonGameId) return setup.seasonGameId;
   const seasonGameId = leagueGameIdOfSave({ setup, stateSnapshot: { state, rngState: null } });
   return seasonGameId ? leagueCopyId(id, seasonGameId) : state.gameInstanceId;
-};
-
-/** Screen-test compatibility for providers that intentionally omit the engine. */
-const restoreWithoutEngine = (
-  save: ResumableGame,
-  dispatch: (action: GameAction) => void,
-  customTeams: TeamWithRoster[],
-): void => {
-  const snap = save.stateSnapshot!;
-  if (snap.rngState !== null) {
-    restoreSeed(save.seed);
-    restoreRng(snap.rngState);
-  } else {
-    reinitSeed(save.seed);
-  }
-  dispatch({
-    type: "restore_game",
-    payload: {
-      ...snap.state,
-      teamLabels: resolveRestoreLabels(snap.state, customTeams),
-      gameInstanceId: resolveInstanceId(save, snap.state),
-    },
-  });
-};
-
-const keepAsLeagueCopyWithoutEngine = (save: ResumableGame): void => {
-  const snapshot = save.stateSnapshot;
-  if (!snapshot || leagueGameIdOfSave(save) === null) return;
-  const state = { ...snapshot.state, gameInstanceId: resolveInstanceId(save, snapshot.state) };
-  SaveStore.updateProgress(save.id, state.pitchKey, {
-    stateSnapshot: { ...snapshot, state },
-  }).catch((err: unknown) => {
-    appLog.error("GameInner: could not store that a save is a copy", err);
-  });
 };
 
 type GameNotOpened = NotOpened | "too old" | "not migrated";
@@ -569,9 +535,32 @@ const GameInner: React.FunctionComponent<Props> = ({
       const { stateSnapshot: snap } = save;
       if (!snap) return false;
       if (!newEngine) {
-        keepAsLeagueCopyWithoutEngine(save);
-        restoreWithoutEngine(save, dispatch, customTeams);
+        if (import.meta.env.MODE !== "test") return showNotOpened(save, "no engine");
+
+        if (leagueGameIdOfSave(save) !== null) {
+          const state = { ...snap.state, gameInstanceId: resolveInstanceId(save, snap.state) };
+          SaveStore.updateProgress(save.id, state.pitchKey, {
+            stateSnapshot: { ...snap, state },
+          }).catch((err: unknown) => {
+            appLog.error("GameInner: could not store that a save is a copy", err);
+          });
+        }
+        if (snap.rngState !== null) {
+          restoreSeed(save.seed);
+          restoreRng(snap.rngState);
+        } else {
+          reinitSeed(save.seed);
+        }
+        dispatch({
+          type: "restore_game",
+          payload: {
+            ...snap.state,
+            teamLabels: resolveRestoreLabels(snap.state, customTeams),
+            gameInstanceId: resolveInstanceId(save, snap.state),
+          },
+        });
         show(save, save.setup, snap.state.gameOver === true);
+        if (gameBeingSavedRef.current || currentKeeper()) leaveGameBeingSaved();
         return true;
       }
       return newEngine
