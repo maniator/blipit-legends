@@ -23,8 +23,22 @@ import { editorReducer, editorStateToCreateInput, initEditorState } from "./edit
 
 vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
 vi.mock("@feat/broadcast/components/UniformModel", () => ({
-  default: ({ children: _, ...props }: { children: React.ReactNode }) => (
-    <output data-testid="uniform-model">{JSON.stringify(props)}</output>
+  default: ({
+    children: _,
+    equipmentAction,
+    ...props
+  }: {
+    children: React.ReactNode;
+    equipmentAction?: { label: string; onClick: () => void };
+  }) => (
+    <>
+      <output data-testid="uniform-model">{JSON.stringify(props)}</output>
+      {equipmentAction && (
+        <button type="button" onClick={equipmentAction.onClick}>
+          {equipmentAction.label}
+        </button>
+      )}
+    </>
   ),
 }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
@@ -90,6 +104,17 @@ describe("team colors in the editor", () => {
     expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
     expect(screen.getByTestId("uniform-home")).toBeInTheDocument();
     expect(screen.getByText(/this device can’t show 3D/)).toBeInTheDocument();
+  });
+
+  it("shows a bat or fielding glove on the player preview", () => {
+    show(team);
+    openPlayer(roster.lineup[0].name);
+    const model = () => JSON.parse(screen.getByTestId("uniform-model").textContent!);
+    expect(model().players[0].holds).not.toBe("bat");
+    fireEvent.click(screen.getByRole("button", { name: "Show bat" }));
+    expect(model().players[0].holds).toBe("bat");
+    fireEvent.click(screen.getByRole("button", { name: "Show fielding glove" }));
+    expect(model().players[0].holds).not.toBe("bat");
   });
 
   it("asks before the 3D download when the browser saves data", () => {
