@@ -52,7 +52,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── dist/                           # Build output (gitignored)
 ├── e2e/                            # Playwright E2E tests
 │   ├── fixtures/
-│   │   ├── sample-save.json        # FNV-1a signed save fixture for import tests
+│   │   ├── sample-save.json        # Save fixture seeded into local IndexedDB for tests
 │   │   ├── pending-decision.json   # Inning 4 bottom, defensive_shift pending, managerMode on
 │   │   ├── pending-decision-pinch-hitter.json  # Inning 7 top, pinch_hitter pending
 │   │   ├── pending-decision-pinch-hitter-teams.json  # Same as above but with custom teams + player sigs
@@ -64,7 +64,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── determinism.spec.ts     # Same seed → same play-by-play (desktop-only project, two fresh IndexedDB contexts)
 │   │   ├── save-load.spec.ts       # Save game, load game, autoplay resumes
 │   │   ├── device-full.spec.ts     # Writes that fail as on a full disk: the note, "Free up space", saving again
-│   │   ├── import.spec.ts          # Import fixture, save visible in list
 │   │   ├── routing.spec.ts         # Route transitions: Home→/exhibition/new, /saves, /help, /teams/:id/edit (desktop-only)
 │   │   ├── home.spec.ts            # Home screen buttons + resume-current-game flow
 │   │   ├── modals.spec.ts          # In-game Saves modal + InstructionsModal smoke
@@ -73,8 +72,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── manage-teams-and-custom-game-flow.spec.ts  # Full Create/Edit/Delete team + start custom game
 │   │   ├── custom-team-editor.spec.ts  # Team editor: guide, team page, player screens, keyboard dragging
 │   │   ├── custom-team-editor-mobile-and-regressions.spec.ts  # Mobile team editor regressions
-│   │   ├── import-export-teams.spec.ts  # Custom teams export/import round-trips, legacy file import, tamper detection
-│   │   ├── import-save-missing-teams.spec.ts  # Save import with missing team data
 │   │   ├── stats.spec.ts           # Live batting stats + play-by-play lines
 │   │   ├── batting-stats.spec.ts   # Stat-budget regression
 │   │   ├── stat-budget.spec.ts     # Stat-budget smoke
@@ -87,8 +84,9 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   └── utils/
 │       ├── helpers.ts              # Barrel export of the focused helper modules below
 │       ├── helpers.core.ts         # App reset, navigation, determinism, waiting and screenshots
-│       ├── helpers.saves.ts        # Save-page import/export/load helpers
-│       ├── helpers.teams.ts        # Team editor and team import/export helpers
+│       ├── helpers.flows.ts        # Fixture seeding and local save/load flows
+│       ├── helpers.saves.ts        # Save modal and local save helpers
+│       ├── helpers.teams.ts        # Team editor helpers
 │       └── helpers.broadcast.ts    # 3D Broadcast, picture and clock helpers
 └── src/
     ├── index.html                  # HTML entry point for Vite (script has type="module", image hrefs are absolute /…)
@@ -150,22 +148,21 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── index.tsx           # Saves page at /saves
     │   │   │   └── styles.ts           # Styled components for saves page
     │   │   ├── components/SavesModal/
-    │   │   │   ├── index.tsx           # Save management overlay: list, create, load, delete, export, import
+    │   │   │   ├── index.tsx           # Save management overlay: list, create, load and delete
     │   │   │   ├── styles.ts           # Styled components for saves modal
     │   │   │   └── useSavesModal.ts    # Hook: calls useSaveStore for all save CRUD operations
     │   │   ├── components/SaveLimitNotice/  # Warns before a new game replaces the oldest save
     │   │   ├── components/SaveSlotList/
-    │   │   │   ├── index.tsx           # Save row list UI + Load/Export/Delete buttons
+    │   │   │   ├── index.tsx           # Save row list UI + Load/Delete buttons
     │   │   │   └── styles.ts           # Styled components for save slot list
     │   │   ├── hooks/
-    │   │   │   ├── useImportSave.ts    # Save import from file or paste (used by SavesModal + SavesPage)
     │   │   │   ├── useRxdbGameSync.ts  # Drains actionBufferRef → appendEvents on pitchKey advance
-    │   │   │   ├── useSaveSlotActions.ts  # Stable callbacks: handleLoad, handleExport, handleDelete
+    │   │   │   ├── useSaveSlotActions.ts  # Stable callbacks for loading and deleting saves
     │   │   │   └── useSaveStore.ts     # useLiveRxQuery wrapper for reactive saves list + stable write callbacks
     │   │   └── storage/
     │   │       ├── saveStore.ts        # SaveStore singleton + makeSaveStore() factory
     │   │       ├── schemaV1.ts         # saves (v0) + events (v0) schemas
-    │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, RxdbExportedSave, GameLocationState, …
+    │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, GameLocationState, …
     │   ├── careerStats/            # /stats + /players/:key routes
     │   │   ├── pages/CareerStatsPage/
     │   │   │   └── index.tsx           # A team's record by league and season, leaders, tables
@@ -190,7 +187,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── customTeams/            # /teams + /teams/:id/edit routes — team builder
     │   │   ├── pages/ManageTeamsScreen/
     │   │   │   ├── index.tsx           # Route-aware screen: list view at /teams, editor at /teams/:id/edit and /teams/new
-    │   │   │   ├── TeamListItem.tsx    # Single team row (edit/delete/export buttons)
+    │   │   │   ├── TeamListItem.tsx    # Single team row (edit/delete buttons)
     │   │   │   └── styles.ts           # Styled components for manage teams screen
     │   │   ├── components/CustomTeamEditor/
     │   │   │   ├── index.tsx           # A guide to make a team, a page to change it, and who has focus
@@ -215,17 +212,13 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── useKeptMascot.ts     # Keeps an eligible mascot when a team is renamed
     │   │   │   ├── usePlayerLooks.ts    # Saved and generated player appearances
     │   │   │   ├── statBudget.ts       # Old re-export; budgets and helpers live in @blipit/league
-    │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
+    │   │   │   └── styles.ts           # Styled components for the team editor
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,
     │   │   │                             #   customTeamToPlayerOverrides, resolveTeamLabel, etc.
-    │   │   ├── hooks/
-    │   │   │   └── useImportCustomTeams.ts  # Shared import logic: file upload, paste JSON, clipboard paste,
-    │   │   │                                #   duplicate-player confirmation flow
     │   │   └── storage/
     │   │       ├── customTeamStore.ts      # CustomTeamStore singleton + makeCustomTeamStore() factory
-    │   │       ├── customTeamExportImport.ts  # Barrel re-export: export, import and fingerprint helpers
-    │   │       ├── schemaV1.ts             # teams (v6) + players (v1) schemas
+    │   │       ├── schemaV1.ts             # teams (v6) + players (v2) schemas
     │   │       └── types.ts                # TeamRecord, TeamPlayer, CreateCustomTeamInput, …
     │   └── gameplay/               # Gameplay simulation engine, shell components, hooks, and pages
     │       ├── analytics/          # Reports game starts and finishes; see docs/analytics.md
