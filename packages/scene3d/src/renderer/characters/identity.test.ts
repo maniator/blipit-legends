@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { createIdentity } from "./identity";
+import people from "./people.json";
 
 describe("createIdentity", () => {
-  it("does not layer an added beard over a face with facial hair already in its photo", () => {
-    const look = { face: "sports-male-01", tint: 1, beard: [0.5, 0.5, 0] as const };
-    expect(createIdentity({ id: "p1", kind: "player" }, look).beard).toEqual([0, 0, 0]);
-    expect(
-      createIdentity({ id: "p1", kind: "player" }, { ...look, face: "sports-male-02" }).beard,
-    ).toEqual(look.beard);
+  it("keeps all selected facial hair on every face, including photographed beards", () => {
+    for (const { face } of people) {
+      for (const beard of [
+        [0, 0, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ] as const) {
+        const look = { face, tint: 1, beard };
+        expect(createIdentity({ id: "p1", kind: "player" }, look).beard, face).toEqual(beard);
+      }
+    }
   });
 });

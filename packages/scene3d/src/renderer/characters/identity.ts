@@ -52,7 +52,7 @@ export const createIdentity = (
     shapes,
     face,
     tint,
-    beard: people.find((person) => person.face === face)?.bearded ? [0, 0, 0] : beard,
+    beard,
     skin: toneOf(face, tint),
     hair: hairOf(face),
     highSocks: kind === "player" && kit.highSocks,

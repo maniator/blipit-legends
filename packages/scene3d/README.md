@@ -53,7 +53,11 @@ The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformSce
 
 `UniformTeam` supplies colors, abbreviation and logo metadata. `UniformPlayer` supplies a stable id, last name, number, saved look, held item (`glove`, `mitt` or `bat`) and side. `SAMPLE_PLAYERS` is the default pair for a team without roster players yet. The app shows a flat uniform drawing if WebGL or the 3D assets are unavailable.
 
-An explicitly chosen weight adjusts the saved build in the preview and broadcast. Players without a chosen weight keep their existing body shape.
+Height, build and softness determine a player's appearance in the preview and broadcast. A stored
+weight does not change the visual shape.
+
+Selected facial hair is layered over every face, including those photographed with facial hair.
+The photo's own facial hair cannot be shaved away by these settings.
 
 ## Where the models come from
 
