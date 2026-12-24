@@ -50,13 +50,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
     bats: resolvePlayerHandedness(hand, id),
     throws: pitches
       ? resolvePitcherHandedness(hand, id)
-      : throwingHand(
-          id,
-          player?.position ||
-            state.lineupPositions[side][state.lineupOrder[side].indexOf(id)] ||
-            "RF",
-          player?.throwingHand,
-        ),
+      : throwingHand(resolvePlayerHandedness(hand, id), player?.throwingHand),
     ratings: {
       contact: rating("contact"),
       power: rating("power"),

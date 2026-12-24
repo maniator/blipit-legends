@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import { setupFrom } from "./teams";
-import { show } from "./view";
+import { restoreThrows, show } from "./view";
 
 const state = startNewEngineGame().view();
 
@@ -90,12 +90,55 @@ describe("what the new engine is told before the first pitch", () => {
     });
   });
 
-  it("keeps the existing automatic fielding arm when no arm is recorded", () => {
-    const players = setupFrom(state, 1).teams[1].players;
-    for (const actor of castFor(state)) {
+  it("defaults the fielding arm to the batting side, including old rosters", () => {
+    const game = structuredClone(state);
+    const ids = game.lineupOrder[1].slice(0, 3);
+    game.handednessByTeam[1][ids[0]] = "L";
+    game.handednessByTeam[1][ids[1]] = "R";
+    game.handednessByTeam[1][ids[2]] = "S";
+    for (const id of ids) delete game.playerOverrides[1][id].throwingHand;
+    const players = setupFrom(game, 1).teams[1].players;
+    expect(ids.map((id) => players[id].throws)).toEqual(["L", "R", "R"]);
+    for (const actor of castFor(game)) {
       if (actor.team !== 1 || actor.role === "P" || !actor.playerId) continue;
       expect(players[actor.playerId].throws).toBe(actor.throws);
     }
+  });
+
+  it("uses the same automatic arm in the engine and broadcast", () => {
+    const game = structuredClone(state);
+    for (const player of Object.values(game.playerOverrides[1])) delete player.throwingHand;
+    const players = setupFrom(game, 1).teams[1].players;
+    for (const actor of castFor(game)) {
+      if (actor.team !== 1 || actor.role === "P" || !actor.playerId) continue;
+      expect(players[actor.playerId].throws).toBe(actor.throws);
+    }
+  });
+
+  it("updates old saved fielders but keeps pitcher, switch-hitter, and recorded hands", () => {
+    const game = structuredClone(state);
+    const [left, switchHitter, recorded] = game.lineupOrder[1];
+    const pitcher = game.rosterPitchers[1][game.activePitcherIdx[1]];
+    const setup = setupFrom(game, 1);
+    setup.teams[1].players[left].bats = "L";
+    setup.teams[1].players[left].throws = "R";
+    setup.teams[1].players[switchHitter].bats = "S";
+    setup.teams[1].players[switchHitter].throws = "L";
+    setup.teams[1].players[recorded].bats = "L";
+    setup.teams[1].players[recorded].throws = "R";
+    game.playerOverrides[1][recorded] = { ...game.playerOverrides[1][recorded], throwingHand: "R" };
+    delete game.playerOverrides[1][left].throwingHand;
+    delete game.playerOverrides[1][switchHitter].throwingHand;
+    const before = startRunning(createGame(setup));
+    const after = restoreThrows(game, before);
+    expect(after.game.setup.teams[1].players[left].throws).toBe("L");
+    expect(after.game.setup.teams[1].players[switchHitter].throws).toBe("L");
+    expect(after.game.setup.teams[1].players[recorded].throws).toBe("R");
+    expect(after.game.setup.teams[1].players[pitcher].throws).toBe(
+      before.game.setup.teams[1].players[pitcher].throws,
+    );
+    expect(before.game.setup.teams[1].players[left].throws).toBe("R");
+    expect(show(game, after).playerOverrides[1][left].throwingHand).toBe("L");
   });
 
   it("uses the saved engine's throwing arm even when a fielder changes positions", () => {

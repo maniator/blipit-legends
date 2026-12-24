@@ -14,6 +14,7 @@ import {
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
@@ -153,8 +154,7 @@ export const castFor = (state: State): CastMember[] => {
       position === "P"
         ? pitchingHand(state, fielding, id)
         : throwingHand(
-            id,
-            (id && state.playerOverrides?.[fielding]?.[id]?.position) || position,
+            id ? resolvePlayerHandedness(state.handednessByTeam?.[fielding]?.[id], id) : undefined,
             id ? state.playerOverrides?.[fielding]?.[id]?.throwingHand : undefined,
           );
     return {

@@ -149,6 +149,28 @@ describe("team colors in the editor", () => {
     expect(updated.lineup[0]).toMatchObject({ handedness: "R", throwingHand: "L" });
   });
 
+  it("follows batting automatically, keeps manual choices, and keeps the arm when switching", async () => {
+    show(team);
+    openPlayer(roster.lineup[0].name);
+    const bats = screen.getByLabelText<HTMLSelectElement>("Bats");
+    const throws = screen.getByLabelText<HTMLSelectElement>("Throws");
+    fireEvent.change(bats, { target: { value: "L" } });
+    expect(throws.selectedOptions[0]).toHaveTextContent("Automatic (Left)");
+    expect(JSON.parse(screen.getByTestId("uniform-model").textContent!).players[0].side).toBe("L");
+    fireEvent.change(throws, { target: { value: "R" } });
+    fireEvent.change(bats, { target: { value: "R" } });
+    fireEvent.change(bats, { target: { value: "L" } });
+    expect(throws.value).toBe("R");
+    fireEvent.change(throws, { target: { value: "" } });
+    fireEvent.change(bats, { target: { value: "S" } });
+    expect(throws.value).toBe("L");
+    await save();
+    expect(updateTeam.mock.calls[0][1].roster.lineup[0]).toMatchObject({
+      handedness: "S",
+      throwingHand: "L",
+    });
+  });
+
   it("saves only the colors when a roster edit was undone", async () => {
     show(team);
     openPlayer(roster.lineup[0].name);

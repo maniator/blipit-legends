@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { throwingHand } from "@shared/utils/throwingHand";
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 
@@ -69,6 +70,51 @@ describe("importCustomTeams", () => {
     expect(result.remapped).toBe(1);
     expect(result.teams[0].roster.lineup[0].id).not.toBe(sharedPlayerId);
   });
+
+  it.each([
+    { recorded: undefined, expected: "L" },
+    { recorded: "R" as const, expected: "R" },
+  ])(
+    "preserves throwing hand on an ID collision (recorded: $recorded)",
+    ({ recorded, expected }) => {
+      const sharedPlayerId = "p_shared";
+      const existing = makeTeam({
+        id: "ct_existing",
+        roster: {
+          schemaVersion: 1,
+          lineup: [makePlayer({ id: sharedPlayerId, name: "Existing" })],
+          bench: [],
+          pitchers: [],
+        },
+      });
+      const incoming = makeTeam({
+        id: "ct_incoming",
+        name: "Incoming",
+        roster: {
+          schemaVersion: 1,
+          lineup: [
+            makePlayer({
+              id: sharedPlayerId,
+              name: "Incoming",
+              handedness: "L",
+              throwingHand: recorded,
+            }),
+          ],
+          bench: [],
+          pitchers: [],
+        },
+      });
+      const result = importCustomTeams(exportCustomTeams([incoming]), [existing], {
+        makePlayerId: () => "p_remapped",
+      });
+      const player = result.teams[0].roster.lineup[0];
+      expect(player.id).toBe("p_remapped");
+      expect(player.role).toBe("batter");
+      if (player.role !== "batter") throw new Error("Expected an imported batter");
+      expect(player.throwingHand).toBe(recorded);
+      expect(throwingHand(player.handedness, player.throwingHand)).toBe(expected);
+    },
+  );
 
   it("counts team as created when no IDs collide", () => {
     // Teams must have distinct names to have different fingerprints; otherwise the second

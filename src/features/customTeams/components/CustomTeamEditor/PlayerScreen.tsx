@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
+import { throwingHand } from "@shared/utils/throwingHand";
 
 import type {
   EditorAction,
@@ -184,9 +185,17 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
             value={
               isPitcher ? resolvePitcherHandedness(player.handedness, player.id) : player.handedness
             }
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-              change({ handedness: e.target.value as EditorPlayer["handedness"] })
-            }
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              const handedness = e.target.value as EditorPlayer["handedness"];
+              change({
+                handedness,
+                ...(!isPitcher &&
+                  handedness === "S" &&
+                  player.throwingHand === undefined && {
+                    throwingHand: throwingHand(player.handedness),
+                  }),
+              });
+            }}
             data-testid="custom-team-player-handedness-select"
           >
             {(isPitcher ? THROWING_OPTIONS : HANDEDNESS_OPTIONS).map((option) => (
@@ -207,7 +216,9 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
               }
               data-testid="custom-team-player-throwing-hand-select"
             >
-              <option value="">Automatic</option>
+              <option value="">
+                Automatic ({throwingHand(player.handedness) === "L" ? "Left" : "Right"})
+              </option>
               {THROWING_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}

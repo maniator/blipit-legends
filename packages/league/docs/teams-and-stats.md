@@ -13,7 +13,7 @@
 
 **Fielding can be missing.** Until someone sets it, `estimatedFielding` works it out from the player's ID. Call `pinFielding` before giving a player another ID, or the glove changes with it.
 
-For hitters, `handedness` is the batting hand; optional `throwingHand` is separately `"L"` or `"R"`. An absent throwing hand remains automatic, including on old teams. Pitchers use `handedness` for their throwing hand.
+For hitters, `handedness` is the batting hand; optional `throwingHand` is separately `"L"` or `"R"`. Without a throwing hand, they throw from their batting side; switch hitters default to right. Pitchers use `handedness` for their throwing hand.
 
 ## Generated teams
 
