@@ -168,4 +168,16 @@ describe("PlayerAppearance", () => {
       beard: { ...look.beard, scruff: 0.5 },
     });
   });
+
+  it("keeps equipment checkboxes together and separate from color fields", () => {
+    const onChange = vi.fn();
+    render(<PlayerAppearance look={look} onChange={onChange} onSay={vi.fn()} />);
+    const socks = screen.getByLabelText("High socks");
+    const sleeves = screen.getByLabelText("Long sleeves");
+    const shoes = screen.getByLabelText("Shoes");
+    expect(socks.closest("label")?.parentElement).toBe(sleeves.closest("label")?.parentElement);
+    expect(socks.closest("label")?.parentElement).not.toBe(shoes.closest("label")?.parentElement);
+    fireEvent.click(socks);
+    expect(onChange).toHaveBeenCalledWith({ ...look, highSocks: !look.highSocks });
+  });
 });

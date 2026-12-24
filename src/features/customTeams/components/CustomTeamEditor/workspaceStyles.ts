@@ -405,6 +405,13 @@ export const PlayerFields = styled.div`
   }
 `;
 
+export const PlayerCheckbox = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+`;
+
 export const PlayerActions = styled.div`
   display: flex;
   flex-wrap: wrap;
