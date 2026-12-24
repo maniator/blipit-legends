@@ -15,6 +15,8 @@ export type PlayerCustomization = {
   position?: string;
   /** Batter/pitcher throwing side. "S" is allowed for switch hitters. */
   handedness?: Handedness;
+  /** Fielding throwing hand, independent of batting side. */
+  throwingHand?: "L" | "R";
   contactMod?: ModPreset;
   powerMod?: ModPreset;
   speedMod?: ModPreset;

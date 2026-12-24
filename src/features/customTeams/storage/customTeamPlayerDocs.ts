@@ -80,6 +80,7 @@ function toPlayerRecord(
       return {
         ...base,
         role: "batter",
+        ...(player.throwingHand !== undefined && { throwingHand: player.throwingHand }),
         batting: player.batting,
       } as PlayerRecord;
     case "pitcher":

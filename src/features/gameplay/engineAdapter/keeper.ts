@@ -15,6 +15,7 @@ import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 
 import type { Session } from "./sessionType";
+import { restoreThrowingSetup, restoreThrows, show, withThrowingHands } from "./view";
 
 /** Settles once the games that this tab has left are stored and can be claimed again. */
 let lettingGo: Promise<unknown> = Promise.resolve();
@@ -150,8 +151,14 @@ const read = ({ game, app }: Stored): Playable | "newer" | "damaged" => {
   if (!view?.lineupOrder || !setup || seed === undefined) return "damaged";
   const labels = { name, seed, createdAt, setup };
   const opened = openSaved(game);
-  if (opened.ok) return { running: opened.running, view, labels };
-  if (opened.why === "finished") return { running: null, view, labels };
+  if (opened.ok) {
+    const running = restoreThrows(view, opened.running);
+    return { running, view: show(view, running), labels };
+  }
+  if (opened.why === "finished") {
+    const savedSetup = restoreThrowingSetup(view, game.setup);
+    return { running: null, view: withThrowingHands(view, savedSetup), labels };
+  }
   return opened.why;
 };
 

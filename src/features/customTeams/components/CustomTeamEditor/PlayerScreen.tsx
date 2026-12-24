@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
+import { throwingHand } from "@shared/utils/throwingHand";
 
 import type {
   EditorAction,
@@ -73,6 +74,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
     number: `number-${player.id}`,
     position: `pos-${player.id}`,
     hand: `hand-${player.id}`,
+    throwingHand: `throwing-hand-${player.id}`,
     numberError: `number-error-${player.id}`,
     nameError: `name-error-${player.id}`,
     place: `place-${player.id}`,
@@ -183,9 +185,17 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
             value={
               isPitcher ? resolvePitcherHandedness(player.handedness, player.id) : player.handedness
             }
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-              change({ handedness: e.target.value as EditorPlayer["handedness"] })
-            }
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              const handedness = e.target.value as EditorPlayer["handedness"];
+              change({
+                handedness,
+                ...(!isPitcher &&
+                  handedness === "S" &&
+                  player.throwingHand === undefined && {
+                    throwingHand: throwingHand(player.handedness),
+                  }),
+              });
+            }}
             data-testid="custom-team-player-handedness-select"
           >
             {(isPitcher ? THROWING_OPTIONS : HANDEDNESS_OPTIONS).map((option) => (
@@ -195,6 +205,28 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
             ))}
           </SelectInput>
         </MetaGroup>
+        {!isPitcher && (
+          <MetaGroup>
+            <FieldLabel htmlFor={ids.throwingHand}>Throws</FieldLabel>
+            <SelectInput
+              id={ids.throwingHand}
+              value={player.throwingHand ?? ""}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                change({ throwingHand: (e.target.value || undefined) as "L" | "R" | undefined })
+              }
+              data-testid="custom-team-player-throwing-hand-select"
+            >
+              <option value="">
+                Automatic ({throwingHand(player.handedness) === "L" ? "Left" : "Right"})
+              </option>
+              {THROWING_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </SelectInput>
+          </MetaGroup>
+        )}
         {list.length > 1 && (
           <MetaGroup>
             <FieldLabel htmlFor={ids.place}>{isStarter ? "Batting place" : "Place"}</FieldLabel>
