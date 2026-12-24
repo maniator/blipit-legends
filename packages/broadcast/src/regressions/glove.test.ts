@@ -1,8 +1,8 @@
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import { loadCharacterAssets } from "@blipit/scene3d/renderer/characters/assets";
-import { publicFile } from "@blipit/scene3d/publicFiles";
 import { sampleActor, sampleBall, toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { readFileSync } from "node:fs";

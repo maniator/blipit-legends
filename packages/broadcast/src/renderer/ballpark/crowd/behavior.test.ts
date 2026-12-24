@@ -1,5 +1,6 @@
 import "@blipit/scene3d/renderer/ballpark/crowd/inflate.testHelper";
 
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import {
   behave,
   type Music,
@@ -10,7 +11,6 @@ import { plainFaces } from "@blipit/scene3d/renderer/ballpark/crowd/faces";
 import { parseCrowd } from "@blipit/scene3d/renderer/ballpark/crowd/library";
 import { SONG, SONG_CLAPS, SONG_SECONDS } from "@blipit/scene3d/renderer/ballpark/crowd/lyrics";
 import { createWalkers, stepOf } from "@blipit/scene3d/renderer/ballpark/crowd/walkers";
-import { publicFile } from "@blipit/scene3d/publicFiles";
 import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
 import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import { readFileSync } from "node:fs";

@@ -1,6 +1,6 @@
+import { repositoryPath } from "@blipit/testing/paths";
 import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import { repositoryPath } from "@blipit/testing/paths";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 

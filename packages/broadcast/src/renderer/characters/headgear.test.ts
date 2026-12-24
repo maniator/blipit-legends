@@ -1,3 +1,4 @@
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import {
   type CharacterAssets,
   type Level,
@@ -6,7 +7,6 @@ import {
 } from "@blipit/scene3d/renderer/characters/assets";
 import { settleHead } from "@blipit/scene3d/renderer/characters/head";
 import { applyShapes } from "@blipit/scene3d/renderer/characters/shape";
-import { publicFile } from "@blipit/scene3d/publicFiles";
 import {
   ABOVE_EARS,
   HAT_GAP,

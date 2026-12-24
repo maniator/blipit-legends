@@ -1,5 +1,5 @@
-import { repositoryPath } from "@blipit/testing/paths";
 import { SPONSORS } from "@blipit/scene3d/timeline/commercials";
+import { repositoryPath } from "@blipit/testing/paths";
 import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
