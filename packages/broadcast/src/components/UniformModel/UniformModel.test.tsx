@@ -83,10 +83,32 @@ describe("UniformModel", () => {
     rerender(
       <UniformModel label="Smith" {...team} players={[{ ...smith, holds: "bat" }]} allowFaceZoom />,
     );
-    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
-    expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
+    await waitFor(() =>
+      expect(scene.dress).toHaveBeenLastCalledWith(team, [{ ...smith, holds: "bat" }]),
+    );
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(true);
+    rerender(<UniformModel label="Smith" {...team} players={[smith]} allowFaceZoom />);
+    await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith(team, [smith]));
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(true);
     rerender(<UniformModel label={label} {...team} />);
     expect(screen.queryByRole("button", { name: "Zoom in on face" })).not.toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps the wider view when equipment changes without face zoom", async () => {
+    const { rerender } = render(
+      <UniformModel label="Smith" {...team} players={[smith]} allowFaceZoom />,
+    );
+    await screen.findByRole("button", { name: "Zoom in on face" });
+    rerender(
+      <UniformModel label="Smith" {...team} players={[{ ...smith, holds: "bat" }]} allowFaceZoom />,
+    );
+    await waitFor(() =>
+      expect(scene.dress).toHaveBeenLastCalledWith(team, [{ ...smith, holds: "bat" }]),
+    );
+    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
     expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
   });
 

@@ -62,7 +62,6 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
   const playersText = players && JSON.stringify(players);
-  const heldItem = players?.[0]?.holds;
   // Only the first ones: whoever comes later is fetched then.
   const [firstPlayers] = React.useState(players);
 
@@ -140,7 +139,6 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [scene, primary, secondary, abbreviation, logoText, playersText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
-  React.useEffect(() => setFaceZoom(false), [heldItem]);
   React.useEffect(() => {
     if (!allowFaceZoom) setFaceZoom(false);
     scene?.zoomFace(allowFaceZoom && faceZoom);

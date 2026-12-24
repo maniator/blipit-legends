@@ -26,7 +26,7 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 The uniform preview offers a face-zoom toggle when enabled for a single-player editor. Its turn
 controls remain available in either view. An optional equipment action appears only when the 3D
-preview is ready; changing the held item returns to the wider view. Both controls sit outside the
+preview is ready; changing the held item preserves the chosen zoom. Both controls sit outside the
 picture so they do not obscure the face. The drawing and retry control remain the fallback when 3D
 cannot load.
 
