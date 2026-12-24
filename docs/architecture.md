@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TB
   subgraph app["The app (src/)"]
-    sim["The earlier engine<br/>features/gameplay/context"]
+    bridge["Screen state and event adapter<br/>features/gameplay/context"]
     classic["Classic view"]
     three["3D Broadcast (beta)<br/>features/broadcast"]
     teamEditor["Team editor<br/>features/customTeams"]
@@ -18,15 +18,15 @@ flowchart TB
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
   scene["@blipit/scene3d<br/>packages/scene3d"]
-  sim -- "games saved on it" --> classic
-  sim -- "play events" --> three
-  sim -- "saves, stats" --> db
   league -- "plays skipped games" --> engine
   league --> db
   league --> rules
   engine -- "every new game" --> classic
   engine -- "every new game" --> three
   engine -- "saves" --> store
+  engine -- "state and events" --> bridge
+  bridge --> classic
+  bridge --> three
   three -- "play scripts" --> scene
   teamEditor -- "uniform preview" --> scene
   scene --> rules
@@ -125,10 +125,10 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 **Persistence split:**
 
-| What                                                               | Where                                                       |
-| ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Game save state + events                                           | RxDB (`saves` + `events` collections via `useRxdbGameSync`) |
-| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                                              |
+| What                                                               | Where                                 |
+| ------------------------------------------------------------------ | ------------------------------------- |
+| Legacy save files and event logs (read/import/export only)         | RxDB (`saves` + `events` collections) |
+| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                        |
 
 ---
 
@@ -143,7 +143,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 `packages/engine` plays every game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). A game is not allowed to fall back to the earlier rules if the engine cannot start or a saved game cannot migrate. The parts:
 
-- `context/newEngine.ts` is the bridge and type boundary to the engine adapter. `withNewEngine` wraps the earlier engine's reducer and hands every action of a new-engine game to that adapter.
+- `context/newEngine.ts` is the bridge and type boundary to the engine adapter. `withNewEngine` wraps the screen-state reducer and hands every game action to that adapter.
 - `engineAdapter/` is loaded by `Game/index.tsx` for the game route. A load failure leaves the page with a reload message instead of starting the earlier engine. The adapter translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.

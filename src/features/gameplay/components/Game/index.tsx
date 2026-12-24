@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
-import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
 import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
@@ -48,7 +47,6 @@ const Game: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
   // Undefined until the engine is loaded; "failed" when it could not be loaded.
@@ -83,10 +81,6 @@ const Game: React.FunctionComponent<Props> = ({
       .catch((err: unknown) => appLog.error("DB init failed:", err));
   }, []);
 
-  const onDispatch = React.useCallback((action: GameAction) => {
-    actionBufferRef.current.push(action);
-  }, []);
-
   if (!db || newEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
   if (newEngine === "failed") {
     return <LoadingScreen>Game engine could not be loaded. Reload the page.</LoadingScreen>;
@@ -100,13 +94,8 @@ const Game: React.FunctionComponent<Props> = ({
       // align with our concrete BallgameDb type without explicit coercion.
       database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
     >
-      <GameProviderWrapper
-        onDispatch={onDispatch}
-        announcePreprocessor={announcePreprocessor}
-        newEngine={newEngine}
-      >
+      <GameProviderWrapper announcePreprocessor={announcePreprocessor} newEngine={newEngine}>
         <GameInner
-          actionBufferRef={actionBufferRef}
           onBackToHome={onBackToHome}
           onNewGame={onNewGame}
           onGameSessionStarted={onGameSessionStarted}

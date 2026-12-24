@@ -76,9 +76,9 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 
 ### Gameplay Context (Simulation Engine)
 
-On current `master`, `packages/engine` (`@blipit/engine`) plays every new game: rules, players' decisions and the ball. `src/features/gameplay/engineAdapter/` connects it to the screens. The earlier engine in `src/features/gameplay/context/` remains for old saves and as a fallback. The #537 engine-package cutover removes that runtime path; check the checked-out branch's architecture and persistence docs before relying on compatibility behavior.
+`packages/engine` (`@blipit/engine`) plays every new game: rules, players' decisions and the ball. `src/features/gameplay/engineAdapter/` connects it to the screens.
 
-On current `master`, `src/features/gameplay/context/` holds the screens' state and the earlier engine, which remains for old saves and load fallback. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements. The #537 cutover branch removes the earlier engine runtime; follow that branch's docs and source.
+`src/features/gameplay/context/` holds the screens' state and the adapter boundary. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements; gameplay actions go to `@blipit/engine`.
 
 **Cycle-free module order (enforced — do not break):**
 `strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`
@@ -98,7 +98,7 @@ Auto-play is driven by `useAutoPlayScheduler` — a speech-gated `setTimeout` lo
 | League seasons and engine games                       | RxDB (`seasons`, `seasonTeams`, `seasonGames`, `seasonPlayerState`, `engineGames`, `engineEvents`) |
 | UI preferences (speed, volume, managerMode, strategy) | `localStorage`                                                                                     |
 
-On current `master`, earlier-engine game state is flushed to RxDB on `GamePage` unmount via `useRxdbGameSync`; engine-package games use the engine game keeper and `EngineGameStore`. **RxDB schema changes MUST bump `version` and add a migration strategy** — same-version schema changes cause a DB6 hash mismatch for all existing users. For the #537 cutover, inspect the branch's old-save migration and unavailable-save behavior.
+Game state is stored by `useNewGameKeeper` in `engineGames` / `engineEvents`. Old `saves` / `events` records are read, imported, exported and migrated, never used for live writes. **RxDB schema changes MUST bump `version` and add a migration strategy** — same-version schema changes cause a DB6 hash mismatch for all existing users.
 
 ### Seeded Randomness
 

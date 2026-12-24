@@ -102,11 +102,11 @@ describe("useSaveStore", () => {
     await waitFor(() => expect(result.current.saves).toHaveLength(0));
   });
 
-  it("exposes stable write callbacks", async () => {
+  it("exposes stable save actions", async () => {
     const { result, rerender } = renderHook(() => useSaveStore(), { wrapper: makeWrapper(db) });
     await waitFor(() => expect(result.current.saves).toBeDefined());
-    const first = result.current.createSave;
+    const first = result.current.deleteSave;
     rerender();
-    expect(result.current.createSave).toBe(first);
+    expect(result.current.deleteSave).toBe(first);
   });
 });

@@ -1,28 +1,20 @@
 import * as React from "react";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
-import {
-  resolveCustomIdsInString,
-  resolveTeamLabel,
-} from "@feat/customTeams/adapters/customTeamAdapter";
+import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
-import type { State, Strategy } from "@feat/gameplay/context/index";
+import type { Strategy } from "@feat/gameplay/context/index";
 import { useAuthoritativeGameContext } from "@feat/gameplay/context/index";
-import {
-  getDefaultDecisionValues,
-  type ManagerDecisionValues,
-} from "@feat/gameplay/context/managerDecisionValues";
+import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { getRngState } from "@shared/utils/rng";
-import { currentSeedStr } from "@shared/utils/saves";
 
 import { downloadJson } from "@storage/saveIO";
-import type { GameSaveSetup, SaveRecord } from "@storage/types";
+import type { SaveRecord } from "@storage/types";
 
 interface Params {
   strategy: Strategy;
@@ -72,10 +64,6 @@ export interface SavesModalState {
 }
 
 export const useSavesModal = ({
-  strategy,
-  managedTeam,
-  managerMode,
-  decisionValues,
   currentSaveId,
   onSaveIdChange,
   onLoadSave,
@@ -88,9 +76,6 @@ export const useSavesModal = ({
     dispatch: _dispatch,
     log: _log,
     dispatchLog,
-    teams,
-    inning,
-    pitchKey,
     ...gameStateRest
   } = useAuthoritativeGameContext();
   const isNewEngineGame = useIsNewEngineGame();
@@ -99,8 +84,7 @@ export const useSavesModal = ({
   const isKeptLeagueGame = isNewEngineGame && leadsTo === "schedule";
   const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
-  const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
-    useSaveStore();
+  const { saves, deleteSave, exportRxdbSave, importRxdbSave } = useSaveStore();
 
   // Custom team docs for resolving human-readable labels on save names.
   const { teams: customTeams } = useCustomTeams();
@@ -130,72 +114,13 @@ export const useSavesModal = ({
 
   const handleSave = () => {
     setSaveError(null);
-    if (isNewEngineGame) {
-      // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
-      const isListed = saves.some(({ id }) => id === gameStateRest.gameInstanceId);
-      if (!isListed && !mayAddSave()) return;
-      void saveNewGame().then((id) => {
-        if (id !== null) onSaveIdChange(id);
-        // The play-by-play is behind this window.
-        else setSaveError("This game couldn't be saved.");
-        log(id !== null ? "Game saved!" : "Failed to save game");
-      });
-      return;
-    }
-    const teamLabel = (id: string) => resolveTeamLabel(id, customTeams);
-    const name = `${teamLabel(teams[0])} vs ${teamLabel(teams[1])} · Inning ${inning}`;
-    const fullState: State = { ...gameStateRest, teams, inning, pitchKey } as State;
-    const setup: GameSaveSetup = {
-      strategy,
-      managedTeam,
-      managerMode,
-      homeTeam: teams[1],
-      awayTeam: teams[0],
-      decisionValues: decisionValues ?? getDefaultDecisionValues(),
-    };
-
-    if (currentSaveId) {
-      // Update the existing save with a fresh state snapshot.  Also forward the
-      // freshly-built `setup` so any changes the user made to decisionValues,
-      // strategy, managerMode, or team selection since the original save are
-      // persisted on overwrite (otherwise they would be silently lost).
-      updateProgress(currentSaveId, pitchKey, {
-        scoreSnapshot: { away: fullState.score[0], home: fullState.score[1] },
-        inningSnapshot: { inning: fullState.inning, atBat: fullState.atBat },
-        stateSnapshot: { state: fullState, rngState: getRngState() },
-        setup,
-      })
-        .then(() => {
-          log("Game saved!");
-        })
-        .catch((err: unknown) => {
-          log(`Failed to save game: ${err instanceof Error ? err.message : String(err)}`);
-        });
-    } else {
-      if (!mayAddSave()) return;
-      // Create a new explicit snapshot save.
-      createSave(
-        {
-          homeTeamId: teams[1],
-          awayTeamId: teams[0],
-          seed: currentSeedStr(),
-          setup,
-        },
-        { name },
-      )
-        .then(async (id) => {
-          await updateProgress(id, pitchKey, {
-            scoreSnapshot: { away: fullState.score[0], home: fullState.score[1] },
-            inningSnapshot: { inning: fullState.inning, atBat: fullState.atBat },
-            stateSnapshot: { state: fullState, rngState: getRngState() },
-          });
-          onSaveIdChange(id);
-          log("Game saved!");
-        })
-        .catch((err: unknown) => {
-          log(`Failed to save game: ${err instanceof Error ? err.message : String(err)}`);
-        });
-    }
+    const isListed = saves.some(({ id }) => id === gameStateRest.gameInstanceId);
+    if (!isListed && !mayAddSave()) return;
+    void saveNewGame().then((id) => {
+      if (id !== null) onSaveIdChange(id);
+      else setSaveError("This game couldn't be saved.");
+      log(id !== null ? "Game saved!" : "Failed to save game");
+    });
   };
 
   const handleLoad = (slot: SaveRecord) => {

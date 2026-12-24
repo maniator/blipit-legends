@@ -702,12 +702,7 @@ For a quick summary filtered to actionable errors only (excludes known noise lik
 
 ```js
 // Evaluate this on any page after the batch to see filtered errors
-const KNOWN_NOISE = [
-  "ERR_BLOCKED_BY_CLIENT",
-  "RxDB Open Core RxStorage",
-  "AudioContext",
-  "useRxdbGameSync: failed to update progress",
-];
+const KNOWN_NOISE = ["ERR_BLOCKED_BY_CLIENT", "RxDB Open Core RxStorage", "AudioContext"];
 const msgs = JSON.parse(localStorage.getItem("metricsConsoleErrors") || "[]");
 const filtered = msgs.filter((m) => !KNOWN_NOISE.some((n) => m.includes(n)));
 filtered.length ? filtered.slice(0, 20).join("\n") : "No unexpected errors";
@@ -715,12 +710,10 @@ filtered.length ? filtered.slice(0, 20).join("\n") : "No unexpected errors";
 
 Common expected errors during Instant-mode batch runs:
 
-| Error                                                      | Cause                                   | Impact               |
-| ---------------------------------------------------------- | --------------------------------------- | -------------------- |
-| `useRxdbGameSync: failed to update progress (game over)`   | Rapid navigation races RxDB write chain | None — cosmetic only |
-| `useRxdbGameSync: failed to update progress (half-inning)` | Same as above                           | None — cosmetic only |
-| `ERR_BLOCKED_BY_CLIENT` (GTM)                              | Ad-blocker in browser                   | None                 |
-| RxDB premium upsell banner                                 | Expected on every RxDB init             | None                 |
+| Error                         | Cause                       | Impact |
+| ----------------------------- | --------------------------- | ------ |
+| `ERR_BLOCKED_BY_CLIENT` (GTM) | Ad-blocker in browser       | None   |
+| RxDB premium upsell banner    | Expected on every RxDB init | None   |
 
 If you see errors outside this table — especially React render errors, unhandled rejections, or `TypeError` — investigate before accepting the metrics.
 
