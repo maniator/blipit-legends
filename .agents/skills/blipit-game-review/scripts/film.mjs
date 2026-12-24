@@ -68,9 +68,7 @@ const [width, height, columns] = SHAPES[opts.shape];
 const MAX_FRAMES = 72;
 /** In versions from before packages/scene3d, the app has this file itself. */
 const moved = path.resolve("packages/scene3d/src/timeline/sampling.ts");
-const sampling = existsSync(moved)
-  ? `/@fs/${moved}`
-  : "/@fs/packages/broadcast/src/timeline/sampling.ts";
+const sampling = existsSync(moved) ? `/@fs/${moved}` : "/features/broadcast/timeline/sampling.ts";
 /** More than this on one sheet and the frames are too small to judge. */
 const FRAMES_PER_SHEET = 24;
 const wanted = opts.plays === "list" ? [] : opts.plays.split(",").map((name) => name.trim());

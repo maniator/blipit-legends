@@ -37,6 +37,33 @@ describe("the unit tests in parts", () => {
       expect(broadcastArguments(["long", "2/3"], broadcastLong)).toEqual(["run", "src/b.test.ts"]);
     });
 
+    it("allows coverage options shared by counted and long shards", () => {
+      expect(broadcastArguments(["counted", "--coverage"], {})).toEqual(["run", "--coverage"]);
+      expect(broadcastArguments(["long", "1/3", "--coverage"], broadcastLong)).toEqual([
+        "run",
+        "src/a.test.ts",
+        "--coverage",
+      ]);
+    });
+
+    it("runs each long package file once across eight shards", () => {
+      const listed = Object.fromEntries(
+        Object.entries(long)
+          .filter(([file]) => file.startsWith("packages/broadcast/"))
+          .map(([file, seconds]) => [file.slice("packages/broadcast/".length), seconds]),
+      );
+      const parts = Array.from({ length: 8 }, (_, index) =>
+        broadcastArguments(["long", `${index + 1}/8`], listed),
+      );
+      expect(parts.every(Boolean)).toBe(true);
+      expect(
+        parts
+          .filter(Boolean)
+          .flatMap((args) => args?.slice(1) ?? [])
+          .sort(),
+      ).toEqual(Object.keys(listed).sort());
+    });
+
     it("refuses an invalid package test part", () => {
       expect(() => broadcastArguments(["long", "3/2"], broadcastLong)).toThrow(/which part/);
     });

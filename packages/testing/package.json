@@ -19,7 +19,7 @@
     "@testing-library/jest-dom": "6.6.3",
     "fake-indexeddb": "^6.2.5",
     "react": "^19.2.4",
-    "rxdb": "17.0.0-beta.7",
+    "rxdb": "17.7.2",
     "rxjs": "^7.8.2"
   }
 }

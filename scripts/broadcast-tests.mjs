@@ -29,7 +29,8 @@ const readLong = () =>
 export const vitestArguments = ([kind, ...rest], seconds = readLong()) => {
   if (kind === "counted") {
     const excluded = Object.keys(seconds).map((file) => `--exclude=${file}`);
-    return ["run", "--coverage", ...excluded, ...rest];
+    const coverage = rest.includes("--coverage") ? [] : ["--coverage"];
+    return ["run", ...coverage, ...excluded, ...rest];
   }
   const [, part, count] = (kind === "long" && rest[0]?.match(/^([1-9]\d*)\/([1-9]\d*)$/)) || [];
   if (!part || Number(part) > Number(count))
