@@ -4,6 +4,8 @@ import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatch
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 import { throwingHand } from "@shared/utils/throwingHand";
 
+import type { PlayerLook } from "@storage/types";
+
 import type {
   EditorAction,
   EditorPlayer,
@@ -18,6 +20,7 @@ import {
   PITCHER_POSITION_OPTIONS,
   positionName,
 } from "./playerConstants";
+import { PlayerAppearance } from "./PlayerAppearance";
 import PlayerStatFields from "./PlayerStatFields";
 import {
   FieldLabel,
@@ -38,6 +41,7 @@ type Props = {
   isExistingPlayer: boolean;
   /** The number they are saved with, which they keep while the field is empty. */
   savedNumber?: number;
+  look?: PlayerLook;
   /** Marks an empty name as wrong once the user tried to save. */
   tried: boolean;
   dispatch: React.Dispatch<EditorAction>;
@@ -59,6 +63,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
   index,
   isExistingPlayer,
   savedNumber,
+  look,
   tried,
   dispatch,
   onExport,
@@ -282,6 +287,11 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
       </div>
 
       <PlayerStatFields player={player} isExistingPlayer={isExistingPlayer} onChange={change} />
+      {look ? (
+        <PlayerAppearance look={look} onChange={(next) => change({ look: next })} />
+      ) : (
+        <p role="status">This player's appearance is unavailable.</p>
+      )}
 
       <PlayerActions>
         {!isPitcher && (

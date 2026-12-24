@@ -145,6 +145,49 @@ test.describe("A saved team's page", () => {
 });
 
 test.describe("A player's screen", () => {
+  test("saves a player's appearance and body after a reload", async ({ page }) => {
+    await openWholeNewTeam(page, "Appearance Team");
+    await saveTeam(page);
+    await editTeam(page, "Appearance Team");
+
+    const player = await openPlayer(page);
+    const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
+    await player.getByText("Appearance and body").click();
+
+    const face = player.getByLabel("Face", { exact: true });
+    const originalFace = await face.inputValue();
+    const faceValues = await face
+      .locator("option")
+      .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+    const chosenFace = faceValues.find((value) => value !== originalFace);
+    expect(chosenFace).toBeTruthy();
+    await face.selectOption(chosenFace!);
+
+    const height = player.getByLabel("Height (cm)");
+    const chosenHeight = (await height.inputValue()) === "190" ? "191" : "190";
+    await height.focus();
+    await height.press("Home");
+    for (let n = 160; n < Number(chosenHeight); n++) await height.press("ArrowRight");
+    await player.getByLabel("Set weight").check();
+    const weight = player.getByLabel("Weight (kg)");
+    await weight.focus();
+    await weight.press("Home");
+    for (let n = 45; n < 92; n++) await weight.press("ArrowRight");
+    await page.getByTestId("custom-team-player-done").click();
+    await saveTeam(page);
+
+    await page.reload();
+    await expect(page.getByTestId("custom-team-list")).toContainText("Appearance Team");
+    await editTeam(page, "Appearance Team");
+    const savedPlayer = await openPlayer(page);
+    await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
+    await savedPlayer.getByText("Appearance and body").click();
+    await expect(savedPlayer.getByLabel("Face", { exact: true })).toHaveValue(chosenFace!);
+    await expect(savedPlayer.getByLabel("Height (cm)")).toHaveValue(chosenHeight);
+    await expect(savedPlayer.getByLabel("Set weight")).toBeChecked();
+    await expect(savedPlayer.getByLabel("Weight (kg)")).toHaveValue("92");
+  });
+
   test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
     await openWholeNewTeam(page);
     const hitter = await openPlayer(page);
