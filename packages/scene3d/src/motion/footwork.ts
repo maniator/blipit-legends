@@ -233,9 +233,8 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const soon = (LANDS_WITHIN * pairs) / (work.seconds ?? Infinity);
   const lands = airborne && soon > 0 ? Math.min(opened, soon) : opened;
   // An airborne destination is not a landing: keep the first foot moving until the motion takes over.
-  const [up, down] = first
-    ? [0, done === pairs - 1 && b.ball[1] > AIRBORNE ? 1 : lands]
-    : [closing, closed];
+  const leaves = done === pairs - 1 && b.ball[1] > AIRBORNE;
+  const [up, down] = first ? [0, leaves ? 1 : lands] : [closing, closed];
   const swing = clamp((local - done - up) / (down - up), 0, 1);
   const uneven = unevenness(work);
   const [from, to] = [
@@ -253,8 +252,8 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
     const weight = stays > 0 ? smooth((local - down) / (opened - down)) : 1;
     return { ...to, pitch: lerp(touch, to.pitch, weight) };
   }
-  // Up before it goes anywhere, and there before it comes down.
-  const k = smooth((swing - 0.08) / 0.84);
+  // Up before it goes anywhere, and there before it comes down; a foot that leaves in the air keeps moving to the end.
+  const k = smooth((swing - 0.08) / (first && leaves ? 0.92 : 0.84));
   const far = Math.hypot(...sub(to.ball, from.ball));
   const air = Math.sin(Math.PI * swing);
   const ball = mix(from.ball, to.ball, k);

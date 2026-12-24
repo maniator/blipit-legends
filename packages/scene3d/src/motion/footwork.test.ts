@@ -81,5 +81,7 @@ describe("turning on the spot", () => {
     const [early, later, end] = [0.7, 0.9, 1].map((progress) => solePoint(at(progress), "l"));
     expect(later[0]).toBeGreaterThan(early[0] + 0.01);
     expect(Math.abs(end[0] - later[0])).toBeLessThan(0.06);
+    const [near, almost] = [0.95, 0.99].map((progress) => solePoint(at(progress), "l"));
+    expect(almost[0]).toBeGreaterThan(near[0] + 0.0003);
   });
 });
