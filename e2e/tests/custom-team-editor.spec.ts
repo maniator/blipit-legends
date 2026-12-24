@@ -145,6 +145,57 @@ test.describe("A saved team's page", () => {
 });
 
 test.describe("A player's screen", () => {
+  test("appearance controls fit and do not offer beard sliders", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const player = await openPlayer(page);
+    const appearance = player.getByRole("region", { name: "Appearance and body" });
+    const face = appearance.getByRole("group", { name: "Face", exact: true });
+
+    for (const name of ["Goatee", "Full beard", "Scruff"]) {
+      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
+    }
+    await face.getByRole("button", { name: "Next face" }).click();
+    for (const name of ["Goatee", "Full beard", "Scruff"]) {
+      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
+    }
+
+    const controls = [
+      face.getByRole("button", { name: "Previous face" }),
+      face.getByRole("button", { name: "Next face" }),
+      ...[
+        "Complexion adjustment",
+        "Height (feet)",
+        "Height (inches)",
+        "Build",
+        "Softness",
+        "High socks",
+        "Long sleeves",
+        "Batting gloves",
+        "Batting gloves color",
+        "Shoes",
+        "Fielding glove color",
+        "Bat color",
+      ].map((name) => appearance.getByLabel(name, { exact: true })),
+    ];
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      await expect(control).toBeEnabled();
+      const bounds = await control.evaluate((element) => {
+        const { left, right, width } = element.getBoundingClientRect();
+        return { left, right, width, viewportWidth: window.innerWidth };
+      });
+      expect(bounds.width).toBeGreaterThan(0);
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth);
+    }
+    await expectNoSidewaysScroll(page);
+
+    const battingGloves = appearance.getByLabel("Batting gloves", { exact: true });
+    const wasChecked = await battingGloves.isChecked();
+    await battingGloves.setChecked(!wasChecked);
+    await expect(battingGloves).toBeChecked({ checked: !wasChecked });
+  });
+
   test("saves a player's appearance and body after a reload", async ({ page }) => {
     await openWholeNewTeam(page, "Appearance Team");
     await saveTeam(page);
