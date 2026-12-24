@@ -1,6 +1,6 @@
+import { throwingHand } from "@shared/utils/throwingHand";
 import { describe, expect, it } from "vitest";
 
-import { throwingHand } from "@shared/utils/throwingHand";
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 
