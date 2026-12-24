@@ -10,6 +10,7 @@
         "public/**",
         "$TURBO_ROOT$/public/**",
         "$TURBO_ROOT$/packages/*/public/**",
+        "$TURBO_ROOT$/packages/*/vite/**",
         "$TURBO_ROOT$/scripts/**",
         "package.json",
         "tsconfig.json",
@@ -28,6 +29,7 @@
         "public/**",
         "$TURBO_ROOT$/public/**",
         "$TURBO_ROOT$/packages/*/public/**",
+        "$TURBO_ROOT$/packages/*/vite/**",
         "$TURBO_ROOT$/scripts/**",
         "package.json",
         "tsconfig.json",
@@ -40,7 +42,13 @@
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],
-      "inputs": ["src/**", "$TURBO_ROOT$/src/**", "package.json", "tsconfig.json"],
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/src/**",
+        "$TURBO_ROOT$/packages/*/vite/**",
+        "package.json",
+        "tsconfig.json"
+      ],
       "outputs": []
     }
   }
