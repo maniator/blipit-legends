@@ -51,6 +51,7 @@ export {
 export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";
 export {
+  BODY_WEIGHT_RULESET,
   CURRENT_RULESET_VERSION,
   HEAD_TO_HEAD_RULESET,
   MEASUREMENT_EFFECTS_RULESET,

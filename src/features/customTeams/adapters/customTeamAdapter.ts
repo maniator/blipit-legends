@@ -1,5 +1,5 @@
 import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
-import { defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
+import { playerWeightKg } from "@shared/utils/playerMeasurements";
 import { BATTING_POSITIONS } from "@shared/utils/roster";
 
 import type { TeamRecord, TeamWithRoster } from "@storage/types";
@@ -112,15 +112,15 @@ function clampMod(offset: number): ModPreset {
 const isSupportedPitcherRole = (role: unknown): role is PitcherRoleLike =>
   role === undefined || role === "pitcher" || role === "SP" || role === "RP" || role === "SP/RP";
 
-const physicalOf = (look: { height: number; weightKg?: number } | undefined) => {
+const physicalOf = (
+  look: { height: number; bulk?: number; softness?: number; weightKg?: number } | undefined,
+  legacyMeasurements: boolean,
+) => {
   if (!look) return {};
   const heightCm = Number.isFinite(look.height) ? look.height : undefined;
-  const weightKg =
-    typeof look.weightKg === "number" && Number.isFinite(look.weightKg)
-      ? look.weightKg
-      : heightCm === undefined
-        ? undefined
-        : defaultPlayerWeightLb(heightCm) * KG_PER_POUND;
+  const weightKg = playerWeightKg(
+    legacyMeasurements ? { height: look.height, weightKg: look.weightKg } : look,
+  );
   return heightCm === undefined && weightKg === undefined
     ? {}
     : {
@@ -140,7 +140,10 @@ const physicalOf = (look: { height: number; weightKg?: number } | undefined) => 
  * by expressing each stat as an offset from 60 (the midpoint of 40–80 typical
  * range), clamped to valid ModPreset values.
  */
-export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPlayerOverrides {
+export function customTeamToPlayerOverrides(
+  team: TeamWithRoster,
+  { legacyMeasurements = false }: { legacyMeasurements?: boolean } = {},
+): TeamCustomPlayerOverrides {
   const overrides: TeamCustomPlayerOverrides = {};
   for (const player of [...team.roster.lineup, ...(team.roster.bench ?? [])]) {
     // Allow role === undefined (legacy DB entries saved before schema v1 when
@@ -153,7 +156,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
       ...(player.position ? { position: player.position } : {}),
       ...(player.handedness ? { handedness: player.handedness } : {}),
       ...(player.throwingHand !== undefined && { throwingHand: player.throwingHand }),
-      ...physicalOf(player.look),
+      ...physicalOf(player.look, legacyMeasurements),
       contactMod: clampMod(player.batting.contact - 60),
       powerMod: clampMod(player.batting.power - 60),
       speedMod: clampMod(player.batting.speed - 60),
@@ -179,7 +182,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
     };
     overrides[player.id] = {
       ...existing,
-      ...physicalOf(player.look),
+      ...physicalOf(player.look, legacyMeasurements),
       ...(player.pitchingRole ? { pitchingRole: player.pitchingRole } : {}),
       velocityMod: clampMod((pitching.velocity ?? 60) - 60),
       controlMod: clampMod((pitching.control ?? 60) - 60),

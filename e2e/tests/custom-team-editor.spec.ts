@@ -167,7 +167,7 @@ test.describe("A player's screen", () => {
         "Height (feet)",
         "Height (inches)",
         "Build",
-        "Softness",
+        "Muscle definition",
         "High socks",
         "Long sleeves",
         "Batting gloves",

@@ -88,6 +88,9 @@ Several seasons can be active at once, but a team plays in only one of them. `se
 
 Every season stores the `rulesetVersion` it started with, and functions that depend on it take it as an argument.
 
+Version 5 estimates weight from height and body shape at enrollment. Version 4 retains its original
+height-based estimate or stored weight; earlier versions do not apply measurement effects.
+
 | Version | What changed                                                                          |
 | ------- | ------------------------------------------------------------------------------------- |
 | 1       | A coin flip for each series decided who was home. Ties went to run differential first |

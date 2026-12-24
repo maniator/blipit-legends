@@ -125,6 +125,37 @@ describe("customTeamToPitcherRoster", () => {
 });
 
 describe("customTeamToPlayerOverrides", () => {
+  it("derives weight from height, build, and muscle definition for complete looks", () => {
+    const team = makeTeam();
+    const player = team.roster.lineup[0];
+    const look = { height: 183, bulk: -0.5, softness: 0.2, weightKg: 150 };
+    player.look = look as NonNullable<typeof player.look>;
+    const weight = () => customTeamToPlayerOverrides(team)[player.id].physical!.weightKg!;
+    const slim = weight();
+    player.look = { ...look, bulk: 0.5 } as NonNullable<typeof player.look>;
+    const broad = weight();
+    player.look = { ...look, bulk: 0.5, softness: 0.8 } as NonNullable<typeof player.look>;
+    const rounded = weight();
+    player.look = { ...look, height: 195, bulk: 0.5 } as NonNullable<typeof player.look>;
+    expect(slim).toBeLessThan(broad);
+    expect(broad).toBeLessThan(rounded);
+    expect(weight()).toBeGreaterThan(broad);
+    expect(rounded).toBeLessThan(150);
+    expect(
+      customTeamToPlayerOverrides(team, { legacyMeasurements: true })[player.id].physical!.weightKg,
+    ).toBe(150);
+    const game = structuredClone(startNewEngineGame().view());
+    const id = game.lineupOrder[0][0];
+    player.look = { ...look, bulk: -0.5 } as NonNullable<typeof player.look>;
+    game.playerOverrides[0][id].physical = customTeamToPlayerOverrides(team)[player.id].physical;
+    const lighter = setupFrom(game, 19).teams[0].players[id].ratings;
+    player.look = { ...look, bulk: 0.5 } as NonNullable<typeof player.look>;
+    game.playerOverrides[0][id].physical = customTeamToPlayerOverrides(team)[player.id].physical;
+    const heavier = setupFrom(game, 19).teams[0].players[id].ratings;
+    expect(heavier.power).toBeGreaterThan(lighter.power);
+    expect(heavier.speed).toBeLessThan(lighter.speed);
+  });
+
   it("passes displayed measurements for lineup, bench and pitchers without an opt-in", () => {
     const team = makeTeam();
     const players = [team.roster.lineup[0], team.roster.bench![0], team.roster.pitchers[0]];

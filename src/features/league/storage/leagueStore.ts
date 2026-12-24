@@ -57,6 +57,7 @@ import {
   seasonNameOr,
 } from "@feat/league/utils/seasonName";
 import { settleSeason } from "@feat/league/utils/settleSeason";
+import { playerWeightKg } from "@shared/utils/playerMeasurements";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
@@ -74,7 +75,7 @@ const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
       look && {
         look: {
           height: look.height,
-          ...(look.weightKg !== undefined && { weightKg: look.weightKg }),
+          weightKg: playerWeightKg(look),
         },
       }),
   }));

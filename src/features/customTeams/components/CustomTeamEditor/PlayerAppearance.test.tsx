@@ -143,6 +143,7 @@ describe("PlayerAppearance", () => {
 
   it("uses descriptive words for appearance adjustments", () => {
     const cleanFace = PLAYER_FACES.find((face) => !face.bearded)!;
+    const onChange = vi.fn();
     render(
       <PlayerAppearance
         look={{
@@ -152,12 +153,16 @@ describe("PlayerAppearance", () => {
           softness: 0.8,
           beard: { goatee: 0, full: 0.5, scruff: 1 },
         }}
-        onChange={vi.fn()}
+        onChange={onChange}
         onSay={vi.fn()}
       />,
     );
     expect(screen.getByLabelText("Build")).toHaveAttribute("aria-valuetext", "Much slimmer");
-    expect(screen.getByLabelText("Softness")).toHaveAttribute("aria-valuetext", "Softer");
+    const definition = screen.getByLabelText("Muscle definition");
+    expect(definition).toHaveAttribute("aria-valuetext", "Less defined");
+    fireEvent.change(definition, { target: { value: "0.1" } });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ bulk: -0.8, softness: 0.1 }));
+    expect(screen.queryByText(/previously saved weights/i)).not.toBeInTheDocument();
   });
 
   it("keeps equipment checkboxes together and separate from color fields", () => {

@@ -7,12 +7,18 @@
  */
 import "fake-indexeddb/auto";
 
-import { CURRENT_RULESET_VERSION, MEASUREMENT_EFFECTS_RULESET, parseLook } from "@blipit/league";
+import {
+  BODY_WEIGHT_RULESET,
+  CURRENT_RULESET_VERSION,
+  MEASUREMENT_EFFECTS_RULESET,
+  parseLook,
+} from "@blipit/league";
 import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -236,10 +242,14 @@ describe("buildSeasonGameSetup", () => {
         for (const player of [team.roster.lineup[0], team.roster.pitchers[0]]) {
           const physical = overrides[player.id].physical;
           if (measurementsApply) {
+            const look = parseLook(player.look)!;
             expect(physical).toEqual({
-              heightCm: parseLook(player.look)!.height,
+              heightCm: look.height,
               weightKg: expect.any(Number),
             });
+            if (version < BODY_WEIGHT_RULESET) {
+              expect(physical!.weightKg).toBe(defaultPlayerWeightLb(look.height) * KG_PER_POUND);
+            }
           } else {
             expect(physical).toBeUndefined();
           }
@@ -248,10 +258,16 @@ describe("buildSeasonGameSetup", () => {
     },
   );
 
-  it("keeps measurements from actual enrollment snapshots in rule-4 game setup only", async () => {
+  it("freezes body-derived measurements at enrollment and excludes them in older rules", async () => {
     const teamStore = makeCustomTeamStore(() => Promise.resolve(db));
     const sample = (await teamStore.getCustomTeam(homeCustomTeamId))!;
-    const look = { ...parseLook(sample.roster.lineup[0].look)!, height: 200, weightKg: 115 };
+    const look = {
+      ...parseLook(sample.roster.lineup[0].look)!,
+      height: 200,
+      bulk: 1,
+      softness: 0.8,
+      weightKg: 115,
+    };
     const positions = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"] as const;
     const additionalTeamIds = await Promise.all(
       Array.from({ length: 8 }, (_, teamIndex) =>
@@ -308,13 +324,13 @@ describe("buildSeasonGameSetup", () => {
         expect(savedPlayer.id).toBe(player.id);
         expect(savedPlayer.look).toEqual({
           height: look.height,
-          ...(look.weightKg !== undefined && { weightKg: look.weightKg }),
+          weightKg: expect.any(Number),
         });
         expect(savedPlayer.look).not.toHaveProperty("face");
         expect(savedPlayer.look).not.toHaveProperty("beard");
         expect(setup.playerOverrides[side][player.id].physical).toEqual({
           heightCm: look.height,
-          weightKg: expect.any(Number),
+          weightKg: savedPlayer.look!.weightKg,
         });
       }
     }

@@ -82,7 +82,7 @@ const buildDescription = (bulk: number): string => {
 const softnessDescription = (softness: number): string => {
   if (softness < 0.2) return "More defined";
   if (softness < 0.6) return "In between";
-  return "Softer";
+  return "Less defined";
 };
 
 export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChange, onSay }) => {
@@ -127,9 +127,9 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
         Appearance and body
       </StaminaSectionLabel>
       <FieldHint>
-        Height can slightly affect power and speed in new games: taller favors power and shorter
-        favors speed. Previously saved weights still affect new games. Build, face, skin tone and
-        equipment are cosmetic. Save the team to keep your changes.
+        Height, build and muscle definition determine estimated weight and can slightly affect power
+        and speed in new games. Face, skin tone and equipment are cosmetic. Save the team to keep
+        your changes.
       </FieldHint>
       <PlayerFields>
         <MetaGroup role="group" aria-labelledby={faceId}>
@@ -237,7 +237,7 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           describe={buildDescription}
         />
         <Range
-          label="Softness"
+          label="Muscle definition"
           value={look.softness}
           min={0}
           max={0.8}
@@ -247,8 +247,8 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
         />
       </PlayerFields>
       <FieldHint>
-        Build changes body width relative to height. Softness changes how defined or soft that shape
-        looks.
+        Build changes body width relative to height. Muscle definition changes whether a broader
+        build looks more muscular or rounded; it has little effect on slimmer builds.
       </FieldHint>
       <FieldHint>
         Move complexion left for darker or right for lighter. It adjusts the selected photo,
