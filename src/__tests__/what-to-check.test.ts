@@ -107,10 +107,11 @@ describe("checks by what changed", () => {
       true,
     ],
     // The app.
-    [["src/index.tsx"], [], "all", true],
+    [["src/index.tsx"], ["broadcast"], "all", true],
     [["src/router.test.tsx"], [], "all", false],
     [[".github/ISSUE_TEMPLATE/bug_report.yml"], [], "all", false],
     [["public/manifest.webmanifest"], [], "all", true],
+    [["public/broadcast/audio/call.mp3"], ["broadcast"], "all", true],
     [
       ["src/index.tsx", "packages/engine/src/index.ts", "README.md"],
       ["broadcast", "engine"],

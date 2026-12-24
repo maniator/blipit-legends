@@ -30,7 +30,7 @@
     "packages:typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
     "packages:test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
     "packages:test:coverage": "TURBO_TELEMETRY_DISABLED=1 turbo run test:coverage",
-    "packages:check": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck test",
+    "packages:check": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck test:coverage",
     "prepare": "husky",
     "release": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.ts cut",
     "release:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.ts check",
