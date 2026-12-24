@@ -38,4 +38,3 @@ Ship one persistent **Menu** entry point across all app routes, including game r
 - Menu navigation works without deep back-stack usage.
 - Resume action is no longer presented inside the Exhibition grouping.
 - Keyboard and screen-reader semantics are preserved.
-

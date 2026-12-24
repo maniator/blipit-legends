@@ -32,4 +32,3 @@ Reduce navigation friction by replacing repeated backtracking with a single pred
 - Unit tests for open/close, active-route highlight, and destination navigation.
 - Route-level checks that menu is present on game and non-game pages.
 - Accessibility checks for keyboard open/close and route-state indication.
-
