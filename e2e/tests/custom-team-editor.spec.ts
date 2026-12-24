@@ -152,9 +152,7 @@ test.describe("A player's screen", () => {
 
     const player = await openPlayer(page);
     const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
-    await expect(
-      player.getByRole("heading", { name: "Appearance and body" }),
-    ).toBeVisible();
+    await expect(player.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
 
     const face = player.getByRole("group", { name: "Face", exact: true });
     const counter = face.getByRole("status");
@@ -181,9 +179,7 @@ test.describe("A player's screen", () => {
     await editTeam(page, "Appearance Team");
     const savedPlayer = await openPlayer(page);
     await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
-    await expect(
-      savedPlayer.getByRole("heading", { name: "Appearance and body" }),
-    ).toBeVisible();
+    await expect(savedPlayer.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
     await expect(
       savedPlayer.getByRole("group", { name: "Face", exact: true }).getByRole("status"),
     ).toHaveText(chosenFace);
@@ -235,7 +231,6 @@ test.describe("A player's screen", () => {
     await page.getByTestId("previous-player").click();
     await expect(name).toHaveValue(first);
   });
-
 });
 
 for (const [name, viewport] of [
@@ -298,11 +293,13 @@ test.describe("The team editor on a phone", () => {
     }
   });
 
-  test("mobile preview actions sit below the picture, clear of the face", async ({ page }, testInfo) => {
+  test("mobile preview actions sit below the picture, clear of the face", async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
     await openWholeNewTeam(page);
     let player = await openPlayer(page);
-    if (await player.getByLabel("Position").inputValue() === "DH") {
+    if ((await player.getByLabel("Position").inputValue()) === "DH") {
       await page.getByTestId("team-editor-back").click();
       player = await openPlayer(page, { at: 1 });
     }
