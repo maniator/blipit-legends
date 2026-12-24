@@ -10,6 +10,7 @@ import "fake-indexeddb/auto";
 import { CURRENT_RULESET_VERSION, MEASUREMENT_EFFECTS_RULESET, parseLook } from "@blipit/league";
 import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -18,10 +19,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
+import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
 
-vi.mock("@shared/utils/rng", () => ({
+vi.mock("@shared/utils/rng", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils/rng")>()),
   reinitSeed: vi.fn(),
 }));
 
@@ -247,16 +250,19 @@ describe("buildSeasonGameSetup", () => {
 
   it("keeps measurements from actual enrollment snapshots in rule-4 game setup only", async () => {
     const teamStore = makeCustomTeamStore(() => Promise.resolve(db));
+    const sample = (await teamStore.getCustomTeam(homeCustomTeamId))!;
+    const look = { ...parseLook(sample.roster.lineup[0].look)!, height: 200, weightKg: 115 };
+    const positions = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"] as const;
     const additionalTeamIds = await Promise.all(
-      Array.from({ length: 6 }, (_, teamIndex) =>
+      Array.from({ length: 8 }, (_, teamIndex) =>
         teamStore.createCustomTeam({
           name: `League Team ${teamIndex}`,
           roster: {
-            lineup: Array.from({ length: 9 }, (_, playerIndex) =>
-              makePlayer({ name: `Batter ${teamIndex}-${playerIndex}` }),
+            lineup: positions.map((position, playerIndex) =>
+              makePlayer({ name: `Batter ${teamIndex}-${playerIndex}`, position, look }),
             ),
             bench: [],
-            pitchers: [makePlayer({ name: `Pitcher ${teamIndex}`, role: "pitcher" })],
+            pitchers: [makePlayer({ name: `Pitcher ${teamIndex}`, role: "pitcher", look })],
           },
         }),
       ),
@@ -271,7 +277,7 @@ describe("buildSeasonGameSetup", () => {
         {
           id: "league-1",
           name: "Test League",
-          teamIds: [homeCustomTeamId, awayCustomTeamId, ...additionalTeamIds],
+          teamIds: additionalTeamIds,
           dhEnabled: false,
         },
       ],
@@ -317,6 +323,8 @@ describe("buildSeasonGameSetup", () => {
       rulesetVersion: MEASUREMENT_EFFECTS_RULESET - 1,
     });
     const oldRulesSetup = await buildSeasonGameSetup(db, game, home, away, null);
+    const currentGame = startNewEngineGame(183, buildSetTeamsPayload(setup));
+    const oldRulesGame = startNewEngineGame(183, buildSetTeamsPayload(oldRulesSetup));
     for (const [seasonTeam, side] of [
       [home, "home"],
       [away, "away"],
@@ -327,8 +335,18 @@ describe("buildSeasonGameSetup", () => {
       };
       for (const player of [snapshot.lineup[0], snapshot.pitchers[0]]) {
         expect(oldRulesSetup.playerOverrides[side][player.id].physical).toBeUndefined();
+        const teamIndex = side === "away" ? 0 : 1;
+        const current =
+          currentGame.session().running.game.setup.teams[teamIndex].players[player.id];
+        const old = oldRulesGame.session().running.game.setup.teams[teamIndex].players[player.id];
+        expect(current.ratings.power - old.ratings.power).toBeCloseTo(1.5);
+        expect(current.ratings.speed - old.ratings.speed).toBeCloseTo(-1.5);
       }
     }
+    currentGame.pitch();
+    oldRulesGame.pitch();
+    expect(currentGame.events().length).toBeGreaterThan(0);
+    expect(oldRulesGame.events().length).toBeGreaterThan(0);
   });
 
   it("staffs the game from its place in the season schedule", async () => {
