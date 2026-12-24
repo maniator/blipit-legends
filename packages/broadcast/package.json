@@ -36,6 +36,7 @@
     "./timeline/cast": "./src/timeline/cast.ts",
     "./timeline/playScript": "./src/timeline/playScript.ts",
     "./timeline/route": "./src/timeline/route.ts",
+    "./timeline/stage": "./src/timeline/stage.ts",
     "./voices/declineStudioVoices": "./src/voices/declineStudioVoices.ts"
   },
   "dependencies": {
