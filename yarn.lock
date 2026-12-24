@@ -5381,6 +5381,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:3.2.4"
     astro: "npm:^7.5.3"
     axe-core: "npm:^4.14.1"
+    dexie: "npm:4.4.2"
     eslint: "npm:^9"
     eslint-config-prettier: "npm:^10"
     eslint-plugin-prettier: "npm:^5"

@@ -6,6 +6,12 @@
 
 Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.7.2`). No replication, no sync, no leader election.
 
+### Inactive Dexie foundation
+
+`src/storage/dexieDb.ts` defines a separate, typed Dexie database with the 13 current record tables and a fourteenth table reserved for migration metadata. It is not opened by the app and does not read, copy, migrate, or delete player data. RxDB remains the production storage path; the collection limit still applies. Dexie is pinned to 4.4.2, matching RxDB's dependency.
+
+This is not a migration or a cutover. Before either can ship, the app needs repository and reactive-query parity, a retryable verified copy, recovery and reset support for both databases, and a tested rollback strategy that does not return players to stale data. Old-tab fencing remains unresolved: in an isolated fake-indexeddb and Dexie 4.4.2 probe, an older client closed when a newer database version opened but could reopen and read it. A version bump alone does not fence stale clients. An opening lock does not stop an already-open old tab from writing.
+
 ### React integration — `rxdb/plugins/react`
 
 **Provider setup** (`src/features/gameplay/components/Game/index.tsx`):  
