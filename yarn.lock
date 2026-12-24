@@ -5376,6 +5376,7 @@ __metadata:
   resolution: "blipit-legends@workspace:."
   dependencies:
     "@astrojs/check": "npm:^0.9.12"
+    "@astrojs/markdown-satteri": "npm:^0.5.1"
     "@astrojs/starlight": "npm:^0.43.4"
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"

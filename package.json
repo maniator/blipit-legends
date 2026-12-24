@@ -74,6 +74,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@astrojs/markdown-satteri": "^0.5.1",
     "@astrojs/starlight": "^0.43.4",
     "@playwright/test": "1.58.2",
     "@testing-library/dom": "^10.4.0",
