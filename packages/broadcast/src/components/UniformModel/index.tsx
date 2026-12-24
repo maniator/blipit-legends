@@ -12,6 +12,7 @@ import { appLog } from "@shared/utils/logger";
 import { QuietButton } from "../shared.styles";
 import {
   CanvasHolder,
+  EquipmentButton,
   FaceButton,
   ModelFrame,
   ModelNote,
@@ -32,6 +33,7 @@ type Props = UniformTeam & {
   label: string;
   /** Offer a close-up when editing one player's appearance. */
   allowFaceZoom?: boolean;
+  equipmentAction?: { label: string; onClick: () => void };
   /** A drawing to look at while the players load, or if they can't. */
   children?: React.ReactNode;
 };
@@ -45,6 +47,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   players,
   label,
   allowFaceZoom = false,
+  equipmentAction,
   children,
   onRetry,
 }) => {
@@ -57,6 +60,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
   const playersText = players && JSON.stringify(players);
+  const heldItem = players?.[0]?.holds;
   // Only the first ones: whoever comes later is fetched then.
   const [firstPlayers] = React.useState(players);
 
@@ -134,6 +138,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [scene, primary, secondary, abbreviation, logoText, playersText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
+  React.useEffect(() => setFaceZoom(false), [heldItem]);
   React.useEffect(() => {
     if (!allowFaceZoom) setFaceZoom(false);
     scene?.zoomFace(allowFaceZoom && faceZoom);
@@ -166,6 +171,11 @@ const Players: React.FunctionComponent<PlayersProps> = ({
             <FaceButton type="button" onClick={() => setFaceZoom(!faceZoom)}>
               {faceZoom ? "Zoom out" : "Zoom in on face"}
             </FaceButton>
+          )}
+          {equipmentAction && (
+            <EquipmentButton type="button" onClick={equipmentAction.onClick}>
+              {equipmentAction.label}
+            </EquipmentButton>
           )}
         </>
       )}

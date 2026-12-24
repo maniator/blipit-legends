@@ -99,3 +99,8 @@ export const FaceButton = styled(QuietButton)`
   transform: translateX(-50%);
   white-space: nowrap;
 `;
+
+export const EquipmentButton = styled(FaceButton)`
+  top: ${({ theme }) => theme.spacing.sm};
+  bottom: auto;
+`;

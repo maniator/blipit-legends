@@ -80,9 +80,33 @@ describe("UniformModel", () => {
     expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
     expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
     fireEvent.click(zoom);
+    rerender(
+      <UniformModel label="Smith" {...team} players={[{ ...smith, holds: "bat" }]} allowFaceZoom />,
+    );
+    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
     rerender(<UniformModel label={label} {...team} />);
     expect(screen.queryByRole("button", { name: "Zoom in on face" })).not.toBeInTheDocument();
     expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
+  });
+
+  it("only offers equipment changes when the 3D preview is ready", async () => {
+    const change = vi.fn();
+    render(
+      <UniformModel
+        label="Smith"
+        {...team}
+        players={[smith]}
+        equipmentAction={{ label: "Show bat", onClick: change }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Show bat" }));
+    expect(change).toHaveBeenCalledOnce();
+    fireEvent(
+      screen.getByTestId("uniform-model").querySelector("canvas")!,
+      new Event("webglcontextlost"),
+    );
+    expect(screen.queryByRole("button", { name: "Show bat" })).not.toBeInTheDocument();
   });
 
   it("shows the given player and says who it is, with a drawing until then", async () => {
