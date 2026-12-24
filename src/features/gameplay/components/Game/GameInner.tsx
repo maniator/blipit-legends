@@ -576,7 +576,6 @@ const GameInner: React.FunctionComponent<Props> = ({
           if (moved === "gone") return showNotOpened(save, "missing");
           if (moved === "failed") return showNotOpened(save, "not migrated");
           if (moved) return openOnNewEngine(moved);
-          if (gameBeingSavedRef.current || currentKeeper()) leaveGameBeingSaved();
           return showNotOpened(save, "too old");
         });
     },
