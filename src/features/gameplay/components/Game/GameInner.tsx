@@ -156,7 +156,7 @@ const NOT_OPENED: Record<NotOpened, { title: string; text: string }> = {
   missing: { title: "This game isn't there any more", text: "Its save was deleted." },
   damaged: {
     title: "This game can't be opened",
-    text: "The save is unchanged. You can still export it from the list of saves.",
+    text: "The save is unchanged. A future update may be able to open it.",
   },
   "no engine": {
     title: "This game couldn't be opened",

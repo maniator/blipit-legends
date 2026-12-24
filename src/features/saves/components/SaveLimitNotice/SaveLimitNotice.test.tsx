@@ -54,6 +54,8 @@ describe("SaveLimitNotice", () => {
     await addSave("Newest", 3);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Starting this game deletes Oldest/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/delete a different save first/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/export/i);
     await userEvent.click(screen.getByTestId("save-limit-open-saves"));
     expect(onOpenSaves).toHaveBeenCalled();
   });

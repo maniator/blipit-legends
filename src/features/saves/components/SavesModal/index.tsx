@@ -13,13 +13,9 @@ import {
   DialogTitle,
   EmptyMsg,
   ErrorMsg,
-  FileInput,
-  ImportArea,
-  Row,
   SavesButton,
   SectionHeading,
   SmallButton,
-  SuccessMsg,
 } from "./styles";
 import { useSavesModal } from "./useSavesModal";
 
@@ -40,10 +36,6 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
   const {
     ref,
     saves,
-    importText,
-    importError,
-    setImportText,
-    importing,
     open,
     close,
     handleSave,
@@ -51,15 +43,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     isKeptLeagueGame,
     handleLoad,
     handleDelete,
-    handleExport,
-    handleImportPaste,
-    handleFileImport,
     resolveSaveName,
-    handleExportHistory,
-    handleImportHistoryFile,
-    historyImportError,
-    historyImportSuccess,
-    exportingHistory,
   } = useSavesModal(props);
 
   const handleClose = close;
@@ -118,70 +102,9 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
             saves={saves}
             resolveName={resolveSaveName}
             onLoad={handleLoad}
-            onExport={handleExport}
             onDelete={handleDelete}
             listTestId="saves-modal-list"
           />
-        )}
-
-        <SectionHeading>Import save</SectionHeading>
-        {/* TODO: This import UI (file-input + paste textarea + error) is duplicated in
-            SavesPage/index.tsx. Both surfaces already share useImportSave for logic;
-            extracting the JSX into a shared <SaveImportForm> component would ensure
-            any future import-handling bug is fixed in one place. */}
-        <Row>
-          <FileInput
-            type="file"
-            aria-label="Import save from file"
-            accept=".json,application/json"
-            onChange={handleFileImport}
-            disabled={importing}
-            data-testid="import-save-file-input"
-          />
-        </Row>
-        <ImportArea
-          rows={4}
-          placeholder="…or paste exported JSON here"
-          value={importText}
-          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setImportText(e.target.value)}
-          aria-label="Import save JSON"
-          data-testid="import-save-textarea"
-        />
-        {importError && <ErrorMsg data-testid="import-error">{importError}</ErrorMsg>}
-        <Row>
-          <SmallButton
-            onClick={handleImportPaste}
-            disabled={!importText.trim() || importing}
-            data-testid="import-save-button"
-          >
-            {importing ? "Importing…" : "Import from text"}
-          </SmallButton>
-        </Row>
-
-        <SectionHeading>Game history</SectionHeading>
-        <Row>
-          <SmallButton
-            onClick={handleExportHistory}
-            disabled={exportingHistory}
-            data-testid="export-history-button"
-          >
-            {exportingHistory ? "Exporting…" : "Export history"}
-          </SmallButton>
-        </Row>
-        <Row>
-          <FileInput
-            type="file"
-            aria-label="Import game history from file"
-            accept=".json,application/json"
-            onChange={handleImportHistoryFile}
-            data-testid="import-history-file-input"
-          />
-        </Row>
-        {historyImportError && (
-          <ErrorMsg data-testid="import-history-error">{historyImportError}</ErrorMsg>
-        )}
-        {historyImportSuccess && (
-          <SuccessMsg data-testid="import-history-success">{historyImportSuccess}</SuccessMsg>
         )}
 
         <CloseButton onClick={handleClose} data-testid="saves-modal-close-button">

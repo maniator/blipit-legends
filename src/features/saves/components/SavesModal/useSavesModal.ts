@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import {
   resolveCustomIdsInString,
   resolveTeamLabel,
@@ -13,7 +12,6 @@ import {
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
 import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
-import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
@@ -21,7 +19,6 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 
-import { downloadJson } from "@storage/saveIO";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
 interface Params {
@@ -42,12 +39,6 @@ interface Params {
 export interface SavesModalState {
   ref: React.RefObject<HTMLDialogElement | null>;
   saves: SaveRecord[];
-  /** Current paste-JSON textarea value (alias: pasteJson from useImportSave). */
-  importText: string;
-  importError: string | null;
-  setImportText: (v: string) => void;
-  /** True while an import is in-flight — use to disable the import button. */
-  importing: boolean;
   open: () => void;
   close: () => void;
   handleSave: () => void;
@@ -57,18 +48,8 @@ export interface SavesModalState {
   isKeptLeagueGame: boolean;
   handleLoad: (slot: SaveRecord) => void;
   handleDelete: (id: string) => void;
-  handleExport: (slot: SaveRecord) => void;
-  handleImportPaste: () => void;
-  handleFileImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
   /** Replaces any `ct_*` team ID fragment in a save name with the resolved display label. */
   resolveSaveName: (name: string) => string;
-  /** Exports all game history as a signed JSON bundle and downloads it. */
-  handleExportHistory: () => void;
-  /** Imports a game history bundle from a file input change event. */
-  handleImportHistoryFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  historyImportError: string | null;
-  historyImportSuccess: string | null;
-  exportingHistory: boolean;
 }
 
 export const useSavesModal = ({
@@ -99,8 +80,7 @@ export const useSavesModal = ({
   const isKeptLeagueGame = isNewEngineGame && leadsTo === "schedule";
   const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
-  const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
-    useSaveStore();
+  const { saves, createSave, updateProgress, deleteSave } = useSaveStore();
 
   // Custom team docs for resolving human-readable labels on save names.
   const { teams: customTeams } = useCustomTeams();
@@ -228,7 +208,7 @@ export const useSavesModal = ({
     close();
   };
 
-  /** Load on the list. An imported file goes to handleLoad, because it takes the game's place. */
+  /** Load on the list; it may replace the game currently on screen. */
   const handleLoadListed = async (slot: SaveRecord) => {
     setSaveError(null);
     // The list can be a play behind the game on screen, which must not go back to that.
@@ -240,9 +220,8 @@ export const useSavesModal = ({
     handleLoad(slot);
   };
 
-  const { handleDelete, handleExport } = useSaveSlotActions({
+  const { handleDelete } = useSaveSlotActions({
     deleteSave,
-    exportSave: exportRxdbSave,
     onDeleted: (id) => {
       // A game of the old engine can have got another id when it was loaded.
       const isOnScreen = isNewEngineGame && gameStateRest.gameInstanceId === id;
@@ -251,83 +230,14 @@ export const useSavesModal = ({
     onError: (msg, err) => log(`${msg}: ${err instanceof Error ? err.message : String(err)}`),
   });
 
-  // Use the shared import hook; pass raw error messages (modal consumers are
-  // in-game and can tolerate technical wording; friendlyImportError is default
-  // for the full-page SavesPage).
-  const {
-    pasteJson: importText,
-    setPasteJson: setImportText,
-    importError,
-    importing,
-    handleFileImport,
-    handlePasteImport: handleImportPaste,
-  } = useImportSave({
-    importFn: importRxdbSave,
-    onSuccess: (importedSave) => {
-      log("Save imported!");
-      handleLoad(importedSave);
-    },
-    formatError: (raw) => raw,
-  });
-
   /**
    * Replaces any `ct_*` team ID token in a save name with the resolved display label.
    */
   const resolveSaveName = (name: string): string => resolveCustomIdsInString(name, customTeams);
 
-  // ── Game history export/import ──────────────────────────────────────────
-  const [exportingHistory, setExportingHistory] = React.useState(false);
-  const [historyImportError, setHistoryImportError] = React.useState<string | null>(null);
-  const [historyImportSuccess, setHistoryImportSuccess] = React.useState<string | null>(null);
-
-  const handleExportHistory = React.useCallback(async () => {
-    setExportingHistory(true);
-    try {
-      const json = await GameHistoryStore.exportGameHistory();
-      downloadJson(json, `ballgame-history-${Date.now()}.json`);
-    } catch (err) {
-      logRef.current({
-        type: "log",
-        payload: `History export failed: ${err instanceof Error ? err.message : String(err)}`,
-      });
-    } finally {
-      setExportingHistory(false);
-    }
-  }, []);
-
-  const handleImportHistoryFile = React.useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      setHistoryImportError(null);
-      setHistoryImportSuccess(null);
-      try {
-        const text = await file.text();
-        // Build set of known team IDs — all teams are v1 ct_* records.
-        const teamIds = new Set(customTeams.map((t) => t.id));
-        const result = await GameHistoryStore.importGameHistory(text, teamIds);
-        const msg =
-          `Imported ${result.gamesCreated} game(s), ${result.statsCreated} stat row(s). ` +
-          (result.gamesSkipped + result.statsSkipped > 0
-            ? `(${result.gamesSkipped} game(s), ${result.statsSkipped} stat row(s) already existed and were skipped)`
-            : "");
-        setHistoryImportSuccess(msg.trim());
-      } catch (err) {
-        setHistoryImportError(err instanceof Error ? err.message : String(err));
-      }
-      // Reset file input so the same file can be re-imported.
-      e.target.value = "";
-    },
-    [customTeams],
-  );
-
   return {
     ref,
     saves,
-    importText,
-    importError,
-    setImportText,
-    importing,
     open,
     close,
     handleSave,
@@ -335,14 +245,6 @@ export const useSavesModal = ({
     isKeptLeagueGame,
     handleLoad: (slot) => void handleLoadListed(slot),
     handleDelete,
-    handleExport,
-    handleImportPaste,
-    handleFileImport,
     resolveSaveName,
-    handleExportHistory,
-    handleImportHistoryFile,
-    historyImportError,
-    historyImportSuccess,
-    exportingHistory,
   };
 };

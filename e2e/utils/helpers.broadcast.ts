@@ -4,8 +4,12 @@ import path from "path";
 
 import { ASKED_WHEN, type Question } from "./decisionMoments";
 import { type GameConfig, resetAppState } from "./helpers.core";
-import { importTeamsFixture, startGameViaPlayBall } from "./helpers.flows";
-import { computeSaveSignature } from "./helpers.gameplay";
+import {
+  importTeamsFixture,
+  loadLocalSaveByName,
+  seedSaveData,
+  startGameViaPlayBall,
+} from "./helpers.flows";
 
 /**
  * Helpers for 3D Broadcast. Most machines in CI have no graphics card, so spec files start with
@@ -108,13 +112,8 @@ export const importDecision = async (
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
   await prepareTeams?.();
-  save.sig = await computeSaveSignature(page, save.header, save.events);
-  await page.getByTestId("home-load-saves-button").click();
-  await page.getByTestId("import-save-file-input").setInputFiles({
-    name: "save.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(save)),
-  });
+  await seedSaveData(page, save);
+  await loadLocalSaveByName(page, String(save.header.name));
 };
 
 /**

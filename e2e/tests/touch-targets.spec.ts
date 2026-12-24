@@ -66,7 +66,6 @@ test.describe("touch target hit expansion", () => {
     await saveCurrentGame(page);
 
     await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("load-save-button").first(), 6);
-    await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("export-save-button").first(), 6);
     await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("delete-save-button").first(), 6);
   });
 });

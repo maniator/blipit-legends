@@ -12,11 +12,12 @@ import {
   captureGameSignature,
   createMixedManagedSeason,
   goAhead,
-  importSaveFromFixture,
   importTeamsFixture,
+  loadLocalSaveByName,
   openSavesModal,
   pitchesKept,
   resetAppState,
+  seedSaveFixture,
   showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
@@ -407,10 +408,17 @@ test.describe("Games that were started on the old engine", () => {
     await resetAppState(page);
   });
 
-  test("an old save from a file goes on here, and stays one save", async ({ page }) => {
+  test("a locally stored old save goes on here, and stays one save", async ({ page }) => {
     await importTeamsFixture(page, "pr-regression-teams.json");
+    const saveName = await seedSaveFixture(
+      page,
+      "pr-regression-inning8-save.json",
+      ({ header }) => {
+        header["name"] = "E2E inning eight legacy fixture";
+      },
+    );
     await startGameViaPlayBall(page, { seed: "before-import" });
-    await importSaveFromFixture(page, "pr-regression-inning8-save.json");
+    await loadLocalSaveByName(page, saveName);
     await expectSavedGameGoesOn(page);
 
     await page.goto("/saves");
@@ -420,8 +428,15 @@ test.describe("Games that were started on the old engine", () => {
   test("a save moves by itself when the app was updated", async ({ page }) => {
     await loseNewEngine(page);
     await importTeamsFixture(page, "pr-regression-teams.json");
+    const saveName = await seedSaveFixture(
+      page,
+      "pr-regression-inning8-save.json",
+      ({ header }) => {
+        header["name"] = "E2E inning eight legacy fixture";
+      },
+    );
     await startGameViaPlayBall(page, { seed: "before-import", withoutNewEngine: true });
-    await importSaveFromFixture(page, "pr-regression-inning8-save.json");
+    await loadLocalSaveByName(page, saveName);
     await expect.poll(async () => (await gameNow(page))?.stateSnapshot.state.inning).toBe(8);
     expect((await gameNow(page))?.engineGame).toBeUndefined();
     expect(await oldSavesLeft(page)).toBeGreaterThan(0);

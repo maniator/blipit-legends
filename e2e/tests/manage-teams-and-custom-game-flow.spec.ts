@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import * as path from "path";
 
 import {
   expectNoRawIdsVisible,
@@ -432,63 +431,47 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
   );
 });
 
-// ── Issue §4: import teams → start game → save → load ──────────────────────
+// ── Local custom teams → game → save → load ────────────────────────────────
 
-test.describe("Custom Team Import — start game → save → load flow", () => {
+test.describe("Custom Teams — start game → local save → load flow", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
 
   test(
-    "import a team via file, start an exhibition game, save it, then reload it",
+    "create custom teams, start an exhibition game, save it, then reload locally",
     { tag: "@desktop-only" },
-    async ({ page }, testInfo) => {
-      // Step 1: Create a team and export it.
+    async ({ page }) => {
+      // Create two teams through the editor, then use them in an exhibition game.
       await page.getByTestId("home-manage-teams-button").click();
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await page.getByTestId("custom-team-name-input").fill("Import Flow Home");
+      await page.getByTestId("custom-team-name-input").fill("Local Flow Home");
       await page.getByTestId("custom-team-save-button").click();
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await page.getByTestId("custom-team-name-input").fill("Import Flow Away");
+      await page.getByTestId("custom-team-name-input").fill("Local Flow Away");
       await page.getByTestId("custom-team-save-button").click();
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-      const downloadPromise = page.waitForEvent("download");
-      await page.getByTestId("export-all-teams-button").click();
-      const download = await downloadPromise;
-      const tmpPath = path.join(testInfo.outputDir, "import-flow-teams.json");
-      await download.saveAs(tmpPath);
-
-      // Step 2: Delete both teams and re-import from file.
-      for (let i = 0; i < 2; i++) {
-        await page.getByTestId("custom-team-delete-button").first().click();
-        await goAhead(page);
-        await page.waitForTimeout(300);
-      }
-      await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 15_000 });
-
-      await page.getByTestId("import-teams-file-input").setInputFiles(tmpPath);
-      await expect(page.getByTestId("import-teams-success")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId("custom-team-list")).toBeVisible({ timeout: 15_000 });
-
-      // Step 3: Start an exhibition game using the imported teams.
+      // Start an exhibition game using the teams that remain in local storage.
       await page.getByTestId("manage-teams-back-button").click();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-      await startGameViaPlayBall(page);
+      await page.getByTestId("home-new-game-button").click();
+      await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
+      await page.getByTestId("seed-input").fill("local-team-save-flow");
+      await page.getByTestId("play-ball-button").click();
       await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
       await waitForLogLines(page, 3, 30_000);
 
-      // Step 4: Save the game.
+      // Save the game and leave the in-game route.
       await saveCurrentGame(page);
       await page.getByTestId("saves-modal-close-button").click();
 
-      // Step 5: Go back to home, navigate to saves, and load the save.
       await page.getByTestId("back-to-home-button").click();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await page.getByTestId("home-load-saves-button").click();

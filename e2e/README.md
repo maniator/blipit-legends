@@ -111,17 +111,14 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `smoke.spec.ts`                                     | App loads, game starts, autoplay populates log                                                       |
 | `determinism.spec.ts`                               | Same seed → identical play-by-play (desktop Chromium only)                                           |
-| `save-load.spec.ts`                                 | Save, load, autoplay resumes after load, export roundtrip                                            |
-| `import.spec.ts`                                    | Import save from fixture file and load                                                               |
-| `modals.spec.ts`                                    | Exhibition Setup flow, Saves modal open/close, import form, delete                                   |
+| `save-load.spec.ts`                                 | Save, reload, load from the local library, autoplay resumes after load                                |
+| `modals.spec.ts`                                    | Exhibition Setup flow, Saves modal open/close, local load and delete                                  |
 | `manager-mode.spec.ts`                              | Manager Mode toggle, strategy selector, decision panel action                                        |
 | `notifications.spec.ts`                             | Notification permission + decision panel trigger (Chromium only)                                     |
 | `responsive-smoke.spec.ts`                          | Layout visible and non-zero on all 6 viewport projects                                               |
 | `custom-team-editor.spec.ts`                        | Team editor: guide, team page, player screens, keyboard dragging                                     |
 | `custom-team-editor-mobile-and-regressions.spec.ts` | Mobile team editor regressions                                                                       |
 | `manage-teams-and-custom-game-flow.spec.ts`         | Full Create/Edit/Delete team + start custom game                                                     |
-| `import-export-teams.spec.ts`                       | Export all teams / per-team, import round-trip, legacy-file import, tamper detection, duplicate skip |
-| `import-save-missing-teams.spec.ts`                 | Save import where the referenced custom teams are absent                                             |
 | `stats.spec.ts`                                     | Live batting stats + play-by-play lines                                                              |
 | `batting-stats.spec.ts`                             | Stat-budget regression                                                                               |
 | `stat-budget.spec.ts`                               | Stat-budget smoke                                                                                    |
@@ -132,15 +129,15 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | `visual/game-ui.visual.spec.ts`                     | Scoreboard, team tab bar, player stats panel, saves modal                                            |
 | `visual/team-editor.visual.spec.ts`                 | Manage Teams, Create/Edit Team editors, pitcher selector                                             |
 | `visual/manager-decision.visual.spec.ts`            | Manager decision panel, pinch hitter dropdown                                                        |
-| `visual/teams-import-export.visual.spec.ts`         | Teams import/export UI snapshots                                                                     |
 
 This table is a selective architecture index. The source of truth for active specs and project
 routing is `e2e/tests/` plus `playwright.config.ts`.
 
 ### Fixtures (`e2e/fixtures/`)
 
-Pre-crafted core save and team files for tests that need a specific state immediately. Other
-fixtures cover career stats, metrics, full squads, handedness and QA regressions.
+Pre-crafted save and team files for tests that need a specific state immediately. E2E setup
+helpers seed these records into the browser's local IndexedDB; tests then exercise the normal
+local save/load and team-editing flows instead of user-facing JSON transfer.
 
 | Fixture                                    | State                                                                               |
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
@@ -188,11 +185,11 @@ desktop, tablet, phone and browser-specific exclusions differ.
 | `openSavesModal(page)`                  | Click Saves button and wait for modal                                     |
 | `saveCurrentGame(page)`                 | Open modal and click Save                                                 |
 | `loadFirstSave(page)`                   | Open modal and click first Load button                                    |
-| `importSaveFromFixture(page, name)`     | Set fixture file on the file input                                        |
+| `seedSaveFixture(page, name)`           | Seed a save fixture in local IndexedDB for normal local-load tests         |
 | `assertFieldAndLogVisible(page)`        | Assert field-view and scoreboard are visible with non-zero bounding boxes |
 | `disableAnimations(page)`               | Inject CSS to zero all animation/transition durations                     |
 | `computeTeamsSignature(page, payload)`  | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in-browser   |
-| `importTeamsFixture(page, fixtureName)` | Navigate to `/teams`, import file, wait for `import-teams-success`        |
+| `importTeamsFixture(page, fixtureName)` | Seed custom-team fixture records in local IndexedDB for test setup         |
 
 ### `data-testid` reference
 

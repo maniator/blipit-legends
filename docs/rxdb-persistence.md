@@ -45,7 +45,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 { version: 1, /* properties added/changed */ }
 ```
 
-**When an upgrade fails** (`getDb()` in `src/storage/db.ts`): nothing is deleted. If `initDb()` throws `DB6` (hash mismatch at same version), `COL12` (missing strategy), `DM*` (migration failed), `UPGRADE_STOPPED` (the migration broke off, for example on a full disk) or `NEWER_DATA` (saved by a newer app version, so this one would show nothing), `getDb()` keeps rejecting until the page is reloaded and `getDbUpgradeError()` holds the reason. `RootLayout` then shows `DataUpgradeFailed` instead of the app: try again, download a copy of all records (`src/storage/rawIndexedDb.ts`), or, after a confirmation, erase everything. **No code may delete the database unless the player asks for it.** Every schema change still needs a migration strategy that never throws, because until a fixed version ships the player can't play.
+**When an upgrade fails** (`getDb()` in `src/storage/db.ts`): nothing is deleted. If `initDb()` throws `DB6` (hash mismatch at same version), `COL12` (missing strategy), `DM*` (migration failed), `UPGRADE_STOPPED` (the migration broke off, for example on a full disk) or `NEWER_DATA` (saved by a newer app version, so this one would show nothing), `getDb()` keeps rejecting until the page is reloaded and `getDbUpgradeError()` holds the reason. `RootLayout` then shows `DataUpgradeFailed` instead of the app: try again or, after a confirmation, erase everything. The screen no longer offers a data download. **No code may delete the database unless the player asks for it.** Every schema change still needs a migration strategy that never throws, because until a fixed version ships the player can't play.
 
 `restartUnfinishedUpgrades` (`src/storage/unfinishedUpgrades.ts`) runs before `addCollections` and makes RxDB start a failed or interrupted upgrade over, whether the fix ships at the same version or a later one. Don't remove it: RxDB would otherwise repeat the old failure forever, or skip the batch that failed and then delete the only complete copy. It empties an unfinished copy only if the version it was copied from still has every record in it, so a corrected strategy runs on all records. Tabs open the database one at a time (`navigator.locks`), so two of them don't upgrade the same data at once. Browsers without that API (Safari before 15.4) have no such protection.
 
@@ -91,6 +91,8 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 `TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
 
 ### SaveStore API
+
+The JSON import and export methods documented below remain internal; no player-facing screen offers them. Local saves and loading continue to use RxDB.
 
 ```ts
 SaveStore.createSave(setup: GameSetup, meta?: { name?: string; id?: string }): Promise<string>
@@ -181,7 +183,7 @@ A team's optional `fingerprint` is `fnv1a(id + name|abbreviation)`, with the nam
 - Signed with `PLAYER_EXPORT_KEY`.
 - Decoded by `parseExportedCustomPlayer(json)` — throws if tampered.
 
-Import flow in `useImportCustomTeams` hook:
+The former import flow in `useImportCustomTeams` is retained internally but is not exposed by a screen:
 
 1. File upload or paste JSON triggers `importFn(json)`
 2. If `result.requiresDuplicateConfirmation` → surface `duplicatePlayerWarnings`, await user choice

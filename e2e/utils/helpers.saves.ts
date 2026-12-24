@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
+import { readFileSync } from "fs";
 import path from "path";
 
 import { dispatchClickUntil } from "./helpers.core";
+import { seedRxdbDocuments } from "./helpers.flows";
 
 /**
  * Opens the Saves modal by clicking the Saves button.
@@ -49,31 +51,19 @@ export async function loadSaveByName(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Imports a save fixture through the Saves modal file input.
- */
-export async function importSaveFromFixture(page: Page, fixtureName: string): Promise<void> {
-  const fixturePath = path.resolve(__dirname, "../fixtures", fixtureName);
-  await openSavesModal(page);
-  await page.getByTestId("import-save-file-input").setInputFiles(fixturePath);
-  await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 10_000 });
-}
-
-/**
- * Imports a game history export fixture via the Saves modal file input.
+ * Seeds a game-history fixture directly into local IndexedDB for E2E setup.
+ * This is intentionally separate from the removed user-facing JSON transfer UI.
  */
 export async function importHistoryFixture(page: Page, fixtureName: string): Promise<void> {
   const fixturePath = path.resolve(__dirname, "../fixtures", fixtureName);
-  await openSavesModal(page);
-  await page.getByTestId("import-history-file-input").setInputFiles(fixturePath);
-  await expect(page.getByTestId("import-history-success")).toBeVisible({ timeout: 10_000 });
-
-  const closeBtn = page.getByTestId("saves-modal-close-button");
-  const modal = page.getByTestId("saves-modal");
-  await dispatchClickUntil(
-    closeBtn,
-    async () => {
-      await expect(modal).not.toBeVisible({ timeout: 2_000 });
-    },
-    { guard: async () => await modal.isVisible() },
-  );
+  const { payload } = JSON.parse(readFileSync(fixturePath, "utf8")) as {
+    payload: {
+      games: Record<string, unknown>[];
+      playerGameStats: Record<string, unknown>[];
+      pitcherGameStats: Record<string, unknown>[];
+    };
+  };
+  await seedRxdbDocuments(page, "completedGames", 0, payload.games);
+  await seedRxdbDocuments(page, "batterGameStats", 0, payload.playerGameStats);
+  await seedRxdbDocuments(page, "pitcherGameStats", 0, payload.pitcherGameStats);
 }
