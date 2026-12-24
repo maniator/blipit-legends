@@ -266,6 +266,29 @@ describe("loadGameBreakdown", () => {
     expect(lineScore).toBeNull();
   });
 
+  it.each([
+    [0, 0],
+    [9, 0],
+  ])("recognizes an engine failure recorded as %i–%i", async (homeScore, awayScore) => {
+    await addGame("failed", {
+      status: "completed",
+      boxscore: {
+        homeScore,
+        awayScore,
+        innings: 9,
+        lineScore: [[], []],
+        hits: [0, 0],
+        engineFailure: "unplayable-roster",
+      },
+    });
+    expect(await loadGameBreakdown(db, "failed")).toMatchObject({
+      missing: ["engine-failure"],
+      lineScore: null,
+      innings: null,
+      pitchersOfRecord: null,
+    });
+  });
+
   it("has nothing for a game that isn't finished or doesn't exist", async () => {
     await addGame("sg");
     expect(await loadGameBreakdown(db, "sg")).toBeNull();

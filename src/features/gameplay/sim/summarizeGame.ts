@@ -17,6 +17,8 @@ export interface GameSummary {
   battingOrder?: [string[][], string[][]];
   /** Who made each error, per team. Only for games of the new engine. */
   errorsBy?: [string[], string[]];
+  /** No game was played because one or both rosters could not start. */
+  engineFailure?: "unplayable-roster";
 }
 
 /**

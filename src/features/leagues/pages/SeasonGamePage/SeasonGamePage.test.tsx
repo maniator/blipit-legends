@@ -230,6 +230,7 @@ describe("SeasonGamePage", () => {
   it.each([
     ["never-played", /skipped games were really played/],
     ["forfeit", /9–0 forfeit/],
+    ["engine-failure", /rosters could not start the game/],
   ] as const)("explains a game that was %s and shows only its score", (part, note) => {
     const teams: GameBreakdown["teams"] = [team("AWY", { runs: 2 }), team("HOM", { runs: 6 })];
     open({ ...playedGame, teams, lineScore: null, pitchersOfRecord: null, missing: [part] });

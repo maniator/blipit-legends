@@ -30,6 +30,8 @@ const MISSING_NOTES: Record<MissingPart, string> = {
   "never-played":
     "This game was skipped before skipped games were really played. Only its score was made up and saved, so there are no innings or player stats to show.",
   forfeit: "One of the teams no longer existed, so this game was a 9–0 forfeit. Nobody played.",
+  "engine-failure":
+    "One or both rosters could not start the game. Nobody played; this result lets the season continue.",
   "line-score":
     "This is an older game. Its runs by inning weren't saved, so the winning and losing pitcher aren't known.",
   "player-stats": "This game's player stats weren't saved.",

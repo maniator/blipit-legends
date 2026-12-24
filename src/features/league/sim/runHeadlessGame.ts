@@ -164,12 +164,13 @@ async function playAndRecord(
   });
   if (played.kind === "forfeit") {
     // Both rosters are unplayable: choose the same team even when home field switches.
-    const result =
+    const outcome =
       played.side !== "both"
         ? forfeitedBy(played.side)
         : isPlayoffGame(game)
           ? forfeitedBy(game.homeSeasonTeamId < game.awaySeasonTeamId ? "away" : "home")
           : tiedForEngineFailure();
+    const result: GameSummary = { ...outcome, engineFailure: "unplayable-roster" };
     return (await applySeasonGameResult(db, game.id, result, { settleLater }))
       ? { homeScore: result.homeScore, awayScore: result.awayScore }
       : null;

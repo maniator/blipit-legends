@@ -517,97 +517,121 @@ describe("runHeadlessGame — full flow", () => {
     }
   });
 
-  it("attributes startup forfeits from normalized lineups (bench replacement and duplicate id)", async () => {
-    const { getDb } = await import("@storage/db");
-    const engineAdapter = await import("@feat/gameplay/engineAdapter");
+  it.each(["home", "away"] as const)(
+    "attributes a %s startup forfeit from normalized lineups",
+    async (unplayable) => {
+      const { getDb } = await import("@storage/db");
+      const engineAdapter = await import("@feat/gameplay/engineAdapter");
 
-    const testDb = await makeTestDb();
-    vi.mocked(getDb).mockResolvedValue(testDb as any);
-    const startFailed = vi.spyOn(engineAdapter, "runNewEngineGameSim").mockResolvedValueOnce(null);
+      const testDb = await makeTestDb();
+      vi.mocked(getDb).mockResolvedValue(testDb as any);
+      const startFailed = vi
+        .spyOn(engineAdapter, "runNewEngineGameSim")
+        .mockResolvedValueOnce(null);
 
-    const away = makeRosterSnapshot("away_norm");
-    const awayBenchFill = away.lineup[8];
-    away.lineup = away.lineup.slice(0, 8);
-    away.bench = [awayBenchFill];
+      const playable = makeRosterSnapshot("playable_norm");
+      const benchFill = playable.lineup[8];
+      playable.lineup = playable.lineup.slice(0, 8);
+      playable.bench = [benchFill];
 
-    const home = makeRosterSnapshot("home_norm");
-    const duplicate = home.lineup[0];
-    home.lineup = [...home.lineup.slice(0, 8), { ...duplicate }];
-    home.bench = [];
+      const invalid = makeRosterSnapshot("invalid_norm");
+      const duplicate = invalid.lineup[0];
+      invalid.lineup = [...invalid.lineup.slice(0, 8), { ...duplicate }];
+      invalid.bench = [];
+      const home = unplayable === "home" ? invalid : playable;
+      const away = unplayable === "away" ? invalid : playable;
 
-    await testDb.seasons.insert({
-      id: SEASON_ID,
-      name: "Test Season",
-      status: "active",
-      createdAt: Date.now(),
-      preset: "mini",
-      seasonLength: "sprint",
-      masterSeed: "testseed",
-      leagues: [],
-      tradeDeadlineGameDay: null,
-      playoffFormat: null,
-      featureFlags: {},
-      currentGameDay: 0,
-      championTeamId: null,
-      rulesetVersion: 1,
-      awards: [],
-    });
+      await testDb.seasons.insert({
+        id: SEASON_ID,
+        name: "Test Season",
+        status: "active",
+        createdAt: Date.now(),
+        preset: "mini",
+        seasonLength: "sprint",
+        masterSeed: "testseed",
+        leagues: [],
+        tradeDeadlineGameDay: null,
+        playoffFormat: null,
+        featureFlags: {},
+        currentGameDay: 0,
+        championTeamId: null,
+        rulesetVersion: 1,
+        awards: [],
+      });
 
-    await testDb.seasonTeams.bulkInsert([
-      {
-        id: HOME_ST_ID,
+      await testDb.seasonTeams.bulkInsert([
+        {
+          id: HOME_ST_ID,
+          seasonId: SEASON_ID,
+          leagueId: "l_1",
+          customTeamId: "ct_home",
+          rosterSnapshot: home,
+          wins: 0,
+          losses: 0,
+          ties: 0,
+          runDifferential: 0,
+        },
+        {
+          id: AWAY_ST_ID,
+          seasonId: SEASON_ID,
+          leagueId: "l_1",
+          customTeamId: "ct_away",
+          rosterSnapshot: away,
+          wins: 0,
+          losses: 0,
+          ties: 0,
+          runDifferential: 0,
+        },
+      ]);
+
+      const gameId = "sg_unplayable_normalized";
+      await testDb.seasonGames.insert({
+        id: gameId,
         seasonId: SEASON_ID,
-        leagueId: "l_1",
-        customTeamId: "ct_home",
-        rosterSnapshot: home,
-        wins: 0,
-        losses: 0,
-        ties: 0,
-        runDifferential: 0,
-      },
-      {
-        id: AWAY_ST_ID,
-        seasonId: SEASON_ID,
-        leagueId: "l_1",
-        customTeamId: "ct_away",
-        rosterSnapshot: away,
-        wins: 0,
-        losses: 0,
-        ties: 0,
-        runDifferential: 0,
-      },
-    ]);
+        gameDay: 0,
+        homeSeasonTeamId: HOME_ST_ID,
+        awaySeasonTeamId: AWAY_ST_ID,
+        seriesId: "ser_1",
+        status: "scheduled",
+        boxscore: null,
+        derivedSeed: deriveScheduledGameSeed({
+          seasonId: SEASON_ID,
+          seasonRoundIdx: 0,
+          gameInSeriesIdx: 0,
+          homeCustomTeamId: HOME_ST_ID,
+          awayCustomTeamId: AWAY_ST_ID,
+        }),
+        completedAt: null,
+        claimedBy: null,
+      });
 
-    const gameId = "sg_unplayable_normalized";
-    await testDb.seasonGames.insert({
-      id: gameId,
-      seasonId: SEASON_ID,
-      gameDay: 0,
-      homeSeasonTeamId: HOME_ST_ID,
-      awaySeasonTeamId: AWAY_ST_ID,
-      seriesId: "ser_1",
-      status: "scheduled",
-      boxscore: null,
-      derivedSeed: deriveScheduledGameSeed({
-        seasonId: SEASON_ID,
-        seasonRoundIdx: 0,
-        gameInSeriesIdx: 0,
-        homeCustomTeamId: HOME_ST_ID,
-        awayCustomTeamId: AWAY_ST_ID,
-      }),
-      completedAt: null,
-      claimedBy: null,
-    });
-
-    try {
-      const result = await runHeadlessGame({ seasonGameId: gameId, claimToken: "tok_norm" });
-      expect(result).toEqual({ status: "completed", homeScore: 0, awayScore: 9 });
-      expect(startFailed).toHaveBeenCalledOnce();
-    } finally {
-      startFailed.mockRestore();
-      await testDb.close();
-    }
-  });
+      try {
+        const result = await runHeadlessGame({ seasonGameId: gameId, claimToken: "tok_norm" });
+        expect(result).toEqual({
+          status: "completed",
+          homeScore: unplayable === "home" ? 0 : 9,
+          awayScore: unplayable === "away" ? 0 : 9,
+        });
+        expect((await testDb.seasonGames.findOne(gameId).exec())?.boxscore).toMatchObject({
+          engineFailure: "unplayable-roster",
+        });
+        const homeTeam = await testDb.seasonTeams.findOne(HOME_ST_ID).exec();
+        const awayTeam = await testDb.seasonTeams.findOne(AWAY_ST_ID).exec();
+        expect(homeTeam).toMatchObject({
+          wins: unplayable === "home" ? 0 : 1,
+          losses: unplayable === "home" ? 1 : 0,
+        });
+        expect(awayTeam).toMatchObject({
+          wins: unplayable === "away" ? 0 : 1,
+          losses: unplayable === "away" ? 1 : 0,
+        });
+        expect(startFailed).toHaveBeenCalledOnce();
+      } finally {
+        startFailed.mockRestore();
+        await testDb.close();
+      }
+    },
+  );
 
   it("records decisive playoff outcomes on repeated startup failures", async () => {
     const { getDb } = await import("@storage/db");

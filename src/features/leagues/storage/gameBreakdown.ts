@@ -58,6 +58,8 @@ export type MissingPart =
   | "never-played"
   /** One team no longer existed, so the other won 9-0. */
   | "forfeit"
+  /** One or both rosters could not start the engine. */
+  | "engine-failure"
   | "line-score"
   | "player-stats";
 
@@ -83,6 +85,7 @@ interface SavedBoxscore {
   officialScore?: OfficialScore;
   battingOrder?: [string[][], string[][]];
   errorsBy?: [string[], string[]];
+  engineFailure?: "unplayable-roster";
 }
 
 /** The final score of a finished game, or null while there is none. */
@@ -172,7 +175,10 @@ export async function loadGameBreakdown(
   const season = (await db.seasons.findOne(game.seasonId).exec())?.toJSON();
   const playoffGame = playoffGameOf(game);
 
-  const run = await findCompletedGame(db, game, [away, home], saved);
+  const run =
+    saved.engineFailure === "unplayable-roster"
+      ? null
+      : await findCompletedGame(db, game, [away, home], saved);
   const runId = run?.id ?? game.id;
   const rowsOfRun = { selector: { gameId: runId } };
   const [savedTeams, batterDocs, pitcherDocs] = await Promise.all([
@@ -225,14 +231,17 @@ export async function loadGameBreakdown(
   };
   const teams: GameBreakdown["teams"] = [breakDown(away, 0), breakDown(home, 1)];
 
-  const isForfeit = saved.lineScore?.[0].length === 0;
-  const lineScore = saved.lineScore && !isForfeit ? saved.lineScore : null;
+  const isEngineFailure = saved.engineFailure === "unplayable-roster";
+  const isForfeit = !isEngineFailure && saved.lineScore?.[0].length === 0;
+  const lineScore = saved.lineScore && !isForfeit && !isEngineFailure ? saved.lineScore : null;
   const hasStats = teams.every((team) => team.batters.length > 0 && team.pitchers.length > 0);
   // Before skipped games were played, they left a run without a random number position.
-  const wasNeverPlayed = !isForfeit && !lineScore && !hasStats && run?.rngState === null;
+  const wasNeverPlayed =
+    !isForfeit && !isEngineFailure && !lineScore && !hasStats && run?.rngState === null;
 
   const missing: MissingPart[] = [];
-  if (isForfeit) missing.push("forfeit");
+  if (isEngineFailure) missing.push("engine-failure");
+  else if (isForfeit) missing.push("forfeit");
   else if (wasNeverPlayed) missing.push("never-played");
   else {
     if (!lineScore) missing.push("line-score");
@@ -246,7 +255,9 @@ export async function loadGameBreakdown(
       name: playoffGameName({ leagues: season?.leagues ?? [] }, playoffGame),
     },
     innings:
-      isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
+      isForfeit || isEngineFailure || wasNeverPlayed
+        ? null
+        : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
     lineScore,
     teams,
     pitchersOfRecord: hasStats ? pitchersOfRecordIn(saved, lineScore, teams) : null,
