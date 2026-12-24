@@ -316,7 +316,7 @@ export async function importTeamsFixture(
   await seedRxdbDocuments(
     page,
     "players",
-    1,
+    2,
     teams.flatMap(({ players }) => players),
   );
 

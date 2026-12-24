@@ -9,6 +9,7 @@ import {
   type TeamPlayerWithSig,
   TEAMS_EXPORT_KEY,
 } from "./customTeamSignatures";
+import { validateThrowingHand } from "./validateThrowingHand";
 
 /** Attaches a `sig` to every player in the array. */
 function signPlayers(players: TeamPlayer[] | undefined): TeamPlayer[] {
@@ -132,6 +133,7 @@ export function parseExportedCustomTeams(json: string): ExportedCustomTeams {
           throw new Error(
             `Team[${ti}] ${slot}[${pi}] invalid role "${p["role"]}". It must be "batter" or "pitcher"`,
           );
+        validateThrowingHand(p, `Team[${ti}] ${slot}[${pi}]`);
         if (p["role"] === "batter" && (!p["batting"] || typeof p["batting"] !== "object"))
           throw new Error(`Team[${ti}] ${slot}[${pi}] missing required field: batting`);
         if (p["role"] === "pitcher" && (!p["pitching"] || typeof p["pitching"] !== "object"))

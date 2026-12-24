@@ -117,7 +117,7 @@ export const teamsV1CollectionConfig = {
 };
 
 const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
-  version: 1,
+  version: 2,
   primaryKey: "id",
   type: "object",
   properties: {
@@ -135,6 +135,7 @@ const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
     pitching: { type: "object", additionalProperties: true },
     position: { type: "string" },
     handedness: { type: "string" },
+    throwingHand: { type: "string", enum: ["L", "R"] },
     isBenchEligible: { type: "boolean" },
     isPitcherEligible: { type: "boolean" },
     jerseyNumber: { type: ["number", "null"] },
@@ -168,11 +169,13 @@ const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
   indexes: ["teamId"],
 };
 
-/** Collection config for the `players` collection. Includes the v0 → v1 migration. */
+/** Collection config for the `players` collection. */
 export const playersV1CollectionConfig = {
   schema: playersSchemaV1,
   migrationStrategies: {
     // v0 → v1: adds optional look. It depends on teammates, so `fillLooks` adds it at startup.
     1: (oldDoc: Record<string, unknown>) => oldDoc,
+    // v1 → v2: throwing hand remains automatic for existing players.
+    2: (oldDoc: Record<string, unknown>) => oldDoc,
   },
 };
