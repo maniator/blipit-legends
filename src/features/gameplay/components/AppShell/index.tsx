@@ -170,6 +170,13 @@ const AppShell: React.FunctionComponent = () => {
     navigate("/leagues");
   }, [navigate]);
 
+  const handleMenuOpen = React.useCallback(() => {
+    if (hasPlayedRef.current) return;
+    void lookForGameToResume().then((found) => {
+      if (found !== null) setHasActiveSession(found);
+    });
+  }, []);
+
   /** Called from /exhibition/new — navigates to /game with the setup as location state. */
   const handleStartFromExhibition = React.useCallback(
     (setup: ExhibitionGameSetup) => {
@@ -220,6 +227,7 @@ const AppShell: React.FunctionComponent = () => {
       <AppMenu
         pathname={location.pathname}
         hasActiveSession={hasActiveSession}
+        onMenuOpen={handleMenuOpen}
         onResumeCurrent={handleResumeCurrent}
         onGoHome={handleBackToHome}
         onGoExhibition={handleNewGame}

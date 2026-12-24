@@ -15,6 +15,7 @@ import {
 type Props = {
   pathname: string;
   hasActiveSession: boolean;
+  onMenuOpen?: () => void;
   onResumeCurrent: () => void;
   onGoHome: () => void;
   onGoExhibition: () => void;
@@ -39,6 +40,7 @@ const isUnder = (pathname: string, base: string): boolean =>
 const AppMenu: React.FunctionComponent<Props> = ({
   pathname,
   hasActiveSession,
+  onMenuOpen,
   onResumeCurrent,
   onGoHome,
   onGoExhibition,
@@ -51,7 +53,10 @@ const AppMenu: React.FunctionComponent<Props> = ({
   const [open, setOpen] = React.useState(false);
 
   const closeMenu = React.useCallback(() => setOpen(false), []);
-  const openMenu = React.useCallback(() => setOpen(true), []);
+  const openMenu = React.useCallback(() => {
+    onMenuOpen?.();
+    setOpen(true);
+  }, [onMenuOpen]);
 
   const runAndClose = React.useCallback(
     (action: () => void) => () => {
@@ -70,7 +75,7 @@ const AppMenu: React.FunctionComponent<Props> = ({
           id: "resume",
           label: resumeLabel,
           meta: "Active game",
-          onClick: runAndClose(onResumeCurrent),
+          onClick: inGame ? closeMenu : runAndClose(onResumeCurrent),
           isCurrent: inGame,
         },
       ]

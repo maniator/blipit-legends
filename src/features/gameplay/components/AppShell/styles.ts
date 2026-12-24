@@ -25,7 +25,7 @@ export const AppVolumeBar = styled.div`
 export const ShellMenuButton = styled.button`
   position: fixed;
   top: ${({ theme }) => theme.spacing.md};
-  right: ${({ theme }) => theme.spacing.md};
+  left: ${({ theme }) => theme.spacing.md};
   z-index: 25;
   min-height: ${({ theme }) => theme.sizes.btnLg};
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
@@ -54,7 +54,7 @@ export const ShellMenuButton = styled.button`
 
   ${mq.mobile} {
     top: ${({ theme }) => theme.spacing.sm};
-    right: ${({ theme }) => theme.spacing.sm};
+    left: ${({ theme }) => theme.spacing.sm};
   }
 `;
 

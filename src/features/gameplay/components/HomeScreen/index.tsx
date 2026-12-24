@@ -46,14 +46,16 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 
     <LeagueBox {...leagueBox} />
 
-    {onResumeCurrent && <SectionLabel>Active Game</SectionLabel>}
-    <MenuGroup {...SHOWN_IN_RECORDINGS}>
-      {onResumeCurrent && (
+    {onResumeCurrent && (
+      <>
+        <SectionLabel>Active Game</SectionLabel>
+        <MenuGroup {...SHOWN_IN_RECORDINGS}>
         <PrimaryBtn onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
           <Icon name="play" /> Resume Current Game
         </PrimaryBtn>
-      )}
-    </MenuGroup>
+        </MenuGroup>
+      </>
+    )}
 
     {/* ── Exhibition & utility section ── */}
     <SectionLabel>Exhibition</SectionLabel>

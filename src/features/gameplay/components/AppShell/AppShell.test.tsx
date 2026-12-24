@@ -402,4 +402,21 @@ describe("AppShell", () => {
     await user.click(screen.getByTestId("global-menu-trigger"));
     expect(screen.getByTestId("global-menu-item-resume")).toBeInTheDocument();
   });
+
+  it("checks resumable game when opening menu on non-home routes", async () => {
+    vi.mocked(hasGameToResume).mockResolvedValue(true);
+    const user = userEvent.setup();
+    renderAppShell("/teams");
+    await user.click(screen.getByTestId("global-menu-trigger"));
+    expect(await screen.findByTestId("global-menu-item-resume")).toBeInTheDocument();
+  });
+
+  it("keeps the player on the current game route when selecting resume in-game", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/game");
+    await user.click(screen.getByTestId("game-session-started-mock"));
+    await user.click(screen.getByTestId("global-menu-trigger"));
+    await user.click(screen.getByTestId("global-menu-item-resume"));
+    expect(screen.getByTestId("game-page-mock")).toBeInTheDocument();
+  });
 });
