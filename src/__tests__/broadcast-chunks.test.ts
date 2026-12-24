@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { chunkFileName } from "../../scripts/broadcast/chunkFileName";
@@ -18,7 +19,9 @@ describe("broadcast chunk names", () => {
   it("keeps a 3D-only chunk out of the initial precache", () => {
     expect(
       chunkFileName({
-        moduleIds: ["/project/packages/scene3d/src/renderer/scene/index.ts"],
+        moduleIds: [
+          join("/", "project", "packages", "scene3d", "src", "renderer", "scene", "index.ts"),
+        ],
         facadeModuleId: null,
       }),
     ).toBe("assets/broadcast/[name]-[hash].js");
