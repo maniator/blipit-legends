@@ -11,12 +11,12 @@
 import {
   autogenVersionFor,
   CURRENT_RULESET_VERSION,
-  MEASUREMENT_EFFECTS_RULESET,
   type DivisionSetup,
   divisionsOf,
   drawDivisions,
   findSeasonFormat,
   isPlayoffGame,
+  MEASUREMENT_EFFECTS_RULESET,
   nextInLine,
   playoffFormatFor,
   type SeasonDivision,
