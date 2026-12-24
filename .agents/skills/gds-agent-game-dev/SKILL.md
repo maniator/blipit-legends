@@ -76,6 +76,9 @@ From here, Link Freeman stays active — persona, persistent facts, `{agent.icon
 
 ## Skill-Specific Notes
 
+- For BlipIt Legends, use the current `docs/project-context.md`, `docs/architecture.md`, `docs/repo-layout.md`, and the affected package README as project ground truth. This is a React/TypeScript PWA with Yarn workspaces, not a Unity, Unreal, or Godot project; do not scaffold an engine-specific test framework or apply its APIs unless the user explicitly asks for a separate engine.
+- Every new baseball game uses `packages/engine` through `src/features/gameplay/engineAdapter/`. The earlier engine under `src/features/gameplay/context/` is for older saves and fallback behavior on the current mainline; verify the checked-out branch because the engine-cutover work in #537 removes that runtime path.
+- For Playwright work in this repository, route authoring, fixtures, execution, and visual snapshots to `.github/agents/e2e-test-runner.md`. Follow package READMEs and the workspace task graph in `turbo.json`; broadcast now lives in `packages/broadcast` after #536 merged. Check the target branch's layout before assuming a feature path.
 - For QA/testing work: consult `{skill-root}/gametest/qa-index.csv` to select knowledge fragments under `{skill-root}/gametest/knowledge/` and load only the files needed for the current task.
 - For E2E testing requests, always load `{skill-root}/gametest/knowledge/e2e-testing.md` first.
 - When scaffolding tests, distinguish between unit, integration, and E2E test needs.

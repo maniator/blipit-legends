@@ -2,7 +2,7 @@
 
 Judge every item twice: in the normal broadcast shots, and up close with `--close`. Compare with real games as you know them, or with openly licensed photos. Never use another team's footage in the game.
 
-Many small faults show in fewer than one play in a hundred. Where a test can count something over whole games (`src/features/broadcast/regressions/`), trust the count over three films, and ask for a test when a finding has none.
+Many small faults show in fewer than one play in a hundred. Broadcast code and tests now live under `packages/broadcast/` after #536 merged. Find regression tests through `docs/repo-layout.md` and the package README in the checked-out commit; trust a whole-game count over three films, and ask for a test when a finding has none.
 
 ## People
 
