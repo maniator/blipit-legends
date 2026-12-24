@@ -162,7 +162,9 @@ export async function seedRxdbDocuments(
         rows.forEach((document, index) => {
           store.put({
             ...document,
-            _deleted: false,
+            // RxDB storage-dexie encodes indexed booleans as "0"/"1";
+            // `_deleted` is always indexed and decoded back to boolean on reads.
+            _deleted: "0",
             _rev: `1-e2e-fixture-${index}`,
             _meta: { lwt: Date.now() + index },
             _attachments: {},
