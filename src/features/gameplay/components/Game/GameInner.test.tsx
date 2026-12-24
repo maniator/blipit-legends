@@ -269,7 +269,7 @@ describe("GameInner — auto-save resume", () => {
 
     const PitchShown = () => <output>pitch {useGameContext().pitchKey}</output>;
     const slot = makeAutoSaveSlot() as SaveRecord;
-    const gameAt = (id: string, pitchKey: number): OpenedGame => ({
+    const gameAt = (id: string, pitchKey: number): Extract<OpenedGame, { ok: true }> => ({
       ok: true,
       game: { view: { ...makeState({ pitchKey }), gameInstanceId: id }, notes: [] },
       keeper: makeIdleKeeper(id),
@@ -403,6 +403,26 @@ describe("GameInner — auto-save resume", () => {
       expect(screen.getByText("pitch 33")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "OK" }));
       expect(screen.queryByText('"C vs D" wasn\'t opened')).not.toBeInTheDocument();
+      HTMLDialogElement.prototype.showModal = vi.fn();
+    });
+
+    it("keeps saving the current game when a modal save is too old to move", async () => {
+      HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      });
+      const keeper = { ...makeIdleKeeper(onNew.id), stop: vi.fn(), flush: vi.fn(async () => true) };
+      const old = { ...slot, id: "game_old", name: "Old game" };
+      await resume([onNew, old], async ({ id }) => ({ ...gameAt(id, 33), keeper }), {
+        carryOver: async () => null,
+      });
+      expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+      const savesButton = await screen.findByTestId("saves-button", {}, { timeout: 20_000 });
+      await act(async () => fireEvent.click(savesButton));
+      await act(async () => fireEvent.click(screen.getAllByTestId("load-save-button")[1]));
+      expect(await screen.findByText('"Old game" wasn\'t opened')).toBeInTheDocument();
+      expect(keeper.stop).not.toHaveBeenCalled();
+      fireEvent(window, new Event("pagehide"));
+      expect(keeper.flush).toHaveBeenCalled();
       HTMLDialogElement.prototype.showModal = vi.fn();
     });
 

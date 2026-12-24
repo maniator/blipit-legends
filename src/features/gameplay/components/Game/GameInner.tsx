@@ -545,7 +545,6 @@ const GameInner: React.FunctionComponent<Props> = ({
           if (moved === "gone") return showNotOpened(save, "missing");
           if (moved === "failed") return showNotOpened(save, "not migrated");
           if (moved) return openOnNewEngine(moved);
-          leaveGameBeingSaved();
           return showNotOpened(save, "too old");
         });
     },
@@ -553,7 +552,6 @@ const GameInner: React.FunctionComponent<Props> = ({
       dispatch,
       customTeams,
       newEngine,
-      leaveGameBeingSaved,
       openNewGame,
       setAsideGameBeingSaved,
       leftGame,
