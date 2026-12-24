@@ -427,4 +427,89 @@ describe("runHeadlessGame — full flow", () => {
 
     await testDb.close();
   });
+
+  it("records a terminal forfeit when the engine cannot start a scheduled game", async () => {
+    const { getDb } = await import("@storage/db");
+    const engineAdapter = await import("@feat/gameplay/engineAdapter");
+
+    const testDb = await makeTestDb();
+    vi.mocked(getDb).mockResolvedValue(testDb as any);
+    const startFailed = vi.spyOn(engineAdapter, "runNewEngineGameSim").mockResolvedValueOnce(null);
+
+    await testDb.seasons.insert({
+      id: SEASON_ID,
+      name: "Test Season",
+      status: "active",
+      createdAt: Date.now(),
+      preset: "mini",
+      seasonLength: "sprint",
+      masterSeed: "testseed",
+      leagues: [],
+      tradeDeadlineGameDay: null,
+      playoffFormat: null,
+      featureFlags: {},
+      currentGameDay: 0,
+      championTeamId: null,
+      rulesetVersion: 1,
+      awards: [],
+    });
+
+    await testDb.seasonTeams.bulkInsert([
+      {
+        id: HOME_ST_ID,
+        seasonId: SEASON_ID,
+        leagueId: "l_1",
+        customTeamId: "ct_home",
+        rosterSnapshot: makeRosterSnapshot("home"),
+        wins: 0,
+        losses: 0,
+        ties: 0,
+        runDifferential: 0,
+      },
+      {
+        id: AWAY_ST_ID,
+        seasonId: SEASON_ID,
+        leagueId: "l_1",
+        customTeamId: "ct_away",
+        rosterSnapshot: makeRosterSnapshot("away"),
+        wins: 0,
+        losses: 0,
+        ties: 0,
+        runDifferential: 0,
+      },
+    ]);
+
+    const gameId = "sg_unplayable";
+    await testDb.seasonGames.insert({
+      id: gameId,
+      seasonId: SEASON_ID,
+      gameDay: 0,
+      homeSeasonTeamId: HOME_ST_ID,
+      awaySeasonTeamId: AWAY_ST_ID,
+      seriesId: "ser_1",
+      status: "scheduled",
+      boxscore: null,
+      derivedSeed: deriveScheduledGameSeed({
+        seasonId: SEASON_ID,
+        seasonRoundIdx: 0,
+        gameInSeriesIdx: 0,
+        homeCustomTeamId: HOME_ST_ID,
+        awayCustomTeamId: AWAY_ST_ID,
+      }),
+      completedAt: null,
+      claimedBy: null,
+    });
+
+    try {
+      const result = await runHeadlessGame({ seasonGameId: gameId, claimToken: "tok_unplayable" });
+      expect(result).toEqual({ status: "completed", homeScore: 9, awayScore: 0 });
+
+      const updated = await testDb.seasonGames.findOne(gameId).exec();
+      expect(updated?.status).toBe("completed");
+      expect(startFailed).toHaveBeenCalledOnce();
+    } finally {
+      startFailed.mockRestore();
+      await testDb.close();
+    }
+  });
 });

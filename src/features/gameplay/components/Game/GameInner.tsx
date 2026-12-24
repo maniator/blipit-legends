@@ -164,7 +164,7 @@ const NOT_OPENED: Record<GameNotOpened, { title: string; text: string }> = {
 
 /** A league game is on no list of saves, and its season waits for a result. */
 const leagueGameText = (why: GameNotOpened): string | null =>
-  why === "damaged" || why === "missing"
+  why === "damaged" || why === "missing" || why === "too old" || why === "not migrated"
     ? "To go on with the season, choose Simulate for this game on the schedule."
     : null;
 

@@ -76,11 +76,48 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessGame> => {
+const isTeamUnplayable = ({
+  players,
+  order,
+  pitchers,
+}: {
+  players: HeadlessGameOptions["setup"]["playerOverrides"]["away"];
+  order: string[];
+  pitchers: string[] | undefined;
+}): boolean => order.length < 9 || order.some((id) => !players[id]) || !pitchers?.length;
+
+const sideForEngineStartFailure = (setup: HeadlessGameOptions["setup"]): "home" | "away" | null => {
+  const awayUnplayable = isTeamUnplayable({
+    players: setup.playerOverrides.away,
+    order: setup.playerOverrides.awayOrder,
+    pitchers: setup.playerOverrides.awayPitchers,
+  });
+  const homeUnplayable = isTeamUnplayable({
+    players: setup.playerOverrides.home,
+    order: setup.playerOverrides.homeOrder,
+    pitchers: setup.playerOverrides.homePitchers,
+  });
+  if (awayUnplayable && !homeUnplayable) return "away";
+  if (homeUnplayable && !awayUnplayable) return "home";
+  return null;
+};
+
+type HeadlessPlayResult =
+  | { kind: "played"; game: HeadlessGame }
+  | { kind: "forfeit"; side: "home" | "away" };
+
+const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessPlayResult> => {
   const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
   const game = await runNewEngineGameSim(options);
-  if (!game) throw new Error("The engine could not play this game");
-  return game;
+  if (!game) {
+    const side = sideForEngineStartFailure(options.setup);
+    appLog.warn(
+      "[runHeadlessGame] The engine could not start this game. Recording a terminal result.",
+      { seasonGameId: options.setup.seasonGameId, side },
+    );
+    return { kind: "forfeit", side: side ?? "away" };
+  }
+  return { kind: "played", game };
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
@@ -107,10 +144,17 @@ async function playAndRecord(
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const { finalState, rngState } = await playToTheEnd({
+  const played = await playToTheEnd({
     setup: { ...setup, seed: game.derivedSeed },
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
+  if (played.kind === "forfeit") {
+    const forfeit = forfeitedBy(played.side);
+    return (await applySeasonGameResult(db, game.id, forfeit, { settleLater }))
+      ? { homeScore: forfeit.homeScore, awayScore: forfeit.awayScore }
+      : null;
+  }
+  const { finalState, rngState } = played.game;
   const summary = summarizeGame(finalState);
   const { homeScore, awayScore, innings } = summary;
 
