@@ -34,18 +34,30 @@ describe("PlayerAppearance", () => {
     expect(onChange).toHaveBeenCalledWith({ ...withBeard, face: bearded.face });
   });
 
-  it("keeps appearance controls visible and allows adding hair to a bearded face", () => {
+  it("hides facial hair controls while preserving saved settings", () => {
     const onChange = vi.fn();
     const face = PLAYER_FACES.find((one) => one.bearded)!.face;
-    render(<PlayerAppearance look={{ ...look, face }} onChange={onChange} onSay={vi.fn()} />);
+    const savedLook = { ...look, face, beard: { goatee: 0.5, full: 0.7, scruff: 1 } };
+    const { rerender } = render(
+      <PlayerAppearance look={savedLook} onChange={onChange} onSay={vi.fn()} />,
+    );
     expect(screen.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
     expect(screen.getByText(/facial hair that cannot be removed/)).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Full beard"), { target: { value: "0.5" } });
-    expect(onChange).toHaveBeenCalledWith({
-      ...look,
-      face,
-      beard: { ...look.beard, full: 0.5 },
-    });
+    for (const label of ["Goatee", "Full beard", "Scruff"]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    fireEvent.change(screen.getByLabelText("Build"), { target: { value: "0.8" } });
+    expect(onChange).toHaveBeenCalledWith({ ...savedLook, bulk: 0.8 });
+    rerender(
+      <PlayerAppearance
+        look={{ ...savedLook, face: PLAYER_FACES.find((one) => !one.bearded)!.face }}
+        onChange={onChange}
+        onSay={vi.fn()}
+      />,
+    );
+    for (const label of ["Goatee", "Full beard", "Scruff"]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
   });
 
   it("updates height and build without offering weight", () => {
@@ -146,27 +158,6 @@ describe("PlayerAppearance", () => {
     );
     expect(screen.getByLabelText("Build")).toHaveAttribute("aria-valuetext", "Much slimmer");
     expect(screen.getByLabelText("Softness")).toHaveAttribute("aria-valuetext", "Softer");
-    expect(screen.getByLabelText("Goatee")).toHaveAttribute("aria-valuetext", "None");
-    expect(screen.getByLabelText("Full beard")).toHaveAttribute("aria-valuetext", "Medium");
-    expect(screen.getByLabelText("Scruff")).toHaveAttribute("aria-valuetext", "Heavy");
-  });
-
-  it("updates one beard setting while retaining the others", () => {
-    const onChange = vi.fn();
-    const cleanFace = PLAYER_FACES.find((face) => !face.bearded)!;
-    render(
-      <PlayerAppearance
-        look={{ ...look, face: cleanFace.face }}
-        onChange={onChange}
-        onSay={vi.fn()}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText("Scruff"), { target: { value: "0.5" } });
-    expect(onChange).toHaveBeenCalledWith({
-      ...look,
-      face: cleanFace.face,
-      beard: { ...look.beard, scruff: 0.5 },
-    });
   });
 
   it("keeps equipment checkboxes together and separate from color fields", () => {

@@ -85,13 +85,6 @@ const softnessDescription = (softness: number): string => {
   return "Softer";
 };
 
-const facialHairDescription = (amount: number): string => {
-  if (amount === 0) return "None";
-  if (amount < 0.35) return "Light";
-  if (amount < 0.7) return "Medium";
-  return "Heavy";
-};
-
 export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChange, onSay }) => {
   const faceId = React.useId();
   const feetId = React.useId();
@@ -264,20 +257,6 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
       {hasBakedBeard && (
         <FieldHint>This face already has facial hair that cannot be removed.</FieldHint>
       )}
-      <PlayerFields>
-        {(["goatee", "full", "scruff"] as const).map((kind) => (
-          <Range
-            key={kind}
-            label={kind === "full" ? "Full beard" : kind === "goatee" ? "Goatee" : "Scruff"}
-            value={look.beard[kind]}
-            min={0}
-            max={1}
-            step={0.05}
-            onChange={(value) => set({ beard: { ...look.beard, [kind]: value } })}
-            describe={facialHairDescription}
-          />
-        ))}
-      </PlayerFields>
       <PlayerFields>
         {(["highSocks", "longSleeves", "battingGloves"] as const).map((field) => (
           <PlayerCheckbox key={field}>
