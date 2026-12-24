@@ -123,13 +123,63 @@ jobs:
         if: steps.changes.outputs.docs-only != 'true'
         run: yarn build
 
-      - name: Typecheck and test packages
+      - name: Typecheck packages
         if: steps.changes.outputs.packages != 'none'
-        run: yarn packages:check ${{ steps.changes.outputs.packages }}
+        run: yarn packages:typecheck ${{ steps.changes.outputs.packages }}
+
+      - name: Test packages except broadcast
+        if: steps.changes.outputs.packages != 'none'
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          packages=${PACKAGES//--filter=@blipit\/broadcast/}
+          if [[ -n "${packages// /}" ]]; then
+            yarn turbo run test:coverage $packages
+          fi
+
+  broadcast:
+    name: broadcast tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [counted, long 1/3, long 2/3, long 3/3]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: See what the pull request needs
+        id: changes
+        run: node scripts/what-to-check.mjs
+
+      - name: Use Node.js
+        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
+        run: corepack enable
+
+      - name: Install dependencies
+        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
+        run: yarn install
+
+      - name: Test
+        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
+        run: >-
+          node scripts/broadcast-tests.mjs ${{ matrix.part }}
+          --reporter=default --reporter=github-actions
 
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
-    needs: [unit, packages]
+    needs: [unit, packages, broadcast]
     # Always, because GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-latest
@@ -140,6 +190,7 @@ jobs:
         env:
           UNIT: ${{ needs.unit.result }}
           PACKAGES: ${{ needs.packages.result }}
+          BROADCAST: ${{ needs.broadcast.result }}
         run: |
-          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES"
-          test "$UNIT" = success && test "$PACKAGES" = success
+          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES, broadcast: $BROADCAST"
+          test "$UNIT" = success && test "$PACKAGES" = success && test "$BROADCAST" = success

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { vitestArguments as broadcastArguments } from "../../scripts/broadcast-tests.mjs";
 import { deal, listTests } from "../../scripts/browser-tests.mjs";
 import long from "../../scripts/long-unit-tests.json";
 import { split, vitestArguments } from "../../scripts/unit-tests.mjs";
@@ -13,6 +14,32 @@ describe("the unit tests in parts", () => {
       ["src/b.test.ts"],
       ["src/c.test.ts", "src/d.test.ts"],
     ]);
+  });
+
+  describe("the broadcast unit tests in parts", () => {
+    const broadcastLong = {
+      "src/a.test.ts": 50,
+      "src/b.test.ts": 40,
+      "src/c.test.ts": 30,
+    };
+
+    it("excludes every long package test from coverage", () => {
+      expect(broadcastArguments(["counted"], broadcastLong)).toEqual([
+        "run",
+        "--coverage",
+        "--exclude=src/a.test.ts",
+        "--exclude=src/b.test.ts",
+        "--exclude=src/c.test.ts",
+      ]);
+    });
+
+    it("balances long package tests", () => {
+      expect(broadcastArguments(["long", "2/3"], broadcastLong)).toEqual(["run", "src/b.test.ts"]);
+    });
+
+    it("refuses an invalid package test part", () => {
+      expect(() => broadcastArguments(["long", "3/2"], broadcastLong)).toThrow(/which part/);
+    });
   });
 
   it("counts the coverage of all the others", () => {
