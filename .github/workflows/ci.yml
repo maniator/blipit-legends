@@ -160,9 +160,13 @@ jobs:
         env:
           PACKAGES: ${{ steps.changes.outputs.packages }}
         run: |
-          packages=${PACKAGES//--filter=@blipit\/broadcast/}
-          if [[ -n "${packages// /}" ]]; then
-            yarn turbo run test:coverage $packages
+          if [[ -z "${PACKAGES// /}" ]]; then
+            yarn packages:test:coverage --filter='!@blipit/broadcast'
+          else
+            packages=${PACKAGES//--filter=@blipit\/broadcast/}
+            if [[ -n "${packages// /}" ]]; then
+              yarn packages:test:coverage $packages
+            fi
           fi
 
   broadcast:
