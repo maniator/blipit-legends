@@ -41,6 +41,8 @@ export type PlayerCustomization = {
   startsSoon?: boolean;
   /** What the presets above were rounded from. Only the new engine reads these. */
   stats?: PlayerStats;
+  /** Gameplay measurements captured at setup, in centimetres and kilograms. */
+  physical?: { heightCm?: number; weightKg?: number };
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

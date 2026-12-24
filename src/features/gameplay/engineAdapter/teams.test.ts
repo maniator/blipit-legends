@@ -1,13 +1,19 @@
+import "fake-indexeddb/auto";
+
+import { advance, createGame, keepUp, openSaved, saveGame, startRunning } from "@blipit/engine";
 import { castFor } from "@blipit/broadcast/timeline/stage";
-import { createGame, startRunning } from "@blipit/engine";
+import { makeEngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { NEUTRAL_WEATHER } from "@feat/gameplay/context/ballInPlay";
 import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { describe, expect, it } from "vitest";
 
+import { createTestDb } from "@test/helpers/db";
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import { setupFrom } from "./teams";
 import { restoreThrows, show } from "./view";
+
 
 const state = startNewEngineGame().view();
 
@@ -184,5 +190,121 @@ describe("what the new engine is told before the first pitch", () => {
     const { players } = setupFrom(state, 1).teams[0];
     expect(state.playerOverrides[0].A1).toMatchObject({ contactMod: -10 });
     expect(players.A1.ratings.contact).toBeCloseTo((60 - 10 - 50) / 3);
+  });
+
+  it("applies small independent, bounded height and weight tradeoffs to hitters and pitchers", () => {
+    const team = structuredClone(state);
+    const batter = team.lineupOrder[0][0];
+    const pitcher = team.rosterPitchers[0][0];
+    const original = setupFrom(team, 1).teams[0].players;
+    team.playerOverrides[0][batter] = {
+      ...team.playerOverrides[0][batter],
+      physical: { heightCm: 200 },
+    };
+    team.playerOverrides[0][pitcher] = {
+      ...team.playerOverrides[0][pitcher],
+      physical: { weightKg: 115 },
+    };
+    const players = setupFrom(team, 1).teams[0].players;
+    expect(players[batter].ratings.power - original[batter].ratings.power).toBeCloseTo(0.5);
+    expect(players[batter].ratings.speed - original[batter].ratings.speed).toBeCloseTo(-0.5);
+    expect(players[pitcher].ratings.power - original[pitcher].ratings.power).toBeCloseTo(1);
+    expect(players[pitcher].ratings.speed - original[pitcher].ratings.speed).toBeCloseTo(-1);
+    expect(players[pitcher].ratings.velocity).toBe(original[pitcher].ratings.velocity);
+
+    team.playerOverrides[0][batter].physical = { heightCm: 999, weightKg: -999 };
+    const bounded = setupFrom(team, 1).teams[0].players[batter].ratings;
+    expect(bounded.power - original[batter].ratings.power).toBeCloseTo(-0.5);
+    expect(bounded.speed - original[batter].ratings.speed).toBeCloseTo(0.5);
+    team.playerOverrides[0][batter].physical = { heightCm: NaN, weightKg: 100 };
+    expect(setupFrom(team, 1).teams[0].players[batter].ratings.power).toBeCloseTo(
+      original[batter].ratings.power + 0.4,
+    );
+    team.playerOverrides[0][batter].physical = { heightCm: NaN, weightKg: Infinity };
+    expect(setupFrom(team, 1).teams[0].players[batter].ratings).toEqual(original[batter].ratings);
+  });
+
+  it("keeps the adjusted sheet across a save and deterministically plays on", () => {
+    const team = structuredClone(state);
+    for (const id of team.lineupOrder[0])
+      team.playerOverrides[0][id] = {
+        ...team.playerOverrides[0][id],
+        physical: { heightCm: 200, weightKg: 115 },
+      };
+    const setup = setupFrom(team, 183);
+    const first = startRunning(createGame(setup));
+    const stepped = keepUp(first, advance(first.game, { until: "pitch" }));
+    const saved = JSON.parse(JSON.stringify(saveGame(stepped)));
+    const opened = openSaved(saved);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) throw new Error(opened.why);
+    expect(opened.running.game.setup).toEqual(JSON.parse(JSON.stringify(setup)));
+    const originalNext = advance(stepped.game, { until: "pitch" });
+    expect(JSON.parse(JSON.stringify(advance(opened.running.game, { until: "pitch" })))).toEqual(
+      JSON.parse(JSON.stringify(originalNext)),
+    );
+    expect(advance(createGame(setup), { until: "pitch" })).toEqual(
+      advance(createGame(setup), { until: "pitch" }),
+    );
+  });
+
+  it("continues an existing game that has no physical measurements", () => {
+    const running = startRunning(createGame(setupFrom(state, 183)));
+    const before = keepUp(running, advance(running.game, { until: "pitch" }));
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(before))));
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) throw new Error(opened.why);
+    const changed = structuredClone(state);
+    const id = changed.lineupOrder[0][0];
+    changed.playerOverrides[0][id].physical = { heightCm: 200, weightKg: 115 };
+    expect(setupFrom(changed, 183).teams[0].players[id].ratings).not.toEqual(
+      opened.running.game.setup.teams[0].players[id].ratings,
+    );
+    expect(JSON.stringify(advance(opened.running.game, { until: "pitch" }))).toBe(
+      JSON.stringify(advance(before.game, { until: "pitch" })),
+    );
+  });
+
+  it("uses the measurements in play, with a reproducible seed", () => {
+    const makeSetup = (heightCm: number, weightKg: number) => {
+      const team = structuredClone(state);
+      for (const side of [0, 1] as const)
+        for (const id of team.lineupOrder[side])
+          team.playerOverrides[side][id] = {
+            ...team.playerOverrides[side][id],
+            physical: { heightCm, weightKg },
+          };
+      return { ...setupFrom(team, 183), tracks: false };
+    };
+    const light = makeSetup(170, 65);
+    const heavy = makeSetup(200, 115);
+    const play = (setup: typeof light) => advance(createGame(setup), { until: "half" }).events;
+    expect(play(light)).not.toEqual(play(heavy));
+    expect(play(light)).toEqual(play(light));
+  });
+
+  it("persists adjusted ratings in the engine game store", async () => {
+    const team = structuredClone(state);
+    const id = team.lineupOrder[0][0];
+    team.playerOverrides[0][id] = { ...team.playerOverrides[0][id], physical: { heightCm: 200 } };
+    const running = startRunning(createGame(setupFrom(team, 183)));
+    const db = await createTestDb(getRxStorageMemory());
+    try {
+      const store = makeEngineGameStore(async () => db);
+      expect(await store.create({ running })).toBe(true);
+      const next = keepUp(running, advance(running.game, { until: "pitch" }));
+      expect((await store.keep(next)).stored).toBe(true);
+      const opened = await store.open(running.game.setup.gameId);
+      expect(opened.ok).toBe(true);
+      if (!opened.ok) throw new Error(opened.why);
+      expect(opened.running.game.setup.teams[0].players[id].ratings).toEqual(
+        running.game.setup.teams[0].players[id].ratings,
+      );
+      expect(JSON.stringify(advance(opened.running.game, { until: "pitch" }))).toBe(
+        JSON.stringify(advance(next.game, { until: "pitch" })),
+      );
+    } finally {
+      await db.close();
+    }
   });
 });

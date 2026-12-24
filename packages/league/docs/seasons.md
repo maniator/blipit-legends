@@ -88,10 +88,15 @@ Several seasons can be active at once, but a team plays in only one of them. `se
 
 Every season stores the `rulesetVersion` it started with, and functions that depend on it take it as an argument.
 
+Version 5 estimates weight from height and body shape at enrollment. Version 4 retains its original
+height-based estimate or stored weight; earlier versions do not apply measurement effects.
+
 | Version | What changed                                                                          |
 | ------- | ------------------------------------------------------------------------------------- |
 | 1       | A coin flip for each series decided who was home. Ties went to run differential first |
 | 2       | Home games are even                                                                   |
 | 3       | Ties go to the games between the teams first                                          |
+| 4       | Player height and weight affect gameplay                                              |
+| 5       | Height and body shape determine estimated weight                                      |
 
 To change a rule that affects results: raise `CURRENT_RULESET_VERSION`, give the change a named constant next to the others in `rulesetVersion.ts`, and choose the old or new way by the version passed in. A season must play on by the rules it began with.

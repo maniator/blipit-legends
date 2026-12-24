@@ -6,6 +6,7 @@ import {
   type Mesh,
   type MeshStandardMaterial,
   Quaternion,
+  ShaderLib,
   type SkinnedMesh,
   Texture,
   TextureLoader,
@@ -20,6 +21,7 @@ import type { CharacterLibrary, CharacterSpec } from "../types";
 import { loadCharacterLibrary } from ".";
 import { alongArm, assemble, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
+import { Casting } from "./casting";
 import { chooseLevel } from "./character";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
@@ -648,6 +650,26 @@ describe("loading", () => {
     expect(some.create(player).outdated).toBeUndefined();
     some.dispose();
     fetched.mockRestore();
+  });
+
+  it("keeps a player's facial hair on a borrowed photographed-beard face", async () => {
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      faces: ["sports-male-01"],
+    });
+    const casting = new Casting();
+    const id = Array.from({ length: 100 }, (_, i) => `borrow-${i}`).find((name) =>
+      casting.lookOf({ id: name, kind: "player" }).beard.some((amount) => amount > 0),
+    )!;
+    const look = casting.lookOf({ id, kind: "player" });
+    expect(look.face).not.toBe("sports-male-01");
+    const { character, meshes } = visible(some, { ...player, id, passing: true });
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, { value: unknown }> };
+    (meshes[1].material as MeshStandardMaterial).onBeforeCompile(shader as never, null as never);
+    expect((shader.uniforms.beard.value as Vector3).toArray()).toEqual(look.beard);
+    character.dispose();
+    some.dispose();
   });
 
   it("gives people who came in too early their own face once it is there", async () => {

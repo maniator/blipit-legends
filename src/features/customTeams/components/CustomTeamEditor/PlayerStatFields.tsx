@@ -137,6 +137,11 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
 
   return (
     <>
+      <FieldHint>
+        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
+          What each stat does (new tab)
+        </a>
+      </FieldHint>
       <StatsGrid>
         {isPitcher ? (
           <>
@@ -196,11 +201,6 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
           {fieldingHint}
         </>
       )}
-      <FieldHint>
-        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
-          What each stat does (new tab)
-        </a>
-      </FieldHint>
     </>
   );
 };
