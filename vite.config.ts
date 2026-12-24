@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => ({
             moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
           if (
             has(
-              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/features\/broadcast\/(renderer|components\/BroadcastStage|booth\/(writer|classic))\//,
+              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/packages\/broadcast\/src\/(renderer|components\/BroadcastStage|booth\/(writer|classic))\//,
             )
           )
             return "assets/broadcast/[name]-[hash].js";
@@ -110,7 +110,6 @@ export default defineConfig(({ mode }) => ({
     alias: {
       "@storage": path.resolve(__dirname, "src/storage"),
       "@test": path.resolve(__dirname, "src/test"),
-      "@feat/broadcast": path.resolve(__dirname, "packages/broadcast/src"),
       "@feat": path.resolve(__dirname, "src/features"),
       "@feat/leagues": path.resolve(__dirname, "src/features/leagues"),
       "@shared": path.resolve(__dirname, "src/shared"),
@@ -179,7 +178,7 @@ export default defineConfig(({ mode }) => ({
     setupFiles: [
       "@blipit/testing/setup/react-global",
       "@blipit/testing/setup/crypto-subtle",
-      "@blipit/testing/setup/setup",
+      "./test/setup.ts",
     ],
     coverage: {
       provider: "v8",

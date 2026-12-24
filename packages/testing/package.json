@@ -14,5 +14,12 @@
     "./setup/react-global": "./src/setup/react-global.ts",
     "./setup/crypto-subtle": "./src/setup/crypto-subtle.ts",
     "./setup/setup": "./src/setup/setup.ts"
+  },
+  "dependencies": {
+    "@testing-library/jest-dom": "6.6.3",
+    "fake-indexeddb": "^6.2.5",
+    "react": "^19.2.4",
+    "rxdb": "17.0.0-beta.7",
+    "rxjs": "^7.8.2"
   }
 }

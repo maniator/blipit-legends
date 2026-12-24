@@ -1,13 +1,13 @@
 import { createIdentity } from "@blipit/scene3d/renderer/characters/identity";
 import { handPoint } from "@blipit/scene3d/timeline/sampling";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { battingSide } from "@feat/broadcast/timeline/cast";
 import type { Mesh, MeshStandardMaterial } from "three";
 import { Scene } from "three";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { buildPlayScript } from "../../timeline/buildScript";
+import { battingSide } from "../../timeline/cast";
 import { LooseBat } from "./LooseBat";
 import { personId } from "./rosters";
 

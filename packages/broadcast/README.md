@@ -2,7 +2,7 @@
 
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
-This package now owns the former `src/features/broadcast` code. App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
+App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
 
 Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
 

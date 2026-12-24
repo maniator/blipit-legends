@@ -1,7 +1,8 @@
 import type { TeamRoster } from "@blipit/scene3d/renderer/types";
-import { defenseOf } from "@feat/broadcast/timeline/cast";
-import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { State } from "@feat/gameplay/context/index";
+
+import { defenseOf } from "../../timeline/cast";
+import type { SavedPlayerLooks } from "../../timeline/physique";
 
 /** Names a person the same way in every game their team plays. */
 export const personId = (state: State, team: 0 | 1, player: string): string =>

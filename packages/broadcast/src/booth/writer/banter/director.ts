@@ -1,5 +1,4 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
-
+import type { BoothLine } from "../../types";
 import type { Deck } from "../deck";
 import type { Tokens } from "../tokens";
 import { canFill, fill } from "../tokens";

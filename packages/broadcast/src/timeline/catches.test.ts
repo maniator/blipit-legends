@@ -5,8 +5,6 @@ import type { MotionName } from "@blipit/scene3d/motion/types";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
-import { bagSpot } from "@feat/broadcast/timeline/fielding";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -15,6 +13,8 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
+import { bagSpot } from "./fielding";
+import type { PlayScript } from "./playScript";
 import { recordedSpot } from "./recordedPlay";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";

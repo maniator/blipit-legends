@@ -5,11 +5,11 @@ import type { FaceCue, Mood } from "@blipit/scene3d/renderer/types";
 import { cosmeticFor, styleOf } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { deliveryOf } from "./delivery";
 import { mouthFor } from "./mouths";
+import type { PlayScript } from "./playScript";
 import type { PlunkReaction } from "./plunkReaction";
 import { GOES_DOWN, isPlunkReaction } from "./plunkReaction";
 import { weariness } from "./weariness";

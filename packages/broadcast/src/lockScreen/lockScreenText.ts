@@ -1,9 +1,10 @@
 import type { TeamLook } from "@blipit/scene3d/renderer/types";
-import { spokenTeam } from "@feat/broadcast/booth/writer/names";
-import { ordinal } from "@feat/broadcast/components/gameFacts";
-import type { ScorebugView } from "@feat/broadcast/components/scorebugView";
-import { yourCall } from "@feat/broadcast/floating/drawFloatingFrame";
 import type { DecisionType } from "@feat/gameplay/context/index";
+
+import { spokenTeam } from "../booth/writer/names";
+import { ordinal } from "../components/gameFacts";
+import type { ScorebugView } from "../components/scorebugView";
+import { yourCall } from "../floating/drawFloatingFrame";
 
 export interface LockScreenText {
   title: string;

@@ -54,6 +54,7 @@
     "typecheck:e2e": "tsc --noEmit -p e2e/tsconfig.json"
   },
   "dependencies": {
+    "@blipit/broadcast": "workspace:*",
     "@blipit/engine": "workspace:*",
     "@blipit/league": "workspace:*",
     "@blipit/scene3d": "workspace:*",

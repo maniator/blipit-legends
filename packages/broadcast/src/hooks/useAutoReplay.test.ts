@@ -1,12 +1,12 @@
 import * as React from "react";
 
-import { Director, REPLAY_COMES_IN } from "@feat/broadcast/director/Director";
-import { replaysFor } from "@feat/broadcast/director/replays";
-import { filmGame } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Director, REPLAY_COMES_IN } from "../director/Director";
+import { replaysFor } from "../director/replays";
+import { filmGame } from "../regressions/games.testHelper";
+import type { PlayScript } from "../timeline/playScript";
 import { useAutoReplay } from "./useAutoReplay";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });

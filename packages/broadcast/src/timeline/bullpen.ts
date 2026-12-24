@@ -12,7 +12,6 @@ import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot, toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Shot, ShotKind } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import {
   derivePitchCountThresholds,
   isPitcherEligibleForChange,
@@ -25,6 +24,7 @@ import type { ActorDraft, Placement } from "./actorDraft";
 import type { BallDraft } from "./ballDraft";
 import { pitchingHand } from "./cast";
 import { keepApart } from "./keepApart";
+import type { PlayScript } from "./playScript";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";

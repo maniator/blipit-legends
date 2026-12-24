@@ -1,10 +1,10 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
-import { BOOTH_CACHE } from "@feat/broadcast/offline/cacheNames";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { BOOTH_CACHE } from "../../offline/cacheNames";
 import { makeNamedMatchup, narrate } from "../testing/transcript";
+import type { BoothLine } from "../types";
 import { createVoiceEngine } from "../voice/index";
 import type { VoicePack } from "../voice/pack";
 import { BANTER } from "../writer/banter/index";

@@ -1,5 +1,4 @@
-import type { Announcer, BoothLine, Energy, VoiceEngine } from "@feat/broadcast/booth/types";
-
+import type { Announcer, BoothLine, Energy, VoiceEngine } from "../types";
 import { estimateSeconds } from "../writer/words";
 import { createPausableTimers, until } from "./pausable";
 

@@ -9,7 +9,6 @@ export default defineConfig({
   root: fromHere("."),
   resolve: {
     alias: [
-      { find: "@feat/broadcast", replacement: fromHere("./src") },
       { find: "@feat", replacement: fromHere("../../src/features") },
       { find: "@shared", replacement: fromHere("../../src/shared") },
       { find: "@storage", replacement: fromHere("../../src/storage") },
@@ -32,7 +31,7 @@ export default defineConfig({
     setupFiles: [
       fromHere("../testing/src/setup/react-global.ts"),
       fromHere("../testing/src/setup/crypto-subtle.ts"),
-      fromHere("../testing/src/setup/setup.ts"),
+      fromHere("../../src/test/setup.ts"),
     ],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     coverage: {

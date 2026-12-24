@@ -1,8 +1,8 @@
-import type { BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
-import { discussionTime } from "@feat/broadcast/closePitch/breakdown";
-import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
-import type { Clip } from "@feat/broadcast/director/Director";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import type { BoothRequest, CommentaryStyle } from "../booth/types";
+import { discussionTime } from "../closePitch/breakdown";
+import { closeLookOf } from "../closePitch/closeLook";
+import type { Clip } from "../director/Director";
+import type { PlayScript } from "../timeline/playScript";
 
 interface Broadcast {
   style: CommentaryStyle;

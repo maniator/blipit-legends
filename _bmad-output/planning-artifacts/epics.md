@@ -366,7 +366,7 @@ Epics 12 and 13 promise "could be real", and only a comparison with real televis
 
 ### Story 13.11: The crowd never gives a play away
 
-With two outs and two strikes, the hit cheer can start about 4 seconds before the result, and the "anticipate" sound plays too often. Both are at the end of `directBuildUp` in `src/features/broadcast/timeline/direction.ts`.
+With two outs and two strikes, the hit cheer can start about 4 seconds before the result, and the "anticipate" sound plays too often. Both are at the end of `directBuildUp` in `packages/broadcast/src/timeline/direction.ts`.
 
 - **Done when:** Over 200 games, no cheer starts before its result is shown, checked by a test. The build-up sound plays only in tense spots.
 
@@ -698,7 +698,7 @@ Needs a person with the device. One line each, with device, browser, date and re
 
 TEST-1 asked for 94%. The last measurement, on 2026-12-21, was about 86%, and nothing stops it from falling: only the whole app has a limit.
 
-- **Done when:** Coverage of `src/features/broadcast` is measured again and written in the TEST-1 row. Then it reaches 94% of lines with tests that check behavior, and `vite.config.ts` has a limit for that folder.
+- **Done when:** Coverage of `packages/broadcast/src` is measured again and written in the TEST-1 row. Then it reaches 94% of lines with tests that check behavior, and its Vitest configuration has a limit for that folder.
 
 ### Story 15.9: 3D browser tests that can be trusted
 

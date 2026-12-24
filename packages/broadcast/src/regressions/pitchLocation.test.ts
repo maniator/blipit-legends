@@ -1,10 +1,10 @@
 import { pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
+import type { PlayScript } from "../timeline/playScript";
 import { distance, filmGame, label } from "./games.testHelper";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;

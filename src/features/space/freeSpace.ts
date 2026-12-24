@@ -4,7 +4,7 @@ import {
   MEDIA_CACHE,
   VOICES_INDEX,
   VOICES_PREFIX,
-} from "@feat/broadcast/offline/cacheNames";
+} from "@blipit/broadcast/offline/cacheNames";
 import { sendEvent } from "@shared/utils/analytics";
 import { appLog } from "@shared/utils/logger";
 
@@ -69,8 +69,8 @@ export const keptDownloads = async (): Promise<KeptDownload[]> => {
 /** Stops a download that is under way, and keeps the item from downloading again by itself. */
 const stopDownloading: Partial<Record<Download, () => Promise<unknown>>> = {
   voices: () =>
-    import("@feat/broadcast/voices/declineStudioVoices").then((it) => it.declineStudioVoices()),
-  offline_3d: () => import("@feat/broadcast/offline/offlineCopy").then((it) => it.stopOffline()),
+    import("@blipit/broadcast/voices/declineStudioVoices").then((it) => it.declineStudioVoices()),
+  offline_3d: () => import("@blipit/broadcast/offline/offlineCopy").then((it) => it.stopOffline()),
 };
 
 /** @returns Whether it is gone. */

@@ -1,14 +1,14 @@
+import type { State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
+
+import type { ClipLibrary } from "../recorded/library";
 import type {
   Announcer,
   BoothLine,
   BoothRequest,
   CommentaryStyle,
   CommentaryWriter,
-} from "@feat/broadcast/booth/types";
-import type { State } from "@feat/gameplay/context/index";
-import { isSubstitution } from "@feat/gameplay/context/playEvents";
-
-import type { ClipLibrary } from "../recorded/library";
+} from "../types";
 import * as after from "./after";
 import { createBanterDirector } from "./banter/director";
 import type { BanterHistory } from "./banter/history";
