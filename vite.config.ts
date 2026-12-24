@@ -110,6 +110,7 @@ export default defineConfig(({ mode }) => ({
     alias: {
       "@storage": path.resolve(__dirname, "src/storage"),
       "@test": path.resolve(__dirname, "src/test"),
+      "@feat/broadcast": path.resolve(__dirname, "packages/broadcast/src"),
       "@feat": path.resolve(__dirname, "src/features"),
       "@feat/leagues": path.resolve(__dirname, "src/features/leagues"),
       "@shared": path.resolve(__dirname, "src/shared"),
@@ -175,7 +176,11 @@ export default defineConfig(({ mode }) => ({
     // tests take 15 to 20 seconds and a slow machine twice that.
     testTimeout: 60_000,
     sequence: { sequencer: LongestFirst },
-    setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
+    setupFiles: [
+      "@blipit/testing/setup/react-global",
+      "@blipit/testing/setup/crypto-subtle",
+      "@blipit/testing/setup/setup",
+    ],
     coverage: {
       provider: "v8",
       // Patterns are relative to the vitest root, which is "src/" (set by

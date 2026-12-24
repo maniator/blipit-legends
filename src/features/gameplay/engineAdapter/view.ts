@@ -55,6 +55,44 @@ const officialScore = ({ teams }: Running["book"]): OfficialScore => {
   };
 };
 
+/** Older engine saves had no fielder throwing hands; keep any hands already recorded in the view. */
+export const restoreThrowingSetup = (view: State, setup: Running["game"]["setup"]) => {
+  const teams = both((side) => {
+    const sheet = setup.teams[side];
+    return {
+      ...sheet,
+      players: Object.fromEntries(
+        Object.entries(sheet.players).map(([id, player]) => {
+          const recorded = view.playerOverrides?.[side]?.[id]?.throwingHand;
+          const pitcher = view.rosterPitchers?.[side]?.includes(id);
+          const throws =
+            !pitcher && recorded === undefined && player.bats !== "S" ? player.bats : player.throws;
+          return [id, throws === player.throws ? player : { ...player, throws }];
+        }),
+      ),
+    };
+  });
+  return { ...setup, teams };
+};
+
+export const restoreThrows = (view: State, running: Running): Running => ({
+  ...running,
+  game: { ...running.game, setup: restoreThrowingSetup(view, running.game.setup) },
+});
+
+export const withThrowingHands = (view: State, setup: Running["game"]["setup"]): State => ({
+  ...view,
+  playerOverrides: both((side) => ({
+    ...view.playerOverrides[side],
+    ...Object.fromEntries(
+      Object.values(setup.teams[side].players).map((player) => [
+        player.id,
+        { ...view.playerOverrides[side][player.id], throwingHand: player.throws },
+      ]),
+    ),
+  })),
+});
+
 /** Reads where the engine's game stands into the state that today's screens show. */
 export const show = (view: State, running: Running): State => {
   const { game, book } = running;
@@ -63,7 +101,7 @@ export const show = (view: State, running: Running): State => {
   const pitchers = view.rosterPitchers;
   const { asked } = now;
   return {
-    ...view,
+    ...withThrowingHands(view, game.setup),
     ...board,
     ...(board.gameOver && { officialScore: officialScore(book) }),
     score: [now.score[0], now.score[1]],

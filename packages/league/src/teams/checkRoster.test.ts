@@ -158,6 +158,21 @@ describe("clampPlayerStats", () => {
 });
 
 describe("sanitizePlayer", () => {
+  it("preserves valid throwing hands and leaves unspecified hands absent", () => {
+    expect(sanitizePlayer(makePlayer({ throwingHand: "L" }), { index: 0 })).toMatchObject({
+      throwingHand: "L",
+    });
+    expect(sanitizePlayer(makePlayer(), { index: 0 })).not.toHaveProperty("throwingHand");
+  });
+
+  it.each([
+    ["invalid hand", { ...makePlayer(), throwingHand: "S" }],
+    ["pitcher with a separate hand", { ...makePlayer({ role: "pitcher" }), throwingHand: "L" }],
+  ])("rejects %s", (_, player) => {
+    const input = JSON.parse(JSON.stringify(player));
+    expect(() => sanitizePlayer(input, { index: 0 })).toThrow("throwingHand");
+  });
+
   it("trims player name", () => {
     const result = sanitizePlayer(makePlayer({ name: "  John Doe  " }), { index: 0 });
     expect(result.name).toBe("John Doe");

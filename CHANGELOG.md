@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 1.3.2
+
+- Fielders can throw and wear their glove on the correct hands, independently of how they bat.
+
 ## 1.3.1
 
 - Fixed how the save bar looks on manage team pages.

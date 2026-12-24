@@ -132,6 +132,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
       nickname: player.name,
       ...(player.position ? { position: player.position } : {}),
       ...(player.handedness ? { handedness: player.handedness } : {}),
+      ...(player.throwingHand !== undefined && { throwingHand: player.throwingHand }),
       contactMod: clampMod(player.batting.contact - 60),
       powerMod: clampMod(player.batting.power - 60),
       speedMod: clampMod(player.batting.speed - 60),

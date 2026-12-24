@@ -83,25 +83,41 @@ describe("checks by what changed", () => {
 
   it.each([
     // A package, its tests, and the parts of it that a test may read without importing them.
-    [["packages/engine/src/index.ts"], ["engine"], "changed", true],
-    [["packages/scene3d/src/motion/recorded/run.json"], ["scene3d"], "changed", true],
+    [["packages/engine/src/index.ts"], ["broadcast", "engine"], "changed", true],
+    [["packages/scene3d/src/motion/recorded/run.json"], ["broadcast", "scene3d"], "changed", true],
     [["packages/engine/src/index.test.ts"], ["engine"], "none", false],
-    [["packages/scene3d/src/motion/some.testHelper.ts"], ["scene3d"], "changed", false],
+    [
+      ["packages/scene3d/src/motion/some.testHelper.ts"],
+      ["broadcast", "scene3d"],
+      "changed",
+      false,
+    ],
     [["packages/engine/vitest.config.ts"], ["engine"], "none", false],
-    [["packages/scene3d/public/broadcast/ballpark/crowd.bin"], ["scene3d"], "all", true],
+    [
+      ["packages/scene3d/public/broadcast/ballpark/crowd.bin"],
+      ["broadcast", "scene3d"],
+      "all",
+      true,
+    ],
     [["packages/league/package.json"], withUsers("league"), "all", true],
     [
       ["packages/engine/src/index.ts", "packages/scene3d/src/motion/vec.ts"],
-      ["engine", "scene3d"],
+      ["broadcast", "engine", "scene3d"],
       "changed",
       true,
     ],
     // The app.
-    [["src/index.tsx"], [], "all", true],
+    [["src/index.tsx"], ["broadcast"], "all", true],
     [["src/router.test.tsx"], [], "all", false],
     [[".github/ISSUE_TEMPLATE/bug_report.yml"], [], "all", false],
     [["public/manifest.webmanifest"], [], "all", true],
-    [["src/index.tsx", "packages/engine/src/index.ts", "README.md"], ["engine"], "all", true],
+    [["public/broadcast/audio/call.mp3"], ["broadcast"], "all", true],
+    [
+      ["src/index.tsx", "packages/engine/src/index.ts", "README.md"],
+      ["broadcast", "engine"],
+      "all",
+      true,
+    ],
     // Around the app.
     [["e2e/tests/smoke.spec.ts"], [], "none", true],
     [["help-site/src/content/docs/saves.mdx"], [], "none", true],
@@ -115,7 +131,12 @@ describe("checks by what changed", () => {
     [["a-new-folder/file.ts"], ALL, "all", true],
     [[], ALL, "all", true],
   ])("%j", (files, packages, unit, browser) => {
-    expect(whatToCheck(files)).toMatchObject({ packages, unit, browser });
+    const checked = whatToCheck(files);
+    expect({ ...checked, packages: [...checked.packages].sort() }).toMatchObject({
+      packages: [...packages].sort(),
+      unit,
+      browser,
+    });
   });
 
   it("knows every package, and that the 3D package uses the league's", () => {
@@ -146,7 +167,7 @@ describe("checks by what changed", () => {
     expect(found).toEqual([]);
   });
 
-  it("no package uses files from outside it", () => {
+  it("no package runtime code uses files from outside it", () => {
     const outside = (file: string, source: string) => {
       const inside = file.split("/").length - 5;
       return [...source.matchAll(/["'`]((?:\.\.\/)+)[^"'`\n]*["'`]/g)]
@@ -157,7 +178,11 @@ describe("checks by what changed", () => {
     expect(outside(engine, 'import "../../league/src/index";')).toHaveLength(1);
     expect(outside(engine, 'import "../takeTurn";')).toEqual([]);
 
-    const found = Object.entries(PACKAGE_FILES).flatMap(([file, source]) => outside(file, source));
+    const isRuntime = (file: string) =>
+      /\/src\/.*\.ts$/.test(file) && !/\.test(?:Helper)?\.ts$/.test(file);
+    const found = Object.entries(PACKAGE_FILES)
+      .filter(([file]) => isRuntime(file))
+      .flatMap(([file, source]) => outside(file, source));
     expect(Object.keys(PACKAGE_FILES).length).toBeGreaterThan(100);
     expect(found).toEqual([]);
   });

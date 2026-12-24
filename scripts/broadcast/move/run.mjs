@@ -9,7 +9,7 @@ import path from "node:path";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 process.chdir(repo);
-const APP = "src/features/broadcast";
+const APP = "packages/broadcast/src";
 const PACKAGE = "packages/scene3d";
 const NAME = "@blipit/scene3d";
 
@@ -52,18 +52,18 @@ const EDITS = [
   [`${APP}/timeline/types.ts`, "extends PlayFacts = PlayEvent>", "extends PlayFacts = PlayFacts>"],
   // Python finds its files from its own place in the tree.
   ["scripts/broadcast/characters/people.py", "REST.parents[4]", "REST.parents[2]"],
-  ["scripts/broadcast/characters/people.py", 'ROOT / "src/features/broadcast/', 'ROOT / "src/'],
+  ["scripts/broadcast/characters/people.py", 'ROOT / "packages/broadcast/src/', 'ROOT / "src/'],
   ["scripts/broadcast/characters/build.py", "REST.parents[4]", "REST.parents[2]"],
   ["scripts/broadcast/characters/skeleton.py", ".parents[3]", ".parents[2]"],
-  ["scripts/broadcast/characters/skeleton.py", 'ROOT / "src/features/broadcast/', 'ROOT / "src/'],
+  ["scripts/broadcast/characters/skeleton.py", 'ROOT / "packages/broadcast/src/', 'ROOT / "src/'],
   [
     "scripts/broadcast/characters/athlete.py",
-    '.parents[3] / "src/features/broadcast/',
+    '.parents[3] / "packages/broadcast/src/',
     '.parents[2] / "src/',
   ],
   [
     "scripts/broadcast/motion/recorded/bake.py",
-    '.parents[4] / "src/features/broadcast/',
+    '.parents[4] / "packages/broadcast/src/',
     '.parents[3] / "src/',
   ],
   ["scripts/broadcast/ballpark/skies/build.py", ".parents[4]", ".parents[3]"],

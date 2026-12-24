@@ -114,6 +114,9 @@ export function useImportPlayerFile({
                   role: "batter",
                   position: importedPlayer.position ?? "",
                   handedness: importedPlayer.handedness ?? "R",
+                  ...(importedPlayer.role === "batter" && importedPlayer.throwingHand !== undefined
+                    ? { throwingHand: importedPlayer.throwingHand }
+                    : {}),
                   contact: importedPlayer.batting?.contact ?? 40,
                   power: importedPlayer.batting?.power ?? 40,
                   speed: importedPlayer.batting?.speed ?? 40,

@@ -24,7 +24,8 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── yarn.lock
 ├── scripts/                        # Build and check scripts; broadcast/ makes the sounds and voices of 3D and films it
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
-├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
+├── packages/                       # Parts that run without the app, checked by `yarn packages:typecheck`, `yarn packages:test`, `yarn packages:check` (`yarn packages:test:coverage` when needed)
+│   ├── broadcast/                  # @blipit/broadcast: broadcast timeline, director, announcers, stadium audio and overlays
 │   ├── engine/                     # @blipit/engine: one game, pitch by pitch
 │   ├── league/                     # @blipit/league: the rules between games. No database, page or clock. New IDs are handed in
 │   │   └── src/
@@ -32,7 +33,8 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │       ├── stats/              # Pitching lines, saves and holds, career totals, leaders
 │   │       ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
 │   │       └── base/               # Hash and seeded numbers
-│   └── scene3d/                    # @blipit/scene3d: 3D players, movements, ballpark and cameras, with their models and the scripts that build them
+│   ├── scene3d/                    # @blipit/scene3d: 3D players, movements, ballpark and cameras, with their models and the scripts that build them
+│   └── testing/                    # @blipit/testing: shared Vitest setup modules
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # What an installed app is called, its icons and splash color
@@ -106,7 +108,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
-    │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
+    │   ├── (no broadcast folder)   # 3D Broadcast code moved to packages/broadcast/src; this tree keeps route-level app integration
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
     │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
     │   │   ├── chestLogo.ts        # The logo on the front of a jersey, in 3D and in the flat drawings

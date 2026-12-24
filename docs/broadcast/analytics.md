@@ -42,7 +42,7 @@ PostHog lists events as they arrive under Activity. Every detail can be used in 
 
 ## Adding an event
 
-1. Add it to `BroadcastEvents` in `src/features/broadcast/analytics/events.ts`, with exact values, never `string`.
+1. Add it to `BroadcastEvents` in `packages/broadcast/src/analytics/events.ts`, with exact values, never `string`.
 2. Call `track("broadcast_moment", { moment: "skip", play: "homerun" })` where it happens. It is safe in the drawing loop, but report a summary rather than every frame: each event name stops after 1,000 per page load.
 3. List it here.
 

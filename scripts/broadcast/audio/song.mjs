@@ -1,7 +1,7 @@
 /**
  * "Take Me Out to the Ball Game" (words Jack Norworth, music Albert Von Tilzer, 1908, public
  * domain) as a crowd sings it. Key, tempo and rhythm must match `st_ball_game` in
- * src/features/broadcast/audio/organ/repertoire/ceremony.ts.
+ * packages/broadcast/src/audio/organ/repertoire/ceremony.ts.
  */
 export const SONG_BPM = 156;
 

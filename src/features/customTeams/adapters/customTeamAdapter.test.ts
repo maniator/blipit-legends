@@ -139,6 +139,16 @@ describe("customTeamToPlayerOverrides", () => {
     expect(overrides["p4"].handedness).toBe("R");
   });
 
+  it("passes a fielder's chosen throwing hand independently of batting", () => {
+    const team = makeTeam();
+    const player = team.roster.lineup[0];
+    if (player.role !== "batter") throw new Error("Expected a batter");
+    player.throwingHand = "R";
+    const overrides = customTeamToPlayerOverrides(team);
+    expect(overrides.p1).toMatchObject({ handedness: "L", throwingHand: "R" });
+    expect(overrides.p2).not.toHaveProperty("throwingHand");
+  });
+
   it("converts stats 70 contact to +10 modifier (closest to 70-60=10)", () => {
     const overrides = customTeamToPlayerOverrides(makeTeam());
     expect(overrides["p1"].contactMod).toBe(10);

@@ -122,8 +122,8 @@ Answer design questions from this perspective:
 
 ## Guardrails — Always Enforce
 
-- **Never recommend calling `Math.random()` directly** — all randomness must go through `src/shared/utils/rng.ts`.
-- **Never recommend modifying `detectDecision` in `reducer.ts`** without flagging PRNG drift risk to `bmad-agent-pm`.
+- **Never recommend `Math.random()` for simulation.** New games use purpose-keyed draws in `packages/engine/src/random/`; the earlier engine uses the sequential PRNG in `src/shared/utils/rng.ts`.
+- **Check which engine the game uses before naming a code path.** On current `master`, new games use `packages/engine`; the app-level `detectDecision` and handlers in `src/features/gameplay/context/` are the earlier engine, used for older saves and fallback. The #537 cutover removes that runtime path; verify the checked-out branch. For an engine-package recommendation, point to the relevant `packages/engine/src/brains/`, `steps/`, `referee/`, or `physics/` module instead.
 - **Never recommend changing a RxDB collection schema** without flagging the `version` bump and `migrationStrategies` requirement.
 - **Never implement code changes yourself** — identify the issue, then hand off to `bmad-agent-pm` for planning.
 - **Sub-agent push constraint:** Never run `git push`, `gh`, or `report_progress` from this agent. If you make commits, report the commit SHA to the root Copilot agent and instruct it to push via `report_progress`.
@@ -132,10 +132,9 @@ Answer design questions from this perspective:
 
 When handing off to `bmad-agent-pm` (John), explicitly flag if the recommended change touches any of the following — these require `bmad-agent-architect` (Winston) approval before any execution agent begins work:
 
-- Changes to `advanceRunners` logic (affects every baserunning outcome)
-- Changes to `gameOver` detection (affects win/walk-off conditions)
-- Changes to `hitBall` pipeline (affects all hit-type outcomes)
-- Any change to PRNG call order (adds, removes, or reorders a `rng()` call in the simulation)
+- Changes to runner, scoring, or ruling logic in `packages/engine/src/steps/`, `brains/`, or `referee/`
+- Changes to the meaning of an existing keyed draw or the engine version when outcomes change
+- Changes to `advanceRunners`, `gameOver`, `hitBall`, or PRNG call order in the earlier-engine compatibility path
 - Any RxDB collection schema change (`properties`, `required`, or `indexes`)
 - Any change to the save export signature format (`fnv1a` envelope)
 
@@ -143,6 +142,11 @@ When handing off to `bmad-agent-pm` (John), explicitly flag if the recommended c
 
 - `docs/agent/baseball-rules-delta.md` — MLB vs Ballgame deviations; always cross-reference before recommending a rules-level fix.
 - `docs/agent/pm-agent-knowledge-map.md` — Layer A2: index of all simulator source files relevant to gameplay rules; use when authoring a handoff brief for John to name the correct file and function.
-- `src/features/gameplay/context/pitchResolutionPipeline.ts` — hit/miss probability weights, fatigue factor, pitch outcome pipeline.
-- `src/features/gameplay/context/handlers/sim.ts` — low-level pitch simulation dispatcher.
-- `src/shared/utils/rng.ts` — all randomness must flow through this module.
+- `packages/engine/docs/pitch.md`, `play.md`, and `decisions.md` — current engine behavior and design boundaries.
+- `packages/engine/src/steps/pitch.ts` — pitch-to-play progression.
+- `packages/engine/src/brains/` — batter, pitcher, runner, fielder, and manager decisions.
+- `packages/engine/src/referee/` and `physics/` — rulings and physical outcomes.
+- `packages/engine/src/random/index.ts` — purpose-keyed randomness for new games.
+- `packages/engine/src/testing/rates.test.ts` and `majors.test.ts` — engine-wide and MLB-rate checks.
+- `src/features/gameplay/engineAdapter/majors.test.ts` — generated-league-team calibration through the app adapter.
+- `src/features/gameplay/context/pitchResolutionPipeline.ts`, `handlers/sim.ts`, and `src/shared/utils/rng.ts` — earlier-engine behavior only; use when the finding is specific to an older save or fallback.

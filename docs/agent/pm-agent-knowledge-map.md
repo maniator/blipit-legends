@@ -29,36 +29,38 @@ The agent **must cite a source from this map** for every simulator claim. Any an
 
 ### A2. Gameplay engine source files
 
-These files are the ground truth for simulator behavior. The agent must cite line ranges when making claims about how the simulator works.
+On current `master`, every new game, watched or skipped, uses `packages/engine` through the app adapter. The earlier engine in `src/features/gameplay/context/` remains for older saves and as a fallback. The engine-cutover work in #537 removes that runtime fallback and changes old-save handling; use the checked-out branch's architecture/persistence docs and cite the source path for the engine actually used.
 
-| File                                                     | What it governs                                                                                                 |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `src/features/gameplay/context/gameStateTypes.ts`        | Full `State` shape — all fields that drive simulation                                                           |
-| `src/features/gameplay/context/reducer.ts`               | Action dispatch, decision detection (`detectDecision`), steal %, IBB/shift guard conditions                     |
-| `src/features/gameplay/context/handlers/sim.ts`          | Simulation action handlers (`foul`, `intentional_walk`, `steal_attempt`, `bunt_attempt`, `wait`, etc.)          |
-| `src/features/gameplay/context/handlers/decisions.ts`    | Manager decision handlers (`set_defensive_shift`, `set_pinch_hitter`, etc.)                                     |
-| `src/features/gameplay/context/advanceRunners.ts`        | Deterministic runner advancement per hit type; walk force-only logic                                            |
-| `src/features/gameplay/context/hitBall.ts`               | Ball-in-play resolution: batted-ball types, grounder/fly/liner probabilities, DP logic, sac fly, runner stretch |
-| `src/features/gameplay/context/gameOver.ts`              | Game-end logic: `checkGameOver`, `nextHalfInning` (home-lead skip, tiebreak runner), `checkWalkoff`             |
-| `src/features/gameplay/context/playerOut.ts`             | Out recording, batter rotation, pitch-count increment, pitcher fatigue tracking                                 |
-| `src/features/gameplay/context/playerActions.ts`         | `playerStrike`, `playerBall`, `playerWait` — ball/strike resolution including fatigue control penalty           |
-| `src/features/gameplay/context/buntAttempt.ts`           | Bunt outcome probabilities (single / FC / sac bunt / pop-up)                                                    |
-| `src/features/gameplay/context/stealAttempt.ts`          | Steal resolution — success or caught-stealing per `successPct`                                                  |
-| `src/features/gameplay/context/strategy.ts`              | Strategy modifier table (`stratMod`) scaling all batting outcomes                                               |
-| `src/features/gameplay/context/decisionTypes.ts`         | Exhaustive union of all manager-mode decision types                                                             |
-| `src/features/gameplay/context/pitchSimulation/index.ts` | Batted-ball type resolution, fatigue factor (`computeFatigueFactor`)                                            |
-| `src/shared/utils/rng.ts`                                | Module-global PRNG (`random`, `reinitSeed`, `restoreRng`) — ground truth for replay determinism                 |
-| `help-site/src/content/docs/`                            | In-app rules text — the game's own user-facing rulebook                                                         |
+| File / source                                      | What it governs                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `packages/engine/src/steps/advance.ts`             | Game creation and advancing until a pitch, half inning, or final result                                                  |
+| `packages/engine/src/steps/pitch.ts`               | Pitch, swing, contact, and live-play progression                                                                         |
+| `packages/engine/src/steps/decide.ts`              | Manager questions, player answers, and automatic decisions                                                               |
+| `packages/engine/src/steps/orders.ts`              | Applying strategy and roster/pitcher orders                                                                              |
+| `packages/engine/src/brains/manager.ts`            | Computer-manager tactics, including steals, bunts, walks, substitutions, and pitching changes                            |
+| `packages/engine/src/brains/plate.ts`              | Pitcher and batter choices at the plate                                                                                  |
+| `packages/engine/src/brains/run.ts`, `field.ts`    | Runner and fielder choices                                                                                               |
+| `packages/engine/src/referee/rules.ts`             | Counts, outs, force plays, extra-inning rules, and other rule checks                                                     |
+| `packages/engine/src/referee/ruling.ts`, `play.ts` | Scoring, rulings, and resolving a play                                                                                   |
+| `packages/engine/src/physics/`                     | Pitch, swing, ball flight, movement, and field positioning                                                               |
+| `packages/engine/src/random/index.ts`              | Seeded, purpose-keyed draws; new keys do not shift unrelated draws                                                       |
+| `packages/engine/src/book/`                        | Box-score facts derived from engine events                                                                               |
+| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`rates.test.ts`, `majors.test.ts`)                                           |
+| `packages/league/src/`                             | League schedules, standings, roster/team rules, player stats, and season state                                           |
+| `src/features/gameplay/engineAdapter/`             | Mapping between app state/teams and the engine; includes tests for generated-league-team calibration                     |
+| `src/features/league/sim/runHeadlessGame.ts`       | Skipped league games; on current `master`, engine-package simulation with earlier-engine fallback; #537 removes fallback |
+| `src/features/gameplay/context/`                   | Earlier-engine state and behavior; cite only for an older-engine save or a fallback path                                 |
+| `src/shared/utils/rng.ts`                          | Sequential PRNG for the earlier engine and compatibility paths, not the engine package's keyed-draw implementation       |
+| `help-site/src/content/docs/`                      | In-app rules text — the game's own user-facing rulebook                                                                  |
 
-### A3. Agent and rollout docs
+### A3. Agent and project sources
 
-| Source               | Path                                 | Purpose                                 |
-| -------------------- | ------------------------------------ | --------------------------------------- |
-| Agents overview      | `.github/agents/README.md`           | Custom agent routing guide              |
-| PM agent spec        | `.github/agents/pm-agent.md`         | Agent system prompt + behavior contract |
-| Baseball rules delta | `docs/agent/baseball-rules-delta.md` | MLB vs Ballgame deviations (this repo)  |
-| Eval suite           | `docs/agent/pm-agent-eval-suite.md`  | Regression test questions + scorecard   |
-| Rollout playbook     | `docs/agent/pm-agent-rollout.md`     | Phase-gated deployment plan             |
+| Source                   | Path                                    | Purpose                                            |
+| ------------------------ | --------------------------------------- | -------------------------------------------------- |
+| Agents overview          | `.github/agents/README.md`              | Operational agent routing guide                    |
+| PM agent skill           | `.agents/skills/bmad-agent-pm/SKILL.md` | PM persona, workflows, and response contract       |
+| Persistent project facts | `docs/project-context.md`               | Current architecture and implementation guardrails |
+| Baseball rules delta     | `docs/agent/baseball-rules-delta.md`    | MLB vs Ballgame deviations (this repo)             |
 
 ---
 
@@ -110,15 +112,16 @@ Layer C is supplementary. Prefer Layer A citations over Layer C inferences.
 
 ## Refresh cadence
 
-| Trigger                                                    | Action required                                                                                     |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Any gameplay engine file change                            | Re-verify affected Layer A2 entries; update `baseball-rules-delta.md` if simulator behavior changes |
-| Any docs update                                            | Re-read the updated doc; note if delta or knowledge-map entries need revision                       |
-| New RxDB schema version bump                               | Update `rxdb-persistence.md` reference; flag migration requirement in PM planning responses         |
-| New Playwright project added                               | Update `e2e-testing.md` reference in A1                                                             |
-| New manager-mode decision type added to `decisionTypes.ts` | Update A2 table; add row to delta if applicable                                                     |
-| MLB rule change                                            | Update B1 section references; update delta table                                                    |
-| Monthly cadence                                            | Spot-check all Layer A2 files for drift between source and delta table claims                       |
+| Trigger                                                          | Action required                                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Any gameplay engine file change                                  | Re-verify affected Layer A2 entries; update `baseball-rules-delta.md` if simulator behavior changes |
+| Any docs update                                                  | Re-read the updated doc; note if delta or knowledge-map entries need revision                       |
+| New RxDB schema version bump                                     | Update `rxdb-persistence.md` reference; flag migration requirement in PM planning responses         |
+| New Playwright project added                                     | Update `e2e-testing.md` reference in A1                                                             |
+| New manager question, answer, or order kind in `packages/engine` | Re-verify the A2 sources and update the rules delta if behavior changes                             |
+| Earlier-engine compatibility decision type changed               | Update the legacy source note and add a delta row if behavior changes                               |
+| MLB rule change                                                  | Update B1 section references; update delta table                                                    |
+| Monthly cadence                                                  | Spot-check all Layer A2 files for drift between source and delta table claims                       |
 
 ---
 

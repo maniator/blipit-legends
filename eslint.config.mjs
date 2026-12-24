@@ -102,13 +102,10 @@ export default tseslint.config(
       "**/*.manual.ts",
       "src/test/**",
       "src/sw.ts",
-      "src/features/broadcast/booth/voice/**",
+      "packages/broadcast/src/booth/voice/**",
     ],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...noLongDashes,
-      ],
+      "no-restricted-syntax": ["error", ...noLongDashes],
     },
   },
 

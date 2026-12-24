@@ -1,0 +1,28 @@
+{
+  "name": "@blipit/broadcast",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Blipit's broadcast layer: timeline, director, booth, audio, overlays and regressions for 3D game presentation.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@blipit/engine": "workspace:*",
+    "@blipit/league": "workspace:*",
+    "@blipit/scene3d": "workspace:*",
+    "inkjs": "2.3.2",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-is": "^19.2.4",
+    "styled-components": "^6.3.10",
+    "three": "0.188.0",
+    "usehooks-ts": "^3.1.1"
+  },
+  "devDependencies": {
+    "@blipit/testing": "workspace:*"
+  }
+}
