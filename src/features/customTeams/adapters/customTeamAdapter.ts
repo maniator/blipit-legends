@@ -111,6 +111,25 @@ function clampMod(offset: number): ModPreset {
 const isSupportedPitcherRole = (role: unknown): role is PitcherRoleLike =>
   role === undefined || role === "pitcher" || role === "SP" || role === "RP" || role === "SP/RP";
 
+const physicalOf = (
+  look: { height: number; heightForGame?: boolean; weightKg?: number } | undefined,
+) => {
+  const heightCm =
+    look?.heightForGame === true && Number.isFinite(look.height) ? look.height : undefined;
+  const weightKg =
+    typeof look?.weightKg === "number" && Number.isFinite(look.weightKg)
+      ? look.weightKg
+      : undefined;
+  return heightCm !== undefined || weightKg !== undefined
+    ? {
+        physical: {
+          ...(heightCm !== undefined && { heightCm }),
+          ...(weightKg !== undefined && { weightKg }),
+        },
+      }
+    : {};
+};
+
 /**
  * Maps a TeamWithRoster's batting stats into the `TeamCustomPlayerOverrides`
  * shape consumed by the game's `setTeams` action.
@@ -133,6 +152,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
       ...(player.position ? { position: player.position } : {}),
       ...(player.handedness ? { handedness: player.handedness } : {}),
       ...(player.throwingHand !== undefined && { throwingHand: player.throwingHand }),
+      ...physicalOf(player.look),
       contactMod: clampMod(player.batting.contact - 60),
       powerMod: clampMod(player.batting.power - 60),
       speedMod: clampMod(player.batting.speed - 60),
@@ -158,6 +178,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
     };
     overrides[player.id] = {
       ...existing,
+      ...physicalOf(player.look),
       ...(player.pitchingRole ? { pitchingRole: player.pitchingRole } : {}),
       velocityMod: clampMod((pitching.velocity ?? 60) - 60),
       controlMod: clampMod((pitching.control ?? 60) - 60),

@@ -123,6 +123,34 @@ describe("customTeamToPitcherRoster", () => {
 });
 
 describe("customTeamToPlayerOverrides", () => {
+  it("passes only explicit measurements for lineup, bench and pitchers", () => {
+    const team = makeTeam();
+    const players = [team.roster.lineup[0], team.roster.bench![0], team.roster.pitchers[0]];
+    for (const player of players)
+      player.look = {
+        height: 195,
+        heightForGame: true,
+        weightKg: 100,
+      } as NonNullable<typeof player.look>;
+    team.roster.lineup[1].look = { height: 180 } as NonNullable<
+      (typeof team.roster.lineup)[number]["look"]
+    >;
+
+    const overrides = customTeamToPlayerOverrides(team);
+    for (const id of ["p1", "p3", "p4"])
+      expect(overrides[id].physical).toEqual({ heightCm: 195, weightKg: 100 });
+    expect(overrides.p2.physical).toBeUndefined();
+    team.roster.lineup[0].look = { height: 195, heightForGame: true } as NonNullable<
+      (typeof team.roster.lineup)[number]["look"]
+    >;
+    team.roster.bench![0].look = { height: 195, weightKg: 100 } as NonNullable<
+      (typeof team.roster.lineup)[number]["look"]
+    >;
+    const independent = customTeamToPlayerOverrides(team);
+    expect(independent.p1.physical).toEqual({ heightCm: 195 });
+    expect(independent.p3.physical).toEqual({ weightKg: 100 });
+  });
+
   it("includes all players (lineup + bench + pitchers)", () => {
     const overrides = customTeamToPlayerOverrides(makeTeam());
     expect(Object.keys(overrides).sort()).toEqual(["p1", "p2", "p3", "p4"]);
