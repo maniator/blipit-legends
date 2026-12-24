@@ -386,7 +386,7 @@ test.describe("Games that were started on the old engine", () => {
       return docs.filter((doc) => !Number(doc._deleted)).length;
     });
 
-  const EIGHTH_OR_LATER = /Boston Pioneers vs Portland Dynamo · Inning (8|9|1\d)/;
+  const LEGACY_FIXTURE_NAME = "E2E inning eight legacy fixture";
 
   /** An old save of the eighth inning, with 3 to 4 on the scoreboard. */
   const expectSavedGameGoesOn = async (page: Page) => {
@@ -422,7 +422,7 @@ test.describe("Games that were started on the old engine", () => {
     await expectSavedGameGoesOn(page);
 
     await page.goto("/saves");
-    await expect(page.getByText(EIGHTH_OR_LATER)).toHaveCount(1);
+    await expect(page.getByText(LEGACY_FIXTURE_NAME)).toHaveCount(1);
   });
 
   test("a save moves by itself when the app was updated", async ({ page }) => {
@@ -449,7 +449,7 @@ test.describe("Games that were started on the old engine", () => {
     await page.reload();
     await expect.poll(() => oldSavesLeft(page), { timeout: 15_000 }).toBe(0);
     await page.reload();
-    const row = page.getByRole("listitem").filter({ hasText: EIGHTH_OR_LATER });
+    const row = page.getByRole("listitem").filter({ hasText: LEGACY_FIXTURE_NAME });
     await row.getByTestId("load-save-button").click();
     await expectSavedGameGoesOn(page);
   });
