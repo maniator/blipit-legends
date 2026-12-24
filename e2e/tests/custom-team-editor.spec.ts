@@ -161,8 +161,8 @@ test.describe("A player's screen", () => {
     await expect(counter).not.toHaveText(originalFace);
     const chosenFace = await counter.innerText();
 
-    await player.getByLabel("Height (feet)").selectOption("6");
-    await player.getByLabel("Height (inches)").selectOption("3");
+    await player.getByLabel("Height (feet)").fill("6");
+    await player.getByLabel("Height (inches)").fill("3");
     await player.getByLabel("Weight (lb)").fill("203");
     await page.getByTestId("custom-team-player-done").click();
     await saveTeam(page);
