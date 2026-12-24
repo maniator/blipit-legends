@@ -39,6 +39,8 @@ test("dependency-installing jobs use the cache with the right container image", 
 test("cache hits skip installs without bypassing lint or caching repaired lockfiles", () => {
   const action = readFileSync(join(root, ".github/actions/yarn-install/action.yml"), "utf8");
   assert.match(action, /uses: actions\/setup-node@v4[\s\S]*?cache: yarn/);
+  assert.match(action, /mkdir -p "\$\(yarn config get cacheFolder\)"/);
+  assert.match(action, /cache-hit != 'true' \|\| inputs\.validate == 'true'/);
   assert.match(action, /actions\/cache\/restore@v4/);
   assert.match(action, /actions\/cache\/save@v4/);
   assert.doesNotMatch(action, /^\s+restore-keys:/m);

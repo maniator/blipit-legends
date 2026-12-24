@@ -13,12 +13,6 @@ inputs:
 runs:
   using: composite
   steps:
-    # Call after Corepack is enabled so setup-node detects the project's Yarn.
-    - name: Cache Yarn packages
-      uses: actions/setup-node@v4
-      with:
-        cache: yarn
-
     - name: Identify runtime
       id: runtime
       shell: bash
@@ -41,6 +35,19 @@ runs:
           packages/*/node_modules
           .yarn/install-state.gz
         key: yarn-modules-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime }}-${{ steps.runtime.outputs.image }}-${{ steps.runtime.outputs.node }}-${{ inputs.immutable }}-${{ hashFiles('**/package.json', '**/yarn.lock', '**/.yarnrc.yml', '**/.npmrc', '.nvmrc', '.node-version', 'yarn.config.cjs', '.yarn/releases/**', '.yarn/plugins/**', '.yarn/patches/**', '.yarn/constraints.pro', '.github/actions/yarn-install/action.yml', '!**/node_modules/**') }}
+
+    # setup-node saves its cache in a post-job step, which requires the path to
+    # exist even if Yarn's validation does not need to download any packages.
+    - name: Prepare Yarn package cache directory
+      if: steps.cache.outputs.cache-hit != 'true' || inputs.validate == 'true'
+      shell: bash
+      run: mkdir -p "$(yarn config get cacheFolder)"
+
+    - name: Cache Yarn packages
+      if: steps.cache.outputs.cache-hit != 'true' || inputs.validate == 'true'
+      uses: actions/setup-node@v4
+      with:
+        cache: yarn
 
     - name: Install dependencies on cache miss
       if: steps.cache.outputs.cache-hit != 'true' && inputs.validate != 'true'
