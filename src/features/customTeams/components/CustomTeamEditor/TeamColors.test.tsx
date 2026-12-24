@@ -43,7 +43,6 @@ vi.mock("@blipit/broadcast/components/UniformModel", () => ({
 }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 
-
 const createTeam = vi.fn();
 const updateTeam = vi.fn();
 

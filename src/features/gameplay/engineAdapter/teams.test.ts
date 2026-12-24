@@ -14,7 +14,6 @@ import { startNewEngineGame } from "@test/helpers/newEngine";
 import { setupFrom } from "./teams";
 import { restoreThrows, show } from "./view";
 
-
 const state = startNewEngineGame().view();
 
 describe("what the new engine is told before the first pitch", () => {
