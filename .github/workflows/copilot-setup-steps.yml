@@ -33,6 +33,5 @@ jobs:
         # Copilot setup prepares the agent workspace, including tasks that may
         # need to repair package.json/yarn.lock drift. Keep this non-immutable so
         # the agent can start; immutable installs remain enforced by normal CI.
-        uses: ./.github/actions/yarn-install
-        with:
-          immutable: "false"
+        # The reviewed checkout may predate local actions in the default branch.
+        run: yarn install --no-immutable

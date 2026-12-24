@@ -9,7 +9,6 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 test("dependency-installing jobs use the cache with the right container image", () => {
   const counts = {
     "ci.yml": 2,
-    "copilot-setup-steps.yml": 1,
     "lint.yml": 1,
     "photo-booth.yml": 1,
     "playwright-3d.yml": 2,
@@ -20,7 +19,9 @@ test("dependency-installing jobs use the cache with the right container image", 
   for (const file of readdirSync(join(root, ".github/workflows"))) {
     if (!/\.ya?ml$/.test(file)) continue;
     const text = readFileSync(join(root, ".github/workflows", file), "utf8");
-    assert.doesNotMatch(text, /run:\s*yarn install/);
+    if (file !== "copilot-setup-steps.yml") {
+      assert.doesNotMatch(text, /run:\s*yarn install/);
+    }
     assert.equal(
       (text.match(/uses: \.\/\.github\/actions\/yarn-install/g) ?? []).length,
       counts[file] ?? 0,
@@ -55,8 +56,10 @@ test("cache hits skip installs without bypassing lint or caching repaired lockfi
   );
   assert.match(action, /'!\*\*\/node_modules\/\*\*'/);
   assert.match(readFileSync(join(root, ".github/workflows/lint.yml"), "utf8"), /validate: "true"/);
-  assert.match(
-    readFileSync(join(root, ".github/workflows/copilot-setup-steps.yml"), "utf8"),
-    /immutable: "false"/,
-  );
+});
+
+test("Copilot setup installs without relying on a local action in the reviewed checkout", () => {
+  const setup = readFileSync(join(root, ".github/workflows/copilot-setup-steps.yml"), "utf8");
+  assert.match(setup, /run: yarn install --no-immutable/);
+  assert.doesNotMatch(setup, /uses:\s+\.\/\.github\/actions\//);
 });
