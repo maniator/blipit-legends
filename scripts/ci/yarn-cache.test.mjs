@@ -40,7 +40,10 @@ test("cache hits skip installs without bypassing lint or caching repaired lockfi
   const action = readFileSync(join(root, ".github/actions/yarn-install/action.yml"), "utf8");
   assert.match(action, /uses: actions\/setup-node@v4[\s\S]*?cache: yarn/);
   assert.match(action, /mkdir -p "\$\(yarn config get cacheFolder\)"/);
-  assert.match(action, /cache-hit != 'true' \|\| inputs\.validate == 'true'/);
+  assert.match(
+    action,
+    /name: Cache Yarn packages\s+if: steps\.cache\.outputs\.cache-hit != 'true' \|\| inputs\.validate == 'true'\s+uses:/,
+  );
   assert.match(action, /actions\/cache\/restore@v4/);
   assert.match(action, /actions\/cache\/save@v4/);
   assert.doesNotMatch(action, /^\s+restore-keys:/m);
