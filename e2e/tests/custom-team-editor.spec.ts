@@ -330,12 +330,23 @@ test.describe("The team editor on a phone", () => {
 
     await faceZoom.click();
     await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    const initialEquipmentAction = await equipment.innerText();
+    const nextEquipmentAction =
+      initialEquipmentAction === "Show bat" ? "Show fielding glove" : "Show bat";
     await equipment.click();
-    await expect(model.getByRole("button", { name: /^Show (fielding glove|bat)$/ })).toBeVisible();
+    await expect(
+      model.getByRole("button", { name: nextEquipmentAction, exact: true }),
+    ).toBeVisible();
+    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    await equipment.click();
+    await expect(
+      model.getByRole("button", { name: initialEquipmentAction, exact: true }),
+    ).toBeVisible();
+    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
 
     const highSocks = player.getByLabel("High socks");
     const longSleeves = player.getByLabel("Long sleeves");
-    const battingGloves = player.getByLabel("Batting gloves");
+    const battingGloves = player.getByLabel("Batting gloves", { exact: true });
     await expect(highSocks).toBeVisible();
     await expect(longSleeves).toBeVisible();
     await expect(battingGloves).toBeVisible();
@@ -349,16 +360,22 @@ test.describe("The team editor on a phone", () => {
     expect(Math.abs(highSocksBox!.x - battingGlovesBox!.x)).toBeLessThan(2);
     expect(longSleevesBox!.x).toBeGreaterThan(highSocksBox!.x);
 
-    const gloveSelect = await player.getByLabel("Batting gloves color").boundingBox();
-    const shoesSelect = await player.getByLabel("Shoes").boundingBox();
-    const gloveColor = await player.getByLabel("Fielding glove color").boundingBox();
-    const batColor = await player.getByLabel("Bat color").boundingBox();
+    // Measure the groups, since wrapped labels can shift the controls within a row.
+    const gloveSelect = await player.getByLabel("Batting gloves color").locator("..").boundingBox();
+    const shoesSelect = await player.getByLabel("Shoes").locator("..").boundingBox();
+    const gloveColor = await player.getByLabel("Fielding glove color").locator("..").boundingBox();
+    const batColor = await player.getByLabel("Bat color").locator("..").boundingBox();
     expect(gloveSelect).not.toBeNull();
     expect(shoesSelect).not.toBeNull();
     expect(gloveColor).not.toBeNull();
     expect(batColor).not.toBeNull();
+    expect(Math.abs(gloveSelect!.y - shoesSelect!.y)).toBeLessThan(2);
+    expect(Math.abs(gloveColor!.y - batColor!.y)).toBeLessThan(2);
+    expect(gloveColor!.y).toBeGreaterThanOrEqual(gloveSelect!.y + gloveSelect!.height);
+    expect(batColor!.y).toBeGreaterThanOrEqual(shoesSelect!.y + shoesSelect!.height);
     expect(Math.abs(gloveSelect!.x - gloveColor!.x)).toBeLessThan(2);
     expect(Math.abs(shoesSelect!.x - batColor!.x)).toBeLessThan(2);
+    expect(shoesSelect!.x).toBeGreaterThan(gloveSelect!.x);
   });
 
   test("fits the width on every step and on a player's screen", async ({ page }) => {
