@@ -50,9 +50,9 @@ const HomeScreen: React.FunctionComponent<Props> = ({
       <>
         <SectionLabel>Active Game</SectionLabel>
         <MenuGroup {...SHOWN_IN_RECORDINGS}>
-        <PrimaryBtn onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
-          <Icon name="play" /> Resume Current Game
-        </PrimaryBtn>
+          <PrimaryBtn onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
+            <Icon name="play" /> Resume Current Game
+          </PrimaryBtn>
         </MenuGroup>
       </>
     )}
