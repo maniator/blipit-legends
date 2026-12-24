@@ -22,7 +22,7 @@ players. `inkjs` is a development dependency that the tests use to play every ex
    ```
 
 3. To hear it in Inky, put its name after the arrow in `banter.ink`.
-4. Run `yarn test src/features/broadcast/booth`. It names any exchange that is too long, clashes, or has a typo.
+4. Run `yarn test packages/broadcast/src/booth`. It names any exchange that is too long, clashes, or has a typo.
 
 | Tag                  | Meaning                                                                                                                                                                      |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

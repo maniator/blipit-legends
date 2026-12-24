@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": ["package.json", "yarn.lock", "tsconfig.json", "packages/*/package.json"],
   "tasks": {
     "test": {
       "dependsOn": ["^typecheck"],
@@ -13,7 +14,7 @@
         "takeTurn.ts"
       ],
       "env": ["ENGINE_GAMES"],
-      "outputs": ["coverage/**"]
+      "outputs": []
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],

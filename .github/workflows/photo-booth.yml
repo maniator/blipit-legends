@@ -12,10 +12,10 @@ on:
     branches:
       - master
     paths:
-      - "src/features/broadcast/field/**"
-      - "src/features/broadcast/motion/**"
-      - "src/features/broadcast/renderer/**"
-      - "src/features/broadcast/timeline/**"
+      - "packages/scene3d/src/field/**"
+      - "packages/scene3d/src/motion/**"
+      - "packages/scene3d/src/renderer/**"
+      - "packages/broadcast/src/timeline/**"
       - "packages/league/src/base/**"
       - "packages/scene3d/**"
       - "!packages/scene3d/**/*.test.ts"

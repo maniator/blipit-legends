@@ -27,7 +27,7 @@
 - **`fnv1a` hash from `@storage/hash`** — never reimplement it.
 - **Every package has its own README and docs** (`packages/*/README.md`, `packages/*/docs/`, `help-site/README.md`). Read them before you change the package, and update them in the same pull request. A new package gets a README; `yarn lint` fails without one. What goes in it: `CONTRIBUTING.md`, "Package docs".
 - **Rules for teams, stats and seasons live in `packages/league`** (`@blipit/league`). They get IDs and times handed in, and never touch the database. Files in `src/` that only re-export them are old import paths.
-- **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `src/features/broadcast` reads the game and tells it what to draw.
+- **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `packages/broadcast` reads the game and tells it what to draw.
 - **`announce.ts` is a barrel re-export** — always import from `@feat/gameplay/utils/announce`; never import directly from `tts.ts` or `audio.ts`.
 
 ### Styling Rules
@@ -79,6 +79,10 @@ yarn format        # Prettier (run before every commit)
 yarn typecheck     # TypeScript check for src/
 yarn test          # Vitest (unit tests)
 yarn test:coverage # Unit tests with coverage report
+yarn packages:typecheck # Package type-checks through Turborepo
+yarn packages:test # Package tests through Turborepo
+yarn packages:check # Package type-checks + tests through Turborepo
+yarn packages:test:coverage # Optional package coverage pass
 yarn build         # Production build to dist/
 ```
 

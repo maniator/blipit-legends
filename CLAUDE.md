@@ -120,7 +120,7 @@ All simulation randomness flows through `src/shared/utils/rng.ts` (mulberry32 PR
 - **`fnv1a` hash from `@storage/hash`** (in `packages/league`, from its `base`) — never reimplement it.
 - **Every package has its own README and docs** (`packages/*/README.md`, `packages/*/docs/`, `help-site/README.md`). Read them before you change the package, and update them in the same pull request. A new package gets a README; `yarn lint` fails without one. What goes in it: `CONTRIBUTING.md`, "Package docs".
 - **Team, stat and season rules live in `packages/league`** (`@blipit/league`); the old paths in `src/` pass them on. See `docs/project-context.md`.
-- **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `src/features/broadcast` reads the game and tells it what to draw.
+- **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `packages/broadcast/src` reads the game and tells it what to draw.
 - Run `yarn lint:fix` after adding imports to auto-sort them.
 
 ## Visits by Claude don't count

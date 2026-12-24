@@ -11,9 +11,16 @@
     "paths": {
       "@storage/*": ["./src/storage/*"],
       "@test/*": ["./src/test/*"],
+      "@feat/broadcast/*": ["./packages/broadcast/src/*"],
       "@feat/*": ["./src/features/*"],
       "@feat/leagues/*": ["./src/features/leagues/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@blipit/engine": ["./packages/engine/src/index.ts"],
+      "@blipit/engine/*": ["./packages/engine/src/*"],
+      "@blipit/league": ["./packages/league/src/index.ts"],
+      "@blipit/league/*": ["./packages/league/src/*"],
+      "@blipit/scene3d/*": ["./packages/scene3d/src/*"],
+      "@blipit/scene3d/publicFiles": ["./packages/scene3d/vite/publicFiles.d.mts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts", "vite.config.ts"],

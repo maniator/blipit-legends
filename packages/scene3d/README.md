@@ -2,7 +2,7 @@
 
 Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the players in the team editor, one at a time or two for the uniforms (`src/renderer/UniformScene.ts`).
 
-It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `src/features/broadcast/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
+It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
 ## What is in it
 
@@ -20,7 +20,7 @@ It draws a `PlayScript`: who is where at which moment, what they do, and where t
 | `public/broadcast`        | Models and pictures, served at `/broadcast/…`                                                                     |
 | `scripts`                 | What the models, pictures and recorded movements are built with. `characters/` and `ballpark/*` have READMEs      |
 
-The class that runs a whole game on screen, `BroadcastScene`, is still in the app (`src/features/broadcast/renderer/scene/`), with the files that read names, numbers, rosters and tiredness from the game.
+The class that runs a whole game on screen, `BroadcastScene`, is in `packages/broadcast/src/renderer/scene/`, with the files that read names, numbers, rosters and tiredness from the game.
 
 ## What it must not do
 
@@ -63,4 +63,4 @@ yarn typecheck
 yarn test
 ```
 
-Tests that need whole games stay in the app, because the engine is there: `src/features/broadcast/regressions/` and beside the timeline. Run both after a change. They also cover much of the drawing code, so coverage here is lower than what is really tested. `scripts/broadcast/booth/shoot.mjs` draws pictures before and after a change.
+Tests that need whole games are in the broadcast package, because the engine is there too: `packages/broadcast/src/regressions/` and beside the timeline. Run both after a change. They also cover much of the drawing code, so coverage here is lower than what is really tested. `scripts/broadcast/booth/shoot.mjs` draws pictures before and after a change.
