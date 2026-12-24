@@ -160,7 +160,8 @@ describe("PlayerAppearance", () => {
     expect(screen.getByLabelText("Build")).toHaveAttribute("aria-valuetext", "Much slimmer");
     const definition = screen.getByLabelText("Muscle definition");
     expect(definition).toHaveAttribute("aria-valuetext", "Less defined");
-    fireEvent.change(definition, { target: { value: "0.1" } });
+    expect(definition).toHaveValue("0");
+    fireEvent.change(definition, { target: { value: "0.7" } });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ bulk: -0.8, softness: 0.1 }));
     expect(screen.queryByText(/previously saved weights/i)).not.toBeInTheDocument();
   });

@@ -97,5 +97,6 @@ height-based estimate or stored weight; earlier versions do not apply measuremen
 | 2       | Home games are even                                                                   |
 | 3       | Ties go to the games between the teams first                                          |
 | 4       | Player height and weight affect gameplay                                              |
+| 5       | Height and body shape determine estimated weight                                      |
 
 To change a rule that affects results: raise `CURRENT_RULESET_VERSION`, give the change a named constant next to the others in `rulesetVersion.ts`, and choose the old or new way by the version passed in. A season must play on by the rules it began with.

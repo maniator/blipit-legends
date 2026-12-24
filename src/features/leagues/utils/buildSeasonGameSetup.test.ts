@@ -258,6 +258,63 @@ describe("buildSeasonGameSetup", () => {
     },
   );
 
+  it("uses original weights from version-4 enrollment snapshots", async () => {
+    await db.seasons.insert({
+      id: "season-1",
+      name: "Spring",
+      status: "active",
+      createdAt: 1,
+      completedAt: null,
+      preset: "mini",
+      seasonLength: "sprint",
+      masterSeed: "seed",
+      leagues: [],
+      currentGameDay: 0,
+      rulesetVersion: MEASUREMENT_EFFECTS_RULESET,
+      userCustomTeamId: null,
+    });
+    const store = makeCustomTeamStore(() => Promise.resolve(db));
+    const records = await Promise.all(
+      [homeCustomTeamId, awayCustomTeamId].map(async (teamId, index) => {
+        const team = (await store.getCustomTeam(teamId))!;
+        const lineup = team.roster.lineup.map((player) => ({
+          ...player,
+          look: { height: 183 },
+        }));
+        const pitchers = team.roster.pitchers.map((player) => ({
+          ...player,
+          look: { height: 183, weightKg: 100 },
+        }));
+        return {
+          ...makeSeasonTeamRecord(`st-${index}`, "season-1", teamId),
+          rosterSnapshot: { ...team, lineup, pitchers },
+        };
+      }),
+    );
+    const [home, away] = records;
+    const setup = await buildSeasonGameSetup(
+      db,
+      makeSeasonGameRecord(home.id, away.id),
+      home,
+      away,
+      null,
+    );
+    for (const [record, side] of [
+      [home, "home"],
+      [away, "away"],
+    ] as const) {
+      const { lineup, pitchers } = record.rosterSnapshot;
+      expect(setup.playerOverrides[side][lineup[0].id].physical).toEqual({
+        heightCm: 183,
+        weightKg: defaultPlayerWeightLb(183) * KG_PER_POUND,
+      });
+      expect(setup.playerOverrides[side][pitchers[0].id].physical).toEqual({
+        heightCm: 183,
+        weightKg: 100,
+      });
+    }
+  });
+
   it("freezes body-derived measurements at enrollment and excludes them in older rules", async () => {
     const teamStore = makeCustomTeamStore(() => Promise.resolve(db));
     const sample = (await teamStore.getCustomTeam(homeCustomTeamId))!;

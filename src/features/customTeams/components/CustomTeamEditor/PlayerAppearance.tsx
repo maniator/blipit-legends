@@ -238,17 +238,18 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
         />
         <Range
           label="Muscle definition"
-          value={look.softness}
+          value={Number((0.8 - look.softness).toFixed(2))}
           min={0}
           max={0.8}
           step={0.05}
-          onChange={(softness) => set({ softness })}
-          describe={softnessDescription}
+          onChange={(definition) => set({ softness: Number((0.8 - definition).toFixed(2)) })}
+          describe={(definition) => softnessDescription(0.8 - definition)}
         />
       </PlayerFields>
       <FieldHint>
-        Build changes body width relative to height. Muscle definition changes whether a broader
-        build looks more muscular or rounded; it has little effect on slimmer builds.
+        Build changes body width relative to height. In the preview, muscle definition changes
+        whether a broader build looks more muscular or rounded; it has little effect on slimmer
+        builds.
       </FieldHint>
       <FieldHint>
         Move complexion left for darker or right for lighter. It adjusts the selected photo,
