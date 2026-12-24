@@ -57,7 +57,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.changes.outputs.unit != 'none'
-        run: yarn install
+        uses: ./.github/actions/yarn-install
 
       - name: Test
         if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
@@ -113,7 +113,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.changes.outputs.docs-only != 'true'
-        run: yarn install
+        uses: ./.github/actions/yarn-install
 
       - name: Typecheck source files
         if: steps.changes.outputs.docs-only != 'true'

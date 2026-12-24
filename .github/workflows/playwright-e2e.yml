@@ -141,7 +141,9 @@ jobs:
 
       - name: Install dependencies
         if: steps.changes.outputs.browser != 'false'
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       - name: Build app
         if: steps.changes.outputs.browser != 'false'
@@ -212,7 +214,7 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
 
       # Download all per-shard blob reports into a single directory so the
       # merge command can find them together.
