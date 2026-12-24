@@ -205,6 +205,42 @@ describe("customTeamToPlayerOverrides", () => {
     expect(heavy.speed - old.speed).toBeCloseTo(-1);
   });
 
+  it.each([
+    ["height", { height: 175, bulk: 0, softness: 0.4 }, { height: 195, bulk: 0, softness: 0.4 }],
+    [
+      "build",
+      { height: 183, bulk: -0.5, softness: 0.4 },
+      { height: 183, bulk: 0.5, softness: 0.4 },
+    ],
+    [
+      "muscle definition",
+      { height: 183, bulk: 0.5, softness: 0 },
+      { height: 183, bulk: 0.5, softness: 0.8 },
+    ],
+  ])("applies %s to hitter and pitcher power and speed", (_name, light, heavy) => {
+    const roster = makeTeam();
+    const game = structuredClone(startNewEngineGame().view());
+    const hitterId = game.lineupOrder[0][0];
+    const pitcherId = game.rosterPitchers[0][0];
+    const ratings = (body: typeof light) => {
+      roster.roster.lineup[0].look = body as NonNullable<(typeof roster.roster.lineup)[0]["look"]>;
+      roster.roster.pitchers[0].look = body as NonNullable<
+        (typeof roster.roster.pitchers)[0]["look"]
+      >;
+      const overrides = customTeamToPlayerOverrides(roster);
+      game.playerOverrides[0][hitterId].physical = overrides.p1.physical;
+      game.playerOverrides[0][pitcherId].physical = overrides.p4.physical;
+      return setupFrom(game, 19).teams[0].players;
+    };
+    const lighter = ratings(light);
+    const heavier = ratings(heavy);
+    for (const id of [hitterId, pitcherId]) {
+      expect(heavier[id].ratings.power).toBeGreaterThan(lighter[id].ratings.power);
+      expect(heavier[id].ratings.speed).toBeLessThan(lighter[id].ratings.speed);
+      expect(heavier[id].ratings.velocity).toBe(lighter[id].ratings.velocity);
+    }
+  });
+
   it("includes all players (lineup + bench + pitchers)", () => {
     const overrides = customTeamToPlayerOverrides(makeTeam());
     expect(Object.keys(overrides).sort()).toEqual(["p1", "p2", "p3", "p4"]);
