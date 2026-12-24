@@ -1,34 +1,46 @@
 name: Cached Yarn install
-description: Restore a runtime-compatible workspace install, or install and cache it
+description: Restore a compatible workspace install, or install and cache it
 inputs:
   runtime:
-    description: Host runner, or the exact container image (keep aligned with container.image)
+    description: Host runner, or the exact container image
     default: host
   immutable:
-    description: Use an immutable install (Copilot setup deliberately opts out)
+    description: Use an immutable install
     default: "true"
   validate:
-    description: Always run immutable, hardened validation, including on cache hits
+    description: Run hardened validation even on a cache hit
     default: "false"
 runs:
   using: composite
   steps:
-    - name: Fingerprint dependency inputs and runtime
-      id: before
-      shell: bash
-      run: node "$GITHUB_ACTION_PATH/cache-key.mjs"
-      env:
-        CACHE_RUNTIME: ${{ inputs.runtime }}
-        CACHE_IMMUTABLE: ${{ inputs.immutable }}
+    # Call after Corepack is enabled so setup-node detects the project's Yarn.
+    - name: Cache Yarn packages
+      uses: actions/setup-node@v4
+      with:
+        cache: yarn
 
-    # No restore-keys: a partial match must never skip an install. All compatible
-    # jobs/shards share this key; browser, job name and source code aren't inputs.
+    - name: Identify runtime
+      id: runtime
+      shell: bash
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+      run: |
+        echo "node=$(node -p 'process.version + "-" + process.versions.modules')" >> "$GITHUB_OUTPUT"
+        if [ "$RUNTIME" = host ]; then
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        else
+          echo "image=container" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Restore installed dependencies
       id: cache
       uses: actions/cache/restore@v4
       with:
-        path: ${{ steps.before.outputs.paths }}
-        key: ${{ steps.before.outputs.key }}
+        path: |
+          node_modules
+          packages/*/node_modules
+          .yarn/install-state.gz
+        key: yarn-modules-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime }}-${{ steps.runtime.outputs.image }}-${{ steps.runtime.outputs.node }}-${{ inputs.immutable }}-${{ hashFiles('**/package.json', '**/yarn.lock', '**/.yarnrc.yml', '**/.npmrc', '.nvmrc', '.node-version', 'yarn.config.cjs', '.yarn/releases/**', '.yarn/plugins/**', '.yarn/patches/**', '.yarn/constraints.pro', '.github/actions/yarn-install/action.yml', '!**/node_modules/**') }}
 
     - name: Install dependencies on cache miss
       if: steps.cache.outputs.cache-hit != 'true' && inputs.validate != 'true'
@@ -42,8 +54,6 @@ runs:
           yarn install --no-immutable
         fi
 
-    # lint is the lockfile/registry validation gate. A cached node_modules tree
-    # cannot replace that check, even when every dependency input matches.
     - name: Validate dependencies
       if: inputs.validate == 'true'
       shell: bash
@@ -51,20 +61,22 @@ runs:
       env:
         YARN_ENABLE_HARDENED_MODE: "1"
 
-    - name: Recheck dependency inputs before saving
-      if: steps.cache.outputs.cache-hit != 'true'
+    # Non-immutable Copilot installs may repair the lockfile. Never save those
+    # dependencies under the original checkout's cache key.
+    - name: Check dependency inputs before saving
       id: after
+      if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      run: node "$GITHUB_ACTION_PATH/cache-key.mjs"
       env:
-        CACHE_RUNTIME: ${{ inputs.runtime }}
-        CACHE_IMMUTABLE: ${{ inputs.immutable }}
+        INPUT_HASH: ${{ hashFiles('**/package.json', '**/yarn.lock', '**/.yarnrc.yml', '**/.npmrc', '.nvmrc', '.node-version', 'yarn.config.cjs', '.yarn/releases/**', '.yarn/plugins/**', '.yarn/patches/**', '.yarn/constraints.pro', '.github/actions/yarn-install/action.yml', '!**/node_modules/**') }}
+      run: echo "hash=$INPUT_HASH" >> "$GITHUB_OUTPUT"
 
-    # Save immediately, before builds/tests can modify node_modules. In particular,
-    # never publish Copilot's repaired lockfile under the original checkout's key.
     - name: Save installed dependencies
-      if: steps.cache.outputs.cache-hit != 'true' && steps.before.outputs.key == steps.after.outputs.key
+      if: steps.cache.outputs.cache-hit != 'true' && endsWith(steps.cache.outputs.cache-primary-key, steps.after.outputs.hash) && steps.after.outputs.hash != ''
       uses: actions/cache/save@v4
       with:
-        path: ${{ steps.before.outputs.paths }}
-        key: ${{ steps.before.outputs.key }}
+        path: |
+          node_modules
+          packages/*/node_modules
+          .yarn/install-state.gz
+        key: ${{ steps.cache.outputs.cache-primary-key }}
