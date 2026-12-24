@@ -69,6 +69,7 @@
   "packages/broadcast/src/timeline/fieldCalls.test.ts": 53,
   "packages/broadcast/src/timeline/fieldReady.test.ts": 101,
   "packages/broadcast/src/timeline/footing.test.ts": 85,
+  "packages/broadcast/src/timeline/greatPlay.test.ts": 342,
   "packages/broadcast/src/timeline/keepApart.test.ts": 117,
   "packages/broadcast/src/timeline/limbs.test.ts": 107,
   "packages/broadcast/src/timeline/moods.test.ts": 29,
