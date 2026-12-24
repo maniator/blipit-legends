@@ -502,7 +502,7 @@ describe("runHeadlessGame — full flow", () => {
 
     try {
       const result = await runHeadlessGame({ seasonGameId: gameId, claimToken: "tok_unplayable" });
-      expect(result).toEqual({ status: "completed", homeScore: 9, awayScore: 0 });
+      expect(result).toEqual({ status: "completed", homeScore: 0, awayScore: 0 });
 
       const updated = await testDb.seasonGames.findOne(gameId).exec();
       expect(updated?.status).toBe("completed");

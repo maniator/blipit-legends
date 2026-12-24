@@ -17,7 +17,7 @@ import {
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
-import { summarizeGame } from "@feat/gameplay/sim/headless";
+import { setUpGame, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
@@ -76,26 +76,32 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
+const tiedForEngineFailure = (): GameSummary => ({
+  homeScore: 0,
+  awayScore: 0,
+  innings: 9,
+  lineScore: [[], []],
+  hits: [0, 0],
+  pitchers: [[], []],
+});
+
 const isTeamUnplayable = ({
-  players,
   order,
   pitchers,
 }: {
-  players: HeadlessGameOptions["setup"]["playerOverrides"]["away"];
   order: string[];
   pitchers: string[] | undefined;
-}): boolean => order.length < 9 || order.some((id) => !players[id]) || !pitchers?.length;
+}): boolean => order.length < 9 || !pitchers?.length;
 
 const sideForEngineStartFailure = (setup: HeadlessGameOptions["setup"]): "home" | "away" | null => {
+  const normalized = setUpGame(setup);
   const awayUnplayable = isTeamUnplayable({
-    players: setup.playerOverrides.away,
-    order: setup.playerOverrides.awayOrder,
-    pitchers: setup.playerOverrides.awayPitchers,
+    order: normalized.lineupOrder[0],
+    pitchers: normalized.rosterPitchers[0],
   });
   const homeUnplayable = isTeamUnplayable({
-    players: setup.playerOverrides.home,
-    order: setup.playerOverrides.homeOrder,
-    pitchers: setup.playerOverrides.homePitchers,
+    order: normalized.lineupOrder[1],
+    pitchers: normalized.rosterPitchers[1],
   });
   if (awayUnplayable && !homeUnplayable) return "away";
   if (homeUnplayable && !awayUnplayable) return "home";
@@ -104,7 +110,7 @@ const sideForEngineStartFailure = (setup: HeadlessGameOptions["setup"]): "home" 
 
 type HeadlessPlayResult =
   | { kind: "played"; game: HeadlessGame }
-  | { kind: "forfeit"; side: "home" | "away" };
+  | { kind: "forfeit"; side: "home" | "away" | null };
 
 const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessPlayResult> => {
   const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
@@ -115,7 +121,7 @@ const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessPlayR
       "[runHeadlessGame] The engine could not start this game. Recording a terminal result.",
       { seasonGameId: options.setup.seasonGameId, side },
     );
-    return { kind: "forfeit", side: side ?? "away" };
+    return { kind: "forfeit", side };
   }
   return { kind: "played", game };
 };
@@ -149,9 +155,9 @@ async function playAndRecord(
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
   if (played.kind === "forfeit") {
-    const forfeit = forfeitedBy(played.side);
-    return (await applySeasonGameResult(db, game.id, forfeit, { settleLater }))
-      ? { homeScore: forfeit.homeScore, awayScore: forfeit.awayScore }
+    const result = played.side ? forfeitedBy(played.side) : tiedForEngineFailure();
+    return (await applySeasonGameResult(db, game.id, result, { settleLater }))
+      ? { homeScore: result.homeScore, awayScore: result.awayScore }
       : null;
   }
   const { finalState, rngState } = played.game;
