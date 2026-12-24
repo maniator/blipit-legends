@@ -13,7 +13,7 @@ import {
   StatInput,
   TextInput,
 } from "./styles";
-import { PlayerCheckbox, PlayerFields } from "./workspaceStyles";
+import { PlayerCheckbox, PlayerColorFields, PlayerFields } from "./workspaceStyles";
 
 type Props = {
   look: PlayerLook;
@@ -294,7 +294,7 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           </PlayerCheckbox>
         ))}
       </PlayerFields>
-      <PlayerFields>
+      <PlayerColorFields>
         {(["battingGloveShade", "shoeShade"] as const).map((field) => (
           <MetaGroup key={field}>
             <FieldLabel htmlFor={`${faceId}-${field}`}>
@@ -324,7 +324,7 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
             />
           </MetaGroup>
         ))}
-      </PlayerFields>
+      </PlayerColorFields>
     </section>
   );
 };

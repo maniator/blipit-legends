@@ -405,6 +405,12 @@ export const PlayerFields = styled.div`
   }
 `;
 
+export const PlayerColorFields = styled(PlayerFields)`
+  ${mq.mobile} {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
 export const PlayerCheckbox = styled.label`
   display: flex;
   align-items: center;
