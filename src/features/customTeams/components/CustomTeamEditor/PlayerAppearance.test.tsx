@@ -70,13 +70,50 @@ describe("PlayerAppearance", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("allows height to be typed and restores an invalid entry", () => {
+    const onChange = vi.fn();
+    const onSay = vi.fn();
+    render(
+      <PlayerAppearance look={{ ...look, height: 182.88 }} onChange={onChange} onSay={onSay} />,
+    );
+    const inches = screen.getByLabelText("Height (inches)");
+    fireEvent.change(inches, { target: { value: "12" } });
+    expect(inches).toHaveAttribute("aria-invalid", "true");
+    fireEvent.blur(inches);
+    expect(inches).toHaveValue(0);
+    expect(onSay).toHaveBeenCalledWith("Height must be between 5 feet 3 inches and 7 feet 1 inch.");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("describes complexion changes relative to the selected face", () => {
     const onChange = vi.fn();
     render(<PlayerAppearance look={{ ...look, tint: 0.75 }} onChange={onChange} onSay={vi.fn()} />);
     const complexion = screen.getByLabelText("Complexion adjustment");
-    expect(complexion).toHaveAttribute("aria-valuetext", "25% darker than original");
+    expect(complexion).toHaveAttribute("aria-valuetext", "Darker than original");
     fireEvent.change(complexion, { target: { value: "1.25" } });
     expect(onChange).toHaveBeenCalledWith({ ...look, tint: 1.25 });
+  });
+
+  it("uses descriptive words for appearance adjustments", () => {
+    const cleanFace = PLAYER_FACES.find((face) => !face.bearded)!;
+    render(
+      <PlayerAppearance
+        look={{
+          ...look,
+          face: cleanFace.face,
+          bulk: -0.8,
+          softness: 0.8,
+          beard: { goatee: 0, full: 0.5, scruff: 1 },
+        }}
+        onChange={vi.fn()}
+        onSay={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("Build")).toHaveAttribute("aria-valuetext", "Much slimmer");
+    expect(screen.getByLabelText("Softness")).toHaveAttribute("aria-valuetext", "Softer");
+    expect(screen.getByLabelText("Goatee")).toHaveAttribute("aria-valuetext", "None");
+    expect(screen.getByLabelText("Full beard")).toHaveAttribute("aria-valuetext", "Medium");
+    expect(screen.getByLabelText("Scruff")).toHaveAttribute("aria-valuetext", "Heavy");
   });
 
   it("updates one beard setting while retaining the others", () => {

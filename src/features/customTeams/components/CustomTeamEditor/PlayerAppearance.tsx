@@ -37,7 +37,7 @@ type RangeProps = {
   max: number;
   step: number;
   onChange: (value: number) => void;
-  describe?: (value: number) => string;
+  describe: (value: number) => string;
 };
 
 const Range: React.FunctionComponent<RangeProps> = ({
@@ -50,7 +50,7 @@ const Range: React.FunctionComponent<RangeProps> = ({
   describe,
 }) => {
   const id = React.useId();
-  const description = describe?.(value) ?? `${value}`;
+  const description = describe(value);
   return (
     <MetaGroup>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -70,9 +70,32 @@ const Range: React.FunctionComponent<RangeProps> = ({
 };
 
 const complexionDescription = (tint: number): string => {
-  const difference = Math.round((tint - 1) * 100);
-  if (difference === 0) return "Original complexion";
-  return `${Math.abs(difference)}% ${difference < 0 ? "darker" : "lighter"} than original`;
+  if (tint < 0.65) return "Much darker than original";
+  if (tint < 0.975) return "Darker than original";
+  if (tint <= 1.025) return "Original complexion";
+  if (tint <= 1.35) return "Lighter than original";
+  return "Much lighter than original";
+};
+
+const buildDescription = (bulk: number): string => {
+  if (bulk < -0.5) return "Much slimmer";
+  if (bulk < -0.15) return "Slimmer";
+  if (bulk <= 0.15) return "Medium";
+  if (bulk <= 0.5) return "Broader";
+  return "Much broader";
+};
+
+const softnessDescription = (softness: number): string => {
+  if (softness < 0.2) return "More defined";
+  if (softness < 0.6) return "In between";
+  return "Softer";
+};
+
+const facialHairDescription = (amount: number): string => {
+  if (amount === 0) return "None";
+  if (amount < 0.35) return "Light";
+  if (amount < 0.7) return "Medium";
+  return "Heavy";
 };
 
 export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChange, onSay }) => {
@@ -91,9 +114,24 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
       ? defaultPlayerWeightLb(look.height)
       : Math.round(look.weightKg / KG_PER_POUND);
   const [weightText, setWeightText] = React.useState(`${pounds}`);
+  const [feetText, setFeetText] = React.useState(`${feet}`);
+  const [inchesText, setInchesText] = React.useState(`${inches}`);
+  const feetValid = /^[5-7]$/.test(feetText);
+  const inchesValid =
+    /^\d{1,2}$/.test(inchesText) &&
+    Number(inchesText) <= 11 &&
+    feet * 12 + Number(inchesText) >= MIN_HEIGHT_INCHES &&
+    feet * 12 + Number(inchesText) <= MAX_HEIGHT_INCHES;
   const weightIsValid = (value: string) =>
     /^\d+$/.test(value) && Number(value) >= MIN_WEIGHT_LB && Number(value) <= MAX_WEIGHT_LB;
   React.useEffect(() => setWeightText(`${pounds}`), [pounds]);
+  React.useEffect(() => setFeetText(`${feet}`), [feet]);
+  React.useEffect(() => setInchesText(`${inches}`), [inches]);
+  const setHeight = (heightInInches: number) =>
+    set({
+      height: Math.min(215, heightInInches * CM_PER_INCH),
+      weightKg: look.weightKg ?? pounds * KG_PER_POUND,
+    });
   const setShade = (field: "battingGloveShade" | "shoeShade", value: string) => {
     if (value !== "club" && value !== "black" && value !== "light")
       throw new Error(`Unknown equipment color: ${value}`);
@@ -150,50 +188,72 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
         />
         <MetaGroup>
           <FieldLabel htmlFor={feetId}>Height (feet)</FieldLabel>
-          <SelectInput
+          <TextInput
             id={feetId}
-            value={feet}
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={7}
+            step={1}
+            value={feetText}
+            aria-invalid={!feetValid}
+            aria-describedby={!feetValid ? `${feetId}-error` : undefined}
             onChange={(event) => {
-              const height = Math.min(
-                MAX_HEIGHT_INCHES,
-                Math.max(MIN_HEIGHT_INCHES, Number(event.target.value) * 12 + inches),
-              );
-              set({
-                height: Math.min(215, height * CM_PER_INCH),
-                weightKg: look.weightKg ?? pounds * KG_PER_POUND,
-              });
+              const value = event.target.value;
+              setFeetText(value);
+              if (/^[5-7]$/.test(value))
+                setHeight(
+                  Math.min(
+                    MAX_HEIGHT_INCHES,
+                    Math.max(MIN_HEIGHT_INCHES, Number(value) * 12 + inches),
+                  ),
+                );
             }}
-          >
-            {[5, 6, 7].map((value) => (
-              <option key={value} value={value}>
-                {value} ft
-              </option>
-            ))}
-          </SelectInput>
+            onBlur={() => {
+              if (!feetValid) {
+                setFeetText(`${feet}`);
+                onSay("Height must be between 5 feet 3 inches and 7 feet 1 inch.");
+              }
+            }}
+          />
+          {!feetValid && <FieldHint id={`${feetId}-error`}>Enter 5, 6, or 7 feet.</FieldHint>}
         </MetaGroup>
         <MetaGroup>
           <FieldLabel htmlFor={inchesId}>Height (inches)</FieldLabel>
-          <SelectInput
+          <TextInput
             id={inchesId}
-            value={inches}
-            onChange={(event) =>
-              set({
-                height: Math.min(215, (feet * 12 + Number(event.target.value)) * CM_PER_INCH),
-                weightKg: look.weightKg ?? pounds * KG_PER_POUND,
-              })
-            }
-          >
-            {Array.from({ length: 12 }, (_, value) => value)
-              .filter(
-                (value) =>
-                  feet * 12 + value >= MIN_HEIGHT_INCHES && feet * 12 + value <= MAX_HEIGHT_INCHES,
+            type="number"
+            inputMode="numeric"
+            min={Math.max(0, MIN_HEIGHT_INCHES - feet * 12)}
+            max={Math.min(11, MAX_HEIGHT_INCHES - feet * 12)}
+            step={1}
+            value={inchesText}
+            aria-invalid={!inchesValid}
+            aria-describedby={!inchesValid ? `${inchesId}-error` : undefined}
+            onChange={(event) => {
+              const value = event.target.value;
+              setInchesText(value);
+              const total = feet * 12 + Number(value);
+              if (
+                /^\d{1,2}$/.test(value) &&
+                Number(value) <= 11 &&
+                total >= MIN_HEIGHT_INCHES &&
+                total <= MAX_HEIGHT_INCHES
               )
-              .map((value) => (
-                <option key={value} value={value}>
-                  {value} in
-                </option>
-              ))}
-          </SelectInput>
+                setHeight(total);
+            }}
+            onBlur={() => {
+              if (!inchesValid) {
+                setInchesText(`${inches}`);
+                onSay("Height must be between 5 feet 3 inches and 7 feet 1 inch.");
+              }
+            }}
+          />
+          {!inchesValid && (
+            <FieldHint id={`${inchesId}-error`}>
+              Height must be from 5 ft 3 in to 7 ft 1 in.
+            </FieldHint>
+          )}
         </MetaGroup>
         <MetaGroup>
           <FieldLabel htmlFor={weightId}>Weight (lb)</FieldLabel>
@@ -242,6 +302,7 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           max={1}
           step={0.05}
           onChange={(bulk) => set({ bulk })}
+          describe={buildDescription}
         />
         <Range
           label="Softness"
@@ -250,8 +311,14 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           max={0.8}
           step={0.05}
           onChange={(softness) => set({ softness })}
+          describe={softnessDescription}
         />
       </PlayerFields>
+      <FieldHint>
+        Build changes body width: move left for a slimmer shape or right for a broader one. Softness
+        changes how defined or soft that shape looks. Both are visual adjustments on top of height
+        and weight.
+      </FieldHint>
       <FieldHint>
         Move complexion left for darker or right for lighter. It adjusts the selected photo,
         including its hair. Hair and eyes come with the chosen face.
@@ -269,6 +336,7 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
               max={1}
               step={0.05}
               onChange={(value) => set({ beard: { ...look.beard, [kind]: value } })}
+              describe={facialHairDescription}
             />
           ))}
         </PlayerFields>
