@@ -21,7 +21,7 @@ import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
 import { describeWeather, weatherForSeed } from "@feat/gameplay/context/ballInPlay";
-import type { GameAction, State, Strategy } from "@feat/gameplay/context/index";
+import type { State, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
@@ -31,6 +31,7 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import {
   NewEngineContext,
+  NewEngineStartFailureContext,
   SaveNewGameContext,
   useIsNewEngineGame,
 } from "@feat/gameplay/context/newEngine";
@@ -129,7 +130,7 @@ const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, s
   return seasonGameId ? leagueCopyId(id, seasonGameId) : state.gameInstanceId;
 };
 
-type GameNotOpened = NotOpened | "too old" | "not migrated";
+type GameNotOpened = NotOpened | "too old" | "not migrated" | "engine start failed";
 
 const NOT_OPENED: Record<GameNotOpened, { title: string; text: string }> = {
   elsewhere: {
@@ -157,11 +158,19 @@ const NOT_OPENED: Record<GameNotOpened, { title: string; text: string }> = {
     title: "This save couldn't be moved to the current engine",
     text: "It is unchanged and can still be exported. Reload the page and try again.",
   },
+  "engine start failed": {
+    title: "This game couldn't be started",
+    text: "Choose New game to set up another one.",
+  },
 };
 
 /** A league game is on no list of saves, and its season waits for a result. */
 const leagueGameText = (why: GameNotOpened): string | null =>
-  why === "damaged" || why === "missing" || why === "too old" || why === "not migrated"
+  why === "damaged" ||
+  why === "missing" ||
+  why === "too old" ||
+  why === "not migrated" ||
+  why === "engine start failed"
     ? "To go on with the season, choose Simulate for this game on the schedule."
     : null;
 
@@ -280,6 +289,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     decisionValues: currentDecisionValues,
   };
   const newEngine = React.useContext(NewEngineContext);
+  const newEngineStartFailed = React.useContext(NewEngineStartFailureContext);
   const newGameKeeper = useNewGameKeeper(management);
   const { open: openNewGame, leave: leaveNewGame } = newGameKeeper;
   const setAsideGameBeingSaved = React.useCallback(() => {
@@ -453,7 +463,10 @@ const GameInner: React.FunctionComponent<Props> = ({
         onGameSessionStarted?.();
       };
 
-      const showNotOpened = (game: ResumableGame, why: GameNotOpened): false => {
+      const showNotOpened = (
+        game: ResumableGame,
+        why: Exclude<GameNotOpened, "engine start failed">,
+      ): false => {
         if (why === "missing" && game === leftGame) {
           // This tab's last game was deleted since, so the next best save goes on.
           forgetLeftGame();
@@ -563,15 +576,34 @@ const GameInner: React.FunctionComponent<Props> = ({
   // The keeper and analytics report are ready once the engine game has started.
   const saveStartedRef = React.useRef<(() => void) | null>(null);
   const reportStartedRef = React.useRef<((isNewEngine: boolean) => void) | null>(null);
+  const startAttemptRef = React.useRef<{ name: string; seasonGameId?: string } | null>(null);
   React.useEffect(() => {
+    if (!newEngineStartFailed) return;
+    saveStartedRef.current = null;
+    reportStartedRef.current = null;
+    const failed = startAttemptRef.current;
+    if (!failed) return;
+    setNotOpened({
+      why: "engine start failed",
+      name: failed.name,
+      isLeagueGame: Boolean(failed.seasonGameId),
+    });
+    setNothingToContinue(true);
+    setGameActive(false);
+    seasonGameIdRef.current = undefined;
+    startAttemptRef.current = null;
+  }, [newEngineStartFailed]);
+  React.useEffect(() => {
+    if (newEngineStartFailed || (newEngine && !isNewEngineGame)) return;
     const save = saveStartedRef.current;
     const report = reportStartedRef.current;
     saveStartedRef.current = null;
     reportStartedRef.current = null;
     save?.();
     report?.(isNewEngineGame);
+    if (save || report) startAttemptRef.current = null;
     // One start at a time: the key changes together with the game.
-  }, [gameKey, isNewEngineGame]);
+  }, [gameKey, isNewEngineGame, newEngine, newEngineStartFailed]);
   const unsaved = useUnsaved();
   // The game's own save is made anew every time, so an open that failed counts too.
   const wasErased = unsaved.includes("erased");
@@ -607,7 +639,6 @@ const GameInner: React.FunctionComponent<Props> = ({
     const onNewEngine = newEngine !== null;
     shownRef.current++;
     leaveGameBeingSaved();
-    markOtherGameStarted();
     setNotOpened(null);
     // What couldn't be saved of the game before says nothing about this one.
     dismissUnsaved("game");
@@ -621,6 +652,10 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (managedTeam !== null) {
       setManagedTeam(managedTeam);
     }
+    startAttemptRef.current = {
+      name: `${awayTeamLabel} vs ${homeTeamLabel}`,
+      seasonGameId: seasonGameId ?? undefined,
+    };
     dispatch({ type: "reset" });
     dispatchLog({ type: "reset" });
     dispatch({
@@ -659,9 +694,11 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
 
     setGameActive(true);
-    reportStartedRef.current = (isNewEngine) =>
+    reportStartedRef.current = (isNewEngine) => {
+      markOtherGameStarted();
       reportGameStarted({ managed: managedTeam !== null, view: gameView, isNewEngine });
-    onGameSessionStarted?.();
+      onGameSessionStarted?.();
+    };
     setGameKey((k) => k + 1);
   };
 

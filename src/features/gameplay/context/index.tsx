@@ -8,6 +8,7 @@ import type { NewEngine, PitchNote } from "./newEngine";
 import {
   NewEngineContext,
   NewEngineGameContext,
+  NewEngineStartFailureContext,
   PitchNotesContext,
   withNewEngine,
 } from "./newEngine";
@@ -93,12 +94,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
   const newEngineRef = React.useRef(newEngine);
   newEngineRef.current = newEngine;
 
-  const [{ game: state, events, newGame }, rawDispatch] = React.useReducer(
-    withNewEngine(withPlayEvents(screenReducer), newEngineRef, (line) =>
-      injectingDispatch({ type: "log", payload: line }),
-    ),
-    { game: initialState, events: [], nextSeq: 1, newGame: null },
-  );
+  const [{ game: state, events, newGame, newEngineStartFailed = false }, rawDispatch] =
+    React.useReducer(
+      withNewEngine(withPlayEvents(screenReducer), newEngineRef, (line) =>
+        injectingDispatch({ type: "log", payload: line }),
+      ),
+      { game: initialState, events: [], nextSeq: 1, newGame: null },
+    );
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback((action) => {
     rawDispatch(action);
@@ -116,11 +118,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
       <GameContext.Provider value={value}>
         <PlayEventsContext.Provider value={events}>
           <NewEngineContext.Provider value={newEngine}>
-            <NewEngineGameContext.Provider value={newGame}>
-              <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
-                {children}
-              </PitchNotesContext.Provider>
-            </NewEngineGameContext.Provider>
+            <NewEngineStartFailureContext.Provider value={newEngineStartFailed}>
+              <NewEngineGameContext.Provider value={newGame}>
+                <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
+                  {children}
+                </PitchNotesContext.Provider>
+              </NewEngineGameContext.Provider>
+            </NewEngineStartFailureContext.Provider>
           </NewEngineContext.Provider>
         </PlayEventsContext.Provider>
       </GameContext.Provider>

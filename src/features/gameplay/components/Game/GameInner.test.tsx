@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { SavedGame } from "@blipit/engine";
+import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
@@ -877,19 +878,62 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(begin).toHaveBeenCalledTimes(1);
   });
 
-  it("does not start an old-engine game when the engine rejects the teams", () => {
+  it("shows a recoverable start error when the engine rejects the teams", async () => {
+    const begin = vi.fn<NewEngine["begin"]>(() => makeIdleKeeper());
+    const onGameSessionStarted = vi.fn();
+    const onNewGame = vi.fn();
+    vi.mocked(analytics.sendEvent).mockClear();
     const engine = makeIdleEngine({
+      begin,
       start: () => {
         throw new Error("no catcher");
       },
     });
-    expect(() =>
-      render(
-        <GameProviderWrapper newEngine={engine}>
-          <GameInner pendingGameSetup={pendingSetup} />
-        </GameProviderWrapper>,
-      ),
-    ).toThrow("no catcher");
+    render(
+      <GameProviderWrapper newEngine={engine}>
+        <GameInner
+          pendingGameSetup={pendingSetup}
+          onGameSessionStarted={onGameSessionStarted}
+          onNewGame={onNewGame}
+        />
+      </GameProviderWrapper>,
+    );
+
+    expect(await screen.findByText("This game couldn't be started")).toBeInTheDocument();
+    expect(screen.getByTestId("no-game-new-game-button")).toBeInTheDocument();
+    expect(screen.queryByTestId("new-game-button")).not.toBeInTheDocument();
+    expect(begin).not.toHaveBeenCalled();
+    expect(onGameSessionStarted).not.toHaveBeenCalled();
+    expect(analytics.sendEvent).not.toHaveBeenCalledWith("game_started", expect.anything());
+    expect(analytics.sendEvent).not.toHaveBeenCalledWith("save_failed", expect.anything());
+    fireEvent.click(screen.getByTestId("no-game-new-game-button"));
+    expect(onNewGame).toHaveBeenCalledOnce();
+  });
+
+  it("keeps schedule and setup actions available when a league game cannot start", async () => {
+    const engine = makeIdleEngine({
+      start: () => {
+        throw new Error("lineup cannot be built");
+      },
+    });
+    const onBackToHome = vi.fn();
+    render(
+      <GameProviderWrapper newEngine={engine}>
+        <GamePlaceProvider value={{ leadsTo: "schedule" }}>
+          <GameInner
+            pendingGameSetup={{ ...pendingSetup, seasonGameId: "sg_1", disableSave: true }}
+            onBackToHome={onBackToHome}
+          />
+        </GamePlaceProvider>
+      </GameProviderWrapper>,
+    );
+
+    expect(
+      await screen.findByText(/choose Simulate for this game on the schedule/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("back-to-home-button"));
+    expect(onBackToHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("no-game-new-game-button")).toBeInTheDocument();
   });
 
   it("asks before a reload only while a game on the new engine can't be saved", async () => {
