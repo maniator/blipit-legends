@@ -87,6 +87,8 @@ interface TeamPlayerBase {
 
 export interface TeamBatterPlayer extends TeamPlayerBase {
   role: "batter";
+  /** Throwing hand, independent of batting handedness. Absent means automatic. */
+  throwingHand?: "L" | "R";
   batting: TeamPlayerBatting;
   pitching?: never;
   pitchingRole?: never;
@@ -216,6 +218,7 @@ interface PlayerRecordBase {
 
 export interface BatterPlayerRecord extends PlayerRecordBase {
   role: "batter";
+  throwingHand?: "L" | "R";
   batting: TeamPlayerBatting;
   pitching?: never;
   pitchingRole?: never;
@@ -223,6 +226,7 @@ export interface BatterPlayerRecord extends PlayerRecordBase {
 
 export interface PitcherPlayerRecord extends PlayerRecordBase {
   role: "pitcher";
+  throwingHand?: never;
   batting?: never;
   pitching: TeamPlayerPitching;
   pitchingRole?: "SP" | "RP" | "SP/RP";

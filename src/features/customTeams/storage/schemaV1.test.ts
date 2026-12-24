@@ -12,7 +12,7 @@ import { createRxDatabase } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { TeamRecord } from "./types";
+import type { PlayerRecord, TeamRecord } from "./types";
 
 // ── v0 schema (no activeLeagueIds / autogen) ─────────────────────────────────
 const teamsSchemaV0: RxJsonSchema<
@@ -41,9 +41,49 @@ const teamsSchemaV0: RxJsonSchema<
 };
 
 // ── v1 schema (with activeLeagueIds + autogen, migration strategy) ───────────
-import { teamsV1CollectionConfig } from "./schemaV1";
+import { playersV1CollectionConfig, teamsV1CollectionConfig } from "./schemaV1";
 
 const DB_NAME_BASE = "test_teams_migration";
+
+it("migrates existing players without inventing a throwing hand", async () => {
+  const { schema, migrationStrategies } = playersV1CollectionConfig;
+  const { throwingHand: _throwingHand, ...properties } = schema.properties;
+  const oldSchema = { ...schema, version: 1, properties } as RxJsonSchema<PlayerRecord>;
+  const { 2: _toV2, ...oldStrategies } = migrationStrategies;
+  const storage = getRxStorageMemory();
+  const name = "test_players_throwing_hand_migration";
+  const player = {
+    id: "legacy-player",
+    teamId: "legacy-team",
+    section: "lineup" as const,
+    orderIndex: 0,
+    name: "Old Player",
+    role: "batter" as const,
+    position: "1B",
+    handedness: "L" as const,
+    batting: { contact: 50, power: 50, speed: 50, stamina: 50 },
+    createdAt: "2024-01-15T10:00:00.000Z",
+    updatedAt: "2024-01-15T10:00:00.000Z",
+    schemaVersion: 1,
+  };
+  const before = await createRxDatabase({ name, storage, multiInstance: false });
+  await before.addCollections({
+    players: { schema: oldSchema, migrationStrategies: oldStrategies },
+  });
+  await before.players.insert(player);
+  await before.close();
+
+  const after = await createRxDatabase({ name, storage, multiInstance: false });
+  await after.addCollections({ players: playersV1CollectionConfig });
+  const migrated = (await after.players.findOne(player.id).exec())!;
+  expect(migrated.toJSON()).toEqual(player);
+  await migrated.patch({ throwingHand: "L" });
+  expect((await after.players.findOne(player.id).exec())!.toJSON()).toMatchObject({
+    handedness: "L",
+    throwingHand: "L",
+  });
+  await after.close();
+});
 
 describe("teams schema migration: v0 → v1", () => {
   it("all original v0 fields survive after migration to v1", async () => {

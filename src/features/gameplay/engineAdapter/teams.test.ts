@@ -1,3 +1,5 @@
+import { createGame, startRunning } from "@blipit/engine";
+import { castFor } from "@feat/broadcast/timeline/stage";
 import { NEUTRAL_WEATHER } from "@feat/gameplay/context/ballInPlay";
 import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
 import { describe, expect, it } from "vitest";
@@ -5,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import { setupFrom } from "./teams";
+import { show } from "./view";
 
 const state = startNewEngineGame().view();
 
@@ -52,6 +55,64 @@ describe("what the new engine is told before the first pitch", () => {
   it("passes on the umpires", () => {
     const umpires = { plate: { name: "Pat" } } as unknown as typeof state.umpires;
     expect(setupFrom({ ...state, umpires }, 1).umpires).toBe(umpires);
+  });
+
+  it("uses the same throwing hand in the engine and on the field, independently of batting", () => {
+    const game = structuredClone(state);
+    const team = 1;
+    const left = game.lineupOrder[team][1];
+    const right = game.lineupOrder[team][4];
+    game.lineupPositions[team][1] = "1B";
+    game.lineupPositions[team][4] = "SS";
+    game.playerOverrides[team][left] = {
+      ...game.playerOverrides[team][left],
+      throwingHand: "L",
+    };
+    game.playerOverrides[team][right] = {
+      ...game.playerOverrides[team][right],
+      throwingHand: "R",
+    };
+    game.handednessByTeam[team][left] = "R";
+    game.handednessByTeam[team][right] = "L";
+    const players = setupFrom(game, 1).teams[team].players;
+    const cast = castFor(game);
+    expect(players[left]).toMatchObject({ bats: "R", throws: "L" });
+    expect(players[right]).toMatchObject({ bats: "L", throws: "R" });
+    expect(cast.find((actor) => actor.role === "1B")).toMatchObject({
+      playerId: left,
+      side: "L",
+      throws: "L",
+    });
+    expect(cast.find((actor) => actor.role === "SS")).toMatchObject({
+      playerId: right,
+      side: "R",
+      throws: "R",
+    });
+  });
+
+  it("keeps the existing automatic fielding arm when no arm is recorded", () => {
+    const players = setupFrom(state, 1).teams[1].players;
+    for (const actor of castFor(state)) {
+      if (actor.team !== 1 || actor.role === "P" || !actor.playerId) continue;
+      expect(players[actor.playerId].throws).toBe(actor.throws);
+    }
+  });
+
+  it("uses the saved engine's throwing arm even when a fielder changes positions", () => {
+    const game = structuredClone(state);
+    const team = 1;
+    const id = game.lineupOrder[team][1];
+    const setup = setupFrom(game, 1);
+    setup.teams[team].players[id].throws = "L";
+    game.playerOverrides[team][id] = { ...game.playerOverrides[team][id], throwingHand: "R" };
+    const restored = show(game, startRunning(createGame(setup)));
+    restored.lineupPositions[team][1] = "2B";
+    expect(restored.playerOverrides[team][id].throwingHand).toBe("L");
+    expect(castFor(restored).find((actor) => actor.playerId === id)).toMatchObject({
+      role: "2B",
+      throws: "L",
+      side: "L",
+    });
   });
 
   it("rates gloves around an average player, by the player's own estimate until one is set", () => {

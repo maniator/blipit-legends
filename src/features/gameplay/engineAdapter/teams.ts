@@ -8,6 +8,7 @@ import {
 import type { PlayerCustomization, PlayerStats } from "@feat/gameplay/context/playerTypes";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
 import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
+import { throwingHand } from "@shared/utils/throwingHand";
 
 export type Side = 0 | 1;
 export const SIDES = [0, 1] as const;
@@ -47,8 +48,15 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
     id,
     name: nameOf(state, side, id),
     bats: resolvePlayerHandedness(hand, id),
-    // The editor has one hand per player. Fielders who bat left mostly throw right.
-    throws: pitches ? resolvePitcherHandedness(hand, id) : "R",
+    throws: pitches
+      ? resolvePitcherHandedness(hand, id)
+      : throwingHand(
+          id,
+          player?.position ||
+            state.lineupPositions[side][state.lineupOrder[side].indexOf(id)] ||
+            "RF",
+          player?.throwingHand,
+        ),
     ratings: {
       contact: rating("contact"),
       power: rating("power"),

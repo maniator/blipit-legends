@@ -65,6 +65,15 @@ export const show = (view: State, running: Running): State => {
   return {
     ...view,
     ...board,
+    playerOverrides: both((side) => ({
+      ...view.playerOverrides[side],
+      ...Object.fromEntries(
+        Object.values(game.setup.teams[side].players).map((player) => [
+          player.id,
+          { ...view.playerOverrides[side][player.id], throwingHand: player.throws },
+        ]),
+      ),
+    })),
     ...(board.gameOver && { officialScore: officialScore(book) }),
     score: [now.score[0], now.score[1]],
     inningRuns: both((side) => book.teams[side].line),

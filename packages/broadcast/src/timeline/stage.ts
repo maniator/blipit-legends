@@ -150,7 +150,13 @@ export const castFor = (state: State): CastMember[] => {
     const at = fieldSpot(position, state);
     const id = defense[position];
     const throws =
-      position === "P" ? pitchingHand(state, fielding, id) : throwingHand(id, position);
+      position === "P"
+        ? pitchingHand(state, fielding, id)
+        : throwingHand(
+            id,
+            (id && state.playerOverrides?.[fielding]?.[id]?.position) || position,
+            id ? state.playerOverrides?.[fielding]?.[id]?.throwingHand : undefined,
+          );
     return {
       role: position,
       team: fielding,

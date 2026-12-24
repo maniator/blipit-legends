@@ -99,6 +99,7 @@ describe("initEditorState", () => {
             batting: { contact: 65, power: 60, speed: 70, stamina: 50 },
             position: "SS",
             handedness: "L" as const,
+            throwingHand: "R" as const,
           },
         ],
         bench: [],
@@ -109,6 +110,11 @@ describe("initEditorState", () => {
     const state = initEditorState(team);
     expect(state.lineup[0].position).toBe("SS");
     expect(state.lineup[0].handedness).toBe("L");
+    expect(state.lineup[0].throwingHand).toBe("R");
+    expect(editorStateToCreateInput(state).roster.lineup[0]).toMatchObject({
+      handedness: "L",
+      throwingHand: "R",
+    });
   });
 
   it("defaults to empty position and R handedness for legacy docs missing those fields", () => {

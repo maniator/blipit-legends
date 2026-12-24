@@ -73,6 +73,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
     number: `number-${player.id}`,
     position: `pos-${player.id}`,
     hand: `hand-${player.id}`,
+    throwingHand: `throwing-hand-${player.id}`,
     numberError: `number-error-${player.id}`,
     nameError: `name-error-${player.id}`,
     place: `place-${player.id}`,
@@ -195,6 +196,26 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
             ))}
           </SelectInput>
         </MetaGroup>
+        {!isPitcher && (
+          <MetaGroup>
+            <FieldLabel htmlFor={ids.throwingHand}>Throws</FieldLabel>
+            <SelectInput
+              id={ids.throwingHand}
+              value={player.throwingHand ?? ""}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                change({ throwingHand: (e.target.value || undefined) as "L" | "R" | undefined })
+              }
+              data-testid="custom-team-player-throwing-hand-select"
+            >
+              <option value="">Automatic</option>
+              {THROWING_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </SelectInput>
+          </MetaGroup>
+        )}
         {list.length > 1 && (
           <MetaGroup>
             <FieldLabel htmlFor={ids.place}>{isStarter ? "Batting place" : "Place"}</FieldLabel>

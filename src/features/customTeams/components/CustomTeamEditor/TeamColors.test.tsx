@@ -139,6 +139,16 @@ describe("team colors in the editor", () => {
     });
   });
 
+  it("lets a fielder bat and throw from different sides", async () => {
+    show(team);
+    openPlayer(roster.lineup[0].name);
+    fireEvent.change(screen.getByLabelText("Bats"), { target: { value: "R" } });
+    fireEvent.change(screen.getByLabelText("Throws"), { target: { value: "L" } });
+    await save();
+    const updated = updateTeam.mock.calls[0][1].roster;
+    expect(updated.lineup[0]).toMatchObject({ handedness: "R", throwingHand: "L" });
+  });
+
   it("saves only the colors when a roster edit was undone", async () => {
     show(team);
     openPlayer(roster.lineup[0].name);

@@ -40,7 +40,7 @@ const holdsAt = (position: string): UniformPlayer["holds"] =>
 
 const armOf = (player: EditorPlayer): "L" | "R" => {
   if (player.role === "pitcher") return resolvePitcherHandedness(player.handedness, player.id);
-  return throwingHand(player.id, player.position as Parameters<typeof throwingHand>[1]);
+  return throwingHand(player.id, player.position, player.throwingHand);
 };
 
 /** One player with a glove for the home uniform and one with a bat for the road. */
