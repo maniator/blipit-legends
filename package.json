@@ -1,6 +1,6 @@
 {
   "name": "blipit-legends",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "author": "Naftali Lubin <naftalilubin@gmail.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.19.0",

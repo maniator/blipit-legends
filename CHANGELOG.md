@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 1.4.0
+
+- Customize your players' faces, body shapes, and equipment in the team editor.
+- Extra facial hair controls are temporarily unavailable; some faces include facial hair.
+
 ## 1.3.3
 
 - Fixed the shape of the brim on players' caps.

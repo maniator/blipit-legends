@@ -8,7 +8,7 @@
  * set to `game.derivedSeed` so that GameInner can reinitSeed at the correct
  * point in the game bootstrap sequence (after navigation, before handleStart).
  */
-import { resolveRole } from "@blipit/league";
+import { BODY_WEIGHT_RULESET, MEASUREMENT_EFFECTS_RULESET, resolveRole } from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -55,9 +55,11 @@ async function pickStarterIdx(
 async function withRest(
   db: BallgameDb,
   { id: seasonTeamId }: SeasonTeamRecord,
-  team: TeamWithRoster,
+  { team, rulesetVersion }: { team: TeamWithRoster; rulesetVersion: number },
 ): Promise<TeamCustomPlayerOverrides> {
-  const players = customTeamToPlayerOverrides(team);
+  const players = customTeamToPlayerOverrides(team, {
+    legacyMeasurements: rulesetVersion < BODY_WEIGHT_RULESET,
+  });
   const states = await readStored<SeasonPlayerStateRecord>(db.seasonPlayerState, { seasonTeamId });
   const rest = new Map(states.map((state) => [state.playerId, state.pitcherAvailability]));
   const { pitchers } = team.roster;
@@ -101,9 +103,14 @@ export async function buildSeasonGameSetup(
   ]);
 
   const [awayPlayers, homePlayers] = await Promise.all([
-    withRest(db, awaySeasonTeam, awayTeam),
-    withRest(db, homeSeasonTeam, homeTeam),
+    withRest(db, awaySeasonTeam, { team: awayTeam, rulesetVersion }),
+    withRest(db, homeSeasonTeam, { team: homeTeam, rulesetVersion }),
   ]);
+  if (rulesetVersion < MEASUREMENT_EFFECTS_RULESET) {
+    for (const players of [awayPlayers, homePlayers]) {
+      for (const player of Object.values(players)) delete player.physical;
+    }
+  }
   const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();
 
   return {

@@ -75,10 +75,16 @@ describe("looks of saved players", () => {
 
   it("go along in the file of one player", async () => {
     const id = await create(["Ann", "Bo"]);
-    const [ann] = await lineupOf(id);
+    const [savedAnn, bo] = await lineupOf(id);
+    const ann = {
+      ...savedAnn,
+      look: { ...savedAnn.look!, height: 190, heightForGame: true, weightKg: 92 },
+    };
+    await store.updateCustomTeam(id, { roster: { lineup: [ann, bo] } });
+    const [persistedAnn] = await lineupOf(id);
     await store.deleteCustomTeam(id);
     const other = await create(["Cy"], "Other");
-    await store.importPlayer(other, exportCustomPlayer(ann), "lineup");
+    await store.importPlayer(other, exportCustomPlayer(persistedAnn), "lineup");
     expect((await looksOf(other)).Ann).toEqual(ann.look);
   });
 
@@ -89,6 +95,20 @@ describe("looks of saved players", () => {
     await store.importCustomTeams(json);
     const [team] = (await store.listCustomTeams()) as TeamWithRoster[];
     expect(await looksOf(team.id)).toEqual(before);
+  });
+
+  it("saves an edited look and carries its measurements through a team export", async () => {
+    const id = await create(["Ann", "Bo"]);
+    const [ann, bo] = await lineupOf(id);
+    const look = { ...ann.look!, height: 190, heightForGame: true, weightKg: 92, tint: 0.75 };
+    await store.updateCustomTeam(id, { roster: { lineup: [{ ...ann, look }, bo] } });
+    expect((await looksOf(id)).Ann).toEqual(look);
+
+    const json = await store.exportCustomTeams([id]);
+    await store.deleteCustomTeam(id);
+    await store.importCustomTeams(json);
+    const [team] = (await store.listCustomTeams()) as TeamWithRoster[];
+    expect((await looksOf(team.id)).Ann).toEqual(look);
   });
 
   it("are given to players from a file without any", async () => {
