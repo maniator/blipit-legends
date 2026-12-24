@@ -1,12 +1,7 @@
 import * as React from "react";
 
-import {
-  MAX_PLAYER_WEIGHT_KG,
-  MIN_PLAYER_WEIGHT_KG,
-  PLAYER_FACES,
-  type PlayerLook,
-} from "@blipit/league";
-import { CM_PER_INCH, defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
+import { PLAYER_FACES, type PlayerLook } from "@blipit/league";
+import { CM_PER_INCH } from "@shared/utils/playerMeasurements";
 
 import {
   FieldHint,
@@ -14,6 +9,7 @@ import {
   GenerateBtn,
   MetaGroup,
   SelectInput,
+  StaminaSectionLabel,
   StatInput,
   TextInput,
 } from "./styles";
@@ -27,8 +23,6 @@ type Props = {
 
 const MIN_HEIGHT_INCHES = 63;
 const MAX_HEIGHT_INCHES = 85;
-const MIN_WEIGHT_LB = Math.round(MIN_PLAYER_WEIGHT_KG / KG_PER_POUND);
-const MAX_WEIGHT_LB = Math.round(MAX_PLAYER_WEIGHT_KG / KG_PER_POUND);
 
 type RangeProps = {
   label: string;
@@ -102,18 +96,12 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
   const faceId = React.useId();
   const feetId = React.useId();
   const inchesId = React.useId();
-  const weightId = React.useId();
   const faceIndex = PLAYER_FACES.findIndex((face) => face.face === look.face);
   const hasBakedBeard = PLAYER_FACES.find((face) => face.face === look.face)?.bearded;
   const set = (patch: Partial<PlayerLook>) => onChange({ ...look, ...patch });
   const heightInches = Math.round(look.height / CM_PER_INCH);
   const feet = Math.floor(heightInches / 12);
   const inches = heightInches % 12;
-  const pounds =
-    look.weightKg === undefined
-      ? defaultPlayerWeightLb(look.height)
-      : Math.round(look.weightKg / KG_PER_POUND);
-  const [weightText, setWeightText] = React.useState(`${pounds}`);
   const [feetText, setFeetText] = React.useState(`${feet}`);
   const [inchesText, setInchesText] = React.useState(`${inches}`);
   const validHeight = (feetValue: string, inchesValue: string) => {
@@ -127,9 +115,6 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
     );
   };
   const heightIsValid = validHeight(feetText, inchesText);
-  const weightIsValid = (value: string) =>
-    /^\d+$/.test(value) && Number(value) >= MIN_WEIGHT_LB && Number(value) <= MAX_WEIGHT_LB;
-  React.useEffect(() => setWeightText(`${pounds}`), [pounds]);
   React.useEffect(() => setFeetText(`${feet}`), [feet]);
   React.useEffect(() => setInchesText(`${inches}`), [inches]);
   const setHeight = (heightInInches: number) =>
@@ -144,11 +129,13 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
   };
 
   return (
-    <details>
-      <summary>Appearance and body</summary>
+    <section aria-labelledby={`${faceId}-appearance`}>
+      <StaminaSectionLabel as="h3" id={`${faceId}-appearance`}>
+        Appearance and body
+      </StaminaSectionLabel>
       <FieldHint>
-        Height and weight can slightly affect power and speed in new games: taller or heavier favors
-        power, shorter or lighter favors speed. The ratings above stay the same. Face, skin tone and
+        Height can slightly affect power and speed in new games: taller favors power and shorter
+        favors speed. Previously saved weights still affect new games. Build, face, skin tone and
         equipment are cosmetic. Save the team to keep your changes.
       </FieldHint>
       <PlayerFields>
@@ -194,7 +181,7 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
       </PlayerFields>
       <PlayerFields
         role="group"
-        aria-label="Height and weight"
+        aria-label="Height"
         onBlur={(event) => {
           if (event.currentTarget.contains(event.relatedTarget) || heightIsValid) return;
           setFeetText(`${feet}`);
@@ -245,56 +232,6 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
         {!heightIsValid && (
           <FieldHint id={`${feetId}-error`}>Enter a height from 5 ft 3 in to 7 ft 1 in.</FieldHint>
         )}
-        <MetaGroup>
-          <FieldLabel htmlFor={weightId}>Weight (lb)</FieldLabel>
-          <TextInput
-            id={weightId}
-            type="number"
-            inputMode="numeric"
-            min={MIN_WEIGHT_LB}
-            max={MAX_WEIGHT_LB}
-            step={1}
-            value={weightText}
-            aria-invalid={!weightIsValid(weightText)}
-            aria-describedby={
-              [
-                !weightIsValid(weightText) ? `${weightId}-error` : "",
-                look.weightKg === undefined ? `${weightId}-estimate` : "",
-              ]
-                .filter(Boolean)
-                .join(" ") || undefined
-            }
-            onChange={(event) => {
-              const value = event.target.value;
-              setWeightText(value);
-              if (weightIsValid(value))
-                set({
-                  weightKg: Math.min(
-                    MAX_PLAYER_WEIGHT_KG,
-                    Math.max(MIN_PLAYER_WEIGHT_KG, Number(value) * KG_PER_POUND),
-                  ),
-                });
-            }}
-            onBlur={() => {
-              if (!weightIsValid(weightText)) {
-                setWeightText(`${pounds}`);
-                onSay(
-                  `Weight must be between ${MIN_WEIGHT_LB} and ${MAX_WEIGHT_LB} pounds. The previous weight was kept.`,
-                );
-              }
-            }}
-          />
-          {!weightIsValid(weightText) && (
-            <FieldHint id={`${weightId}-error`}>
-              Enter a whole number from {MIN_WEIGHT_LB} to {MAX_WEIGHT_LB} lb.
-            </FieldHint>
-          )}
-          {look.weightKg === undefined && (
-            <FieldHint id={`${weightId}-estimate`}>
-              Estimated from height until you set it.
-            </FieldHint>
-          )}
-        </MetaGroup>
       </PlayerFields>
       <PlayerFields>
         <Range
@@ -317,32 +254,30 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
         />
       </PlayerFields>
       <FieldHint>
-        Build changes body width: move left for a slimmer shape or right for a broader one. Softness
-        changes how defined or soft that shape looks. Both are visual adjustments on top of height
-        and weight.
+        Build changes body width relative to height. Softness changes how defined or soft that shape
+        looks.
       </FieldHint>
       <FieldHint>
         Move complexion left for darker or right for lighter. It adjusts the selected photo,
         including its hair. Hair and eyes come with the chosen face.
       </FieldHint>
-      {hasBakedBeard ? (
+      {hasBakedBeard && (
         <FieldHint>This face already has facial hair that cannot be removed.</FieldHint>
-      ) : (
-        <PlayerFields>
-          {(["goatee", "full", "scruff"] as const).map((kind) => (
-            <Range
-              key={kind}
-              label={kind === "full" ? "Full beard" : kind === "goatee" ? "Goatee" : "Scruff"}
-              value={look.beard[kind]}
-              min={0}
-              max={1}
-              step={0.05}
-              onChange={(value) => set({ beard: { ...look.beard, [kind]: value } })}
-              describe={facialHairDescription}
-            />
-          ))}
-        </PlayerFields>
       )}
+      <PlayerFields>
+        {(["goatee", "full", "scruff"] as const).map((kind) => (
+          <Range
+            key={kind}
+            label={kind === "full" ? "Full beard" : kind === "goatee" ? "Goatee" : "Scruff"}
+            value={look.beard[kind]}
+            min={0}
+            max={1}
+            step={0.05}
+            onChange={(value) => set({ beard: { ...look.beard, [kind]: value } })}
+            describe={facialHairDescription}
+          />
+        ))}
+      </PlayerFields>
       <PlayerFields>
         {(["highSocks", "longSleeves", "battingGloves"] as const).map((field) => (
           <label key={field}>
@@ -388,6 +323,6 @@ export const PlayerAppearance: React.FunctionComponent<Props> = ({ look, onChang
           </MetaGroup>
         ))}
       </PlayerFields>
-    </details>
+    </section>
   );
 };

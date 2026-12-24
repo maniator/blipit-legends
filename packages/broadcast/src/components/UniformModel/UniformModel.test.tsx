@@ -109,6 +109,22 @@ describe("UniformModel", () => {
     expect(screen.queryByRole("button", { name: "Show bat" })).not.toBeInTheDocument();
   });
 
+  it("keeps face and equipment actions outside the rendered picture", async () => {
+    render(
+      <UniformModel
+        label="Smith"
+        {...team}
+        players={[smith]}
+        allowFaceZoom
+        equipmentAction={{ label: "Show bat", onClick: vi.fn() }}
+      />,
+    );
+    const zoom = await screen.findByRole("button", { name: "Zoom in on face" });
+    const picture = screen.getByRole("img", { name: "Smith" }).parentElement!;
+    expect(picture).not.toContainElement(zoom);
+    expect(picture).not.toContainElement(screen.getByRole("button", { name: "Show bat" }));
+  });
+
   it("shows the given player and says who it is, with a drawing until then", async () => {
     const { rerender } = render(
       <UniformModel label="Smith, Shortstop" {...team} players={[smith]}>

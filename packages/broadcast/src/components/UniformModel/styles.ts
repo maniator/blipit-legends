@@ -5,7 +5,8 @@ import { QuietButton } from "../shared.styles";
 
 /** As large as whatever it is put in. */
 export const ModelFrame = styled.div`
-  position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -14,6 +15,13 @@ export const ModelFrame = styled.div`
   cursor: grab;
   /* Sideways drags turn the players; up and down still scrolls the page. */
   touch-action: pan-y;
+`;
+
+export const ModelPicture = styled.div`
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 `;
 
 export const CanvasHolder = styled.div<{ $shown: boolean }>`
@@ -92,15 +100,15 @@ export const TurnButton = styled.button`
   }
 `;
 
-export const FaceButton = styled(QuietButton)`
-  position: absolute;
-  bottom: ${({ theme }) => theme.spacing.sm};
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
+export const PreviewActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+  padding: ${({ theme }) => theme.spacing.xs};
+  background: ${({ theme }) => theme.colors.bgSurface};
 `;
 
-export const EquipmentButton = styled(FaceButton)`
-  top: ${({ theme }) => theme.spacing.sm};
-  bottom: auto;
-`;
+export const FaceButton = styled(QuietButton)``;
+
+export const EquipmentButton = FaceButton;

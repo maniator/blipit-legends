@@ -152,17 +152,16 @@ describe("CustomTeamEditor — create mode", () => {
     click("custom-team-regenerate-defaults-button");
     openPart("players");
     fireEvent.click(rows()[0]);
-    fireEvent.click(screen.getByText("Appearance and body"));
+    expect(screen.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
     type(screen.getByLabelText("Height (feet)"), "6");
+    type(screen.getByLabelText("Height (inches)"), "4");
     type(screen.getByLabelText("Height (inches)"), "3");
-    const weight = screen.getByLabelText<HTMLInputElement>("Weight (lb)");
-    const pounds = weight.value === "203" ? 204 : 203;
-    type(weight, String(pounds));
+    type(screen.getByLabelText("Build"), "0.8");
     click("custom-team-player-done");
     await act(async () => click("custom-team-save-button"));
     expect(createTeam.mock.calls[0][0].roster.lineup[0].look).toMatchObject({
       height: 190.5,
-      weightKg: pounds * 0.45359237,
+      bulk: 0.8,
     });
   });
 

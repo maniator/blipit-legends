@@ -16,6 +16,8 @@ import {
   FaceButton,
   ModelFrame,
   ModelNote,
+  ModelPicture,
+  PreviewActions,
   StandIn,
   TurnButton,
   TurnButtons,
@@ -152,21 +154,35 @@ const Players: React.FunctionComponent<PlayersProps> = ({
 
   return (
     <ModelFrame data-testid="uniform-model" data-ready={status === "ready"} onPointerMove={drag}>
-      {status !== "ready" && <StandIn>{children}</StandIn>}
-      {status !== "failed" && (
-        <CanvasHolder ref={holder} role="img" aria-label={label} $shown={status === "ready"} />
-      )}
-      {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
-      {status === "ready" && (
-        <>
-          <TurnButtons>
-            <TurnButton type="button" aria-label="Turn left" onClick={() => turn(-TURN)}>
-              <Icon name="turnLeft" />
-            </TurnButton>
-            <TurnButton type="button" aria-label="Turn right" onClick={() => turn(TURN)}>
-              <Icon name="turnRight" />
-            </TurnButton>
-          </TurnButtons>
+      <ModelPicture>
+        {status !== "ready" && <StandIn>{children}</StandIn>}
+        {status !== "failed" && (
+          <CanvasHolder ref={holder} role="img" aria-label={label} $shown={status === "ready"} />
+        )}
+        {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
+        {status === "ready" && (
+          <>
+            <TurnButtons>
+              <TurnButton type="button" aria-label="Turn left" onClick={() => turn(-TURN)}>
+                <Icon name="turnLeft" />
+              </TurnButton>
+              <TurnButton type="button" aria-label="Turn right" onClick={() => turn(TURN)}>
+                <Icon name="turnRight" />
+              </TurnButton>
+            </TurnButtons>
+          </>
+        )}
+        {status === "failed" && (
+          <ModelNote role="status">
+            3D couldn&apos;t load.
+            <QuietButton type="button" onClick={onRetry}>
+              Try again
+            </QuietButton>
+          </ModelNote>
+        )}
+      </ModelPicture>
+      {status === "ready" && (allowFaceZoom || equipmentAction) && (
+        <PreviewActions>
           {allowFaceZoom && (
             <FaceButton type="button" onClick={() => setFaceZoom(!faceZoom)}>
               {faceZoom ? "Zoom out" : "Zoom in on face"}
@@ -177,15 +193,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
               {equipmentAction.label}
             </EquipmentButton>
           )}
-        </>
-      )}
-      {status === "failed" && (
-        <ModelNote role="status">
-          3D couldn&apos;t load.
-          <QuietButton type="button" onClick={onRetry}>
-            Try again
-          </QuietButton>
-        </ModelNote>
+        </PreviewActions>
       )}
     </ModelFrame>
   );
