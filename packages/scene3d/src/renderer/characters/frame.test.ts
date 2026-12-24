@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type CharacterAssets, loadCharacterAssets } from "./assets";
 import { frameOf, girthOf, legOffsets } from "./frame";
+import { ZONES } from "./rig";
 import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve("public/broadcast/characters");
@@ -92,6 +93,23 @@ describe("a ballplayer's frame", () => {
         0,
       );
       expect(most, name).toBeLessThan(0.004);
+    }
+  });
+
+  it("keeps the cap's bill shallow instead of folding it down into a pointed wedge", () => {
+    for (const [level, parts] of assets.levels) {
+      const cap = parts.get("cap")!;
+      const heights: number[] = [];
+      const front: number[] = [];
+      for (let i = 0; i < cap.count; i++) {
+        if (cap.zone[i] !== ZONES.indexOf("bill")) continue;
+        heights.push(cap.position[3 * i + 1]);
+        if (cap.position[3 * i + 2] > 0.19) front.push(cap.position[3 * i]);
+      }
+      expect(heights.length, level).toBeGreaterThan(0);
+      expect(Math.max(...heights) - Math.min(...heights), level).toBeLessThan(0.03);
+      expect(front.length, level).toBeGreaterThan(0);
+      expect(Math.max(...front) - Math.min(...front), level).toBeGreaterThan(0.085);
     }
   });
 

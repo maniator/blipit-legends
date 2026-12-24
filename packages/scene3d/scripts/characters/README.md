@@ -40,6 +40,8 @@ yarn prettier --write ../../src/renderer/characters/*.json
 The league's mark is separate: `node league-mark/build.mjs` draws the three SVG files beside it onto
 `league-mark.webp`.
 
+The cap's bill is broad and gently curved, with a nearly level profile rather than a steep downward fold.
+
 `people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.
 
