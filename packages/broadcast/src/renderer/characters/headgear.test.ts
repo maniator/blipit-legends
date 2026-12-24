@@ -16,7 +16,8 @@ import {
 } from "@blipit/scene3d/renderer/characters/tuck";
 import { physiqueOf } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
-import path from "node:path";
+import path, { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +27,10 @@ import { makeState } from "@test/testHelpers";
 // Every head against every hat takes a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
-const FOLDER = path.resolve("packages/scene3d/public/broadcast/characters");
+const FOLDER = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../../../packages/scene3d/public/broadcast/characters",
+);
 const STEPS = [96, 64] as const;
 const LEVELS: Level[] = ["near", "mid", "far"];
 /** Metres that something may stand proud of a hat before a viewer could see it. */

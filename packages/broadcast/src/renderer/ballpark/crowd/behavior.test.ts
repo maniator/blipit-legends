@@ -13,9 +13,16 @@ import { createWalkers, stepOf } from "@blipit/scene3d/renderer/ballpark/crowd/w
 import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
 import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
-const file = readFileSync("packages/scene3d/public/broadcast/ballpark/crowd.bin");
+const file = readFileSync(
+  resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../../../../packages/scene3d/public/broadcast/ballpark/crowd.bin",
+  ),
+);
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
 const library = await parseCrowd(bytes, plainFaces(1));
 

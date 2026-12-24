@@ -1606,6 +1606,7 @@ __metadata:
     react-is: "npm:^19.2.4"
     styled-components: "npm:^6.3.10"
     three: "npm:0.188.0"
+    usehooks-ts: "npm:^3.1.1"
   languageName: unknown
   linkType: soft
 

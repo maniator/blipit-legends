@@ -19,7 +19,8 @@
     "react-dom": "^19.2.4",
     "react-is": "^19.2.4",
     "styled-components": "^6.3.10",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "usehooks-ts": "^3.1.1"
   },
   "devDependencies": {
     "@blipit/testing": "workspace:*"

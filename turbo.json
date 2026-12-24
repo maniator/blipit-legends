@@ -6,7 +6,9 @@
       "dependsOn": ["^typecheck"],
       "inputs": [
         "src/**",
+        "../../src/**",
         "public/**",
+        "../../public/**",
         "package.json",
         "tsconfig.json",
         "vitest.config.ts",
@@ -15,6 +17,22 @@
       ],
       "env": ["ENGINE_GAMES"],
       "outputs": []
+    },
+    "test:coverage": {
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "src/**",
+        "../../src/**",
+        "public/**",
+        "../../public/**",
+        "package.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "vitest.setup.ts",
+        "takeTurn.ts"
+      ],
+      "env": ["ENGINE_GAMES"],
+      "outputs": ["coverage/**"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],
