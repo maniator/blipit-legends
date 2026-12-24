@@ -163,7 +163,7 @@ export interface TwoEngineState extends SimulationState {
 /** Lets a game that asks for it, when its teams are set, be played by the new engine. */
 export const withNewEngine =
   (
-    classic: (sim: SimulationState, action: GameAction) => SimulationState,
+    screen: (sim: SimulationState, action: GameAction) => SimulationState,
     engineRef: { current: NewEngine | null },
     log: (line: string) => void,
   ) =>
@@ -172,7 +172,7 @@ export const withNewEngine =
     const engine = engineRef.current;
     if (action.type === "new_engine_restore") {
       const opened = action.payload as NewGame;
-      const next = classic(sim, { type: "restore_game", payload: opened.view });
+      const next = screen(sim, { type: "restore_game", payload: opened.view });
       return { ...next, newGame: opened, game: opened.view };
     }
     if (engine && newGame && !SESSION_ACTIONS.includes(action.type)) {
@@ -189,7 +189,7 @@ export const withNewEngine =
     }
     if (OWN_ACTIONS.includes(action.type)) return sim;
 
-    const next: TwoEngineState = { ...classic(sim, action), newGame: null };
+    const next: TwoEngineState = { ...screen(sim, action), newGame: null };
     const seed = (action.payload as { newEngineSeed?: number } | undefined)?.newEngineSeed;
     if (action.type !== "setTeams" || seed === undefined || !engine)
       return next.game === sim.game && newGame === null ? sim : next;

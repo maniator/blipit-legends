@@ -9,14 +9,15 @@ import * as React from "react";
 import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
+import { newEngine, runNewEngineGameSim } from "@feat/gameplay/engineAdapter";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
-import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
+import { summarizeGame } from "@feat/gameplay/sim/headless";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
-import { random, reinitSeed } from "@shared/utils/rng";
+import { getSeed, random, reinitSeed } from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -107,14 +108,17 @@ const watch = (setup: Awaited<ReturnType<typeof buildSetup>>): State => {
     },
     {
       wrapper: ({ children }: { children: React.ReactNode }) => (
-        <GameProviderWrapper>{children}</GameProviderWrapper>
+        <GameProviderWrapper newEngine={newEngine}>{children}</GameProviderWrapper>
       ),
     },
   );
   reinitSeed(setup.seed!);
   act(() => {
     result.current.dispatch({ type: "reset" });
-    result.current.dispatch({ type: "setTeams", payload: buildSetTeamsPayload(setup) });
+    result.current.dispatch({
+      type: "setTeams",
+      payload: { ...buildSetTeamsPayload(setup), newEngineSeed: getSeed() ?? 0 },
+    });
   });
   for (let i = 0; i < 2000 && !result.current.currentState.gameOver; i++) {
     act(() => result.current.pitch());
@@ -178,10 +182,10 @@ describe("playing a skipped game", () => {
     // Today's engine writes the play-by-play only for a game on screen.
     const { plays, ...watched } = watch(setup);
     expect(plays?.length).toBeGreaterThan(0);
-    const skipped = runHeadlessGameSim({
+    const skippedGame = (await runNewEngineGameSim({
       setup: { ...setup, seed: setup.seed! },
-      pitcherRoles,
-    }).finalState;
+    }))!.finalState;
+    const { plays: _skippedPlays, ...skipped } = skippedGame;
 
     expect(watched.gameOver).toBe(true);
     // Career stats are stored under this id, so a game counts once however it is played.
@@ -205,7 +209,7 @@ describe("playing a skipped game", () => {
 
     reinitSeed("live");
     const before = random();
-    runHeadlessGameSim({ setup: { ...setup, seed: setup.seed! }, pitcherRoles });
+    await runNewEngineGameSim({ setup: { ...setup, seed: setup.seed! } });
 
     expect([before, random(), random()]).toEqual(undisturbed);
   });
