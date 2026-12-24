@@ -10,6 +10,7 @@ import {
   seedSaveData,
   showEveryPitch,
   skipDrawing,
+  stage,
 } from "./helpers";
 
 /** Starting points and gestures shared by the Manager Mode in 3D tests. */
