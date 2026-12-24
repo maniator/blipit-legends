@@ -49,7 +49,7 @@ asset without depending on the current directory or repository layout.
 
 ### Uniform previews
 
-The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `resize(width, height)` and `dispose()` control its lifetime.
+The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `zoomFace(enabled)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. Face zoom applies only to a single player and keeps working after a resize or a change of clothes.
 
 `UniformTeam` supplies colors, abbreviation and logo metadata. `UniformPlayer` supplies a stable id, last name, number, saved look, held item (`glove`, `mitt` or `bat`) and side. `SAMPLE_PLAYERS` is the default pair for a team without roster players yet. The app shows a flat uniform drawing if WebGL or the 3D assets are unavailable.
 

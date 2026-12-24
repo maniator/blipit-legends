@@ -24,6 +24,10 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 - Keep deterministic behavior across pause/seek/replay.
 - Keep imports explicit and bounded; no hidden randomness.
 
+The uniform preview offers a face-zoom toggle when enabled for a single-player editor. Its turn
+controls remain available in either view; the drawing and retry control remain the fallback when
+3D cannot load.
+
 ## Validation
 
 ```bash

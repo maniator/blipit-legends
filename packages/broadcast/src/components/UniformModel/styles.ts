@@ -1,6 +1,8 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+import { QuietButton } from "../shared.styles";
+
 /** As large as whatever it is put in. */
 export const ModelFrame = styled.div`
   position: relative;
@@ -88,4 +90,12 @@ export const TurnButton = styled.button`
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
     outline-offset: 2px;
   }
+`;
+
+export const FaceButton = styled(QuietButton)`
+  position: absolute;
+  bottom: ${({ theme }) => theme.spacing.sm};
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 `;

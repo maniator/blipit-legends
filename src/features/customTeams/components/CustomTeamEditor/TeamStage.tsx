@@ -103,6 +103,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           logo={team}
           players={players ?? undefined}
           label={label}
+          allowFaceZoom={!!player}
         >
           {drawing}
         </UniformModel>
