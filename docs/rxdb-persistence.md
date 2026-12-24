@@ -4,7 +4,7 @@
 
 ## RxDB Persistence Layer (`src/storage/`)
 
-Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.0.0-beta.7`). No replication, no sync, no leader election.
+Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.7.2`). No replication, no sync, no leader election.
 
 ### React integration — `rxdb/plugins/react`
 
@@ -64,7 +64,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 Before bumping the `rxdb` version in `package.json`:
 
-1. Recount the collections in `COLLECTION_CONFIGS` in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (16 in 17.0.0-beta.7; the app currently registers 13).
+1. Recount the collections in `COLLECTION_CONFIGS` in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (13 in 17.7.2; the app currently registers 13, leaving no spare slots).
 2. The cap is enforced at runtime in `node_modules/rxdb/dist/esm/rx-collection.js` (`COL23` error) regardless of dev-mode plugin presence; switching storage adapters does NOT bypass it. The cap is also process-wide (a global `OPEN_COLLECTIONS` Set), so a second `RxDatabase` does not help.
 3. If the new cap would be exceeded, mitigations (in order of preference): fold collections together, make seldom-used collections lazy-open with `close()` on unmount, only as a last resort consider RxDB Premium (`setPremiumFlag()`).
 
