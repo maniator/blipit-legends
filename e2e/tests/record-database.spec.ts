@@ -3,7 +3,7 @@
  *
  * Plays the built app in Chromium: imports teams, picks a mascot, finishes one game,
  * leaves a second one unfinished with a save, and plays a league into its fifth game day. Then it
- * copies every IndexedDB store, row for row.
+ * copies every IndexedDB store, row for row, including a live engine game and its half innings.
  *
  * Record a new file just before a change to what is saved (a schema version, a new collection).
  * Never record over an old one: each file stands for players who last opened the app back then.
@@ -33,7 +33,7 @@ import {
 const LEAGUE_GAMES = 4;
 
 /** Copies every IndexedDB database of the page: its stores, their indexes and all rows. */
-async function dumpDatabases(page: Page): Promise<unknown[]> {
+async function dumpDatabases(page: Page) {
   return page.evaluate(async () => {
     const done = <T>(request: IDBRequest<T>): Promise<T> =>
       new Promise((resolve, reject) => {
@@ -69,10 +69,45 @@ async function dumpDatabases(page: Page): Promise<unknown[]> {
   });
 }
 
-/** Saves the game and gives the save time to get its progress, which is written after the row appears. */
-async function saveAndSettle(page: Page): Promise<void> {
-  await saveCurrentGame(page);
-  await page.waitForTimeout(1_000);
+/** Waits for a live engine game and a nonempty half inning belonging to it to reach IndexedDB. */
+async function waitForLiveEngineGame(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const done = <T>(request: IDBRequest<T>): Promise<T> =>
+            new Promise((resolve, reject) => {
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+          const databases = await indexedDB.databases();
+          const read = async (collection: string) => {
+            const name = databases.find((db) => db.name?.endsWith(`--${collection}`))?.name;
+            if (!name) return [];
+            const db = await done(indexedDB.open(name));
+            try {
+              return await done(db.transaction("docs").objectStore("docs").getAll());
+            } finally {
+              db.close();
+            }
+          };
+          const [games, halves] = await Promise.all([read("engineGames"), read("engineEvents")]);
+          return games.some(
+            (game) =>
+              game._deleted === "0" &&
+              game.status === "live" &&
+              halves.some(
+                (half) =>
+                  half._deleted === "0" &&
+                  half.gameId === game.id &&
+                  Array.isArray(half.events) &&
+                  half.events.length > 0,
+              ),
+          );
+        }),
+      { message: "wait for a live engine game and its events in IndexedDB", timeout: 30_000 },
+    )
+    .toBe(true);
 }
 
 test("record the app's database", async ({ page }) => {
@@ -101,7 +136,8 @@ test("record the app's database", async ({ page }) => {
   await waitForLogLines(page, 40);
   await pauseGame(page);
   await expect(page.getByTestId("game-over-banner")).not.toBeVisible();
-  await saveAndSettle(page);
+  await saveCurrentGame(page);
+  await waitForLiveEngineGame(page);
 
   // A mascot picked by hand, on a team with plain caps and sleeves and a jersey of its own.
   await page.goto("/teams");
@@ -126,17 +162,34 @@ test("record the app's database", async ({ page }) => {
     await expect(autoSimulate).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
   }
 
-  // The next league game has begun and has a save of its own.
+  // The next league game has begun. New-engine league games are saved automatically.
   await page.getByTestId("watch-next-game-button").click();
   await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
   await waitForLogLines(page, 10);
   await pauseGame(page);
-  await saveAndSettle(page);
+  await expect(page.locator('[data-engine="new"]')).toHaveCount(1);
+  await expect(page.getByTestId("game-over-banner")).not.toBeVisible();
+  await waitForLiveEngineGame(page);
 
   const databases = await dumpDatabases(page);
+  const rows = (collection: string) =>
+    databases
+      .filter(({ name: dbName }) => dbName.endsWith(`--${collection}`))
+      .flatMap(
+        ({ stores }) => stores.find(({ name: storeName }) => storeName === "docs")?.rows ?? [],
+      )
+      .filter((row) => row._deleted === "0");
+  const liveGames = rows("engineGames").filter((game) => game.status === "live");
+  const halves = rows("engineEvents");
+  expect(
+    liveGames.some((game) =>
+      halves.some((half) => half.gameId === game.id && half.events?.length > 0),
+    ),
+    "record an unfinished engine game with its own half-inning events",
+  ).toBe(true);
   writeFileSync(output, `${JSON.stringify({ databases })}\n`);
   writeFileSync(
     path.join(safetyNet, `oldDatabase.${name}.test.ts`),
-    `import { describeOldDatabase } from "./describeOldDatabase";\n\ndescribeOldDatabase("${name}");\n`,
+    `import { describeOldDatabase } from "./describeOldDatabase";\n\ndescribeOldDatabase("${name}", { newEngine: true });\n`,
   );
 });
