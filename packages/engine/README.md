@@ -2,7 +2,7 @@
 
 One baseball game, pitch by pitch. Every player decides and moves, and the result follows from that. It never rolls "single" and then makes up a play to match.
 
-> **Status:** this engine plays every new game. Where the app uses it is described in the [architecture page](../../docs/architecture.md#the-engine-plugged-in). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
+> **Status:** this engine plays every game. Where the app uses it is described in the [architecture page](../../docs/architecture.md#the-engine-plugged-in). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
 
 - [How a pitch works](docs/pitch.md)
 - [How a play works](docs/play.md)
@@ -79,7 +79,7 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 - Raise `ENGINE_VERSION` with a release in which the same seed can play differently. A game saved by an older version still opens, goes on under the new one, and lists it in `continuedBy`.
 - Raise `SAVE_FORMAT` when a saved field changes its meaning, and upgrade the older layout in `openSaved`.
 
-Where the app stores these games is in the [persistence page](../../docs/rxdb-persistence.md#games-on-the-new-engine).
+Where the app stores these games is in the [persistence page](../../docs/rxdb-persistence.md#games-on-the-engine-package).
 
 ## How it is built
 
