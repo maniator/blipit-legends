@@ -232,7 +232,10 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const airborne = work.stopping && first && done === 0 && a.ball[1] > AIRBORNE;
   const soon = (LANDS_WITHIN * pairs) / (work.seconds ?? Infinity);
   const lands = airborne && soon > 0 ? Math.min(opened, soon) : opened;
-  const [up, down] = first ? [0, lands] : [closing, closed];
+  // An airborne destination is not a landing: keep the first foot moving until the motion takes over.
+  const [up, down] = first
+    ? [0, done === pairs - 1 && b.ball[1] > AIRBORNE ? 1 : lands]
+    : [closing, closed];
   const swing = clamp((local - done - up) / (down - up), 0, 1);
   const uneven = unevenness(work);
   const [from, to] = [

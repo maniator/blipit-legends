@@ -61,4 +61,25 @@ describe("turning on the spot", () => {
     expect(applyFootwork(pose, work)).toBe(pose);
     expect(needsSteps(pose, pose)).toBe(false);
   });
+
+  it("keeps the first foot moving into an airborne pose instead of parking it early", () => {
+    const before = sampleMotion("stand", 0, { side: "R" });
+    const after = {
+      ...before,
+      footL: [before.footL[0] + 0.4, before.footL[1] + 0.08, before.footL[2]] as const,
+      footR: [before.footR[0], before.footR[1] + 0.16, before.footR[2]] as const,
+    };
+    const at = (progress: number) =>
+      applyFootwork(blendPoses(before, after, progress), {
+        before,
+        after,
+        turn: 0,
+        turned: 0,
+        progress,
+        seconds: 0.46,
+      });
+    const [early, later, end] = [0.7, 0.9, 1].map((progress) => solePoint(at(progress), "l"));
+    expect(later[0]).toBeGreaterThan(early[0] + 0.01);
+    expect(Math.abs(end[0] - later[0])).toBeLessThan(0.06);
+  });
 });
