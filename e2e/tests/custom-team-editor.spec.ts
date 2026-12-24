@@ -152,7 +152,9 @@ test.describe("A player's screen", () => {
 
     const player = await openPlayer(page);
     const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
-    await player.getByText("Appearance and body").click();
+    await expect(
+      player.getByRole("heading", { name: "Appearance and body" }),
+    ).toBeVisible();
 
     const face = player.getByRole("group", { name: "Face", exact: true });
     const counter = face.getByRole("status");
@@ -161,9 +163,17 @@ test.describe("A player's screen", () => {
     await expect(counter).not.toHaveText(originalFace);
     const chosenFace = await counter.innerText();
 
+    const build = player.getByLabel("Build");
+    const originalBuild = await build.inputValue();
+    const chosenBuild = originalBuild === "1" ? "-1" : "1";
+    await build.focus();
+    await build.press(chosenBuild === "-1" ? "Home" : "End");
+    await expect(build).toHaveValue(chosenBuild);
+
     await player.getByLabel("Height (feet)").fill("6");
-    await player.getByLabel("Height (inches)").fill("3");
-    await player.getByLabel("Weight (lb)").fill("203");
+    const heightInches = player.getByLabel("Height (inches)");
+    await heightInches.fill("4");
+    await heightInches.fill("3");
     await saveTeam(page);
 
     await page.reload();
@@ -171,13 +181,15 @@ test.describe("A player's screen", () => {
     await editTeam(page, "Appearance Team");
     const savedPlayer = await openPlayer(page);
     await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
-    await savedPlayer.getByText("Appearance and body").click();
+    await expect(
+      savedPlayer.getByRole("heading", { name: "Appearance and body" }),
+    ).toBeVisible();
     await expect(
       savedPlayer.getByRole("group", { name: "Face", exact: true }).getByRole("status"),
     ).toHaveText(chosenFace);
+    await expect(savedPlayer.getByLabel("Build")).toHaveValue(chosenBuild);
     await expect(savedPlayer.getByLabel("Height (feet)")).toHaveValue("6");
     await expect(savedPlayer.getByLabel("Height (inches)")).toHaveValue("3");
-    await expect(savedPlayer.getByLabel("Weight (lb)")).toHaveValue("203");
   });
 
   test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
@@ -223,6 +235,7 @@ test.describe("A player's screen", () => {
     await page.getByTestId("previous-player").click();
     await expect(name).toHaveValue(first);
   });
+
 });
 
 for (const [name, viewport] of [
@@ -283,6 +296,72 @@ test.describe("The team editor on a phone", () => {
         )
         .toBe("");
     }
+  });
+
+  test("mobile preview actions sit below the picture, clear of the face", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
+    await openWholeNewTeam(page);
+    let player = await openPlayer(page);
+    if (await player.getByLabel("Position").inputValue() === "DH") {
+      await page.getByTestId("team-editor-back").click();
+      player = await openPlayer(page, { at: 1 });
+    }
+    const model = page.getByTestId("uniform-model");
+    if (!(await model.isVisible())) test.skip(true, "This browser has no 3D preview.");
+    await expect(model).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+
+    const picture = model.getByRole("img");
+    const pictureBox = await picture.boundingBox();
+    expect(pictureBox).not.toBeNull();
+    expect(pictureBox!.height).toBeGreaterThan(50);
+    const viewport = page.viewportSize()!;
+
+    const faceZoom = model.getByRole("button", { name: "Zoom in on face" });
+    const equipment = model.getByRole("button", { name: /^Show (fielding glove|bat)$/ });
+    await expect(faceZoom).toBeVisible();
+    await expect(equipment).toBeVisible();
+    for (const action of [faceZoom, equipment]) {
+      const actionBox = await action.boundingBox();
+      expect(actionBox).not.toBeNull();
+      // The preview controls are below the picture, so they cannot cover the player's face.
+      expect(actionBox!.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height);
+      expect(actionBox!.x).toBeGreaterThanOrEqual(0);
+      expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(viewport.width);
+      expect(actionBox!.y).toBeGreaterThanOrEqual(0);
+      expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(viewport.height);
+    }
+
+    await faceZoom.click();
+    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    await equipment.click();
+    await expect(model.getByRole("button", { name: /^Show (fielding glove|bat)$/ })).toBeVisible();
+
+    const highSocks = player.getByLabel("High socks");
+    const longSleeves = player.getByLabel("Long sleeves");
+    const battingGloves = player.getByLabel("Batting gloves");
+    await expect(highSocks).toBeVisible();
+    await expect(longSleeves).toBeVisible();
+    await expect(battingGloves).toBeVisible();
+    const highSocksBox = await highSocks.boundingBox();
+    const longSleevesBox = await longSleeves.boundingBox();
+    const battingGlovesBox = await battingGloves.boundingBox();
+    expect(highSocksBox).not.toBeNull();
+    expect(longSleevesBox).not.toBeNull();
+    expect(battingGlovesBox).not.toBeNull();
+    expect(Math.abs(highSocksBox!.y - longSleevesBox!.y)).toBeLessThan(2);
+    expect(Math.abs(highSocksBox!.x - battingGlovesBox!.x)).toBeLessThan(2);
+    expect(longSleevesBox!.x).toBeGreaterThan(highSocksBox!.x);
+
+    const gloveSelect = await player.getByLabel("Batting gloves color").boundingBox();
+    const shoesSelect = await player.getByLabel("Shoes").boundingBox();
+    const gloveColor = await player.getByLabel("Fielding glove color").boundingBox();
+    const batColor = await player.getByLabel("Bat color").boundingBox();
+    expect(gloveSelect).not.toBeNull();
+    expect(shoesSelect).not.toBeNull();
+    expect(gloveColor).not.toBeNull();
+    expect(batColor).not.toBeNull();
+    expect(Math.abs(gloveSelect!.x - gloveColor!.x)).toBeLessThan(2);
+    expect(Math.abs(shoesSelect!.x - batColor!.x)).toBeLessThan(2);
   });
 
   test("fits the width on every step and on a player's screen", async ({ page }) => {
