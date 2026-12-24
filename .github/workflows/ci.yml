@@ -146,7 +146,21 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          [counted, long 1/8, long 2/8, long 3/8, long 4/8, long 5/8, long 6/8, long 7/8, long 8/8]
+          [
+            counted,
+            long 1/12,
+            long 2/12,
+            long 3/12,
+            long 4/12,
+            long 5/12,
+            long 6/12,
+            long 7/12,
+            long 8/12,
+            long 9/12,
+            long 10/12,
+            long 11/12,
+            long 12/12,
+          ]
 
     steps:
       - name: Checkout
