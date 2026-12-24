@@ -12,7 +12,6 @@ import { pathToFileURL } from "node:url";
 import { split } from "./unit-tests.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const YARN = path.join(ROOT, ".yarn", "releases", "yarn-4.19.0.cjs");
 const PACKAGE_PREFIX = "packages/broadcast/";
 
 /** File to seconds, relative to the package's Vitest root. */
@@ -43,7 +42,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const args = vitestArguments(process.argv.slice(2));
   if (args) {
     const config = path.join("packages", "broadcast", "vitest.config.ts");
-    const { status } = spawnSync(process.execPath, [YARN, "vitest", "--config", config, ...args], {
+    const { status } = spawnSync("yarn", ["vitest", "--config", config, ...args], {
       cwd: ROOT,
       stdio: "inherit",
     });
