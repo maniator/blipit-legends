@@ -6,9 +6,9 @@
       "dependsOn": ["^typecheck"],
       "inputs": [
         "src/**",
-        "../../src/**",
+        "$TURBO_ROOT$/src/**",
         "public/**",
-        "../../public/**",
+        "$TURBO_ROOT$/public/**",
         "package.json",
         "tsconfig.json",
         "vitest.config.ts",
@@ -22,9 +22,9 @@
       "dependsOn": ["^typecheck"],
       "inputs": [
         "src/**",
-        "../../src/**",
+        "$TURBO_ROOT$/src/**",
         "public/**",
-        "../../public/**",
+        "$TURBO_ROOT$/public/**",
         "package.json",
         "tsconfig.json",
         "vitest.config.ts",

@@ -1,13 +1,12 @@
+import { repositoryPath } from "@blipit/testing/paths";
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 /**
  * "Price is aboa-": a recording cut inside its last word is still loud where it ends. The loudness
  * of an MP3 can be read from its frames without decoding them: each holds the volume to play it at.
  */
-const FOLDER = `${resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../public/broadcast/booth")}/`;
+const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const KBPS = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 /** Steps of a decibel and a half by which a clip must have died down shortly before its end. */
 const DIES_DOWN = 14;

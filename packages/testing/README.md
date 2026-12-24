@@ -9,3 +9,4 @@ Use these setup modules from Vitest configs instead of duplicating setup files a
 - `@blipit/testing/setup/react-global`
 - `@blipit/testing/setup/crypto-subtle`
 - `@blipit/testing/setup/setup`
+- `@blipit/testing/paths` for resolving repository-owned test fixtures without cwd-dependent paths

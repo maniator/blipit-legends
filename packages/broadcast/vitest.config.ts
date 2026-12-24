@@ -18,7 +18,6 @@ export default defineConfig({
       { find: /^@blipit\/engine\/(.*)$/, replacement: fromHere("../engine/src/$1") },
       { find: /^@blipit\/league$/, replacement: fromHere("../league/src/index.ts") },
       { find: /^@blipit\/league\/(.*)$/, replacement: fromHere("../league/src/$1") },
-      { find: /^@blipit\/scene3d\/(.*)$/, replacement: fromHere("../scene3d/src/$1") },
     ],
   },
   test: {

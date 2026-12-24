@@ -1,8 +1,7 @@
 import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { repositoryPath } from "@blipit/testing/paths";
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
@@ -18,7 +17,7 @@ import { estimateSeconds } from "../writer/words";
 import { createClassicBooth } from "./classicBooth";
 import type { ClassicPace } from "./requests";
 
-const FOLDER = `${resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../public/broadcast/booth")}/`;
+const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 let library: ClipLibrary;
 beforeAll(async () => {
   vi.stubGlobal("fetch", async () => new Response(readFileSync(`${FOLDER}manifest.json`)));

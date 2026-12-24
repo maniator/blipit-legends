@@ -5,6 +5,8 @@ const HERE = path.resolve(import.meta.dirname, "../public");
 
 const TYPES = { ".webp": "image/webp", ".glb": "model/gltf-binary", ".txt": "text/plain" };
 
+export const publicFile = (...parts) => path.resolve(HERE, ...parts);
+
 /**
  * Serves the package's models and pictures at the addresses the app asks for (`/broadcast/…`), and
  * copies them into a build. Vite has only one public folder, and that one is the app's.

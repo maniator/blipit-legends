@@ -15,11 +15,14 @@ const TESTS = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
-const PACKAGE_FILES = import.meta.glob<string>(["../../packages/*/**/*.ts"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const PACKAGE_FILES = import.meta.glob<string>(
+  ["../../packages/*/*.{ts,json}", "../../packages/*/src/**/*.ts"],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+);
 
 describe("documents-only pull requests", () => {
   it.each([
@@ -78,20 +81,28 @@ describe("checks by what changed", () => {
   // Not spelled out, so that a new package needs no change here.
   const ALL = whatToCheck([]).packages;
 
-  const grouped = (...names: string[]) => [...new Set(names.flatMap((name) => withUsers(name)))];
-
   it.each([
     // A package, its tests, and the parts of it that a test may read without importing them.
-    [["packages/engine/src/index.ts"], withUsers("engine"), "changed", true],
-    [["packages/scene3d/src/motion/recorded/run.json"], withUsers("scene3d"), "changed", true],
+    [["packages/engine/src/index.ts"], ["broadcast", "engine"], "changed", true],
+    [["packages/scene3d/src/motion/recorded/run.json"], ["broadcast", "scene3d"], "changed", true],
     [["packages/engine/src/index.test.ts"], ["engine"], "none", false],
-    [["packages/scene3d/src/motion/some.testHelper.ts"], withUsers("scene3d"), "changed", false],
+    [
+      ["packages/scene3d/src/motion/some.testHelper.ts"],
+      ["broadcast", "scene3d"],
+      "changed",
+      false,
+    ],
     [["packages/engine/vitest.config.ts"], ["engine"], "none", false],
-    [["packages/scene3d/public/broadcast/ballpark/crowd.bin"], withUsers("scene3d"), "all", true],
+    [
+      ["packages/scene3d/public/broadcast/ballpark/crowd.bin"],
+      ["broadcast", "scene3d"],
+      "all",
+      true,
+    ],
     [["packages/league/package.json"], withUsers("league"), "all", true],
     [
       ["packages/engine/src/index.ts", "packages/scene3d/src/motion/vec.ts"],
-      grouped("engine", "scene3d"),
+      ["broadcast", "engine", "scene3d"],
       "changed",
       true,
     ],
@@ -102,7 +113,7 @@ describe("checks by what changed", () => {
     [["public/manifest.webmanifest"], [], "all", true],
     [
       ["src/index.tsx", "packages/engine/src/index.ts", "README.md"],
-      withUsers("engine"),
+      ["broadcast", "engine"],
       "all",
       true,
     ],
@@ -167,7 +178,7 @@ describe("checks by what changed", () => {
     expect(outside(engine, 'import "../takeTurn";')).toEqual([]);
 
     const isRuntime = (file: string) =>
-      !/\.test(?:Helper)?\.ts$/.test(file) && !/\/(?:vitest|eslint)\.config\.ts$/.test(file);
+      /\/src\/.*\.ts$/.test(file) && !/\.test(?:Helper)?\.ts$/.test(file);
     const found = Object.entries(PACKAGE_FILES)
       .filter(([file]) => isRuntime(file))
       .flatMap(([file, source]) => outside(file, source));

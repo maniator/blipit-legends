@@ -10,6 +10,7 @@
     "test": "echo \"No tests in @blipit/testing\""
   },
   "exports": {
+    "./paths": "./src/paths.ts",
     "./setup/react-global": "./src/setup/react-global.ts",
     "./setup/crypto-subtle": "./src/setup/crypto-subtle.ts",
     "./setup/setup": "./src/setup/setup.ts"

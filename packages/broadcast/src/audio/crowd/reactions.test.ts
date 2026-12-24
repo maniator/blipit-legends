@@ -1,5 +1,5 @@
+import { repositoryPath } from "@blipit/testing/paths";
 import { existsSync, readdirSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { CLIP_NAMES } from "../clips";
@@ -30,7 +30,7 @@ describe("crowd reactions", () => {
 
 describe("clip files", () => {
   it("match the list the loader and service worker use", () => {
-    const folder = path.resolve(__dirname, "../../../../../public/broadcast/audio");
+    const folder = repositoryPath("public/broadcast/audio");
     expect(existsSync(folder)).toBe(true);
     const files = readdirSync(folder).map((file) => file.replace(".mp3", ""));
     expect(files.sort()).toEqual([...CLIP_NAMES].sort());

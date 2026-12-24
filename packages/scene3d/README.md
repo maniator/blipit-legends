@@ -43,7 +43,9 @@ const pose = sampleMotion("bat_stance", 0, { side: "R", style: 0.5 });
 const joints = solvePose(pose, REST_SKELETON);
 ```
 
-`@blipit/scene3d/publicFiles` is a Vite plugin that serves `public/` in development and copies it into a build.
+`@blipit/scene3d/publicFiles` exports the Vite plugin that serves `public/` in development and
+copies it into a build. Tests can import `publicFile()` from the same module to resolve a public
+asset without depending on the current directory or repository layout.
 
 ### Uniform previews
 

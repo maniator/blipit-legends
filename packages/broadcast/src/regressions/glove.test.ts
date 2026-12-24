@@ -2,6 +2,7 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import { loadCharacterAssets } from "@blipit/scene3d/renderer/characters/assets";
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import { sampleActor, sampleBall, toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { filmGame, label } from "./games.testHelper";
 
-const FILES = path.resolve(__dirname, "../../../../packages/scene3d/public/broadcast/characters");
+const FILES = publicFile("broadcast/characters");
 const FULL = { quality: "high", baseUrl: "/" } as const;
 /** Metres of leather that may sink into the ball, and of air that may show around it. */
 const SUNK = 0.005;

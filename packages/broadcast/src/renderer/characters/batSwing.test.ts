@@ -1,4 +1,5 @@
 import { getMotionInfo, REST_SKELETON, sampleMotion, solvePose } from "@blipit/scene3d/motion";
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import { gripOffset } from "@blipit/scene3d/renderer/characters/character";
 import { batOf } from "@blipit/scene3d/renderer/characters/hands.testHelper";
@@ -10,8 +11,7 @@ import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
-import path, { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { type Object3D, Quaternion, Texture, TextureLoader, Vector3 } from "three";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
@@ -21,10 +21,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 // Many plays at sixty pictures a second take a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
-const FOLDER = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../../packages/scene3d/public/broadcast/characters",
-);
+const FOLDER = publicFile("broadcast/characters");
 const FRAME = 1 / 60;
 /** Radians in one picture that a correction may add to the movement's own turn. */
 const LARGEST_JUMP = 0.08;
