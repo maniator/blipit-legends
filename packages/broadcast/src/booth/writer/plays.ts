@@ -160,9 +160,7 @@ const runnerWord = (event: PitchEvent | StealEvent, id: string | null | undefine
 /** Names the out at home. A recording is used when one exists. Otherwise one sentence is said. */
 const homeOutCall = (booth: Booth, tokens: Tokens): BoothLine[] => {
   // A generic "caught stealing" never says it was at the plate.
-  const bank = RES.STEAL.out.filter(
-    (line) => line.includes("{base}") || line.includes("{ifHome}") || line.includes("{ifRecorded}"),
-  );
+  const bank = RES.STEAL.out.filter((line) => line.includes("{base}") || line.includes("{ifHome}"));
   const said = booth.deck.draw(
     bank,
     { ...tokens, base: "home", ifHome: flag(true), runner: tokens.runner ?? "the runner" },

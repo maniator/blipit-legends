@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { readFileSync } from "fs";
 import path from "path";
 
 import {
@@ -114,8 +113,6 @@ export async function importTeamsFixture(
   const minTeams = options.minTeams ?? 1;
   const returnHome = options.returnHome ?? true;
   const fixturePath = path.resolve(__dirname, "../fixtures", fixtureName);
-  const fixtureJson = readFileSync(fixturePath, "utf8");
-
   await ensureMutedAnnouncementsInit(page);
   await ensureDemoSeedSuppressed(page);
 
@@ -125,10 +122,7 @@ export async function importTeamsFixture(
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
 
-    await page.getByTestId("import-teams-paste-fold").locator("summary").click();
-    const pasteTextarea = page.getByTestId("import-teams-paste-textarea");
-    await pasteTextarea.fill(fixtureJson);
-    await page.getByTestId("import-teams-paste-button").click();
+    await page.getByTestId("import-teams-file-input").setInputFiles(fixturePath);
 
     const importSuccess = page.getByTestId("import-teams-success");
     const importError = page.getByTestId("import-teams-error");

@@ -443,52 +443,31 @@ test.describe("Custom Team Import — start game → save → load flow", () => 
     "import a team via file, start an exhibition game, save it, then reload it",
     { tag: "@desktop-only" },
     async ({ page }, testInfo) => {
-      // Step 1: Create a team and export it.
+      // Step 1: Import fixture teams.
       await page.getByTestId("home-manage-teams-button").click();
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-
-      await page.getByTestId("manage-teams-create-button").click();
-      await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await page.getByTestId("custom-team-name-input").fill("Import Flow Home");
-      await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-
-      await page.getByTestId("manage-teams-create-button").click();
-      await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await page.getByTestId("custom-team-name-input").fill("Import Flow Away");
-      await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-
-      const downloadPromise = page.waitForEvent("download");
-      await page.getByTestId("export-all-teams-button").click();
-      const download = await downloadPromise;
-      const tmpPath = path.join(testInfo.outputDir, "import-flow-teams.json");
-      await download.saveAs(tmpPath);
-
-      // Step 2: Delete both teams and re-import from file.
-      for (let i = 0; i < 2; i++) {
-        await page.getByTestId("custom-team-delete-button").first().click();
-        await goAhead(page);
-        await page.waitForTimeout(300);
-      }
-      await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 15_000 });
-
-      await page.getByTestId("import-teams-file-input").setInputFiles(tmpPath);
+      const fixturePath = path.resolve(
+        testInfo.config.rootDir,
+        "e2e",
+        "fixtures",
+        "fixture-teams.json",
+      );
+      await page.getByTestId("import-teams-file-input").setInputFiles(fixturePath);
       await expect(page.getByTestId("import-teams-success")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("custom-team-list")).toBeVisible({ timeout: 15_000 });
 
-      // Step 3: Start an exhibition game using the imported teams.
+      // Step 2: Start an exhibition game using the imported teams.
       await page.getByTestId("manage-teams-back-button").click();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await startGameViaPlayBall(page);
       await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
       await waitForLogLines(page, 3, 30_000);
 
-      // Step 4: Save the game.
+      // Step 3: Save the game.
       await saveCurrentGame(page);
       await page.getByTestId("saves-modal-close-button").click();
 
-      // Step 5: Go back to home, navigate to saves, and load the save.
+      // Step 4: Go back to home, navigate to saves, and load the save.
       await page.getByTestId("back-to-home-button").click();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await page.getByTestId("home-load-saves-button").click();

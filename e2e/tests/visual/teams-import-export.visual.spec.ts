@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, goAhead, resetAppState } from "../../utils/helpers";
+import { disableAnimations, resetAppState } from "../../utils/helpers";
 
 // Visual snapshots for the Teams Import/Export section UI states.
 // Separated from team-editor.visual.spec.ts to keep both files under the
@@ -47,8 +47,8 @@ test.describe("Visual — Teams Import/Export UI states", { tag: "@desktop-only"
     );
   });
 
-  test("import success summary after importing a team", async ({ page }, testInfo) => {
-    // Create a team, export it, delete it, then re-import to reach success state
+  test("import success summary after importing a team", async ({ page }) => {
+    // Create a team and import a minimal valid bundle to reach success state.
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
@@ -58,19 +58,11 @@ test.describe("Visual — Teams Import/Export UI states", { tag: "@desktop-only"
     await page.getByTestId("custom-team-save-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-    const downloadPromise = page.waitForEvent("download");
-    await page.getByTestId("export-all-teams-button").click();
-    const download = await downloadPromise;
-
-    const { join } = await import("path");
-    const tmpFile = join(testInfo.outputDir, "snapshot-success-team.json");
-    await download.saveAs(tmpFile);
-
-    await page.getByTestId("custom-team-delete-button").click();
-    await goAhead(page);
-    await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 5_000 });
-
-    await page.getByTestId("import-teams-file-input").setInputFiles(tmpFile);
+    await page.getByTestId("import-teams-file-input").setInputFiles({
+      name: "snapshot-success-team.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"type":"customTeams","formatVersion":1,"payload":{"teams":[]}}'),
+    });
     await expect(page.getByTestId("import-teams-success")).toBeVisible({ timeout: 10_000 });
 
     await expect(page.getByTestId("teams-import-export-section")).toHaveScreenshot(
@@ -79,7 +71,7 @@ test.describe("Visual — Teams Import/Export UI states", { tag: "@desktop-only"
     );
   });
 
-  test("export-all button visible when teams exist", async ({ page }) => {
+  test("transfer controls are hidden when teams exist", async ({ page }) => {
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
@@ -89,10 +81,11 @@ test.describe("Visual — Teams Import/Export UI states", { tag: "@desktop-only"
     await page.getByTestId("custom-team-save-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-    await expect(page.getByTestId("export-all-teams-button")).toBeVisible();
+    await expect(page.getByText("Import and export are turned off for now.")).toBeVisible();
+    await expect(page.getByTestId("export-all-teams-button")).toHaveCount(0);
 
     await expect(page.getByTestId("teams-import-export-section")).toHaveScreenshot(
-      "teams-import-export-with-export-button.png",
+      "teams-import-export-without-transfer-controls.png",
       IMPORT_EXPORT_SNAPSHOT_OPTIONS,
     );
   });
