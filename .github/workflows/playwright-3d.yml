@@ -19,23 +19,23 @@ on:
     branches:
       - master
     paths:
-      - 'src/**'
-      - '!src/**/*.test.ts'
-      - '!src/**/*.test.tsx'
-      - 'packages/*/src/**'
-      - 'packages/scene3d/**'
-      - '!packages/**/*.test.ts'
-      - '!packages/**/*.md'
-      - 'public/**'
-      - 'scripts/broadcast/**'
-      - 'e2e/fixtures/**'
-      - 'e2e/utils/**'
-      - 'e2e/tests/**/broadcast*'
-      - 'playwright.config.ts'
-      - 'vite.config.ts'
-      - 'package.json'
-      - 'yarn.lock'
-      - '.github/workflows/playwright-3d.yml'
+      - "src/**"
+      - "!src/**/*.test.ts"
+      - "!src/**/*.test.tsx"
+      - "packages/*/src/**"
+      - "packages/scene3d/**"
+      - "!packages/**/*.test.ts"
+      - "!packages/**/*.md"
+      - "public/**"
+      - "scripts/broadcast/**"
+      - "e2e/fixtures/**"
+      - "e2e/utils/**"
+      - "e2e/tests/**/broadcast*"
+      - "playwright.config.ts"
+      - "vite.config.ts"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/playwright-3d.yml"
   workflow_dispatch:
 
 # On master a running run finishes, and only the newest waiting one follows it. Several merges
@@ -89,7 +89,9 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       - name: Build app
         run: yarn build
@@ -136,7 +138,7 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
 
       - name: Install Chromium
         run: npx playwright install chromium

@@ -1,0 +1,70 @@
+name: Cached Yarn install
+description: Restore a runtime-compatible workspace install, or install and cache it
+inputs:
+  runtime:
+    description: Host runner, or the exact container image (keep aligned with container.image)
+    default: host
+  immutable:
+    description: Use an immutable install (Copilot setup deliberately opts out)
+    default: "true"
+  validate:
+    description: Always run immutable, hardened validation, including on cache hits
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Fingerprint dependency inputs and runtime
+      id: before
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/cache-key.mjs"
+      env:
+        CACHE_RUNTIME: ${{ inputs.runtime }}
+        CACHE_IMMUTABLE: ${{ inputs.immutable }}
+
+    # No restore-keys: a partial match must never skip an install. All compatible
+    # jobs/shards share this key; browser, job name and source code aren't inputs.
+    - name: Restore installed dependencies
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.before.outputs.paths }}
+        key: ${{ steps.before.outputs.key }}
+
+    - name: Install dependencies on cache miss
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.validate != 'true'
+      shell: bash
+      env:
+        IMMUTABLE: ${{ inputs.immutable }}
+      run: |
+        if [ "$IMMUTABLE" = true ]; then
+          yarn install --immutable
+        else
+          yarn install --no-immutable
+        fi
+
+    # lint is the lockfile/registry validation gate. A cached node_modules tree
+    # cannot replace that check, even when every dependency input matches.
+    - name: Validate dependencies
+      if: inputs.validate == 'true'
+      shell: bash
+      run: yarn install --immutable
+      env:
+        YARN_ENABLE_HARDENED_MODE: "1"
+
+    - name: Recheck dependency inputs before saving
+      if: steps.cache.outputs.cache-hit != 'true'
+      id: after
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/cache-key.mjs"
+      env:
+        CACHE_RUNTIME: ${{ inputs.runtime }}
+        CACHE_IMMUTABLE: ${{ inputs.immutable }}
+
+    # Save immediately, before builds/tests can modify node_modules. In particular,
+    # never publish Copilot's repaired lockfile under the original checkout's key.
+    - name: Save installed dependencies
+      if: steps.cache.outputs.cache-hit != 'true' && steps.before.outputs.key == steps.after.outputs.key
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.before.outputs.paths }}
+        key: ${{ steps.before.outputs.key }}
