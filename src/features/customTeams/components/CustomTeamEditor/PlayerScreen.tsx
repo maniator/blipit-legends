@@ -14,13 +14,13 @@ import type {
   RosterSection,
 } from "./editorState";
 import { numberSharedWith, openPositions } from "./editorState";
+import { PlayerAppearance } from "./PlayerAppearance";
 import {
   BATTER_POSITION_OPTIONS,
   HANDEDNESS_OPTIONS,
   PITCHER_POSITION_OPTIONS,
   positionName,
 } from "./playerConstants";
-import { PlayerAppearance } from "./PlayerAppearance";
 import PlayerStatFields from "./PlayerStatFields";
 import {
   FieldLabel,
@@ -290,7 +290,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
       {look ? (
         <PlayerAppearance look={look} onChange={(next) => change({ look: next })} />
       ) : (
-        <p role="status">This player's appearance is unavailable.</p>
+        <p role="status">This player&apos;s appearance is unavailable.</p>
       )}
 
       <PlayerActions>

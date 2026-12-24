@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { playerLooks, PLAYER_FACES } from "@blipit/league";
+import { PLAYER_FACES, playerLooks } from "@blipit/league";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
