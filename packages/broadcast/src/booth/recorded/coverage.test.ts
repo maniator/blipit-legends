@@ -1,4 +1,5 @@
 import { SPONSORS } from "@blipit/scene3d/timeline/commercials";
+import { repositoryPath } from "@blipit/testing/paths";
 import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -24,7 +25,7 @@ import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
 
 /** The recordings that ship, over whole games with the timing of the 3D view. */
-const FOLDER = `${process.cwd()}/public/broadcast/booth/`;
+const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const MOST_BYTES = 5_000_000;
 /** Share of the calls that may be lost for want of a recording. */
 const SILENT = 0.03;

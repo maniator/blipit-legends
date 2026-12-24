@@ -6,7 +6,7 @@ How the parallel workstreams fit together. The lead thread owns this file, the i
 
 - Start from the integration branch `claude/project-thread-kgi8r7`. Open a **draft** pull request against that branch, not `master`. Never force-push it.
 - Change only the paths you own. If you need something elsewhere, ask the lead.
-- `*/types.ts` under `src/features/broadcast` and `field/geometry.ts` are shared contracts. Only the lead changes them, and affected workstreams are told before a breaking change is pushed.
+- `*/types.ts` under `packages/broadcast/src` and `field/geometry.ts` are shared contracts. Only the lead changes them, and affected workstreams are told before a breaking change is pushed.
 - Do not open, read or refer to pull request #272 or its branch.
 - Never use the game PRNG (`@shared/utils/rng`) or `Math.random()`. Derive variety from `fnv1a` in `@storage/hash` (`@blipit/league` in the package).
 - Never read play-by-play text to learn what happened. Use `PlayEvent`.
@@ -28,7 +28,7 @@ How the parallel workstreams fit together. The lead thread owns this file, the i
 | Booth      | `booth/`, `scripts/broadcast/voices/`                                                                                                  | `CommentaryWriter`, `VoiceEngine`            |
 | Overlay    | `components/`                                                                                                                          | Scorebug, graphics, Manager Mode dock        |
 
-Paths without a leading folder are relative to `src/features/broadcast` or, for `field/`, `motion/`, `bigscreen/` and most of `renderer/`, to `packages/scene3d/src`.
+Paths without a leading folder are relative to `packages/broadcast/src` or, for `field/`, `motion/`, `bigscreen/` and most of `renderer/`, to `packages/scene3d/src`.
 
 ## Public entry points
 

@@ -1,3 +1,4 @@
+import { repositoryPath } from "@blipit/testing/paths";
 import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
@@ -16,7 +17,7 @@ import { estimateSeconds } from "../writer/words";
 import { createClassicBooth } from "./classicBooth";
 import type { ClassicPace } from "./requests";
 
-const FOLDER = `${process.cwd()}/public/broadcast/booth/`;
+const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 let library: ClipLibrary;
 beforeAll(async () => {
   vi.stubGlobal("fetch", async () => new Response(readFileSync(`${FOLDER}manifest.json`)));

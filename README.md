@@ -156,6 +156,12 @@ yarn test:e2e
 # Update visual regression snapshots
 yarn test:e2e:update-snapshots
 
+# Type-check only the workspace packages in packages/
+yarn packages:typecheck
+
+# Test only the workspace packages in packages/
+yarn packages:test
+
 # Type-check and test the packages in packages/
 yarn packages:check
 
@@ -165,15 +171,17 @@ yarn build
 
 ### What's in the repository
 
-| Path                                             | What it is                                                                 |
-| ------------------------------------------------ | -------------------------------------------------------------------------- |
-| `src/`                                           | App screens, adapters, 3D Broadcast and persistence                        |
-| [`packages/engine`](packages/engine/README.md)   | `@blipit/engine`, the engine for every new watched or skipped game         |
-| [`packages/league`](packages/league/README.md)   | `@blipit/league`, the rules between games: teams, stats and seasons        |
-| [`packages/scene3d`](packages/scene3d/README.md) | `@blipit/scene3d`, players, motion, ballpark, cameras and uniform previews |
-| [`help-site/`](help-site/README.md)              | The help pages at `/help/`                                                 |
-| `e2e/`                                           | Playwright browser tests                                                   |
-| `docs/`                                          | Reference docs, starting with [docs/architecture.md](docs/architecture.md) |
+| Path                                                 | What it is                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `src/`                                               | App screens, adapters, 3D Broadcast and persistence                          |
+| [`packages/broadcast`](packages/broadcast/README.md) | `@blipit/broadcast`, broadcast timeline, director, audio, booth and UI       |
+| [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for every new watched or skipped game           |
+| [`packages/league`](packages/league/README.md)       | `@blipit/league`, the rules between games: teams, stats and seasons          |
+| [`packages/scene3d`](packages/scene3d/README.md)     | `@blipit/scene3d`, players, motion, ballpark, cameras and uniform previews   |
+| [`packages/testing`](packages/testing/README.md)     | `@blipit/testing`, shared test setup modules for app and package Vitest runs |
+| [`help-site/`](help-site/README.md)                  | The help pages at `/help/`                                                   |
+| `e2e/`                                               | Playwright browser tests                                                     |
+| `docs/`                                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)   |
 
 ---
 
@@ -186,7 +194,10 @@ Co-located next to their source files. Run with:
 ```bash
 yarn test               # one-shot
 yarn test:coverage      # with coverage report (90 % lines/functions/statements, 80 % branches)
-yarn packages:check     # type-check and test packages/ (they have their own tests and coverage limits)
+yarn packages:typecheck # type-check packages/ through Turborepo
+yarn packages:test      # test packages/ through Turborepo
+yarn packages:check     # type-check and test packages/ through Turborepo
+yarn packages:test:coverage # run package coverage checks when you need package-level coverage output
 ```
 
 ### E2E tests (Playwright)

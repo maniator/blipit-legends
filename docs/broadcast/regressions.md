@@ -1,11 +1,11 @@
 # Reported picture and movement bugs, and what keeps them away
 
 Every picture and movement bug that Naftali or a review reported has a test that measures it. The tests in
-`src/features/broadcast/regressions/` film complete simulated games and measure positions, speeds
+`packages/broadcast/src/regressions/` film complete simulated games and measure positions, speeds
 and timing. Every one was run on the version that had the bug, and failed there.
 
 They must hold for any game, not only for the ones they usually film, because every change to the
-odds deals each seed another game. `BROADCAST_SEED=1000 yarn test src/features/broadcast` runs them
+odds deals each seed another game. `BROADCAST_SEED=1000 yarn test packages/broadcast/src` runs them
 on other games. A test that needs a certain kind of play takes games with `playUntil` or
 `filmUntil` until it has seen enough of them.
 

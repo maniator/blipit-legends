@@ -40,8 +40,12 @@ describe("the unit tests in parts", () => {
     ]);
   });
 
-  it("lists long files of the app only, because the parts exclude them from its folder", () => {
-    expect(Object.keys(long).filter((file) => !file.startsWith("src/"))).toEqual([]);
+  it("uses only long files of the app, because counted tests run from the app root", () => {
+    const appLong = Object.keys(long).filter((file) => file.startsWith("src/"));
+    const counted = vitestArguments(["counted"], long) ?? [];
+    const excluded = counted.filter((arg) => arg.startsWith("--exclude="));
+    expect(excluded).toHaveLength(appLong.length);
+    expect(excluded.some((arg) => arg.includes("packages/broadcast/"))).toBe(false);
   });
 
   it("runs nothing, rather than everything, for a part without files", () => {

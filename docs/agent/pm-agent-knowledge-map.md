@@ -50,15 +50,13 @@ These files are the ground truth for simulator behavior. The agent must cite lin
 | `src/shared/utils/rng.ts`                                | Module-global PRNG (`random`, `reinitSeed`, `restoreRng`) — ground truth for replay determinism                 |
 | `help-site/src/content/docs/`                            | In-app rules text — the game's own user-facing rulebook                                                         |
 
-### A3. Agent and rollout docs
+### A3. Agent docs
 
 | Source               | Path                                 | Purpose                                 |
 | -------------------- | ------------------------------------ | --------------------------------------- |
 | Agents overview      | `.github/agents/README.md`           | Custom agent routing guide              |
 | PM agent spec        | `.github/agents/pm-agent.md`         | Agent system prompt + behavior contract |
 | Baseball rules delta | `docs/agent/baseball-rules-delta.md` | MLB vs Ballgame deviations (this repo)  |
-| Eval suite           | `docs/agent/pm-agent-eval-suite.md`  | Regression test questions + scorecard   |
-| Rollout playbook     | `docs/agent/pm-agent-rollout.md`     | Phase-gated deployment plan             |
 
 ---
 

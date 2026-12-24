@@ -1592,6 +1592,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@blipit/broadcast@workspace:packages/broadcast":
+  version: 0.0.0-use.local
+  resolution: "@blipit/broadcast@workspace:packages/broadcast"
+  dependencies:
+    "@blipit/engine": "workspace:*"
+    "@blipit/league": "workspace:*"
+    "@blipit/scene3d": "workspace:*"
+    "@blipit/testing": "workspace:*"
+    inkjs: "npm:2.3.2"
+    react: "npm:^19.2.4"
+    react-dom: "npm:^19.2.4"
+    react-is: "npm:^19.2.4"
+    styled-components: "npm:^6.3.10"
+    three: "npm:0.188.0"
+    usehooks-ts: "npm:^3.1.1"
+  languageName: unknown
+  linkType: soft
+
 "@blipit/engine@workspace:*, @blipit/engine@workspace:packages/engine":
   version: 0.0.0-use.local
   resolution: "@blipit/engine@workspace:packages/engine"
@@ -1611,6 +1629,12 @@ __metadata:
     "@blipit/league": "workspace:*"
     "@types/three": "npm:0.188.0"
     three: "npm:0.188.0"
+  languageName: unknown
+  linkType: soft
+
+"@blipit/testing@workspace:*, @blipit/testing@workspace:packages/testing":
+  version: 0.0.0-use.local
+  resolution: "@blipit/testing@workspace:packages/testing"
   languageName: unknown
   linkType: soft
 
@@ -5381,6 +5405,7 @@ __metadata:
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
     "@blipit/scene3d": "workspace:*"
+    "@blipit/testing": "workspace:*"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"

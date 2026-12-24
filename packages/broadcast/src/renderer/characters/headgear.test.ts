@@ -1,3 +1,4 @@
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import {
   type CharacterAssets,
   type Level,
@@ -26,7 +27,7 @@ import { makeState } from "@test/testHelpers";
 // Every head against every hat takes a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
-const FOLDER = path.resolve("packages/scene3d/public/broadcast/characters");
+const FOLDER = publicFile("broadcast/characters");
 const STEPS = [96, 64] as const;
 const LEVELS: Level[] = ["near", "mid", "far"];
 /** Metres that something may stand proud of a hat before a viewer could see it. */

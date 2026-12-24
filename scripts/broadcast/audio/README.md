@@ -1,6 +1,6 @@
 # Stadium audio clips
 
-Builds the crowd, umpire, player and public-address clips in `public/broadcast/audio/`. The organ, bat, glove, dirt and wall sounds are not here: the browser synthesizes them from `src/features/broadcast/audio/`.
+Builds the crowd, umpire, player and public-address clips in `public/broadcast/audio/`. The organ, bat, glove, dirt and wall sounds are not here: the browser synthesizes them from `packages/broadcast/src/audio/`.
 
 Nobody real is imitated. The sound comes from three places:
 

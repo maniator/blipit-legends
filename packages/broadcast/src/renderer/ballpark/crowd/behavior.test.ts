@@ -1,5 +1,6 @@
 import "@blipit/scene3d/renderer/ballpark/crowd/inflate.testHelper";
 
+import { publicFile } from "@blipit/scene3d/publicFiles";
 import {
   behave,
   type Music,
@@ -15,7 +16,7 @@ import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-const file = readFileSync("packages/scene3d/public/broadcast/ballpark/crowd.bin");
+const file = readFileSync(publicFile("broadcast/ballpark/crowd.bin"));
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
 const library = await parseCrowd(bytes, plainFaces(1));
 
