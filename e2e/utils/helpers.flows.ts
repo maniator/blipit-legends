@@ -151,30 +151,64 @@ export async function seedRxdbDocuments(
 ): Promise<void> {
   await page.evaluate(
     async ({ collectionName, version, rows }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(`rxdb-dexie-ballgame--${version}--${collectionName}`);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise<void>((resolve, reject) => {
-        const transaction = db.transaction("docs", "readwrite");
-        const store = transaction.objectStore("docs");
-        rows.forEach((document, index) => {
-          store.put({
-            ...document,
-            // RxDB storage-dexie encodes indexed booleans as "0"/"1";
-            // `_deleted` is always indexed and decoded back to boolean on reads.
-            _deleted: "0",
-            _rev: `1-e2e-fixture-${index}`,
-            _meta: { lwt: Date.now() + index },
-            _attachments: {},
-          });
+      const name = `rxdb-dexie-ballgame--${version}--${collectionName}`;
+      const deadline = Date.now() + 30_000;
+      let db: IDBDatabase | null = null;
+
+      // Opening a missing IndexedDB name without a version creates an empty database.
+      // Abort that upgrade and retry instead of leaving a database without RxDB's "docs" store.
+      while (!db && Date.now() < deadline) {
+        db = await new Promise<IDBDatabase | null>((resolve, reject) => {
+          const request = indexedDB.open(name);
+          let missing = false;
+          request.onupgradeneeded = () => {
+            missing = true;
+            request.transaction?.abort();
+          };
+          request.onsuccess = () => {
+            const opened = request.result;
+            if (!opened.objectStoreNames.contains("docs")) {
+              opened.close();
+              reject(new Error(`RxDB fixture database ${name} has no "docs" object store`));
+              return;
+            }
+            resolve(opened);
+          };
+          request.onerror = () => {
+            if (missing) resolve(null);
+            else reject(request.error ?? new Error(`Could not open RxDB fixture database ${name}`));
+          };
         });
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-      });
-      db.close();
+        if (!db) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      if (!db) {
+        throw new Error(`RxDB fixture database ${name} was not initialized before seeding`);
+      }
+
+      const openedDb = db;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const transaction = openedDb.transaction("docs", "readwrite");
+          const store = transaction.objectStore("docs");
+          rows.forEach((document, index) => {
+            store.put({
+              ...document,
+              // RxDB storage-dexie encodes indexed booleans as "0"/"1";
+              // `_deleted` is always indexed and decoded back to boolean on reads.
+              _deleted: "0",
+              _rev: `1-e2e-fixture-${index}`,
+              _meta: { lwt: Date.now() + index },
+              _attachments: {},
+            });
+          });
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      } finally {
+        openedDb.close();
+      }
     },
     { collectionName: collection, version: schemaVersion, rows: documents },
   );
