@@ -85,7 +85,7 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 | `seasonTeams`       | One per team in a season (`SeasonTeamRecord`), with its roster as it was when the season began.                                                                                                                                                                                                                                                                 | 0              |
 | `seasonGames`       | One per scheduled or played league game (`SeasonGameRecord`).                                                                                                                                                                                                                                                                                                   | 0              |
 | `seasonPlayerState` | How tired each pitcher is in a season (`SeasonPlayerStateRecord`), keyed `${seasonId}:${seasonTeamId}:${playerId}`.                                                                                                                                                                                                                                             | 0              |
-| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                                                                                                                                      | 0              |
+| `engineGames`       | One game on the engine package (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                                                                                                                                  | 0              |
 | `engineEvents`      | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                                                                                                                           | 0              |
 
 `TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
@@ -106,7 +106,7 @@ SaveStore.importRxdbSave(json: string): Promise<SaveRecord> // verifies signatur
 
 Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 
-### Games on the new engine
+### Games on the engine package
 
 `src/features/engineGames/` stores them. `engineAdapter/keeper.ts` connects it to the engine, and the `useNewGameKeeper` hook to the screens.
 

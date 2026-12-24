@@ -13,7 +13,7 @@ flowchart TB
     teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]
-    store["Saved games of the new engine<br/>features/engineGames"]
+    store["Saved games of the engine package<br/>features/engineGames"]
   end
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
@@ -147,7 +147,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
-- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
+- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the engine package](rxdb-persistence.md#games-on-the-engine-package).
 - The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
 
 Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch" card to games in that browser: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`). `?engine=today` takes it away again.
