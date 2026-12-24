@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 1.3.3
+
+- Fixed the shape of the brim on players' caps.
+
 ## 1.3.2
 
 - Fielders can throw and wear their glove on the correct hands, independently of how they bat.
