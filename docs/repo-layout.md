@@ -107,7 +107,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
-    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
+    │   ├── engineGames/storage/    # Saved games of the engine package; see docs/rxdb-persistence.md
     │   ├── (no broadcast folder)   # 3D Broadcast code moved to packages/broadcast/src; this tree keeps route-level app integration
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
     │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
