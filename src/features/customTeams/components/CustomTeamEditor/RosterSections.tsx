@@ -74,7 +74,6 @@ const Section: React.FunctionComponent<SectionProps> = ({
   state,
   savedNumbers,
   faulty,
-  dispatch,
   onOpenPlayer,
   onAddPlayer,
 }) => {
