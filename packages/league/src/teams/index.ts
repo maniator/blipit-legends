@@ -53,7 +53,15 @@ export {
 export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from "./jerseys";
 export { automaticStripes, stripesAt } from "./jerseyStripes";
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
-export { drawKit, type LookRoster, type LookWearer, parseLook, playerLooks } from "./looks";
+export {
+  drawKit,
+  type LookRoster,
+  type LookWearer,
+  MAX_PLAYER_WEIGHT_KG,
+  MIN_PLAYER_WEIGHT_KG,
+  parseLook,
+  playerLooks,
+} from "./looks";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

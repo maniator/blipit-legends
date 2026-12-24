@@ -43,6 +43,7 @@ They detect damage and duplicates. They are no protection against someone who ch
 
 - `PLAYER_FACES` lists the faces by the names of the models in `@blipit/scene3d`. Those names are saved, so never rename or reuse one. A test in that package checks that both lists agree.
 - `parseLook` reads a saved or imported look. One that is incomplete or has an unknown face counts as none.
+- A look can also carry a chosen weight in kilograms and mark a height as explicitly chosen for play. Older looks need neither, and parsing them does not add them.
 - Changing how a look is drawn changes only new players.
 
 ## Pitching lines, saves, and holds
