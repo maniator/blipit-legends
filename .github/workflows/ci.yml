@@ -22,6 +22,34 @@ env:
   YARN_ENABLE_HARDENED_MODE: "0"
 
 jobs:
+  select-broadcast:
+    name: select broadcast tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.select.outputs.needed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: See what the pull request needs
+        id: changes
+        run: node scripts/what-to-check.mjs
+
+      - name: Select broadcast tests
+        id: select
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          if [[ -z "$PACKAGES" || " $PACKAGES " == *" --filter=@blipit/broadcast "* ]]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # The unit tests play hundreds of complete games, so they run in parts. scripts/unit-tests.mjs says
   # what is in each. Keep the parts about equally long: a pull request waits for the longest.
   unit:
@@ -139,6 +167,8 @@ jobs:
 
   broadcast:
     name: broadcast tests (${{ matrix.part }})
+    needs: [select-broadcast]
+    if: needs.select-broadcast.outputs.needed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -168,26 +198,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: See what the pull request needs
-        id: changes
-        run: node scripts/what-to-check.mjs
-
       - name: Use Node.js
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         run: corepack enable
 
       - name: Install dependencies
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         uses: ./.github/actions/yarn-install
 
       - name: Test
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         run: >-
           node scripts/broadcast-tests.mjs ${{ matrix.part }}
           --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
@@ -197,7 +219,6 @@ jobs:
           --outputFile.blob=.vitest-reports/coverage-${{ strategy.job-index }}.json
 
       - name: Upload coverage
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         uses: actions/upload-artifact@v4
         with:
           name: broadcast-coverage-${{ strategy.job-index }}
@@ -208,7 +229,7 @@ jobs:
 
   broadcast-coverage:
     name: broadcast coverage
-    needs: [broadcast]
+    needs: [select-broadcast, broadcast]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -219,26 +240,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: See what the pull request needs
-        id: changes
-        run: node scripts/what-to-check.mjs
-
       - name: Use Node.js
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         run: corepack enable
 
       - name: Install dependencies
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         uses: ./.github/actions/yarn-install
 
       - name: Download coverage
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         uses: actions/download-artifact@v4
         with:
           pattern: broadcast-coverage-*
@@ -246,14 +259,13 @@ jobs:
           merge-multiple: true
 
       - name: Check merged coverage
-        if: contains(steps.changes.outputs.packages, '--filter=@blipit/broadcast')
         run: >-
           yarn vitest --config packages/broadcast/vitest.config.ts
           --merge-reports=.vitest-reports --coverage
 
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
-    needs: [unit, packages, broadcast, broadcast-coverage]
+    needs: [unit, packages, select-broadcast, broadcast, broadcast-coverage]
     # Always, because GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-latest
@@ -264,8 +276,18 @@ jobs:
         env:
           UNIT: ${{ needs.unit.result }}
           PACKAGES: ${{ needs.packages.result }}
+          SELECTION: ${{ needs.select-broadcast.result }}
+          BROADCAST_NEEDED: ${{ needs.select-broadcast.outputs.needed }}
           BROADCAST: ${{ needs.broadcast.result }}
           BROADCAST_COVERAGE: ${{ needs.broadcast-coverage.result }}
         run: |
-          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES, broadcast: $BROADCAST, broadcast coverage: $BROADCAST_COVERAGE"
-          test "$UNIT" = success && test "$PACKAGES" = success && test "$BROADCAST" = success && test "$BROADCAST_COVERAGE" = success
+          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES, selection: $SELECTION, broadcast: $BROADCAST, broadcast coverage: $BROADCAST_COVERAGE"
+          test "$UNIT" = success && test "$PACKAGES" = success && test "$SELECTION" = success || exit 1
+          if [ "$BROADCAST_NEEDED" = true ]; then
+            test "$BROADCAST" = success && test "$BROADCAST_COVERAGE" = success
+          elif [ "$BROADCAST_NEEDED" = false ]; then
+            test "$BROADCAST" = skipped && test "$BROADCAST_COVERAGE" = skipped
+          else
+            echo "Broadcast selection was missing or invalid" >&2
+            exit 1
+          fi
