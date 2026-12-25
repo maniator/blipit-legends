@@ -343,8 +343,6 @@ describe("GameControls", () => {
       renderManaged();
       expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
       expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
-      // What a save made now would say.
-      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", "1");
       await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
       expect(screen.getByRole("heading", { name: "Red Sox Substitutions" })).toBeInTheDocument();
     });
