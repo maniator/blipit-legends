@@ -58,7 +58,7 @@ jobs:
         run: node scripts/check-spec-sizes.mjs
 
       - name: Check dependency caching
-        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs
+        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/preview-comment.test.mjs
 
       - name: Check for circular dependencies
         run: yarn check:circular-deps

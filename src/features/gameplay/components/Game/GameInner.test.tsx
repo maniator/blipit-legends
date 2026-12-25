@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { SavedGame } from "@blipit/engine";
+import { scheduledTimeOfDay } from "@blipit/league";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
@@ -788,6 +789,20 @@ describe("GameInner — custom team label resolution", () => {
       update.mockClear();
     });
 
+    it("is played at the time on the schedule, whatever the save says", async () => {
+      const { seed, setup, stateSnapshot } = seasonSave;
+      const timeOfDay = scheduledTimeOfDay(seed) === "night" ? "day" : "night";
+      const changed = {
+        ...seasonSave,
+        setup: { ...setup, seasonGameId: "sg_1" },
+        stateSnapshot: { ...stateSnapshot!, state: { ...stateSnapshot!.state, timeOfDay } },
+      } as SaveRecord;
+      const restored = await renderWith({ pendingLoadSave: changed });
+      expect(restored.timeOfDay).toBe(scheduledTimeOfDay(seed));
+      const exhibition = { ...changed, setup };
+      expect((await renderWith({ pendingLoadSave: exhibition })).timeOfDay).toBe(timeOfDay);
+    });
+
     it("says that a copy doesn't count", async () => {
       await renderWith({ pendingLoadSave: seasonSave }, { gameInstanceId: copyId });
       expect(screen.getByText("Copy of a league game")).toBeInTheDocument();
@@ -863,6 +878,24 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       </GameProviderWrapper>,
     );
     expect(screen.getByTestId("plate-umpire")).toHaveTextContent("Pat Example");
+  });
+
+  it("is played at the time of day in its setup, and says so in the play-by-play", () => {
+    const TimeShown = () => {
+      const { timeOfDay, log } = useGameContext();
+      return (
+        <output>
+          time {timeOfDay}, {log.join()}
+        </output>
+      );
+    };
+    render(
+      <GameProviderWrapper>
+        <TimeShown />
+        <GameInner pendingGameSetup={{ ...pendingSetup, timeOfDay: "sunset" }} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByText(/^time sunset,.*Sunset game\./)).toBeInTheDocument();
   });
 
   it("calls onConsumeGameSetup after consuming the setup", () => {
@@ -1504,6 +1537,84 @@ describe("GameInner — continuing a season game", () => {
     const { restored } = await renderGame({ pendingGameSetup: seasonSetup });
     expect(restored).toMatchObject({ inning: 5 });
     expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(false);
+  });
+
+  it("keeps the player's own team, whatever is stored while it is played", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    await renderGame({ pendingGameSetup: { ...seasonSetup, managedTeam: 1 } });
+    expect(screen.getByTestId("managed-team-name")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
+
+    pickOtherTeam();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(progressModule.readSeasonGameProgress("sg_1")?.setup.managedTeam).toBe(1);
+  });
+
+  const pickOtherTeam = () => {
+    localStorage.setItem("managedTeam", "0");
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managedTeam" })));
+  };
+
+  it("keeps a fresh game stored under the player's own team", async () => {
+    const position = vi.fn(() => null);
+    const begin: NewEngine["begin"] = ({ view }) => ({
+      ...makeIdleKeeper(view.gameInstanceId),
+      position,
+    });
+    await act(async () => {
+      render(
+        <GameProviderWrapper newEngine={makeIdleEngine({ begin })}>
+          <GameInner pendingGameSetup={{ ...seasonSetup, managedTeam: 1 }} />
+        </GameProviderWrapper>,
+      );
+    });
+    pickOtherTeam();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(position).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ setup: expect.objectContaining({ managedTeam: 1 }) }),
+    );
+  });
+
+  it("goes by the player's own team when the stored game names the other one", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    const rivals = { ...kept.setup, managedTeam: 0 as const };
+    const position = vi.fn(() => null);
+    const open: NewEngine["open"] = async ({ id }) => ({
+      ok: true,
+      game: { view: { ...kept.stateSnapshot.state, gameInstanceId: id }, notes: [] },
+      keeper: { ...makeIdleKeeper(id), position },
+      labels: { name: "A vs B", seed: "keptseed", createdAt: 1, setup: rivals },
+      settled: false,
+    });
+    // The database had the game already, under the other team.
+    const carryOver: NewEngine["carryOver"] = async (game) => ({
+      ...game,
+      id: "sg_1",
+      setup: rivals,
+      onNewEngine: true,
+    });
+    await act(async () => {
+      render(
+        <GameProviderWrapper newEngine={makeIdleEngine({ open, carryOver })}>
+          <GameInner />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(position).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ setup: expect.objectContaining({ managedTeam: 1 }) }),
+    );
+  });
+
+  it("gives nobody a team in a watched game, also when Manager Mode is on in another tab", async () => {
+    await renderGame({ pendingGameSetup: seasonSetup });
+    localStorage.setItem("managerMode", "true");
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managerMode" })));
+    expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Substitution" })).not.toBeInTheDocument();
   });
 
   it("starts a different season game from the beginning", async () => {

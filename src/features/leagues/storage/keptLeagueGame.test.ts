@@ -61,7 +61,7 @@ describe("kept league game", () => {
       stateSnapshot: { state: makeState(), rngState: 1 },
     } as LeftGame);
     expect(lastLeagueGameId()).toBeNull();
-    expect(continueLeagueGame("sg_1")).toBe(true);
+    expect(continueLeagueGame("sg_1", 0)).toBe(true);
     expect(readLeftGame()).toBeNull();
     expect(lastLeagueGameId()).toBe("sg_1");
   });
@@ -76,7 +76,7 @@ describe("kept league game", () => {
       setup: { seed: "x", playerOverrides: {} } as Parameters<typeof keepStartedGame>[0]["setup"],
     });
 
-    expect(continueLeagueGame("sg_1")).toBe(true);
+    expect(continueLeagueGame("sg_1", 0)).toBe(true);
     expect(lastLeagueGameId()).toBe("sg_1");
     expect(readSeasonGameProgress("sg_1")).toEqual({ ...left, updated: expect.any(Number) });
     expect(readStartedGame()).toBeNull();
@@ -85,8 +85,20 @@ describe("kept league game", () => {
   it("does not continue a league game that was not the one kept", () => {
     leaveLeagueGame();
     markOtherGameStarted();
-    expect(continueLeagueGame("sg_2")).toBe(false);
+    expect(continueLeagueGame("sg_2", 0)).toBe(false);
     expect(lastLeagueGameId()).toBeNull();
+  });
+
+  it.each([
+    { left: 0, own: 1, managed: 1, why: "was left with the other team" },
+    { left: 0, own: null, managed: null, why: "has no team of the player's" },
+    { left: null, own: 1, managed: null, why: "was only watched" },
+  ] as const)("continues with team $managed when it $why", ({ left, own, managed }) => {
+    leaveLeagueGame();
+    const kept = readSeasonGameProgress("sg_1")!;
+    writeSeasonGameProgress({ ...kept, setup: { ...kept.setup, managedTeam: left } });
+    expect(continueLeagueGame("sg_1", own)).toBe(true);
+    expect(readSeasonGameProgress("sg_1")?.setup.managedTeam).toBe(managed);
   });
 
   it("says how each game was left", () => {

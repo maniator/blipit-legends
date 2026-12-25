@@ -1,8 +1,8 @@
 import { type IUniform, SRGBColorSpace, Texture, Vector3 } from "three";
 
+import { paintRow } from "../logoRow";
 import type { DrawLogos, QualityLevel, TeamDrawings, TeamLook } from "../types";
 import { CHEST_LOGOS } from "./decals";
-import { TEAM_TILES } from "./leagueMark";
 
 /** One team's logos, which everybody on the team shares. */
 export interface TeamMark {
@@ -13,69 +13,15 @@ export interface TeamMark {
   chest: IUniform<Vector3>;
 }
 
-const TILES = Object.keys(TEAM_TILES).length;
 /** Height in pixels of the texture, a row of square drawings. */
 const HEIGHT: Record<QualityLevel, number> = { low: 128, medium: 256, high: 512, ultra: 512 };
 
 /** Two teams on the field, and a few to spare. */
 const MOST_KEPT = 6;
 
-/**
- * Gives see-through pixels the average color of the drawing's edge. They are black otherwise, and
- * from far away that would darken the edge.
- */
-export const bleedEdges = ({ data, width, height }: ImageData): void => {
-  const tile = width / TILES;
-  for (let left = 0; left < width; left += tile) {
-    const sum = [0, 0, 0];
-    let edge = 0;
-    const empty: number[] = [];
-    for (let y = 0; y < height; y++)
-      for (let x = left; x < left + tile; x++) {
-        const i = (y * width + x) * 4;
-        if (data[i + 3] === 0) empty.push(i);
-        else if (data[i + 3] < 255) {
-          edge++;
-          for (let k = 0; k < 3; k++) sum[k] += data[i + k];
-        }
-      }
-    if (edge) for (const i of empty) for (let k = 0; k < 3; k++) data[i + k] = sum[k] / edge;
-  }
-};
-
-const pictureOf = async (svg: string, pixels: number): Promise<HTMLImageElement> => {
-  const picture = new Image();
-  // Some browsers only draw an SVG that says how large it is.
-  const sized = svg.replace("<svg ", `<svg width="${pixels}" height="${pixels}" `);
-  picture.src = `data:image/svg+xml,${encodeURIComponent(sized)}`;
-  await picture.decode();
-  return picture;
-};
-
-const paint = async (drawings: TeamDrawings, height: number): Promise<ImageData | null> => {
-  const canvas = document.createElement("canvas");
-  canvas.width = height * TILES;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  // Some private browsers hand out made-up pixels, which would be a patch of noise.
-  if (context.getImageData(0, 0, canvas.width, height).data.some(Boolean)) return null;
-  const { mascot, letter, chest } = drawings;
-  for (const [name, svg] of Object.entries({ mascot, letter, chest: chest?.picture })) {
-    if (!svg) continue;
-    const picture = await pictureOf(svg, height);
-    context.drawImage(
-      picture,
-      TEAM_TILES[name as keyof typeof TEAM_TILES][0] * canvas.width,
-      0,
-      height,
-      height,
-    );
-  }
-  const pixels = context.getImageData(0, 0, canvas.width, height);
-  bleedEdges(pixels);
-  return pixels;
-};
+/** In the order of TEAM_TILES in leagueMark.ts. */
+const paint = ({ mascot, letter, chest }: TeamDrawings, height: number) =>
+  paintRow([mascot, letter, chest?.picture], height);
 
 /**
  * The logos of the teams on the field. Until these are drawn, caps have a plain letter and jerseys
