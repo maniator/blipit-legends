@@ -95,7 +95,7 @@ def cap(block):
     rim = lambda t: eye + 0.036 - 0.040 * (1 - np.cos(t)) / 2  # noqa: E731
     v, f = headgear.dome(block, 0.0060, rim, lambda t: 0.012 + 0.010 * np.cos(t), rows=18)
     parts = [headgear.shell_part(block, "crown", "cap", v, f, 0.003)]
-    parts += headgear.visor(block, "bill", "bill", v, 13, length=0.068, droop=0.26, curve=0.036, spread=0.015)
+    parts += headgear.visor(block, "bill", "bill", v, 13, length=0.068, droop=0.08, curve=0.008, spread=0.015)
     parts.append(headgear.knob(block, v[-1], 0.0065, "button"))
     out = join("cap", *parts)
     out.uv, out.atlas = np.zeros((len(out.v), 2)), "plain"

@@ -338,6 +338,8 @@ describe("the form of a new team", () => {
     expect(rows()).toHaveLength(18);
     expect(rows()[0]).toHaveTextContent(/Contact \d+ · Power \d+ · Speed \d+/);
     fireEvent.click(rows()[0]);
-    expect(screen.getAllByRole("slider")).toHaveLength(5);
+    for (const name of ["Contact", "Power", "Speed", "Fielding", "Stamina"]) {
+      expect(screen.getByRole("slider", { name })).toBeInTheDocument();
+    }
   });
 });

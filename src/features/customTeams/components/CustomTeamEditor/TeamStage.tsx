@@ -60,6 +60,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
 }) => {
   const [canShow3D] = React.useState(canRun3D);
   const [wants3D, setWants3D] = React.useState(() => !savesData());
+  const [batPlayerId, setBatPlayerId] = React.useState<string | null>(null);
   const { name, city, jersey, abbreviation } = state;
   const colors = teamColorsOf({ id: teamId, colors: state.colors });
   const team = { id: teamId, name, city, logo: logoChoiceOf(state), jersey };
@@ -77,8 +78,9 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     };
   };
   const pair = pairFrom(state.lineup);
+  const showsBat = !!player && (player.position === "DH" || batPlayerId === player.id);
   const players = player
-    ? [uniformed(player)]
+    ? [uniformed(player, showsBat)]
     : pair && [uniformed(pair[0]), uniformed(pair[1], true)];
   const label = player
     ? `${[player.name.trim() || "New player", positionName(player.position)].filter(Boolean).join(", ")}, in the home uniform`
@@ -103,6 +105,15 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           logo={team}
           players={players ?? undefined}
           label={label}
+          allowFaceZoom={!!player}
+          equipmentAction={
+            player && player.position !== "DH"
+              ? {
+                  label: showsBat ? "Show fielding glove" : "Show bat",
+                  onClick: () => setBatPlayerId(showsBat ? null : player.id),
+                }
+              : undefined
+          }
         >
           {drawing}
         </UniformModel>

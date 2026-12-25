@@ -158,7 +158,7 @@ A player's optional `fingerprint` is stored in the DB. It is `fnv1a(JSON.stringi
 
 ### Player Looks (`look` on `PlayerRecord`)
 
-How a player looks in 3D is drawn once and saved with the player: face, complexion, beard, height in centimetres, bulk, softness, socks, sleeves, shoes, batting gloves, and the colors of glove and bat. The rule is in `packages/league/src/teams/looks.ts`. Nothing in a game reads it.
+How a player looks in 3D is drawn once and saved with the player: face, complexion, beard, height in centimetres, bulk, softness, socks, sleeves, shoes, batting gloves, and the colors of glove and bat. The rule is in `packages/league/src/teams/looks.ts`. Height and any previously saved weight can also affect ratings in new games; existing season rulesets and saved game setups retain their original behavior.
 
 - `writePlayerRecords()` gives a look to everyone on a roster who has none, whatever way they joined. A look that comes with a player, as in an imported file, is kept. Nothing else replaces a saved one.
 - A newcomer keeps their look even if a teammate has the same face.
