@@ -154,25 +154,11 @@
     "bearded": false
   },
   {
-    "face": "male-adult-02",
-    "tone": [0.6724, 0.3613, 0.227],
-    "hair": [0.0144, 0.0086, 0.0056],
-    "veteran": false,
-    "bearded": false
-  },
-  {
     "face": "male-adult-04",
     "tone": [0.2789, 0.1274, 0.0578],
     "hair": [0.016, 0.0103, 0.0075],
     "veteran": false,
     "bearded": true
-  },
-  {
-    "face": "male-adult-09",
-    "tone": [0.6105, 0.3231, 0.1912],
-    "hair": [0.0212, 0.0185, 0.0152],
-    "veteran": false,
-    "bearded": false
   },
   {
     "face": "male-adult-15",

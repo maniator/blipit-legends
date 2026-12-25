@@ -39,8 +39,8 @@ PLAYERS = [
     "business-male-06", "construction-male-08", "male-adult-01", "male-adult-07", "male-adult-08", "male-adult-10",
     "male-adult-11", "male-adult-12", "male-adult-16", "male-adult-20", "medical-male-02", "police-male-07",
     "police-male-01", "military-male-06",
-    "business-male-01", "business-male-04", "male-adult-02", "male-adult-04", "male-adult-09", "male-adult-15",
-    "military-male-04", "military-male-05", "pilot-male-02", "pilot-male-03", "police-male-06", "sports-male-03",
+    "business-male-01", "business-male-04", "male-adult-04", "male-adult-15", "military-male-04", "military-male-05",
+    "pilot-male-02", "pilot-male-03", "police-male-06", "sports-male-03",
 ]  # fmt: skip
 VETERANS = ["male-adult-03", "male-adult-05", "male-adult-13", "male-adult-14", "business-male-07"]
 
@@ -51,8 +51,6 @@ BEARDED = {
 }  # fmt: skip
 # Whose hair is made of several pieces, all needed; anyone else's loose ones are hats and scarves.
 LOCKS = {"sports-male-03"}
-# Who wore a ponytail, too long for a jersey: it is left off, and the hole it leaves is closed.
-PONYTAIL = {"male-adult-09"}
 # Whose neck is lit as if a stiff collar still pressed on it.
 COLLARED = {"pilot-male-03"}
 # Whose beards are lent out, one per color channel, with how shaded the skin around them is.
@@ -270,23 +268,6 @@ def pressed(v):
     return v
 
 
-def plugged(v, f, n, uv, w):
-    """Closes every hole at the back of the hair with a fan of triangles."""
-    _, weld = np.unique(np.round(v, 5), axis=0, return_inverse=True)
-    weld = weld.reshape(-1)
-    edges = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
-    _, inverse, count = np.unique(np.sort(weld[edges], 1), axis=0, return_inverse=True, return_counts=True)
-    rim = edges[(count[inverse.reshape(-1)] == 1) & (v[edges][:, :, 2].max(1) < -0.02) & (v[edges][:, :, 1].min(1) > 1.60)]
-    ids = np.unique(rim)
-    # Points of its own, all in one dark spot of the hair: across a seam the picture would run wild.
-    middle = lambda x: x[ids].mean(0, keepdims=True)  # noqa: E731
-    fan = np.stack([np.arange(len(rim)) * 2 + 1, np.arange(len(rim)) * 2, np.full(len(rim), rim.size)], 1) + len(v)
-    grown = [np.concatenate([x, x[rim.ravel()], middle(x)]) for x in (v, n, w)]
-    grown[1] /= np.linalg.norm(grown[1], axis=1, keepdims=True)
-    uv = np.concatenate([uv, np.tile([[0.12, 0.84]], (rim.size + 1, 1))])
-    return grown[0], np.concatenate([f, fan]), grown[1], uv, grown[2]
-
-
 def bare_neck(v, f, n):
     """Lights the neck by its own shape, where the avatar leaned it into a stiff collar."""
     _, first, weld = np.unique(np.round(v, 5), axis=0, return_index=True, return_inverse=True)
@@ -317,8 +298,6 @@ def faces(tailor, bare, avatars):
         v, f, n, uv, w = person.cut(bare_head(person, avatar in LOCKS))
         if avatar in LOCKS:
             v = pressed(v)
-        if avatar in PONYTAIL:
-            v, f, n, uv, w = plugged(v, f, n, uv, w)
         # Collarbones stay under the jersey when the shoulders move.
         sunk = ramp(neckline(v), 0.0, 0.02) * ramp(-v[:, 1], -1.60, -1.56)
         v, f, n, uv, w = rooted(tailor, (v - n * 0.010 * sunk[:, None], f, n, uv, w), bare)

@@ -1,4 +1,6 @@
-import { PLAYER_FACES, playerLooks } from "@blipit/league";
+import { FIRST_FACES, PLAYER_FACES, playerLooks } from "@blipit/league";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Casting } from "./casting";
@@ -41,6 +43,18 @@ describe("casting", () => {
     const known = people.filter((p) => !p.veteran).map(({ face, bearded }) => [face, bearded]);
     const given = PLAYER_FACES.map(({ face, bearded = false }) => [face, bearded]);
     expect(given.sort()).toEqual(known.sort());
+  });
+
+  it("adds nobody who already sits in the stands", () => {
+    // Some of the first twenty do, and have to stay. A new one would watch himself play.
+    const cast = path.resolve(__dirname, "../../../scripts/ballpark/fans/cast.py");
+    const fans = Array.from(
+      readFileSync(cast, "utf8").matchAll(/name="([^"]+)"/g),
+      ([, name]) => name,
+    );
+    expect(fans).toHaveLength(34);
+    const added = PLAYER_FACES.slice(FIRST_FACES.length).map(({ face }) => face);
+    expect(added.filter((face) => fans.includes(face))).toEqual([]);
   });
 
   it("shows saved looks as they are, and keeps teammates from getting those faces", () => {
