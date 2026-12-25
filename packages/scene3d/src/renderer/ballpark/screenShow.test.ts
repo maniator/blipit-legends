@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { showFor } from "../../bigscreen";
+import { SPONSORS } from "../../timeline/commercials";
 import type { Pacing } from "../../timeline/types";
 import type { BoardStats, ScoreboardFeed } from "../types";
 import { createProgramme, showBefore, wantsNoise } from "./screenShow";
@@ -180,5 +181,148 @@ describe("the big screen's programme", () => {
       expect(programme.at(i * 60 + 3).page.kind).toBe("batter");
     }
     expect(asked).toBe(4);
+  });
+});
+
+describe("the joke commercials", () => {
+  const over = feed({ inning: 1, half: 0, outs: 2 }, { hits: [1, 0] });
+  const between = (change: Partial<Omit<ScoreboardFeed, "stats">> = {}) =>
+    feed({ inning: 1, half: 1, commercial: "kestrel", ...change }, { hits: [1, 0] });
+
+  const goToBreak = (change: Partial<Omit<ScoreboardFeed, "stats">> = {}) => {
+    const programme = createProgramme();
+    programme.follow(over, 0);
+    programme.follow(between(change), 10);
+    return programme;
+  };
+  const kinds = (programme: ReturnType<typeof createProgramme>, from: number, to: number) => {
+    const seen = new Set<string>();
+    for (let t = from; t < to; t += 0.25) seen.add(programme.at(t).page.kind);
+    return [...seen];
+  };
+
+  it("shows the score, one commercial, and the score again", () => {
+    expect(kinds(goToBreak(), 10, 60)).toEqual(["break", "commercial"]);
+    const programme = goToBreak();
+    const up = Array.from({ length: 200 }, (_, i) => programme.at(10 + i / 10).page.kind);
+    expect(up.at(0)).toBe("break");
+    expect(up.at(-1)).toBe("break");
+    const seconds = up.filter((kind) => kind === "commercial").length / 10;
+    expect(seconds).toBeGreaterThan(6);
+    expect(seconds).toBeLessThan(11);
+  });
+
+  it.each(["fast", "instant"] as const)("has no time for one at %s", (pacing) => {
+    expect(kinds(goToBreak({ pacing }), 10, 60)).toEqual(["break"]);
+  });
+
+  it("is only up in the break, though the feed names the sponsor all half long", () => {
+    const programme = goToBreak();
+    programme.follow(feed({ ...between(), balls: 1 }, { hits: [1, 0] }), 13);
+    expect(kinds(programme, 13, 40)).toEqual(["batter"]);
+  });
+
+  it("never takes the place of a show", () => {
+    for (let game = 0; game < 40; game++)
+      for (let inning = 2; inning <= 9; inning++) {
+        const next = feed({ inning, half: 0, game: `g${game}`, commercial: "gumlark" });
+        if (!showBefore(next)) continue;
+        const programme = createProgramme();
+        programme.follow(feed({ inning: inning - 1, half: 1, outs: 2, game: `g${game}` }), 0);
+        programme.follow(next, 10);
+        expect(kinds(programme, 10, 40)).toEqual(["break", "show"]);
+      }
+  });
+
+  it("waits for a voice that will read it, and follows its three lines", () => {
+    const programme = goToBreak({ commercialLine: null });
+    expect(kinds(programme, 10, 16)).toEqual(["break"]);
+    programme.follow(between({ commercialLine: 0 }), 16);
+    const reading = programme.at(18);
+    expect(reading).toMatchObject({ since: 16, page: { beats: { asks: Infinity } } });
+    programme.follow(between({ commercialLine: 1 }), 19.5);
+    expect(programme.at(20).page).toMatchObject({ beats: { asks: 3.5, answers: Infinity } });
+    programme.follow(between({ commercialLine: 2 }), 21);
+    const { page, since } = programme.at(22);
+    expect(since).toBe(16);
+    expect(page).toMatchObject({ beats: { asks: 3.5, answers: 5 } });
+    const { punch } = (page as { beats: { punch: number } }).beats;
+    expect(punch).toBeGreaterThan(5);
+    expect(kinds(programme, 21, 40)).toEqual(["commercial", "break"]);
+  });
+
+  it("goes when the next batter gets a pitch, whoever is still talking", () => {
+    const programme = goToBreak({ commercialLine: null });
+    programme.follow(between({ commercialLine: 0 }), 12);
+    programme.follow(feed({ ...between({ commercialLine: 0 }), strikes: 1 }, { hits: [1, 0] }), 14);
+    expect(programme.at(14).page.kind).toBe("batter");
+  });
+
+  it("lets a strikeout that ended the half finish first, and then plays from the top", () => {
+    const struck = { hits: [1, 0], strikeouts: [0, 1] } as const;
+    const next = { ...between(), stats: { ...STATS, ...struck } };
+    const programme = createProgramme();
+    programme.follow(over, 0);
+    programme.follow(next, 10);
+    expect(programme.at(10).page.kind).toBe("shout");
+    const start = [...Array(100).keys()].map((i) => programme.at(10 + i / 10));
+    const first = start.find(({ page }) => page.kind === "commercial")!;
+    expect(first.since).toBeCloseTo(14.5, 5);
+    // A brisk break has no room for both.
+    const brisk = createProgramme();
+    brisk.follow({ ...over, pacing: "brisk" }, 0);
+    brisk.follow({ ...next, commercial: "whistlestop", pacing: "brisk" }, 10);
+    expect(kinds(brisk, 10, 40)).toEqual(["shout", "break"]);
+  });
+
+  it("still tells the joke when the question was never heard", () => {
+    const programme = goToBreak({ commercialLine: 0 });
+    programme.follow(between({ commercialLine: 2 }), 14);
+    expect(programme.at(15).page).toMatchObject({ beats: { asks: 4, answers: 4 } });
+  });
+
+  it.each([null, undefined])("gives way when the voice is cut off (%s)", (commercialLine) => {
+    const programme = goToBreak({ commercialLine: 0 });
+    expect(programme.at(11).page.kind).toBe("commercial");
+    programme.follow(between({ commercialLine }), 12);
+    expect(programme.at(12).page.kind).toBe("break");
+  });
+
+  it("does not wait for ever for a voice that never goes on", () => {
+    expect(goToBreak({ commercialLine: 0 }).at(40).page.kind).toBe("break");
+  });
+
+  it("goes ahead by itself when the voice never comes, if there is time", () => {
+    const programme = goToBreak({ commercialLine: null });
+    programme.follow(between(), 13);
+    expect(programme.at(13).page).toMatchObject({ kind: "commercial", beats: { asks: 2.75 } });
+    const late = goToBreak({ commercialLine: null });
+    late.follow(between(), 28);
+    expect(kinds(late, 28, 50)).toEqual(["break"]);
+  });
+
+  it.each(SPONSORS)("has time for %s in a brisk break", (commercial) => {
+    expect(kinds(goToBreak({ commercial, pacing: "brisk" }), 10, 40)).toContain("commercial");
+  });
+
+  it("leaves highlights alone", () => {
+    const programme = createProgramme();
+    programme.follow({ ...over, moment: 4 }, 0);
+    programme.follow(between({ moment: 4 }), 10);
+    expect(kinds(programme, 10, 40)).toEqual(["break"]);
+  });
+
+  it("stops at once when the viewer speeds up, and never starts at that pace", () => {
+    const programme = goToBreak();
+    expect(programme.at(13).page.kind).toBe("commercial");
+    programme.follow(between({ pacing: "instant" }), 13);
+    expect(programme.at(13).page.kind).toBe("break");
+    expect(goToBreak({ pacing: "fast", commercialLine: 0 }).at(11).page.kind).toBe("break");
+  });
+
+  it("starts afresh when the viewer skips from one break into the next", () => {
+    const programme = goToBreak();
+    programme.follow(feed({ inning: 2, half: 0 }, { hits: [1, 0] }), 13);
+    expect(programme.at(13)).toMatchObject({ page: { kind: "break" }, since: 13 });
   });
 });

@@ -1,3 +1,6 @@
+import type { TimeOfDay } from "@blipit/league";
+import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
+
 import { fieldDirection } from "./field";
 import { clamp } from "./playMath";
 import { createPlayRng, rollBell } from "./playRng";
@@ -44,3 +47,9 @@ const windPhrase = ({ windMph, windTowardDeg }: Weather): string => {
 /** For example "Warm, 82 degrees, wind blowing out to left." */
 export const describeWeather = (weather: Weather): string =>
   `${temperatureWord(weather.temperatureF)}, ${weather.temperatureF} degrees, ${windPhrase(weather)}.`;
+
+/** For example "Night game. Warm, 82 degrees, wind blowing out to left." */
+export const describeConditions = (weather: Weather, timeOfDay?: TimeOfDay): string => {
+  const time = timeOfDay ? `${TIME_OF_DAY_LABELS[timeOfDay]} game. ` : "";
+  return time + describeWeather(weather);
+};

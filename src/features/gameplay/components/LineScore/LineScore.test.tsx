@@ -260,6 +260,12 @@ describe("LineScore — errors and weather", () => {
     expect(screen.queryByTestId("weather")).not.toBeInTheDocument();
   });
 
+  it("says when the game is played", () => {
+    const weather = { temperatureF: 72, windMph: 0, windTowardDeg: 0 };
+    renderWithContext(<LineScore />, makeContextValue({ weather, timeOfDay: "night" }));
+    expect(screen.getByTestId("weather")).toHaveTextContent("Night game. Mild, 72 degrees");
+  });
+
   it("shows the weather", () => {
     renderWithContext(
       <LineScore />,
