@@ -935,9 +935,9 @@ development_status:
     description: "Story 19.40: PR 522"
 
   19-41-each-game-has-its-own-time-of-day:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 19.41: Pictures are made, waiting for the owner to say yes"
+    description: "Story 19.41: The league's schedule or the setup page sets day, sunset or night. The owner said yes to the pictures on 2026-12-23"
 
   19-30-longer-seasons-for-eight-teams:
     status: done

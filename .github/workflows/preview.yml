@@ -25,7 +25,9 @@ env:
   NAME: preview/pr-${{ github.event.pull_request.number }}
 
 jobs:
-  build:
+  # Not "build": ci.yml's required check has that name, and GitHub would take this job for it, also
+  # when it is skipped.
+  preview:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.state == 'open' &&

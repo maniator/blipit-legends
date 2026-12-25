@@ -6,13 +6,7 @@ import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
-import {
-  CAMERA_OPTIONS,
-  CHANNELS,
-  effectiveVolume,
-  PACING_OPTIONS,
-  TIME_OPTIONS,
-} from "../settings";
+import { CAMERA_OPTIONS, CHANNELS, effectiveVolume, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
@@ -46,7 +40,7 @@ type Props = {
   hasKeyboard: boolean;
 };
 
-type ChoiceKey = "pacing" | "camera" | "timeOfDay";
+type ChoiceKey = "pacing" | "camera";
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   settings,
@@ -172,7 +166,6 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
             picture={picture}
             onChange={(quality) => onChange({ quality })}
           />
-          {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
           <OfflineSection />
         </Group>
       )}
