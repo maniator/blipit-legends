@@ -11,6 +11,15 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - On a missed call the announcers leave it to whoever has something new to say. The new timing had one of them repeat himself.
 - `regressions/comingAndGoing` watches three paces from television and from a seat, with pinch hitters, extra innings and a walk-off, and fails on the version before. Real phones were not tried.
 
+## 2026-12-23 — Joke commercials on the big screen
+
+The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.
+
+- One is up only in the break, for about ten seconds, at realistic and brisk pacing, and never in a break with a race or a cap game.
+- Nothing flashes: over all of them the whole picture's brightness never changes by more than a tenth between two frames.
+- Viewers who want less movement get one still picture, from before the joke.
+- Everything is drawn in code, nothing is downloaded.
+
 ## 2026-12-22 — The studio's own signs
 
 - Asked for by the owner: Verticopolis behind the plate and twice on the outfield wall, Gumlark on the wall and beside the first-base dugout, and "Your ad could be here" with hello@gumlark.com in the left-field corner.

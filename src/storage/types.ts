@@ -59,6 +59,7 @@ export type {
 } from "@feat/saves/storage/types";
 
 // Cross-feature / app-shell types (genuinely shared)
+import type { TimeOfDay } from "@blipit/league";
 import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import type { SaveRecord } from "@feat/saves/storage/types";
@@ -116,6 +117,8 @@ export type ExhibitionGameSetup = {
   seasonGameId?: string;
   /** Set for league season games, whose crew follows the schedule. Otherwise the seed picks. */
   umpires?: GameUmpires;
+  /** Chosen on the setup page, or set by the league's schedule. */
+  timeOfDay?: TimeOfDay;
 };
 
 /** Context shape provided by AppShell through the React Router Outlet. */

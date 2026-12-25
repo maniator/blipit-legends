@@ -10,6 +10,7 @@ import {
   nextCamera,
   playsAsRadio,
   sanitizeBroadcastSettings,
+  timeOfDayOf,
   useBroadcastSettings,
 } from "./settings";
 
@@ -20,6 +21,13 @@ describe("broadcast settings", () => {
     "falls back to defaults for %j",
     (raw) => expect(sanitizeBroadcastSettings(raw)).toEqual(DEFAULT_BROADCAST_SETTINGS),
   );
+
+  it("never plays a game at another time than its own", () => {
+    for (const timeOfDay of ["day", "sunset", "night"] as const)
+      expect(timeOfDayOf({ timeOfDay: "sunset" }, { timeOfDay })).toBe("sunset");
+    // Only an exhibition game saved before games had a time.
+    expect(timeOfDayOf({}, { timeOfDay: "night" })).toBe("night");
+  });
 
   it("keeps valid values beside invalid ones", () => {
     const clean = sanitizeBroadcastSettings({
