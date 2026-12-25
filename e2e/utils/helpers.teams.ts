@@ -3,6 +3,19 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 type RosterSection = "lineup" | "bench" | "pitchers";
 
+/**
+ * Keeps the editor's picture a drawing, as for people whose browser saves data. Where there is no
+ * graphics card, the first 3D picture freezes the page for seconds, in the middle of the next steps.
+ * For tests of the editor's choices, not of its picture. Call it before the first page loads.
+ */
+export const drawTeamsWithout3D = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "connection", {
+      configurable: true,
+      get: () => ({ saveData: true }),
+    });
+  });
+
 /** Opens the guide for a new team from the home screen. */
 export const openNewTeam = async (page: Page): Promise<void> => {
   await page.getByTestId("home-manage-teams-button").click();
