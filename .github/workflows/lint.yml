@@ -10,11 +10,11 @@ on:
     branches:
       - master
 
-# A newer commit on a pull request replaces the run for its older one. Every push to
-# master keeps its own run.
+# A newer commit on a pull request replaces the run for its older one. On master a running run
+# finishes, and only the newest waiting one follows it, so a commit in between has no run of its own.
 concurrency:
-  group: lint-${{ github.event_name == 'push' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -57,8 +57,8 @@ jobs:
       - name: Check E2E spec sizes
         run: node scripts/check-spec-sizes.mjs
 
-      - name: Check dependency caching
-        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/preview-comment.test.mjs
+      - name: Check the workflows
+        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/stop-old-runs.test.mjs scripts/ci/preview-comment.test.mjs
 
       - name: Check for circular dependencies
         run: yarn check:circular-deps

@@ -101,6 +101,7 @@ If visual snapshot consistency in Copilot sessions is needed, install fonts via 
 | `.github/workflows/playwright-e2e.yml`          | Playwright E2E (containerized)                 |
 | `.github/workflows/playwright-3d.yml`           | 3D Broadcast browser tests (not required)      |
 | `.github/workflows/update-visual-snapshots.yml` | Regenerate visual snapshot baselines           |
+| `.github/workflows/stop-closed.yml`             | Stops the CI run of a closed pull request      |
 | `.github/workflows/copilot-setup-steps.yml`     | Copilot agent environment setup (no container) |
 
 ## Consult `@pm-agent` first for feature-driven workflow scope

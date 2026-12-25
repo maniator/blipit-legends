@@ -1,0 +1,30 @@
+name: Stop checks of closed pull requests
+
+# Nothing on GitHub stops the runs of a pull request that closes or merges, not even when its branch
+# is deleted. This run takes the place of the pull request's CI run, which cancels it, and then has
+# nothing to do, so it never needs a machine.
+#
+# Not in ci.yml: its required check "build" would be skipped, which GitHub counts as passed, and a
+# pull request that is reopened could then merge without its tests. The workflows whose required
+# checks are a matrix, or that have none, listen for "closed" themselves.
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - master
+
+permissions: {}
+
+# The group of ci.yml.
+concurrency:
+  group: ci-refs/pull/${{ github.event.pull_request.number }}/merge
+  cancel-in-progress: true
+
+jobs:
+  stop:
+    name: stop CI of a closed pull request
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 0

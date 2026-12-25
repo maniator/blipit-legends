@@ -11,11 +11,11 @@ on:
       - master
   workflow_dispatch:
 
-# A newer commit on a pull request replaces the run for its older one. Every push to
-# master keeps its own run.
+# A newer commit on a pull request replaces the run for its older one. On master a running run
+# finishes, and only the newest waiting one follows it, so a commit in between has no run of its own.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
 env:
@@ -266,8 +266,10 @@ jobs:
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
     needs: [unit, packages, select-broadcast, broadcast, broadcast-coverage]
-    # Always, because GitHub counts a skipped required check as passed.
-    if: always()
+    # Also runs when a test fails, because GitHub counts a skipped required check as passed. Not after
+    # a cancellation: with always(), a replaced run held up its replacement until this job got a
+    # machine. GitHub then marks it cancelled, which doesn't count as passed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: {}
 

@@ -15,7 +15,8 @@ on:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
     # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # Closing or merging stops it too: that run replaces the older one and skips every job.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
     paths:
@@ -40,8 +41,9 @@ on:
 
 # On master a running run finishes, and only the newest waiting one follows it. Several merges
 # in a row would otherwise fill the line for machines with one full run each.
+# By the pull request's number, because github.ref is the base branch once it has merged.
 concurrency:
-  group: playwright-3d-${{ github.ref }}
+  group: playwright-3d-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 # Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
@@ -51,7 +53,7 @@ env:
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -137,7 +139,7 @@ jobs:
   # at once, so the other groups stay on Linux.
   picture:
     name: 3D (picture and controls)
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
