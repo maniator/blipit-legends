@@ -4,6 +4,7 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import {
+  deriveScheduledGameSeed,
   FINAL_FORMAT,
   finalSeriesOf,
   FOUR_TEAM_FORMAT,
@@ -11,6 +12,7 @@ import {
 } from "@blipit/league";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
+import { patchStored } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons, settleSeason } from "@feat/league/utils/settleSeason";
 import SeasonSchedulePage from "@feat/leagues/pages/SeasonSchedulePage";
 import SeasonTeamPage from "@feat/leagues/pages/SeasonTeamPage";
@@ -416,6 +418,37 @@ describe("the final of a season", () => {
     expect(await storedSeeds()).toEqual(seeds);
     // The games of the season kept the seeds they had.
     expect(await seedOf("sg_0")).toBe("seed0");
+  });
+
+  it("goes on with the seeds it has when it began in an older version of the app", async () => {
+    await startSeason(null);
+    await playRegularSeason();
+    // As that version left it: two games of the final, and no seeds stored with the season.
+    await patchStored((await db.seasons.findOne(SEASON).exec())!, { featureFlags: {} });
+    for (const id of FINAL.slice(0, 2)) {
+      await patchStored((await db.seasonGames.findOne(id).exec())!, { derivedSeed: `old ${id}` });
+    }
+
+    await winGame(FINAL[0], "Owls");
+    await winGame(FINAL[1], "Foxes");
+    expect((await readSeason()).featureFlags).toEqual({});
+    const seeds = new Map((await readGames()).map((game) => [game.id, game.derivedSeed]));
+    expect(FINAL.slice(0, 2).map((id) => seeds.get(id))).toEqual(
+      FINAL.slice(0, 2).map((id) => `old ${id}`),
+    );
+    // The third game gets the seed that version would have given it.
+    expect(seeds.get(FINAL[2])).toBe(
+      deriveScheduledGameSeed({
+        seasonId: SEASON,
+        seasonRoundIdx: LAST_DAY + 3,
+        gameInSeriesIdx: 2,
+        homeCustomTeamId: "ct_Owls",
+        awayCustomTeamId: "ct_Foxes",
+      }),
+    );
+    expect(REGULAR_GAMES.map((_, i) => seeds.get(`sg_${i}`))).toEqual(
+      REGULAR_GAMES.map((_, i) => `seed${i}`),
+    );
   });
 
   it("uses the seeds that were stored before the app was closed", async () => {
