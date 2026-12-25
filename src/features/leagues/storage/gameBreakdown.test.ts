@@ -245,6 +245,14 @@ describe("loadGameBreakdown", () => {
     expect(missing).toContain("line-score");
   });
 
+  it("doesn't take a game of another season from the same seed for its own", async () => {
+    await addOldGame("old");
+    // The same teams, seed and score, but not this season's players' lines.
+    await addRun("sg_twin", { seed: "old" });
+    await addBatter("sg_twin", "away_b1");
+    expect((await loadGameBreakdown(db, "old"))!.missing).toEqual(["line-score", "player-stats"]);
+  });
+
   it("counts the innings of an old game that the home team won as they were saved", async () => {
     const score = { homeScore: 4, awayScore: 3 };
     await addGame("old", { status: "completed", boxscore: score });

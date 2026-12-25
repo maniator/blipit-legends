@@ -65,8 +65,8 @@ export {
   seasonsOfSameLeague,
   withRemappedLine,
 } from "./seasonLine";
-export { dealSeasonTeamIds, seasonKeyOf } from "./seasonSeed";
 export { type BestGame, type BestGameKind, bestGames } from "./seasonReview";
+export { dealSeasonTeamIds, seasonKeyOf } from "./seasonSeed";
 export {
   deriveSeasonValues,
   isSeasonOver,
