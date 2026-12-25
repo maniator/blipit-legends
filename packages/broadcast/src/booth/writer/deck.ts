@@ -1,7 +1,6 @@
-import type { Announcer } from "@feat/broadcast/booth/types";
-
 import { fnv1a } from "@storage/hash";
 
+import type { Announcer } from "../types";
 import type { Tokens } from "./tokens";
 import { canFill, fill } from "./tokens";
 import { estimateSeconds, sentenceCase } from "./words";

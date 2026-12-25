@@ -5,7 +5,6 @@ import type {
   PregameMoment,
   Shot,
 } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -15,6 +14,7 @@ import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { postCoaches } from "./coaches";
 import type { SavedPlayerLooks } from "./physique";
+import type { PlayScript } from "./playScript";
 import { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
 

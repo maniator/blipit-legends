@@ -1,4 +1,5 @@
 /** Poses the broadcast's own player models, one requested frame at a time. Driven by `shoot.mjs`. */
+import { travel } from "@blipit/broadcast/timeline/route";
 import {
   applyFootwork,
   blendPoses,
@@ -18,7 +19,6 @@ import type {
   CharacterSpec,
   FaceCue,
 } from "@blipit/scene3d/renderer/types";
-import { travel } from "@feat/broadcast/timeline/route";
 import {
   ACESFilmicToneMapping,
   Color,

@@ -1,6 +1,6 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import type { BoothLine } from "../types";
 import { gameMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
 import { commercial } from "./commercials";

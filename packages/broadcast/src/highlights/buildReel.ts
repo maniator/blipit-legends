@@ -1,8 +1,8 @@
-import type { Clip } from "@feat/broadcast/director/Director";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import { appLog } from "@shared/utils/logger";
 
+import type { Clip } from "../director/Director";
+import { buildPlayScript } from "../timeline/buildScript";
+import type { SavedPlayerLooks } from "../timeline/physique";
 import type { Highlight } from "./bestPlays";
 import { pickHighlights } from "./bestPlays";
 

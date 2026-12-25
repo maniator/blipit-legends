@@ -4,12 +4,12 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@blipit/scene3d/renderer/types";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { Group, PerspectiveCamera } from "three";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { buildPlayScript } from "../../timeline/buildScript";
 import { ActorPool } from "./ActorPool";
 
 const look = { primary: "#123456", secondary: "#ffffff", home: true } as TeamLook;

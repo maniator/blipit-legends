@@ -1,8 +1,9 @@
-import type { Director } from "@feat/broadcast/director/Director";
-import type { SceneStatus } from "@feat/broadcast/hooks/useBroadcastScene";
-import { useBroadcastLoop } from "@feat/broadcast/hooks/useBroadcastScene";
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type { Director } from "../director/Director";
+import type { SceneStatus } from "./useBroadcastScene";
+import { useBroadcastLoop } from "./useBroadcastScene";
 
 /** Stands in for the timer that runs in a worker, which browsers do not slow down. */
 class Ticker {

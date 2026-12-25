@@ -1,8 +1,8 @@
 import type { Sponsor } from "@blipit/scene3d/timeline/commercials";
 import { commercialBefore } from "@blipit/scene3d/timeline/commercials";
-import type { Announcer, BoothLine } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import type { Announcer, BoothLine } from "../types";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { COMMERCIALS } from "./phrases/commercials";

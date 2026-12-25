@@ -1,6 +1,6 @@
-import { failureReason } from "@feat/broadcast/downloadProblem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { failureReason } from "../downloadProblem";
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { fetchCode } from "./fetchCode";
 

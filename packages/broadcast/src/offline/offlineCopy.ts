@@ -1,7 +1,6 @@
-import { downloadStep, track } from "@feat/broadcast/analytics/events";
-
 import { keepInCache, NoSpaceError } from "@storage/deviceSpace";
 
+import { downloadStep, track } from "../analytics/events";
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { isPage } from "./isPage";
 

@@ -1,4 +1,4 @@
-import { canRun3D } from "@feat/broadcast/support";
+import { canRun3D } from "@blipit/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -21,8 +21,8 @@ import { generateDefaultCustomTeamDraft } from "../../generation/generateDefault
 import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 
-vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
-vi.mock("@feat/broadcast/components/UniformModel", () => ({
+vi.mock("@blipit/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
   default: ({
     children: _,
     equipmentAction,

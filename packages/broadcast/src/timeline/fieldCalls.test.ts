@@ -2,13 +2,13 @@ import { distance } from "@blipit/scene3d/field/geometry";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Cue } from "@blipit/scene3d/timeline/types";
-import { filmUntil } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { filmUntil } from "../regressions/games.testHelper";
 import { buildPlayScript } from "./buildScript";
 import { voiceOf, withFieldCalls } from "./fieldCalls";
+import type { PlayScript } from "./playScript";
 
 type Call = Extract<Cue, { kind: "player" }>;
 const callsIn = ({ cues }: PlayScript): Call[] =>

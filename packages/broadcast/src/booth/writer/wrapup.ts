@@ -1,6 +1,6 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";

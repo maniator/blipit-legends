@@ -5,13 +5,13 @@ import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCh
 import { batOf } from "@blipit/scene3d/renderer/characters/hands.testHelper";
 import { bottomHand, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { Quaternion, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { paceOf } from "../renderer/scene/ActorPool";
+import type { PlayScript } from "../timeline/playScript";
 import { filmGame, isShown, segmentAt } from "./games.testHelper";
 
 /** Naftali, 2026-12-22: "Still some clipping on hands through hips and gloves and bats etc". */

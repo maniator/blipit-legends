@@ -11,49 +11,10 @@ import { RxDBMigrationSchemaPlugin } from "rxdb/plugins/migration-schema";
 // addRxPlugin is idempotent in RxDB v17 — calling it twice is safe.
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
-import * as React from "react";
-
-import { theme } from "@shared/theme";
 import { MessageChannel } from "node:worker_threads";
-import { ThemeProvider } from "styled-components";
-
-import { takeTurn } from "@test/helpers/takeTurn";
 
 // jsdom has none.
 Object.assign(globalThis, { MessageChannel });
-
-// Wrap every @testing-library/react render with ThemeProvider so that
-// styled-components interpolations that reference `theme.*` resolve correctly.
-vi.mock("@testing-library/react", async (importActual) => {
-  const actual = await importActual<typeof import("@testing-library/react")>();
-
-  const ThemeWrapper: React.FunctionComponent<{ children: React.ReactNode }> = ({ children }) =>
-    React.createElement(ThemeProvider, { theme }, children);
-
-  return {
-    ...actual,
-    render: (
-      ui: React.ReactNode,
-      options?: Parameters<typeof actual.render>[1],
-    ): ReturnType<typeof actual.render> => {
-      const OriginalWrapper = options?.wrapper;
-      const CombinedWrapper: React.FunctionComponent<{ children: React.ReactNode }> = ({
-        children,
-      }) =>
-        React.createElement(
-          ThemeWrapper,
-          null,
-          OriginalWrapper ? React.createElement(OriginalWrapper, null, children) : children,
-        );
-      return actual.render(ui, { ...options, wrapper: CombinedWrapper });
-    },
-  };
-});
-
-// Team logos stay empty in tests. Their drawings load on demand, and a test file that ends while
-// they are still loading leaves the test runner waiting forever. Tests of the logos themselves call
-// vi.unmock and load the drawings first.
-vi.mock("@feat/teamLogos/hooks/useLogoArt", () => ({ useLogoArt: () => null }));
 
 // ---------------------------------------------------------------------------
 // Mock window.speechSynthesis so announce.ts can be imported without errors.
@@ -143,6 +104,3 @@ if (windows) {
 
 // The team editor keeps unsaved work there, which the next test must not find.
 afterEach(() => globalThis.sessionStorage?.clear());
-
-// Whole-game tests are pure computation, so the worker gets a turn after every test.
-afterEach(takeTurn);

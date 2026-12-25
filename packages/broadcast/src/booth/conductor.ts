@@ -1,12 +1,6 @@
 import type { BoothBeat } from "@blipit/scene3d/timeline/types";
-import type {
-  Announcer,
-  BoothLine,
-  BoothRequest,
-  CommentaryWriter,
-  VoiceEngine,
-} from "@feat/broadcast/booth/types";
 
+import type { Announcer, BoothLine, BoothRequest, CommentaryWriter, VoiceEngine } from "./types";
 import { createPausableTimers } from "./voice/pausable";
 import { PRIORITY } from "./writer/context";
 

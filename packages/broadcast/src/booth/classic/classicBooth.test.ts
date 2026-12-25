@@ -1,5 +1,4 @@
 import { repositoryPath } from "@blipit/testing/paths";
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +10,7 @@ import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary, sentencesOf } from "../recorded/library";
 import { forOneGame } from "../recorded/oneVoice";
 import { makeNamedMatchup } from "../testing/transcript";
+import type { BoothLine } from "../types";
 import { createHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 import { estimateSeconds } from "../writer/words";

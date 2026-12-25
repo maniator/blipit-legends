@@ -2,19 +2,19 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { batSweetSpot, getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
-import { narrate } from "@feat/broadcast/booth/testing/transcript";
-import { resultText } from "@feat/broadcast/components/graphics/playText";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
-import type { PlunkReaction } from "@feat/broadcast/timeline/plunkReaction";
-import { isPlunkReaction } from "@feat/broadcast/timeline/plunkReaction";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
 
+import { narrate } from "../booth/testing/transcript";
+import { resultText } from "../components/graphics/playText";
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
+import type { PlunkReaction } from "../timeline/plunkReaction";
+import { isPlunkReaction } from "../timeline/plunkReaction";
+import type { Stage } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 import { distance, label } from "./games.testHelper";
 
 /*

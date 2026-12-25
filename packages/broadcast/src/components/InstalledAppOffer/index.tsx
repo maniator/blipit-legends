@@ -1,8 +1,8 @@
 import * as React from "react";
 
-import { broadcastSupport } from "@feat/broadcast/support";
 import { useLocalStorage, useMediaQuery } from "usehooks-ts";
 
+import { broadcastSupport } from "../../support";
 import OfflineSection from "../OfflineSection";
 import type { GameView } from "../ViewSwitcher";
 import VoiceQuestion from "../VoiceQuestion";

@@ -1,4 +1,4 @@
-import type { VoiceEngine } from "@feat/broadcast/booth/types";
+import type { VoiceEngine } from "../booth/types";
 
 export interface SwitchingEngine extends VoiceEngine {
   /** New lines go to `next`; a line being spoken finishes in the old voice first. */

@@ -1,11 +1,11 @@
 import { DUGOUT, dugoutCentre, offsetPoint } from "@blipit/scene3d/renderer/ballpark/layout";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
 import { spotAt } from "./keepApart";
+import type { PlayScript } from "./playScript";
 
 vi.setConfig({ testTimeout: 300_000 });
 

@@ -1,10 +1,10 @@
 import * as React from "react";
 
+import UniformModel from "@blipit/broadcast/components/UniformModel";
+import { canRun3D } from "@blipit/broadcast/support";
+import { throwingHand } from "@blipit/broadcast/timeline/cast";
 import { surnameOf } from "@blipit/league";
 import type { UniformPlayer } from "@blipit/scene3d/renderer/UniformScene";
-import UniformModel from "@feat/broadcast/components/UniformModel";
-import { canRun3D } from "@feat/broadcast/support";
-import { throwingHand } from "@feat/broadcast/timeline/cast";
 import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
 import { teamColorsOf } from "@shared/utils/teamColors";
 

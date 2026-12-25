@@ -1,11 +1,12 @@
 import * as React from "react";
 
 import { parseLook } from "@blipit/league";
-import type { SavedLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { appLog } from "@shared/utils/logger";
 import { parseTeamColors } from "@shared/utils/teamColors";
 import { teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
+
+import type { SavedLooks } from "../../renderer/scene/teamLooks";
 
 /**
  * Looks of those who are in the game but no longer on the team, as in a game loaded after a roster
