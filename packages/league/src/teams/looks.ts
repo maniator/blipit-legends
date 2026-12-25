@@ -1,6 +1,6 @@
 import type { Body } from "./bodies";
 import { clamp, drawBody, SHORTEST, SOFTEST, TALLEST } from "./bodies";
-import { BULLPEN_USE, chooseFace, finishFace, PLAYER_FACES, trait } from "./faces";
+import { BULLPEN_USE, chooseFace, facesAsBefore, finishFace, PLAYER_FACES, trait } from "./faces";
 import type { KitShade, PlayerKit, PlayerLook, TeamPlayer } from "./types";
 
 /** What the rule needs to know about a player. */
@@ -144,17 +144,25 @@ const relieversOf = (pitchers: readonly LookWearer[]): ReadonlySet<string> => {
  * A saved look never changes, not even when a newcomer has the same face as a teammate. The others
  * get a face that nobody on the team has, as long as there are any left. What they get follows from
  * the ids and the ratings, in whatever order the hitters are listed.
+ *
+ * `seenBefore` is for players who have been in games without a saved look: they get the one that
+ * 3D gave them there, whatever faces have been added since.
  */
 export const playerLooks = (
   teamId: string,
   { hitters, pitchers }: LookRoster,
+  { seenBefore = false }: { seenBefore?: boolean } = {},
 ): Map<string, PlayerLook> => {
   const looks = new Map<string, PlayerLook>();
   const used = new Map<string, number>();
+  const count = (face: string, amount: number) => used.set(face, (used.get(face) ?? 0) + amount);
   const relievers = relieversOf(pitchers);
   const give = (id: string, look: PlayerLook) => {
+    const amount = relievers.has(id) ? BULLPEN_USE : 1;
     looks.set(id, look);
-    used.set(look.face, (used.get(look.face) ?? 0) + (relievers.has(id) ? BULLPEN_USE : 1));
+    count(look.face, amount);
+    const { double } = PLAYER_FACES.find(({ face }) => face === look.face)!;
+    if (double && !seenBefore) count(double, amount);
   };
 
   const everyone = [...hitters, ...pitchers];
@@ -169,7 +177,8 @@ export const playerLooks = (
     .sort((a, b) => trait(a.person, "order") - trait(b.person, "order"));
   for (const { player, person } of without) {
     if (looks.has(player.id)) continue;
-    const { beard, ...face } = finishFace(person, chooseFace(person, PLAYER_FACES, used));
+    const faces = seenBefore ? facesAsBefore(used) : PLAYER_FACES;
+    const { beard, ...face } = finishFace(person, chooseFace(person, faces, used));
     give(player.id, {
       ...face,
       beard: {

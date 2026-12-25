@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PLAYER_FACES } from "./faces";
+import { FIRST_FACES, PLAYER_FACES } from "./faces";
 import { type LookWearer, parseLook, playerLooks } from "./looks";
 
 const hitter = (i: number, extra: Partial<LookWearer> = {}): LookWearer => ({
@@ -26,6 +26,30 @@ const saved = (teamId = "ct_a") => {
   return { looks, hitters: team.hitters.map(withLook), pitchers: team.pitchers.map(withLook) };
 };
 
+/** Worked out by the game as it was with twenty faces (cabaaff0). Never record it again. */
+const WITH_TWENTY_FACES = [
+  ["pl_hitter_0", "business-male-03", 1],
+  ["pl_hitter_1", "police-male-07", 1],
+  ["pl_hitter_10", "male-adult-10", 1],
+  ["pl_hitter_11", "business-male-06", 1],
+  ["pl_hitter_12", "male-adult-12", 1],
+  ["pl_hitter_2", "male-adult-01", 1],
+  ["pl_hitter_3", "sports-male-04", 1],
+  ["pl_hitter_4", "male-adult-20", 1],
+  ["pl_hitter_5", "male-adult-08", 1],
+  ["pl_hitter_6", "military-male-06", 1],
+  ["pl_hitter_7", "business-male-05", 1],
+  ["pl_hitter_8", "construction-male-08", 0.55],
+  ["pl_hitter_9", "sports-male-01", 1],
+  ["pl_pitcher_0", "police-male-01", 0.7],
+  ["pl_pitcher_1", "male-adult-11", 1],
+  ["pl_pitcher_2", "male-adult-16", 1],
+  ["pl_pitcher_3", "sports-male-02", 1],
+  ["pl_pitcher_4", "male-adult-07", 1],
+  ["pl_pitcher_5", "medical-male-02", 1],
+  ["pl_pitcher_6", "business-male-02", 1],
+] as const;
+
 describe("playerLooks", () => {
   it("gives everybody a complete look with a face of their own", () => {
     for (let n = 0; n < 40; n++) {
@@ -34,6 +58,29 @@ describe("playerLooks", () => {
       expect(new Set(facesOf(looks)).size).toBe(20);
       for (const look of looks.values()) expect(parseLook(look)).toEqual(look);
     }
+  });
+
+  it("has no twins on a team of 26, and no man twice with another beard", () => {
+    const full = { hitters: many(hitter, 13), pitchers: many(pitcher, 13) };
+    for (let n = 0; n < 200; n++) {
+      const faces = facesOf(playerLooks(`ct_${n}`, full));
+      expect(new Set(faces).size).toBe(26);
+      const doubles = PLAYER_FACES.filter(({ double }) => double && faces.includes(double));
+      expect(doubles.filter(({ face }) => faces.includes(face))).toEqual([]);
+    }
+  });
+
+  it("gives new players every face there is", () => {
+    const seen = new Set<string>();
+    for (let n = 0; n < 40; n++)
+      facesOf(playerLooks(`ct_${n}`, team)).forEach((face) => seen.add(face));
+    expect([...seen].sort()).toEqual(PLAYER_FACES.map(({ face }) => face).sort());
+  });
+
+  it("gives players from before looks were saved the face they always had", () => {
+    const looks = playerLooks("ct_known", team, { seenBefore: true });
+    const now = WITH_TWENTY_FACES.map(([id]) => [id, looks.get(id)!.face, looks.get(id)!.tint]);
+    expect(now).toEqual(WITH_TWENTY_FACES);
   });
 
   it("gives the same looks in whatever order the hitters are listed", () => {
@@ -99,6 +146,50 @@ describe("playerLooks", () => {
   it("gives a player listed twice one look", () => {
     const twice = { hitters: [hitter(1), hitter(1)], pitchers: [] };
     expect(playerLooks("ct_a", twice).size).toBe(1);
+  });
+});
+
+describe("the list of faces", () => {
+  it("keeps every name that players are saved with", () => {
+    // Add new names at the end. One that is gone or renamed gives its players somebody else's face.
+    expect(PLAYER_FACES.map(({ face }) => face)).toEqual([
+      "sports-male-01",
+      "sports-male-02",
+      "sports-male-04",
+      "business-male-02",
+      "business-male-03",
+      "business-male-05",
+      "business-male-06",
+      "construction-male-08",
+      "male-adult-01",
+      "male-adult-07",
+      "male-adult-08",
+      "male-adult-10",
+      "male-adult-11",
+      "male-adult-12",
+      "male-adult-16",
+      "male-adult-20",
+      "medical-male-02",
+      "police-male-07",
+      "police-male-01",
+      "military-male-06",
+      "business-male-01",
+      "business-male-04",
+      "male-adult-04",
+      "male-adult-15",
+      "military-male-04",
+      "military-male-05",
+      "pilot-male-02",
+      "pilot-male-03",
+      "police-male-06",
+      "sports-male-03",
+    ]);
+    expect(FIRST_FACES).toEqual(PLAYER_FACES.slice(0, 20));
+  });
+
+  it("names doubles both ways", () => {
+    for (const { face, double } of PLAYER_FACES)
+      if (double) expect(PLAYER_FACES.find((one) => one.face === double)?.double).toBe(face);
   });
 });
 

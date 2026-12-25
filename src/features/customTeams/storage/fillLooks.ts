@@ -31,10 +31,11 @@ export async function fillLooks(players: RxCollection<PlayerRecord>): Promise<nu
     const without = team.filter(({ look }) => !parseLook(look));
     if (without.length === 0) return [];
     const ordered = [...team].sort((a, b) => a.orderIndex - b.orderIndex);
-    const looks = playerLooks(teamId, {
+    const roster = {
       hitters: ordered.filter(({ section }) => section !== "pitchers"),
       pitchers: ordered.filter(({ section }) => section === "pitchers"),
-    });
+    };
+    const looks = playerLooks(teamId, roster, { seenBefore: true });
     return without.map((previous) => ({
       previous,
       document: { ...previous, look: looks.get(previous.id) },

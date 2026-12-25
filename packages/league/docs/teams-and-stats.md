@@ -43,6 +43,8 @@ They detect damage and duplicates. They are no protection against someone who ch
 `playerLooks` says how everyone on a team looks: face (`faces.ts`), height and build (`bodies.ts`), and kit. It is meant to be saved with the player. A saved look never changes, also when ratings, position, or team do. Everyone else gets one that follows from their ID, position, and ratings, with a face that no teammate has while there are any left. After that, relievers share first, so that nobody on the field looks like a teammate.
 
 - `PLAYER_FACES` lists the faces by the names of the models in `@blipit/scene3d`. Those names are saved, so never rename or reuse one. A test in that package checks that both lists agree.
+- There are enough for a roster of 26 without twins. Two faces are the same man with another beard (`double`), so a new player never gets one while a teammate has the other.
+- `FIRST_FACES` are the twenty from before more were added. Players who were in games before looks were saved were drawn from them. `playerLooks` with `seenBefore`, and 3D for people without a saved look, still use those first (`facesAsBefore`), so nobody looks different.
 - `parseLook` reads a saved or imported look. One that is incomplete or has an unknown face counts as none.
 - A look can also carry a weight in kilograms. New games estimate weight from height and body shape when the complete look is available; older season snapshots retain their original weight or height-only estimate. The old `heightForGame` field is preserved when read but does not opt a player out of gameplay effects.
 - Changing how a look is drawn changes only new players.
