@@ -9,6 +9,47 @@ const dropKeptGames = (page: Page) =>
     }
   });
 
+/**
+ * Stores the kept league game as a save, the way earlier versions let players do from the game
+ * itself. League games no longer have a saves button, but those saves are still on their devices.
+ */
+const storeAsEarlierSave = (page: Page) =>
+  page.evaluate(async () => {
+    const key = `seasonGameInProgress:${localStorage.getItem("seasonGameWasLast")}`;
+    const { seed, setup, stateSnapshot } = JSON.parse(localStorage.getItem(key) ?? "null");
+    const now = Date.now();
+    const save = {
+      id: "save_from_an_earlier_version",
+      name: "League game kept as a save",
+      seed,
+      homeTeamId: setup.homeTeam,
+      awayTeamId: setup.awayTeam,
+      createdAt: now,
+      updatedAt: now,
+      progressIdx: stateSnapshot.state.pitchKey,
+      setup,
+      stateSnapshot,
+      schemaVersion: 1,
+      // What RxDB adds to a record of its own.
+      _deleted: "0",
+      _rev: "1-e2e",
+      _meta: { lwt: now },
+      _attachments: {},
+    };
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("rxdb-dexie-ballgame--0--saves");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction("docs", "readwrite");
+      transaction.objectStore("docs").put(save);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+  });
+
 const openNextGame = async (page: Page, button: "play" | "watch") => {
   await page.getByTestId("simulate-day-button").click();
   await page.getByTestId(`${button}-next-game-button`).click();
@@ -234,9 +275,8 @@ test.describe("Saves of league games on the earlier engine", { tag: "@league" },
   test("a save of a league game that is over stays a copy over a reload", async ({ page }) => {
     await openNextGame(page, "watch");
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
-    await page.getByTestId("saves-button").click();
-    await page.getByTestId("save-game-button").click();
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    await expect(page.getByTestId("saves-button")).toHaveCount(0);
+    await storeAsEarlierSave(page);
     await page.goto("/leagues");
     await page.getByTestId("abandon-season-button").click();
     await page.getByTestId("confirm-abandon-season").click();
@@ -258,10 +298,7 @@ test.describe("Saves of league games on the earlier engine", { tag: "@league" },
     await openNextGame(page, "play");
     const address = page.url();
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
-    await page.getByTestId("saves-button").click();
-    await page.getByTestId("save-game-button").click();
-    // The button changes once the save is stored.
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    await storeAsEarlierSave(page);
     await page.goto("/saves");
     // Without what was kept, only the save can bring the game back.
     await dropKeptGames(page);

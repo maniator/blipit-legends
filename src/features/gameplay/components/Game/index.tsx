@@ -51,14 +51,14 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // Undefined until the engine is loaded; "failed" when it could not be loaded.
-  const [newEngine, setNewEngine] = React.useState<NewEngine | "failed" | undefined>(undefined);
+  // Undefined until the new engine is loaded, null when that failed.
+  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
   React.useEffect(() => {
     import("@feat/gameplay/engineAdapter")
       .then((loaded) => setNewEngine(loaded.newEngine))
       .catch((err: unknown) => {
-        appLog.error("The engine could not be loaded:", err);
-        setNewEngine("failed");
+        appLog.error("The new engine could not be loaded, so the old engine plays:", err);
+        setNewEngine(null);
       });
   }, []);
 
@@ -88,9 +88,6 @@ const Game: React.FunctionComponent<Props> = ({
   }, []);
 
   if (!db || newEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
-  if (newEngine === "failed") {
-    return <LoadingScreen>Game engine could not be loaded. Reload the page.</LoadingScreen>;
-  }
 
   return (
     <RxDatabaseProvider

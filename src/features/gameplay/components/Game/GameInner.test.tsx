@@ -311,6 +311,7 @@ describe("GameInner — auto-save resume", () => {
     });
 
     describe("and a save of the old engine", () => {
+      const shownBefore = `pitch ${slot.stateSnapshot!.state.pitchKey ?? 0}`;
       const open: NewEngine["open"] = async ({ id }) => gameAt(id, 33);
 
       it("moves it and goes on with it", async () => {
@@ -322,16 +323,12 @@ describe("GameInner — auto-save resume", () => {
       });
 
       it.each([
-        ["is too old to move", async () => null, "This save is too old to continue"],
-        [
-          "can't be moved now",
-          () => Promise.reject(new Error("disk full")),
-          "This save couldn't be moved to the current engine",
-        ],
-      ])("leaves the save unchanged when it %s", async (_, carryOver, title) => {
+        ["is too old to move", async () => null],
+        ["can't be moved now", () => Promise.reject(new Error("disk full"))],
+      ])("goes on as before when it %s", async (_, carryOver) => {
         await resume([slot], open, { carryOver });
-        expect(await screen.findByText(title)).toBeInTheDocument();
-        expect(rngModule.restoreRng).not.toHaveBeenCalled();
+        expect(await screen.findByText(shownBefore)).toBeInTheDocument();
+        expect(rngModule.restoreRng).toHaveBeenCalled();
       });
 
       it("says that it is gone when it was deleted", async () => {
@@ -913,20 +910,32 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(createSave).not.toHaveBeenCalled();
   });
 
-  it("does not start an old-engine game when the engine rejects the teams", () => {
-    const engine = makeIdleEngine({
-      start: () => {
-        throw new Error("no catcher");
-      },
-    });
-    expect(() =>
-      render(
-        <GameProviderWrapper newEngine={engine}>
+  it.each([
+    { why: "could not be loaded", newEngine: null },
+    {
+      why: "can't play these teams",
+      newEngine: makeIdleEngine({
+        start: () => {
+          throw new Error("no catcher");
+        },
+      }),
+    },
+  ])(
+    "saves the game once when the new engine $why and the old one plays",
+    async ({ newEngine }) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      const createSave = vi.fn().mockResolvedValue("save_1");
+      vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
+      const { container } = render(
+        <GameProviderWrapper newEngine={newEngine}>
           <GameInner pendingGameSetup={pendingSetup} />
         </GameProviderWrapper>,
-      ),
-    ).toThrow("no catcher");
-  });
+      );
+      await act(async () => {});
+      expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "classic");
+      expect(createSave).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("asks before a reload only while a game on the new engine can't be saved", async () => {
     let tell: Parameters<NewEngine["begin"]>[2] = () => {};
@@ -1062,6 +1071,11 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       settled: true,
     });
 
+    // So the old engine plays, whose games go into the saves.
+    const refuse: NewEngine["start"] = () => {
+      throw new Error("A lineup needs nine batters");
+    };
+
     const startUnsavedGame = async (extra: React.ComponentProps<typeof GameInner> = {}) => {
       let finishSaving = (_id: string) => {};
       const createSave = vi.fn(() => new Promise<string>((resolve) => (finishSaving = resolve)));
@@ -1084,7 +1098,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         return null;
       };
       const game = (props: React.ComponentProps<typeof GameInner>) => (
-        <GameProviderWrapper>
+        <GameProviderWrapper newEngine={makeIdleEngine({ open: openOnNew, start: refuse })}>
           <EndGame />
           <GameInner {...extra} {...props} />
         </GameProviderWrapper>

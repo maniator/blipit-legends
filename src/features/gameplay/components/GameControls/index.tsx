@@ -173,7 +173,6 @@ const GameControls: React.FunctionComponent<Props> = ({
     strategy,
     managedTeam,
     teams: resolvedTeamLabels,
-    teamLocked: leagueGame,
     notifPermission,
     gameStarted,
     gameOver,

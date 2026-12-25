@@ -17,7 +17,7 @@ import {
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
-import { setUpGame, summarizeGame } from "@feat/gameplay/sim/headless";
+import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
@@ -76,54 +76,19 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-const tiedForEngineFailure = (): GameSummary => ({
-  homeScore: 0,
-  awayScore: 0,
-  innings: 9,
-  lineScore: [[], []],
-  hits: [0, 0],
-  pitchers: [[], []],
-});
-
-const isTeamUnplayable = ({
-  order,
-  pitchers,
-}: {
-  order: string[];
-  pitchers: string[] | undefined;
-}): boolean => order.length < 9 || !pitchers?.length;
-
-const sideForEngineStartFailure = (setup: HeadlessGameOptions["setup"]): "home" | "away" | null => {
-  const normalized = setUpGame(setup);
-  const awayUnplayable = isTeamUnplayable({
-    order: normalized.lineupOrder[0],
-    pitchers: normalized.rosterPitchers[0],
-  });
-  const homeUnplayable = isTeamUnplayable({
-    order: normalized.lineupOrder[1],
-    pitchers: normalized.rosterPitchers[1],
-  });
-  if (awayUnplayable && !homeUnplayable) return "away";
-  if (homeUnplayable && !awayUnplayable) return "home";
-  return null;
-};
-
-type HeadlessPlayResult =
-  | { kind: "played"; game: HeadlessGame }
-  | { kind: "forfeit"; side: "home" | "away" | null };
-
-const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessPlayResult> => {
-  const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-  const game = await runNewEngineGameSim(options);
-  if (!game) {
-    const side = sideForEngineStartFailure(options.setup);
-    appLog.warn(
-      "[runHeadlessGame] The engine could not start this game. Recording a terminal result.",
-      { seasonGameId: options.setup.seasonGameId, side },
-    );
-    return { kind: "forfeit", side };
+/** Where the new engine can't be loaded, or can't play a game, the old one does, as on screen. */
+const playToTheEnd = async (
+  options: HeadlessGameOptions,
+): Promise<HeadlessGame & { onNewEngine: boolean }> => {
+  try {
+    const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+    const game = await runNewEngineGameSim(options);
+    if (game) return { ...game, onNewEngine: true };
+  } catch (err) {
+    // The seed would fail the same way every time, and the season could never go on.
+    appLog.error("[runHeadlessGame] the old engine plays, because the new one failed:", err);
   }
-  return { kind: "played", game };
+  return { ...runHeadlessGameSim(options), onNewEngine: false };
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
@@ -150,17 +115,10 @@ async function playAndRecord(
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const played = await playToTheEnd({
+  const { finalState, rngState, onNewEngine } = await playToTheEnd({
     setup: { ...setup, seed: game.derivedSeed },
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
-  if (played.kind === "forfeit") {
-    const result = played.side ? forfeitedBy(played.side) : tiedForEngineFailure();
-    return (await applySeasonGameResult(db, game.id, result, { settleLater }))
-      ? { homeScore: result.homeScore, awayScore: result.awayScore }
-      : null;
-  }
-  const { finalState, rngState } = played.game;
   const summary = summarizeGame(finalState);
   const { homeScore, awayScore, innings } = summary;
 
@@ -176,7 +134,7 @@ async function playAndRecord(
     homeScore,
     awayScore,
     innings,
-    schemaVersion: NEW_ENGINE_HISTORY_VERSION,
+    ...(onNewEngine && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
   };
   for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
     try {
