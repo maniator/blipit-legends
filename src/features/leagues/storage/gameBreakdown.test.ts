@@ -250,7 +250,9 @@ describe("loadGameBreakdown", () => {
     // The same teams, seed and score, but not this season's players' lines.
     await addRun("sg_twin", { seed: "old" });
     await addBatter("sg_twin", "away_b1");
-    expect((await loadGameBreakdown(db, "old"))!.missing).toEqual(["line-score", "player-stats"]);
+    const { teams, missing } = (await loadGameBreakdown(db, "old"))!;
+    expect(teams[0].batters).toEqual([]);
+    expect(missing).toEqual(["line-score", "player-stats"]);
   });
 
   it("counts the innings of an old game that the home team won as they were saved", async () => {
