@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — Nobody vanishes between innings
+
+- Reported by the owner: players vanished, popped up or jumped between innings. Both dugouts have a dark clubhouse doorway now (`dugoutTunnel`), and fielders, hitters, coaches and teammates who celebrate come and go through it, in file.
+- At Brisk and Fast people are still picked up farther along, but only behind a cut to another picture. From a seat there is no other picture, so the view blinks (`Blink`, `skipsAhead`).
+- An earlier merge of master into this work had dropped the full dugouts of `regressions/fullDugouts`. They are back: the bench is there for the whole play, and whoever is still inside walks to their seat when somebody could see it.
+- In the dugout nobody steps aside through the rail or the bench (`stepAside`). Fielders who get up from the bench go out behind those who file out of the clubhouse. A break at Realistic is 2.4 seconds longer when the side in the field comes all the way from there, so that the pitcher still gets loose.
+- On a missed call the announcers leave it to whoever has something new to say. The new timing had one of them repeat himself.
+- `regressions/comingAndGoing` watches three paces from television and from a seat, with pinch hitters, extra innings and a walk-off, and fails on the version before. Real phones were not tried.
+
 ## 2026-12-22 — The studio's own signs
 
 - Asked for by the owner: Verticopolis behind the plate and twice on the outfield wall, Gumlark on the wall and beside the first-base dugout, and "Your ad could be here" with hello@gumlark.com in the left-field corner.

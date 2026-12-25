@@ -125,6 +125,8 @@ describe("celebrations", () => {
       for (const mate of mates(script)) {
         // Still in the dugout when the news comes, and never on the grass before it.
         const { at: seat } = sampleRoot(mate, script.revealAt);
+        // Or in the clubhouse, where nobody sees them.
+        if (isBelow(seat, mate.team!)) continue;
         expect(distance(seat, dugoutSpot(mate.team!)), label(script)).toBeLessThan(7);
       }
     const dropped = all.flatMap(({ actors, revealAt }) =>

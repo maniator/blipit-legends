@@ -3,6 +3,7 @@ import { isLocomotion } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, ActorSegment, PathKey } from "@blipit/scene3d/timeline/types";
 
 import type { ActorDraft } from "./actorDraft";
+import { stepAside } from "./dugoutWay";
 
 /** Closer than this, two people walk through each other; metres from middle to middle. */
 const TOUCHING = 0.95;
@@ -48,17 +49,31 @@ const headingChange = (a: readonly GroundPoint[], b: readonly GroundPoint[]): nu
   return Math.atan2(bx * az - bz * ax, bx * ax + bz * az);
 };
 
-/** Leans a walk to one side around `t`, and turns the walker with it. */
+/**
+ * Leans a walk to one side around `t`, and turns the walker with it. In the dugout there is less
+ * room beside the `usual` way.
+ */
 const lean = (
   { track }: ActorDraft,
-  { t, by, walk: { t0, t1 } }: { t: number; by: GroundPoint; walk: ActorSegment },
+  {
+    t,
+    by,
+    walk: { t0, t1 },
+    usual,
+  }: {
+    t: number;
+    by: GroundPoint;
+    walk: ActorSegment;
+    usual: readonly PathKey[];
+  },
 ): void => {
-  const { path } = track;
-  const moved = path.map((key): GroundPoint => {
+  const { path, team } = track;
+  const moved = path.map((key, i): GroundPoint => {
     if (key.t <= t0 || key.t >= t1) return key.at;
     const ends = Math.min(1, (key.t - t0) / ENDS, (t1 - key.t) / ENDS);
     const share = ends * Math.exp(-(((key.t - t) / EASE) ** 2));
-    return [key.at[0] + by[0] * share, key.at[1] + by[1] * share];
+    const to: GroundPoint = [key.at[0] + by[0] * share, key.at[1] + by[1] * share];
+    return team === null ? to : stepAside(usual[i].at, to, team);
   });
   track.path = path.map((key, i) => {
     if (key.t <= t0 || key.t >= t1 || i === 0 || i === path.length - 1)
@@ -107,6 +122,7 @@ export const keepApart = (
       track.segments.some(({ motion, t0, t1 }) => isLocomotion(motion) && t1 > since && t0 < until),
     ),
   );
+  const usual = new Map(all.map((one) => [one, one.track.path]));
   for (const share of PASSES) {
     let met = false;
     all.forEach((a, i) =>
@@ -136,7 +152,12 @@ export const keepApart = (
             : [(vz / speed) * side, (-vx / speed) * side];
         for (const { one, walk } of movers) {
           const push = share * ((ROOM - metres) / movers.length) * (one === a ? 1 : -1);
-          lean(one, { t, by: [away[0] * push, away[1] * push], walk });
+          lean(one, {
+            t,
+            by: [away[0] * push, away[1] * push],
+            walk,
+            usual: usual.get(one)!,
+          });
         }
       }),
     );

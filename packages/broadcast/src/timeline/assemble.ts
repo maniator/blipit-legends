@@ -315,6 +315,8 @@ const EDITED = 0.8;
 
 /** Seconds the hitters let the coaches go ahead, who only walk. */
 const AFTER_COACHES = 3;
+/** Seconds longer a break takes when the side in the field comes all the way from the clubhouse. */
+const CLUBHOUSE = 2.4;
 /** Latest anyone sets off, so a realistic wait can be made long enough for all of them. */
 const SET_OFF = 1.1;
 /** Everyone is still this long before the pitcher comes set. */
@@ -505,7 +507,7 @@ const comeToBat = (
 
 /** Seconds a fielder needs to their position at the start of a half inning. */
 const runOut = (metres: number): number => {
-  return metres < 0.3 ? 0 : metres / (metres > 60 ? 6.7 : 4.9) + 0.6;
+  return metres < 0.3 ? 0 : metres / (metres > 60 ? 6.2 : 4.9) + 0.6;
 };
 
 /** Where the first hitter waits while the pitcher warms up: beside the next one, not on them. */
@@ -529,6 +531,8 @@ interface AssembleOptions {
 
 /** Seconds between two fielders getting up from the bench. */
 const GETS_UP = 0.7;
+/** Metres a second on the way out of the dugout, from a standing start. */
+const THROUGH_THE_DOOR = 4.2;
 /** Metres within which two hitters on their way are in each other's. */
 const TOO_CLOSE = 1.1;
 /** Longest the next hitter waits for the first one, seconds. */
@@ -586,14 +590,20 @@ export const assemble = (
     return { source, lane: role === "batter" ? [...lane, waitingSpot(team!)] : lane };
   };
 
+  const filing = fresh.filter(({ team }) => team !== state.atBat);
   /** When somebody who comes out in file sets off: never before whoever is in front of them. */
   const filesOut = ({ role, team }: CastMember): number | null => {
-    if (origins.has(role) || inPlace || team !== state.atBat) return null;
+    if (origins.has(role) || inPlace) return null;
+    if (team !== state.atBat) {
+      const place = filing.filter((m) => doorFor(m.role) === doorFor(role));
+      return edits ? null : 0.05 + 0.12 * place.findIndex((m) => m.role === role);
+    }
     // A cut leaves no time to let the coaches go ahead: they are picked up farther along too.
     return (first && !edits ? AFTER_COACHES : 0.3) + 0.4 * (inFile(role) - first);
   };
 
-  const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
+  const fromClubhouse = !edits && BREAKS.has(kind) && filing.length ? CLUBHOUSE : 0;
+  const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12) + fromClubhouse;
   const ready =
     edits || inPlace
       ? usual
@@ -611,10 +621,20 @@ export const assemble = (
       return origin && team !== state.atBat && isInDugout(origin);
     })
     .sort((a, b) => fromDoor(a) - fromDoor(b));
+  // Those in the clubhouse file out first, and whoever gets up comes to the opening after them.
+  const lastOut = Math.max(
+    0,
+    ...filing.map(wayFrom).map(({ source, lane }) => routeLength([source, ...lane])),
+  );
+  const letsBy =
+    inTurn.length && lastOut
+      ? Math.max(0, GETS_UP + (lastOut - fromDoor(inTurn[0])) / THROUGH_THE_DOOR)
+      : 0;
   for (const member of cast) {
     const origin = origins.get(member.role);
     const eager = runsOut && member.team !== state.atBat;
-    const turn = eager ? Math.max(0, inTurn.indexOf(member)) * GETS_UP : 0;
+    const place = inTurn.indexOf(member);
+    const turn = eager && place >= 0 ? letsBy + place * GETS_UP : 0;
     const start =
       turn +
       (filesOut(member) ?? vary.range(0.05, kind === "same_batter" || eager ? 0.4 : SET_OFF)) *

@@ -135,7 +135,8 @@ export const changePitcher = (
   const old = draft.actors.get("P");
   const onMound =
     old?.track.playerId === event.outId && distance(old.where(0).at, mound) < ON_MOUND;
-  if (old?.track.playerId === event.outId)
+  // Or still in the clubhouse, where he stays.
+  if (old?.track.playerId === event.outId && !isBelow(old.where(0).at, team))
     headIn(draft, "P", { t: Math.min(usual, seconds) * 0.15, team });
   const { at, yaw, idle } = from;
   const side = pitchingHand(event.after, team, playerId);

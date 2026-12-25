@@ -9,7 +9,7 @@ import { routeLength } from "./route";
 /** Metres a second on the way in, on the way out, and the most they do when time is short. */
 export const STROLL = 1.8;
 /** An easy jog, so that they are across before the pitcher gets loose. */
-const JOGS_OUT = 2.5;
+const JOGS_OUT = 3.2;
 const HURRIED = 3.4;
 export const SETS_OFF = 0.3;
 /** Seconds before the pitcher comes set by which they are in their boxes. */

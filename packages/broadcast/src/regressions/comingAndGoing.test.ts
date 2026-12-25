@@ -21,8 +21,6 @@ vi.setConfig({ testTimeout: 600_000 });
 const FRAME = 0.1;
 /** Metres anybody may cover between two frames: a sprint, and a little for the lean of the body. */
 const JUMP = 1.2;
-/** Celebrations bring people up from the dugout in their own way. */
-const ELSEWHERE = /^mate_/;
 
 interface Seen {
   track: ActorTrack;
@@ -57,7 +55,7 @@ const compare = (before: Everybody, after: Everybody): Oddity[] =>
       return still ? [] : [{ who, before: a, after: b }];
     }
     // Behind the wall of the dugout nobody sees them come and go.
-    if (ELSEWHERE.test(track.role) || unseen((b ?? a)!)) return [];
+    if (unseen((b ?? a)!)) return [];
     return [{ who, before: a, after: b }];
   });
 
@@ -199,6 +197,22 @@ it.each(PACES)(
     expect(await oddities(events, { pacing, fromStands: true, waits: 9 })).toEqual([]);
   },
 );
+
+/** The last innings of a game that goes to extra innings and ends with a run for the home team. */
+const lateInnings = (seed: number): PlayEvent[] => {
+  for (let game = seed; ; game += 1) {
+    const { events } = playGame(game);
+    const last = events[events.length - 1];
+    if (last.inning > 9 && last.battingTeam === 1 && last.after.score[1] > last.after.score[0])
+      return events.filter(({ inning }) => inning >= 8);
+  }
+};
+
+/** Found in extra innings: teammates popped up in the dugout to celebrate, and losers vanished in it. */
+it.each(PACES)("nor in extra innings and a walk-off, from a seat, %s", async (pacing) => {
+  const events = lateInnings(52);
+  expect(await oddities(events, { pacing, fromStands: true })).toEqual([]);
+});
 
 /** Found in review: an intentional walk took the coaches along, and a whole break followed it. */
 it.each(PACES)("an intentional walk is not the end of a half inning, %s", (pacing) => {

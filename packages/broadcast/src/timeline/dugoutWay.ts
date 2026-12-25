@@ -71,6 +71,33 @@ export const isBelow = (at: GroundPoint, team: 0 | 1): boolean =>
     return past > TO_WALL && distance(at, hidden) < 12;
   });
 
+/** How deep in the dugout a place is, metres from the middle of the field at a right angle to the rail. */
+const depthOf = ([x, z]: GroundPoint, team: 0 | 1): number =>
+  (team === 1 ? x + z : z - x) * Math.SQRT1_2;
+/** Metres in front of the middle of the bench that knees and feet need. */
+const KNEES = 0.6;
+
+/** Metres more room to one side with every metre away from the rail or the back wall. */
+const OPENS_UP = 0.35;
+
+/**
+ * Where somebody can step aside to from a place on their way. Between the bench and the rail there
+ * is little room, and nobody goes through either. Outside there is more with every step, so that
+ * nobody jumps to one side as they come out.
+ */
+export const stepAside = (from: GroundPoint, to: GroundPoint, team: 0 | 1): GroundPoint => {
+  if (distance(from, dugoutSpot(team)) > IN_THERE) return to;
+  const [rail, bench] = [true, false].map((standing) =>
+    depthOf(benchSpot(team, { seat: 0, standing }).at, team),
+  );
+  const was = depthOf(from, team);
+  const least = Math.min(rail, was - Math.max(0, rail - was) * OPENS_UP);
+  const most = Math.max(bench - KNEES, was + Math.max(0, was - bench - TO_WALL) * OPENS_UP);
+  const depth = depthOf(to, team);
+  const by = (Math.min(most, Math.max(least, depth)) - depth) * Math.SQRT1_2;
+  return [to[0] + (team === 1 ? by : -by), to[1] + by];
+};
+
 /** Metres somebody walking by leaves the hitter in the on-deck circle. */
 const DECK_BERTH = 1.7;
 

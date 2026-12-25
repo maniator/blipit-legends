@@ -67,9 +67,10 @@ const keyOf = (event: PlayEvent): string => {
 const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false, plans } = options;
   const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
-  const bench = (seconds: number) => ({ stage, seconds, fromStands });
+  const bench = (seconds: number) => ({ stage, seconds });
   const draft = new ScriptDraft(event.before, options.saved);
   draft.significance = significanceOf(event);
+  draft.fromStands = fromStands;
 
   if (event.kind !== "pitch" && event.kind !== "steal") {
     holdStage(draft, event, stage);

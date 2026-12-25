@@ -26,16 +26,21 @@ interface CoachOptions {
   over: number;
 }
 
-const addCoach = (
-  draft: ScriptDraft,
-  { team, base, at }: { team: 0 | 1; base: "first" | "third"; at: GroundPoint },
-): ActorDraft =>
+interface CoachSpot {
+  team: 0 | 1;
+  base: "first" | "third";
+  at: GroundPoint;
+  /** Where they are about to go. */
+  to?: GroundPoint;
+}
+
+const addCoach = (draft: ScriptDraft, { team, base, at, to }: CoachSpot): ActorDraft =>
   draft.add({
     role: `coach_${base}`,
     team,
     playerId: null,
     at,
-    yaw: yawToward(coachSpot(base), HOME),
+    yaw: to ? yawToward(at, to) : yawToward(coachSpot(base), HOME),
     side: "R",
     equipment: { glove: "none", head: "cap" },
     idle: "stand",
@@ -67,7 +72,7 @@ export const postCoaches = (
       : { route: [post], seconds: 0 };
     const metres = routeLength(route);
     const yaw = yawToward(post, HOME);
-    const coach = addCoach(draft, { team, base, at: route[0] });
+    const coach = addCoach(draft, { team, base, at: route[0], to: route[1] });
     if (metres > 0.5) coach.go({ t0: SETS_OFF, t1: SETS_OFF + seconds, via: route.slice(1), yaw });
 
     if (base === "third" && contactAt !== null && event.kind === "pitch") {

@@ -224,6 +224,6 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
     over: duration,
   });
   fillPens(draft, event, { stage: null, plans, seconds: duration, fromStands });
-  fillBench(draft, event, { stage: null, seconds: duration, fromStands });
+  fillBench(draft, event, { stage: null, seconds: duration });
   return { ...draft.finish(event, duration), boards: boardsOf(state, plan) };
 };
