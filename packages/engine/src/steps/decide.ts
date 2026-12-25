@@ -372,7 +372,7 @@ const relieverFor = (game: Game, side: Side): PlayerId | null => {
 /** What the computer does for its own teams whenever a new batter comes up. */
 export const newBatter = (work: Work): void => {
   const { game } = work;
-  const { now, setup } = game;
+  const { now } = game;
   if (now.asked.includes("met")) return;
   now.asked.push("met");
   const [off, def] = [batting(game), fielding(game)];

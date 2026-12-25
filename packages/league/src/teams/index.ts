@@ -68,6 +68,12 @@ export {
   parseLook,
   playerLooks,
 } from "./looks";
+export {
+  MANAGER_STYLES,
+  type ManagerStyle,
+  type ManagerStyleName,
+  managerStyleOf,
+} from "./managerStyles";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

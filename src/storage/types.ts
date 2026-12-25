@@ -59,7 +59,7 @@ export type {
 } from "@feat/saves/storage/types";
 
 // Cross-feature / app-shell types (genuinely shared)
-import type { TimeOfDay } from "@blipit/league";
+import type { ManagerStyle, TimeOfDay } from "@blipit/league";
 import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import type { SaveRecord } from "@feat/saves/storage/types";
@@ -117,6 +117,11 @@ export type ExhibitionGameSetup = {
   seasonGameId?: string;
   /** Set for league season games, whose crew follows the schedule. Otherwise the seed picks. */
   umpires?: GameUmpires;
+  /**
+   * How each team's own manager decides, away and home. Absent in a season with older rules and in
+   * games from before managers had a style, which go on as they began.
+   */
+  managers?: [ManagerStyle, ManagerStyle];
   /** Chosen on the setup page, or set by the league's schedule. */
   timeOfDay?: TimeOfDay;
 };

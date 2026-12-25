@@ -1,4 +1,4 @@
-import type { TimeOfDay } from "@blipit/league";
+import type { ManagerStyle, TimeOfDay } from "@blipit/league";
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
@@ -179,6 +179,11 @@ export interface State {
    * Absent on saves that predate umpires; readers must treat that as an average umpire.
    */
   umpires?: GameUmpires;
+  /**
+   * How each team's own manager decides, away and home, set once by `setTeams`. Absent in games
+   * from before managers had a style and in seasons with older rules: those keep the old manager.
+   */
+  managers?: [ManagerStyle, ManagerStyle];
   /**
    * Pitches of the current at-bat, oldest first, each with where it crossed the plate.
    * A finished at-bat stays readable until the next one's first pitch replaces it.

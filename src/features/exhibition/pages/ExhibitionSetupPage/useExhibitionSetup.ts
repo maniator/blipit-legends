@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
-import type { TimeOfDay } from "@blipit/league";
+import { managerStyleOf, type TimeOfDay } from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -149,6 +149,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
       homeTeamLabel: homeLabel,
       awayTeamLabel: awayLabel,
       managedTeam: mt,
+      managers: [managerStyleOf(awayDoc.id), managerStyleOf(homeDoc.id)],
       timeOfDay,
       playerOverrides: {
         away: customTeamToPlayerOverrides(awayDoc),

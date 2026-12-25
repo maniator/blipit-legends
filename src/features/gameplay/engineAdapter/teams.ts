@@ -104,6 +104,7 @@ const sheetFrom = (state: State, side: Side): TeamSheet => {
         !bench.includes(id) &&
         canRelieve(state.playerOverrides[side][id]),
     ),
+    ...(state.managers && { manager: state.managers[side] }),
   };
 };
 

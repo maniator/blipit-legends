@@ -9,6 +9,7 @@ type TeamsForGame = Pick<
   | "playerOverrides"
   | "seasonGameId"
   | "umpires"
+  | "managers"
   | "timeOfDay"
 > & { gameInstanceId?: string };
 
@@ -21,6 +22,7 @@ export const buildSetTeamsPayload = ({
   playerOverrides,
   seasonGameId,
   umpires,
+  managers,
   timeOfDay,
   gameInstanceId,
 }: TeamsForGame) => ({
@@ -44,6 +46,7 @@ export const buildSetTeamsPayload = ({
     startingPitcherIdx: playerOverrides.startingPitcherIdx,
   }),
   umpires,
+  managers,
   timeOfDay,
   // A season game keeps one id however it is played, so its career stats count once.
   gameInstanceId: seasonGameId ?? gameInstanceId,

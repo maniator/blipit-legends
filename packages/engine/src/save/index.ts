@@ -20,8 +20,9 @@ import { ENGINE_VERSION } from "../steps";
 /**
  * Layout of a saved game. Goes up when a field changes meaning, or can hold something that an older
  * app doesn't know. 2: seven kinds of pitches, and the question for one lists the pitcher's own.
+ * 3: a team sheet can have a manager's style.
  */
-export const SAVE_FORMAT = 2;
+export const SAVE_FORMAT = 3;
 
 /** A half inning that is over, with everything that happened in it. */
 export interface ClosedHalf {

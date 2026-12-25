@@ -661,6 +661,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       playerOverrides,
       seasonGameId,
       umpires,
+      managers,
       timeOfDay,
     } = start;
     const onNewEngine = newEngine !== null;
@@ -693,6 +694,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           playerOverrides,
           seasonGameId,
           umpires: umpires ?? umpiresForSeed(currentSeedStr()),
+          managers,
           timeOfDay,
           gameInstanceId,
         }),

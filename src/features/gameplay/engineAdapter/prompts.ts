@@ -7,13 +7,16 @@ import type { Strategy } from "@feat/gameplay/context/playerTypes";
 /** The engine works with exact chances; the screens show whole percents. */
 export const percent = (chance: number): number => Math.round(chance * 100);
 
-/** Ranked as today's game ranks them. The engine's own order is for the computer's choice. */
+/**
+ * The first one is who the question is about where managers have a style, so the engine's order
+ * holds there. Other games rank them as they always did.
+ */
 const pinchHitters = (view: State, { context }: QuestionOf<"pinchHitter">): DecisionType => {
   const shown = describePinchHitters(view);
-  return {
-    ...shown,
-    candidates: shown.candidates.filter(({ id }) => context.bench.includes(id)),
-  };
+  const candidates = shown.candidates.filter(({ id }) => context.bench.includes(id));
+  const placeOf = ({ id }: { id: string }) => context.bench.indexOf(id);
+  if (view.managers) candidates.sort((a, b) => placeOf(a) - placeOf(b));
+  return { ...shown, candidates };
 };
 
 /** The engine's question as the decision panel and the notifications know it. */

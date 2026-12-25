@@ -421,6 +421,7 @@ const changeReason = (
       return "pitcher fatigue becoming a concern";
     return view.inning >= 7 ? "looking fresh arm late in the game" : "looking for a fresh arm";
   }
+  if (as === "run") return "fresh legs on the bases";
   if (edge(view, side, change.in).pct > 0) return "pinch hitter with the platoon edge";
   return (view.resolvedMods[side][change.in]?.contactMod ?? 0) > 0
     ? "pinch hitter with a strong contact bat"

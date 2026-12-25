@@ -10,6 +10,8 @@
  */
 import {
   BODY_WEIGHT_RULESET,
+  MANAGER_STYLES_RULESET,
+  managerStyleOf,
   MEASUREMENT_EFFECTS_RULESET,
   resolveRole,
   scheduledTimeOfDay,
@@ -134,6 +136,12 @@ export async function buildSeasonGameSetup(
     seasonGameId: game.id,
     timeOfDay: scheduledTimeOfDay(game.derivedSeed),
     umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
+    ...(rulesetVersion >= MANAGER_STYLES_RULESET && {
+      managers: [
+        managerStyleOf(awaySeasonTeam.customTeamId),
+        managerStyleOf(homeSeasonTeam.customTeamId),
+      ],
+    }),
     playerOverrides: {
       away: awayPlayers,
       home: homePlayers,

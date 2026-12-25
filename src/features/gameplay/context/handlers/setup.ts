@@ -43,6 +43,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
             /** Override the starting pitcher index per team. null = use 0 (default). */
             startingPitcherIdx?: [number | null, number | null];
             umpires?: GameUmpires;
+            managers?: State["managers"];
             timeOfDay?: TimeOfDay;
             /** Set when a game starts again, so that its stats still count once. */
             gameInstanceId?: string;
@@ -150,6 +151,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         pitcherGameLog: newPitcherGameLog,
         weather: weatherForSeed(peekSeed()),
         umpires: p.umpires,
+        managers: p.managers,
         timeOfDay: p.timeOfDay,
       };
     }

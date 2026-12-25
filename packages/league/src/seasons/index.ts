@@ -54,6 +54,7 @@ export {
   BODY_WEIGHT_RULESET,
   CURRENT_RULESET_VERSION,
   HEAD_TO_HEAD_RULESET,
+  MANAGER_STYLES_RULESET,
   MEASUREMENT_EFFECTS_RULESET,
 } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
