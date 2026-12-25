@@ -133,43 +133,6 @@ describe("on a full device", () => {
   });
 });
 
-describe("the card for a show the announcers promote", () => {
-  const caption: BoothLine = {
-    speaker: "color",
-    text: TV_SHOWS[0].lines[1],
-    energy: "engaged",
-    priority: 8,
-  };
-  const card = () => screen.queryByTestId("promo-card");
-
-  it("is on television only", () => {
-    const { props, update } = setup({}, { caption });
-    expect(card()).toHaveTextContent("Infield Fly");
-    for (const watching of ["seat", "eyes"] as const) {
-      update({}, { settings: { ...props.settings, watching } });
-      expect(card()).toBeNull();
-    }
-    update({}, { settings: { ...props.settings, watching: "radio" }, picture: null });
-    expect(card()).toBeNull();
-  });
-
-  it("makes way for an open panel, a decision, a replay and the final card", () => {
-    const { update } = setup({}, { caption });
-    press("Broadcast settings");
-    expect(card()).toBeNull();
-    press("Close broadcast settings");
-    expect(card()).toBeInTheDocument();
-    update({}, { autoReplay: true });
-    expect(card()).toBeNull();
-    update({ pendingDecision: { kind: "defensive_shift" } });
-    expect(card()).toBeNull();
-    update({ gameOver: true });
-    expect(card()).toBeNull();
-    update({});
-    expect(card()).toBeInTheDocument();
-  });
-});
-
 describe("scorebug", () => {
   it("shows a pitch's speed before its outcome, and nothing where none was measured", () => {
     const pitch = playGame(3).events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
@@ -950,5 +913,42 @@ describe("the station's logo", () => {
     expect(logo()).toBeInTheDocument();
     update({ pendingDecision: { kind: "bunt" } as DecisionType });
     expect(logo()).toBeNull();
+  });
+});
+
+describe("the card for a show the announcers promote", () => {
+  const caption: BoothLine = {
+    speaker: "color",
+    text: TV_SHOWS[0].lines[1],
+    energy: "engaged",
+    priority: 8,
+  };
+  const card = () => screen.queryByTestId("promo-card");
+
+  it("is on television only", () => {
+    const { props, update } = setup({}, { caption });
+    expect(card()).toHaveTextContent("Infield Fly");
+    for (const watching of ["seat", "eyes"] as const) {
+      update({}, { settings: { ...props.settings, watching } });
+      expect(card()).toBeNull();
+    }
+    update({}, { settings: { ...props.settings, watching: "radio" }, picture: null });
+    expect(card()).toBeNull();
+  });
+
+  it("makes way for an open panel, a decision, a replay and the final card", () => {
+    const { update } = setup({}, { caption });
+    press("Broadcast settings");
+    expect(card()).toBeNull();
+    press("Close broadcast settings");
+    expect(card()).toBeInTheDocument();
+    update({}, { autoReplay: true });
+    expect(card()).toBeNull();
+    update({ pendingDecision: { kind: "defensive_shift" } });
+    expect(card()).toBeNull();
+    update({ gameOver: true });
+    expect(card()).toBeNull();
+    update({});
+    expect(card()).toBeInTheDocument();
   });
 });
