@@ -1,16 +1,20 @@
 /** Filling a team must not change anybody who is on it. */
 import { FULL_ROSTER, generateLeagueTeams, rosterSize } from "@blipit/league";
+import { demoRoster } from "@feat/customTeams/generation/demoRoster";
 import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
-import type { TeamPlayer } from "@storage/types";
+import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
+import { installOldDemoTeams } from "@test/helpers/demoTeams";
 
 import { _resetLockCacheForTests, makeCustomTeamStore } from "./customTeamStore";
 import { CustomTeamLockedError } from "./errors";
 import { fillTeam } from "./fillTeam";
+
+const LEGENDS = DEMO_TEAMS.find(({ demoId }) => demoId === "ct_demo_lak")!;
 
 let db: BallgameDb;
 let store: ReturnType<typeof makeCustomTeamStore>;
@@ -33,21 +37,12 @@ const oldLeagueTeam = async () => {
   return store.createCustomTeam(input);
 };
 
-/** As the starting teams were stored until they had 26 players. */
+/** A demo team of version 1.4 that got another name, so it isn't brought up to date by itself. */
 const oldDemoTeam = async () => {
-  const { name, city, abbreviation, lineup, bench, pitchers } = DEMO_TEAMS[1];
-  const withIds = (players: typeof lineup, section: string) =>
-    players.map((player, i) => ({ ...player, id: `demo_${section}${i}` }) as TeamPlayer);
-  return store.createCustomTeam({
-    ...{ name, city, abbreviation },
-    roster: {
-      lineup: withIds(lineup, "l"),
-      bench: withIds(bench, "b").map((player, i) =>
-        i === 0 ? { ...player, position: "3B" } : player,
-      ),
-      pitchers: withIds(pitchers, "p").slice(0, 4),
-    },
-  });
+  await installOldDemoTeams(db);
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  await store.updateCustomTeam(LEGENDS.demoId, { name: "Lions" });
+  return LEGENDS.demoId;
 };
 
 /** Every save of a team writes new times for all of its players. */
@@ -78,6 +73,44 @@ it.each([
   expect(roster.pitchers.filter((p) => p.pitchingRole === "SP")).toHaveLength(
     FULL_ROSTER.startingPitchers,
   );
+});
+
+it("gives a changed demo team the pitchers that everybody's has", async () => {
+  const id = await oldDemoTeam();
+  await fillTeam(store, id);
+  const shipped = new Map(demoRoster(LEGENDS).pitchers.map((player) => [player.id, player]));
+  const { bench, pitchers } = (await store.getCustomTeam(id))!.roster;
+  // The Legends had four substitutes and no second catcher, so one reliever has no place.
+  expect(bench!.map(({ position }) => position)).toEqual(["3B", "1B", "LF", "SS", "C"]);
+  const joined = pitchers.slice(4);
+  expect(joined).toHaveLength(8);
+  for (const { id: pitcherId, look, jerseyNumber, pitching, name } of joined)
+    expect(shipped.get(pitcherId)).toMatchObject({ look, jerseyNumber, pitching, name });
+});
+
+it("leaves a demo pitcher on the team he went to", async () => {
+  const id = await oldDemoTeam();
+  const { pitchers } = demoRoster(LEGENDS);
+  const pitcher = pitchers[4];
+  const lineup = [makePlayer({ id: "pl_otter", name: "Ann Otter" })];
+  const other = await store.createCustomTeam({
+    name: "Otters",
+    roster: { lineup, pitchers: [pitcher] },
+  });
+  await fillTeam(store, id);
+  expect((await store.getCustomTeam(other))!.roster.pitchers).toHaveLength(1);
+  const { roster } = (await store.getCustomTeam(id))!;
+  expect(rosterSize(roster)).toBe(26);
+  expect(roster.pitchers.map((player) => player.id)).not.toContain(pitcher.id);
+});
+
+it("makes a demo team that nobody changed the one of today", async () => {
+  await installOldDemoTeams(db);
+  expect(await fillTeam(store, LEGENDS.demoId)).toBe(9);
+  const { roster, colors } = (await store.getCustomTeam(LEGENDS.demoId))!;
+  expect(colors).toEqual(LEGENDS.colors);
+  expect(roster.bench![0]).toMatchObject({ name: "Mike Garcia", position: "C" });
+  expect(roster.pitchers).toHaveLength(13);
 });
 
 it("does nothing the second time", async () => {
