@@ -46,6 +46,8 @@ export interface Footwork {
   watching?: boolean;
   /** Someone comes to a stop standing up, so a foot in the air comes down at once. */
   stopping?: boolean;
+  /** It leads into a run, so a foot that ends in the air swings on instead of waiting there. */
+  running?: boolean;
   /** How long all of it takes; unhurried when left out. */
   seconds?: number;
 }
@@ -232,8 +234,9 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const airborne = work.stopping && first && done === 0 && a.ball[1] > AIRBORNE;
   const soon = (LANDS_WITHIN * pairs) / (work.seconds ?? Infinity);
   const lands = airborne && soon > 0 ? Math.min(opened, soon) : opened;
-  // An airborne destination is not a landing: keep the first foot moving until the motion takes over.
-  const leaves = done === pairs - 1 && b.ball[1] > AIRBORNE;
+  // In a run a foot in the air is on its way: it moves until the run takes over. Anywhere else one
+  // that ends off the ground, like on a bag, has to be there in good time.
+  const leaves = work.running && first && done === pairs - 1 && b.ball[1] > AIRBORNE;
   const [up, down] = first ? [0, leaves ? 1 : lands] : [closing, closed];
   const swing = clamp((local - done - up) / (down - up), 0, 1);
   const uneven = unevenness(work);
@@ -252,8 +255,8 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
     const weight = stays > 0 ? smooth((local - down) / (opened - down)) : 1;
     return { ...to, pitch: lerp(touch, to.pitch, weight) };
   }
-  // Up before it goes anywhere, and there before it comes down; a foot that leaves in the air keeps moving to the end.
-  const k = smooth((swing - 0.08) / (first && leaves ? 0.92 : 0.84));
+  // Up before it goes anywhere, and there before it comes down; a foot that swings on into a run moves to the very end.
+  const k = smooth((swing - 0.08) / (leaves ? 0.92 : 0.84));
   const far = Math.hypot(...sub(to.ball, from.ball));
   const air = Math.sin(Math.PI * swing);
   const ball = mix(from.ball, to.ball, k);

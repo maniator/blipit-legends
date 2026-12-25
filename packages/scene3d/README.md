@@ -4,7 +4,7 @@ Everything that draws a ballgame in 3D: the player models, their skeleton and mo
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
-When a movement changes into an airborne pose, the first foot keeps moving until the new movement takes over rather than pausing in the air.
+When someone breaks into a run with a foot in the air, that foot swings on until the run takes over instead of pausing there. Going into anything else, a foot that ends off the ground, like on a bag, gets there early.
 
 ## What is in it
 
