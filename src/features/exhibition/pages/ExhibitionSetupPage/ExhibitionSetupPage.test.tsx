@@ -56,6 +56,7 @@ function renderPage() {
 describe("ExhibitionSetupPage", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    localStorage.clear();
     // Reset useCustomTeams to empty-teams default so each test is hermetic.
     // (vi.clearAllMocks does NOT reset mockReturnValue overrides.)
     const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
@@ -166,6 +167,8 @@ describe("ExhibitionSetupPage", () => {
     const user = userEvent.setup();
     renderPage();
 
+    expect(screen.getByRole("radio", { name: "Day" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Night" }));
     await act(async () => {
       await user.click(screen.getByTestId("play-ball-button"));
     });
@@ -174,6 +177,7 @@ describe("ExhibitionSetupPage", () => {
       expect.objectContaining({
         homeTeam: "ct_home",
         awayTeam: "ct_away",
+        timeOfDay: "night",
         managedTeam: null,
         playerOverrides: expect.objectContaining({
           awayOrder: expect.any(Array),
