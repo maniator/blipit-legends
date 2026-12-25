@@ -8,7 +8,8 @@ import { batSide, pitcherShape, tired } from "../people";
  * decision, and `ManagerSettings` is the only thing that makes one manager differ from another.
  */
 
-const lead = (now: Situation, side: Side): number =>
+/** Runs that a side is ahead. */
+export const lead = (now: Situation, side: Side): number =>
   now.score[side] - now.score[side === 0 ? 1 : 0];
 
 export const wantsStealAsked = (now: Situation): { from: 1 | 2 } | null => {
@@ -151,7 +152,7 @@ const armValue = (arm: Player, batter: Player): number => {
   return velocity + control + movement + (batSide(batter, arm) === arm.throws ? 4 : 0);
 };
 /** Points of ability that a manager gives up to spare a pitcher with nothing left. */
-const SPARED = 24;
+export const SPARED = 24;
 /** The same, less what is missing after yesterday. */
 const worthNow = (arm: Player, batter: Player): number =>
   armValue(arm, batter) - SPARED * tired(arm);

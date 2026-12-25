@@ -81,15 +81,28 @@ export class ManagingTally {
             return batSide(playerOf(setup, side, id), arm) === arm.throws ? "same" : "opposite";
           });
           this.add(`bat, ${off} to ${on}`);
-          this.add(bases[1] || bases[2] ? "bat, scoring position" : bases[0] ? "bat, first" : "bat, empty");
+          this.add(
+            bases[1] || bases[2] ? "bat, scoring position" : bases[0] ? "bat, first" : "bat, empty",
+          );
           if (mound[side === 0 ? 1 : 0] === setup.teams[side === 0 ? 1 : 0].startingPitcher)
             this.add("bat, against the starter");
         }
         if (as === "pitch") {
           const first = e.out === setup.teams[side].startingPitcher;
           this.add(first ? "starter out" : "reliever out");
-          if (started) this.add(first ? "starter out, in the inning" : "reliever out, in the inning");
+          if (started)
+            this.add(first ? "starter out, in the inning" : "reliever out, in the inning");
           mound[side] = e.in;
+          const ahead3 = ahead(side);
+          if (inning === setup.rules.innings && !started && ahead3 >= 1 && ahead3 <= 3) {
+            const { players, bullpen } = setup.teams[side];
+            const stuff = (id: string) => {
+              const { velocity, control, movement } = players[id]!.ratings;
+              return velocity + control + movement;
+            };
+            this.add("save spots");
+            if (bullpen.every((id) => stuff(id) <= stuff(e.in))) this.add("saves by the closer");
+          }
         }
         bases = bases.map((id) => (id === e.out ? e.in : id));
       }

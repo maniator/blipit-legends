@@ -1,6 +1,7 @@
 import type { ManagerStyle, Player, PlayerId, Side, Situation } from "../contract";
 import { clamp, exp } from "../math";
 import { batSide, tired } from "../people";
+import { lead, SPARED } from "./manager";
 
 /*
  * How the computer manages a team that has a `ManagerStyle`. Nothing here waits for a certain
@@ -8,174 +9,200 @@ import { batSide, tired } from "../people";
  * rolls no dice, so the same situation always gets the same decision from the same manager.
  *
  * The numbers were set by comparing thousands of games with the major leagues, in
- * `testing/managing.ts`. `manager.ts` has what managers without a style go by.
+ * `testing/managing.ts`. `manager.ts` has what managers without a style go by, and what both share.
  */
 
-const other = (side: Side): Side => (side === 0 ? 1 : 0);
-const lead = (now: Situation, side: Side): number => now.score[side] - now.score[other(side)];
 /** Innings left, with the one being played. Extra innings are all the last one. */
 const inningsLeft = (now: Situation, innings: number): number =>
   Math.max(1, innings - now.inning + 1);
 
-export const AVERAGE_MANAGER: ManagerStyle = { hook: 0, steals: 0, bench: 0 };
-const trait = (value: number): number => (Number.isFinite(value) ? clamp(value, -1, 1) : 0);
+/** One trait, as an average manager has it when it is missing or isn't a number. */
+const trait = (style: ManagerStyle, name: keyof ManagerStyle): number =>
+  Number.isFinite(style[name]) ? clamp(style[name], -1, 1) : 0;
 
+/** Variance of the runs that two teams score in an inning. */
+const VARIES = 2.2;
 /**
- * How much one run changes who wins, against the first inning of a tied game, which is 1. About 3
- * in a tied ninth, and close to 0 once the game is decided.
+ * How much one run changes who wins, against the first inning of a tied game of nine, which is 1.
+ * It is 3 in a tied ninth, and close to 0 once the game is decided.
  */
 export const closeness = (now: Situation, innings: number): number => {
-  // Two teams score with a variance of about 1.1 runs an inning each.
-  const varies = 2.2 * inningsLeft(now, innings);
   const ahead = lead(now, 0);
-  return exp((-ahead * ahead) / (2 * varies)) * Math.sqrt((2.2 * innings) / varies);
+  const left = VARIES * inningsLeft(now, innings);
+  return exp((-ahead * ahead) / (2 * left)) * Math.sqrt((9 * VARIES) / left);
 };
+/** 0 in a game that is decided, 1 in a close and late one. */
+const weight = (now: Situation, innings: number): number =>
+  clamp((closeness(now, innings) - 0.5) / 1.1, 0, 1);
 
 /** What a hitter's points of contact are worth together with the rest of his bat. */
 const bat = ({ ratings }: Player): number => ratings.contact + ratings.power * 0.7;
 /** What batting from the other side than the pitcher throws from is worth, in the same points. */
 const OTHER_HAND = 9;
-const batAgainst = (player: Player, pitcher: Player): number =>
-  bat(player) + (batSide(player, pitcher) === pitcher.throws ? 0 : OTHER_HAND);
 /** A player over a whole game: legs and glove count too. */
 const allRound = (player: Player): number =>
   bat(player) + (player.ratings.speed + player.ratings.fielding) * 0.8;
 
-/** Turns at bat that the spot of the player who leaves will come up for after this one. */
+/** Turns at bat that a spot in the order still has after this one. */
 const turnsLeft = (now: Situation, innings: number): number =>
-  Math.max(0, ((inningsLeft(now, innings) - 1) * 4.2) / 9);
+  ((inningsLeft(now, innings) - 1) * 4.2) / 9;
 
-export interface Bench {
+export interface BenchView {
   /** Everyone who is still on it. */
   bench: readonly Player[];
+  /** How many have left it already. */
+  gone: number;
   innings: number;
   style: ManagerStyle;
 }
 
-/** Points that a manager wants for giving up one of his last few players this early. */
-const spared = (now: Situation, { bench, innings, style }: Bench): number =>
-  (2 * (inningsLeft(now, innings) - 1)) / Math.max(1, bench.length) - 1.2 * trait(style.bench);
+export interface PinchHitter {
+  id: PlayerId;
+  /** What he is worth more than the batter who is up, in points of contact. */
+  worth: number;
+}
+/** The bench as pinch hitters for the batter who is up, best first. */
+export const rankPinchHitters = (
+  now: Situation,
+  batter: Player,
+  pitcher: Player,
+  { bench, innings }: Pick<BenchView, "bench" | "innings">,
+): PinchHitter[] => {
+  const ahead = lead(now, now.batting);
+  // A team that is ahead would rather keep its gloves in.
+  const needsRuns = ahead > 0 ? Math.max(0.6, 0.95 - ahead * 0.06) : ahead < -4 ? 0.9 : 1;
+  const scoring = now.bases[1] || now.bases[2] ? 1.1 : 1;
+  const hand = (player: Player) => (batSide(player, pitcher) === pitcher.throws ? 0 : OTHER_HAND);
+  return bench
+    .map((player, i) => {
+      const better = bat(player) - bat(batter);
+      // A bat that is simply better counts for half, or a team with a good bench would empty it.
+      const gains = hand(player) - hand(batter) + (better > 0 ? better * 0.5 : better);
+      const loses =
+        Math.max(0, allRound(batter) - allRound(player)) * turnsLeft(now, innings) * 0.5;
+      return { id: player.id, worth: gains * needsRuns * scoring - loses, i };
+    })
+    .sort((a, b) => b.worth - a.worth || a.i - b.i)
+    .map(({ id, worth }) => ({ id, worth }));
+};
 
 /**
  * Who bats for the batter who is up, or null. Mostly for the other hand against a reliever, and
- * more readily by a team that needs runs than by one that has to keep its gloves in.
+ * the more readily the fewer turns the batter would still have.
  */
 export const pinchHitterBrain = (
   now: Situation,
   batter: Player,
   pitcher: Player,
-  { starter, ...team }: Bench & { starter: boolean },
+  { starter, ...team }: BenchView & { starter: boolean },
 ): PlayerId | null => {
-  const ahead = lead(now, now.batting);
-  const needsRuns = ahead > 0 ? Math.max(0.6, 0.95 - ahead * 0.06) : ahead < -4 ? 0.9 : 1;
-  const onSecond = now.bases[1] !== null || now.bases[2] !== null;
-  const later = turnsLeft(now, team.innings);
-  let best: { id: PlayerId; worth: number } | null = null;
-  for (const player of team.bench) {
-    const gains = batAgainst(player, pitcher) - batAgainst(batter, pitcher);
-    const loses = Math.max(0, allRound(batter) - allRound(player)) * later * 0.5;
-    const worth = gains * needsRuns * (onSecond ? 1.1 : 1) - loses;
-    if (!best || worth > best.worth) best = { id: player.id, worth };
-  }
-  // The starter is on his way out, and then the other hand may be wanted against his reliever.
-  const wants = 8.4 + spared(now, team) + (starter ? 8 : 0);
+  const [best] = rankPinchHitters(now, batter, pitcher, team);
+  const later = inningsLeft(now, team.innings) - 1;
+  const wants =
+    7 +
+    (1.4 * later) / Math.max(1, team.bench.length) +
+    2 * team.gone -
+    1.2 * trait(team.style, "bench") +
+    // The starter is on his way out, and then the other hand may be wanted against his reliever.
+    (starter ? 8 : 0);
   return best && best.worth >= wants ? best.id : null;
 };
 
-/** How much a single run is worth going for, by how far ahead a team is. */
-const ONE_RUN: Record<number, number> = { [-2]: 0.45, [-1]: 1, 0: 0.85, 1: 0.55, 2: 0.4, 3: 0.3 };
+/** How much a single run is worth going for, by how far ahead a team is. Nothing beyond that. */
+const ONE_RUN = new Map([[-2, 0.45], [-1, 1], [0, 0.85], [1, 0.65], [2, 0.5], [3, 0.35]]); // prettier-ignore
 
-export interface Swap {
+export interface PinchRunner {
   out: PlayerId;
   on: PlayerId;
 }
 /** Who runs for whom before this batter, or null. A run has to matter, and the game to be late. */
 export const pinchRunnerBrain = (
   now: Situation,
-  runners: readonly (Player | null)[],
-  team: Bench,
-): Swap | null => {
-  const late = clamp(1.2 - (inningsLeft(now, team.innings) - 1) * 0.27, 0, 1);
-  const matters = late * (ONE_RUN[lead(now, now.batting)] ?? 0.1);
-  if (matters <= 0) return null;
-  const later = turnsLeft(now, team.innings);
-  let best: (Swap & { worth: number }) | null = null;
-  // Nobody runs for someone who is a fly ball away from scoring.
-  runners.slice(0, 2).forEach((runner, bag) => {
-    // The run that counts is the one in front.
-    if (!runner || (bag === 0 && now.bases[1] && lead(now, now.batting) >= -1)) return;
-    for (const player of team.bench) {
+  /** On first and on second. From third a fly ball brings anyone home. */
+  runners: readonly [Player | null, Player | null],
+  { bench, gone, innings, style }: BenchView,
+): PinchRunner | null => {
+  const ahead = lead(now, now.batting);
+  const late = clamp(1.2 - (inningsLeft(now, innings) - 1) * 0.27, 0, 1);
+  const matters = late * (ONE_RUN.get(ahead) ?? 0);
+  if (matters === 0) return null;
+  const [onFirst, onSecond] = runners;
+  // The run that counts is the one in front.
+  const runner = onSecond && ahead >= -1 ? onSecond : onFirst;
+  if (!runner) return null;
+  const again = (turnsLeft(now, innings) + 0.15) * 0.35;
+  const [best] = bench
+    .map((player, i) => {
       const faster = player.ratings.speed - runner.ratings.speed;
-      const loses = Math.max(0, bat(runner) - bat(player)) * (later + 0.15) * 0.35;
-      const worth = faster * matters * (bag === 0 ? 1 : 0.85) - loses;
-      if (!best || worth > best.worth) best = { out: runner.id, on: player.id, worth };
-    }
-  });
-  const found = best as (Swap & { worth: number }) | null;
-  const wants = 1.5 + spared(now, team) / 5;
-  return found && found.worth >= wants ? { out: found.out, on: found.on } : null;
+      const worse = Math.max(0, bat(runner) - bat(player));
+      return { on: player.id, i, worth: faster * matters - worse * again };
+    })
+    .sort((a, b) => b.worth - a.worth || a.i - b.i);
+  const wants = 1 + 0.4 * gone - 0.3 * trait(style, "bench");
+  return best && best.worth >= wants ? { out: runner.id, on: best.on } : null;
 };
 
 export interface StealView {
   from: 1 | 2;
   /** The batter who is up is worse than the rest of the lineup. */
   lightBat: boolean;
-  /** Share of the teammates in the lineup who are quicker than the runner. */
-  quicker: number;
+  runner: Player;
+  lineup: readonly Player[];
   style: ManagerStyle;
 }
 /** Chance above the least one that a steal needs, by the base it starts from and the outs. */
-const STEAL_EXTRA = { 1: [0.116, 0.108, 0.1], 2: [0.1, 0.07, 0.095] } as const;
+const STEAL_EXTRA = { 1: [0.116, 0.108, 0.1], 2: [0.1, 0.06, 0.09] } as const;
 /**
- * The chance a steal needs. With two out a runner has little to lose on first, and on second
- * nothing to gain. A team that is far behind waits for a big inning.
+ * The chance a steal needs. The quickest of a team have a green light and the slowest need a gift,
+ * so slow teams run too. A team that is far behind waits for a big inning.
  */
 export const styledStealNeeds = (
   now: Situation,
   least: number,
-  { from, lightBat, quicker, style }: StealView,
+  { from, lightBat, runner, lineup, style }: StealView,
 ): number => {
   const ahead = lead(now, now.batting);
   if (ahead <= -5 || ahead >= 7) return 1;
-  const behind = ahead < -1 ? (-1 - ahead) * 0.025 : 0;
+  const { speed } = runner.ratings;
+  const others = lineup.filter(({ id }) => id !== runner.id).map(({ ratings }) => ratings.speed);
+  const quicker = others.filter((other) => other > speed).length;
+  const level = others.filter((other) => other === speed).length;
+  const average = others.reduce((sum, other) => sum + other, speed) / (others.length + 1);
   const extra =
     STEAL_EXTRA[from][Math.min(now.outs, 2)]! +
     (lightBat ? -0.01 : 0.02) +
-    behind +
+    (ahead < -1 ? (-1 - ahead) * 0.025 : 0) +
     (ahead >= 5 ? 0.06 : 0) +
-    // The quickest have a green light, the slowest need a gift.
-    (quicker - 0.35) * 0.14 -
-    trait(style.steals) * 0.022;
-  return least + Math.max(-0.08, extra);
+    ((quicker + level / 2) / Math.max(1, others.length) - 0.35) * 0.14 +
+    // A team that is quick all through doesn't run at every chance either.
+    Math.max(0, average) * 0.005 -
+    trait(style, "steals") * 0.022;
+  return least + Math.max(0, extra);
 };
 
-const FASTBALL_COUNT = 0.03;
 /** Is this the pitch to run on? Everybody looks for it on the first one, and a slow one is best. */
-export const isPitchForStyle = ({ balls, strikes }: Situation, toSpare: number): boolean => {
-  if (balls === 3) return false;
-  const wants = balls + strikes === 0 ? 0.05 : balls > strikes ? FASTBALL_COUNT : 0;
-  return toSpare >= wants;
-};
+export const isPitchForStyle = ({ balls, strikes }: Situation, toSpare: number): boolean =>
+  balls < 3 && toSpare >= (balls + strikes === 0 ? 0.05 : balls > strikes ? 0.03 : 0);
 
-/** How good an arm is against this batter, less what is missing after yesterday. */
-const armValue = (arm: Player, batter: Player): number => {
-  const { velocity, control, movement } = arm.ratings;
-  return velocity + control + movement + (batSide(batter, arm) === arm.throws ? OTHER_HAND / 2 : 0);
-};
-const SPARED = 24;
+/** How good an arm is, whoever bats. */
+const stuff = ({ ratings }: Player): number =>
+  ratings.velocity + ratings.control + ratings.movement;
+/** The same against this batter. */
+const against = (arm: Player, batter: Player): number =>
+  stuff(arm) + (batSide(batter, arm) === arm.throws ? OTHER_HAND / 2 : 0);
+/** The same, less what is missing after yesterday. */
 const worthNow = (arm: Player, batter: Player): number =>
-  armValue(arm, batter) - SPARED * tired(arm);
+  against(arm, batter) - SPARED * tired(arm);
 
-const isSaveSpot = (now: Situation, side: Side, innings: number): boolean => {
-  const ahead = lead(now, side);
-  return now.inning >= innings && ahead >= 1 && ahead <= 3;
-};
+const isSave = (now: Situation, side: Side, innings: number): boolean =>
+  now.inning >= innings && lead(now, side) >= 1 && lead(now, side) <= 3;
 
-/** 0 in a game that is decided, 1 in a close and late one. */
-const weight = (now: Situation, innings: number): number =>
-  clamp((closeness(now, innings) - 0.5) / 1.1, 0, 1);
-
-/** The closer the game, the better the arm. The best one waits for the ninth unless it can't wait. */
+/** Points that the closer counts for less while he waits for his ninth. */
+const CLOSER_WAITS = 12;
+/**
+ * Who comes in, once somebody has to. The closer it is, the better the arm. The best of them, the
+ * closer, gets the save, and until then he waits unless the game hangs on it.
+ */
 export const styledReliever = (
   now: Situation,
   side: Side,
@@ -185,23 +212,35 @@ export const styledReliever = (
 ): PlayerId => {
   const spare = arms.filter((arm) => !arm.startsSoon);
   const bullpen = spare.length > 0 ? spare : arms;
-  const matters = weight(now, innings);
-  const isLast = now.inning >= innings;
-  const ranked = bullpen
-    .map((arm, i) => ({ arm, i, able: armValue(arm, batter) }))
-    .sort((a, b) => b.able - a.able || a.i - b.i);
-  // In a tied or lost ninth nobody waits for a save, and in the eighth only a jam brings him in.
-  const holds = !isLast && ranked.length > 1 && lead(now, side) >= 0 ? ranked[0] : null;
-  const worth = ({ arm, able }: (typeof ranked)[number]): number =>
-    able * (2 * matters - 1) - SPARED * tired(arm) - (arm.id === holds?.arm.id ? 12 : 0);
-  const [on] = ranked
-    .map((one) => ({ one, worth: worth(one) }))
-    .sort((a, b) => b.worth - a.worth || (matters >= 0.5 ? a.one.i - b.one.i : b.one.i - a.one.i));
-  return on!.one.arm.id;
+  const closer = bullpen.reduce((best, arm) => (stuff(arm) > stuff(best) ? arm : best));
+  const ahead = lead(now, side);
+  if (isSave(now, side, innings) && tired(closer) < 0.5) return closer.id;
+  // Three ahead late is still a game to win. A team that is behind spares its best for tomorrow.
+  const setUp = ahead === 3 && now.inning >= innings - 2 ? 0.65 : 0;
+  const most = ahead < 0 ? 0.6 : 1;
+  const matters = clamp(weight(now, innings), setUp, most);
+  const waits = bullpen.length > 1 && (now.inning < innings || ahead < 0);
+  const [on] = bullpen
+    .map((arm, i) => {
+      const worth = against(arm, batter) * (2 * matters - 1) - SPARED * tired(arm);
+      return { arm, i, worth: worth - (waits && arm === closer ? CLOSER_WAITS : 0) };
+    })
+    .sort((a, b) => b.worth - a.worth || (matters >= 0.5 ? a.i - b.i : b.i - a.i));
+  return on!.arm.id;
 };
 
-/** A reliever faces three batters or ends the inning, as in the majors since 2020. */
+export interface HookView {
+  starter: boolean;
+  /** No pitch yet in this half inning. */
+  fresh: boolean;
+  innings: number;
+  style: ManagerStyle;
+}
+
+/** A pitcher faces three batters or ends the inning, as in the majors since 2020. */
 const LEAST_FACED = 3;
+/** Pitches that an inning takes. */
+const AN_INNING = 14;
 
 /** Which reliever comes in now, or null to leave the pitcher in. Asked before each new batter. */
 export const styledHook = (
@@ -212,58 +251,47 @@ export const styledHook = (
   batter: Player,
   { starter, fresh, innings, style }: HookView,
 ): PlayerId | null => {
+  // Whoever starts one of the next games is not used up in relief.
   const bullpen = arms.filter((arm) => !arm.startsSoon);
-  if (bullpen.length === 0) return null;
   const { pitches, battersFaced, allowed, settings } = now.teams[side];
-  if (pitches === 0 || (!fresh && battersFaced < LEAST_FACED)) return null;
-  const ahead = lead(now, side);
-  const left = inningsLeft(now, innings);
-  const hook = trait(style.hook);
-  const sooner = settings.quickHook - 0.5;
-  const matters = weight(now, innings);
-  const shape = 1 - 0.12 * tired(pitcher);
-  // Arms that are left for the innings that are left. With too few, whoever is in goes longer.
-  const rested = bullpen.filter((arm) => tired(arm) < 0.5).length;
-  const short = clamp(left - rested, 0, 3);
-  // In a game that is decided nobody spends another arm.
-  const decided = Math.abs(ahead) >= 6 ? 1 : 0;
-  const jam = now.bases.filter(Boolean).length;
+  if (bullpen.length === 0 || pitches === 0) return null;
+  if (!fresh && battersFaced < LEAST_FACED) return null;
   const on = styledReliever(now, side, bullpen, batter, innings);
   const next = bullpen.find((arm) => arm.id === on)!;
+  const hook = trait(style, "hook");
+  const matters = weight(now, innings);
+  const jam = now.bases.filter(Boolean).length;
+  // With fewer rested arms than innings whoever is in goes longer, and in a game that is decided
+  // nobody spends another one.
+  const rested = bullpen.filter((arm) => tired(arm) < 0.5).length;
+  const short = clamp(inningsLeft(now, innings) - rested, 0, 3);
+  const decided = Math.abs(lead(now, side)) >= 6;
+  // One who came in tired doesn't last as long.
+  const shape = 1 - 0.12 * tired(pitcher);
+  const sooner = settings.quickHook - 0.5;
+  const { stamina } = pitcher.ratings;
   if (starter) {
     const gem = allowed === 0 && now.inning >= innings - 2;
-    const seen = now.teams[other(side)].turns[batter.id] ?? 0;
     const most =
-      (88 +
-        pitcher.ratings.stamina * 0.3 -
-        sooner * 50 -
-        6 * hook +
-        (gem ? 20 : clamp((2 - allowed) * 4, -18, 6)) +
-        short * 4 +
-        decided * 4) *
-      shape;
+      (87 + stamina * 0.3 - sooner * 50 - 6 * hook + short * 4 + (decided ? 4 : 0)) * shape +
+      (gem ? 20 : clamp((2 - allowed) * 2, -9, 4));
     // Nobody starts an inning he won't finish.
-    if (fresh) return pitches >= most - 14 ? on : null;
-    const trouble = jam > 0 ? 3 + 4 * matters + (seen >= 2 ? 2 : 0) : 0;
+    if (fresh) return pitches >= most - AN_INNING ? on : null;
+    const timesSeen = now.teams[side === 0 ? 1 : 0].turns[batter.id] ?? 0;
+    const trouble = jam > 0 ? 3 + 4 * matters + (timesSeen >= 2 ? 2 : 0) : 0;
     return pitches >= most - trouble ? on : null;
   }
-  const most = (27 + pitcher.ratings.stamina * 0.3 - sooner * 20 - 1.5 * hook + short * 8 + decided * 14) * shape;
+  const most =
+    (27 + stamina * 0.3 - sooner * 20 - 1.5 * hook + short * 8 + (decided ? 14 : 0)) * shape;
   const better = worthNow(next, batter) - worthNow(pitcher, batter);
-  if (fresh) {
-    if (isSaveSpot(now, side, innings) && better >= 4) return on;
-    // An inning each, and a second one for whoever got through the first in no time.
-    return pitches >= most - 15 ? on : null;
-  }
+  // An inning each, two for whoever got through the first in no time, and the closer closes.
+  if (fresh)
+    return pitches >= most - AN_INNING || (isSave(now, side, innings) && better >= 4) ? on : null;
   if (pitches >= most + 4) return on;
-  // Someone who gets hit in a close game, or the wrong hand for the batter who can decide it.
-  const hit = allowed >= 1 && jam > 1 && matters > 0.3;
-  const wrongHand = jam > 0 && matters > 0.45 && better >= 6 - hook;
-  return hit || wrongHand ? on : null;
+  if (jam === 0) return null;
+  // Someone who is being hit in a close game, or whose hand suits the batter who can decide it.
+  const isHit = allowed >= 1 && jam > 1 && matters > 0.3;
+  const wrongHand =
+    batSide(batter, pitcher) !== pitcher.throws && batSide(batter, next) === next.throws;
+  return isHit || (wrongHand && matters > 0.4 && better >= 4 - 2 * hook) ? on : null;
 };
-export interface HookView {
-  starter: boolean;
-  /** No pitch yet in this half inning. */
-  fresh: boolean;
-  innings: number;
-  style: ManagerStyle;
-}

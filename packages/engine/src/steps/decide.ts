@@ -1,5 +1,4 @@
 import {
-  AVERAGE_MANAGER,
   buntBrain,
   hookBrain,
   isBetterBat,
@@ -10,6 +9,7 @@ import {
   pinchHitterBrain,
   pinchRunnerBrain,
   rankBench,
+  rankPinchHitters,
   stealNeeds,
   strategyBrain,
   styledHook,
@@ -60,16 +60,28 @@ const lineupOf = (game: Game): Player[] =>
 const styleOf = (game: Game, side: Side): ManagerStyle | undefined =>
   game.setup.teams[side].manager;
 
+/** Whoever is on the mound has to pitch on, so nobody bats or runs for him in passing. */
+const isOnMound = (game: Game, side: Side, id: PlayerId): boolean =>
+  game.now.teams[side].fielders.P === id;
+
+const benchOf = (game: Game, style: ManagerStyle) => {
+  const side = batting(game);
+  const { bench } = game.now.teams[side];
+  return {
+    bench: bench.map((id) => hitterNow(game, id)),
+    gone: game.setup.teams[side].bench.length - bench.length,
+    innings: game.setup.rules.innings,
+    style,
+  };
+};
 /** Who would bat for the batter who is up, if this manager had to say. */
 const pinchHitterFor = (game: Game, style: ManagerStyle): PlayerId | null => {
-  const side = batting(game);
+  const batter = batterId(game);
+  if (isOnMound(game, batting(game), batter)) return null;
   const pitcher = pitcherNow(game);
-  return pinchHitterBrain(game.now, hitterNow(game, batterId(game)), pitcher, {
-    bench: game.now.teams[side].bench.map((id) => hitterNow(game, id)),
-    innings: game.setup.rules.innings,
-    starter: pitcher.id === game.setup.teams[fielding(game)].startingPitcher,
-    style,
-  });
+  const starter = pitcher.id === game.setup.teams[fielding(game)].startingPitcher;
+  const team = { ...benchOf(game, style), starter };
+  return pinchHitterBrain(game.now, hitterNow(game, batter), pitcher, team);
 };
 
 /** The base that a steal could be tried from now. */
@@ -155,11 +167,12 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const style = styleOf(game, batting(game));
       const thinksOf = Math.min(stealAt, computerStealAt);
       const least = person
-        ? stealAt
+        ? // With two out it comes up a lot, so only a good chance is worth stopping the game for.
+          stealAt + (game.now.outs === 2 ? 0.06 : 0)
         : style
           ? styledStealNeeds(game.now, thinksOf, {
-              ...{ from, lightBat, style },
-              quicker: lineup.filter((other) => other.ratings.speed > speed).length / 8,
+              ...{ from, lightBat, lineup, style },
+              runner: playerOf(game.setup, batting(game), runner),
             })
           : stealNeeds(game.now, thinksOf, {
               lightBat,
@@ -181,28 +194,29 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
   pinchHitter: {
     side: "batting",
     context: (game, person) => {
+      const { now, setup } = game;
       const side = batting(game);
-      const team = game.now.teams[side];
+      const team = now.teams[side];
       if (!team.settings.pinchHitter) return null;
-      // A person is asked when an average manager would send someone up, and in the old moments.
-      const isMoment =
-        styleOf(game, side) && !(person && wantsPinchHitterAsked(game.now))
-          ? game.now.balls + game.now.strikes === 0 &&
-            pinchHitterFor(game, person ? AVERAGE_MANAGER : styleOf(game, side)!) !== null
-          : wantsPinchHitterAsked(game.now);
-      if (!isMoment) return null;
+      const batter = batterId(game);
       const bench = team.bench.map((id) => hitterNow(game, id));
-      return { batter: batterId(game), bench: rankBench(bench, pitcherNow(game)) };
+      const pitcher = pitcherNow(game);
+      const style = styleOf(game, side);
+      if (!style)
+        return wantsPinchHitterAsked(now) ? { batter, bench: rankBench(bench, pitcher) } : null;
+      if (now.balls + now.strikes > 0) return null;
+      // Even a manager who likes his regulars would send someone up now: worth asking a person.
+      if (!pinchHitterFor(game, person ? { ...style, bench: -1 } : style)) return null;
+      const { innings } = setup.rules;
+      const ranked = rankPinchHitters(now, hitterNow(game, batter), pitcher, { bench, innings });
+      return { batter, bench: ranked.map(({ id }) => id) };
     },
     ifSilent: "stay",
     computer: (game, { batter, bench }) => {
-      const style = styleOf(game, batting(game));
-      if (style) {
-        const send = pinchHitterFor(game, style);
-        return send ? { send } : "stay";
-      }
       const best = bench[0];
       if (best === undefined) return "stay";
+      // With a style, the prompt comes up only when somebody is to be sent.
+      if (styleOf(game, batting(game))) return { send: best };
       const [on, off] = [best, batter].map((id) => hitterNow(game, id));
       return isWorthABat(game.now) && isBetterBat(on!, off!, pitcherNow(game))
         ? { send: best }
@@ -373,15 +387,10 @@ export const newBatter = (work: Work): void => {
   }
   const style = styleOf(game, off);
   if (!style || isHeld(game, manager(off)) || !now.teams[off].settings.pinchHitter) return;
-  const swap = pinchRunnerBrain(
-    now,
-    now.bases.map((runner) => runner && hitterNow(game, runner.id)),
-    {
-      bench: now.teams[off].bench.map((id) => hitterNow(game, id)),
-      innings: setup.rules.innings,
-      style,
-    },
-  );
+  const [first, second] = now.bases.map((runner) =>
+    runner && !isOnMound(game, off, runner.id) ? hitterNow(game, runner.id) : null,
+  ) as [Player | null, Player | null];
+  const swap = pinchRunnerBrain(now, [first, second], benchOf(game, style));
   if (swap) bringIn(work, off, swap.out, swap.on, "computer");
 };
 
