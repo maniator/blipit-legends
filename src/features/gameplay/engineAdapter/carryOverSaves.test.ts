@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { scheduledTimeOfDay } from "@blipit/league";
 import { storeEngineGameFile } from "@feat/engineGames/storage/engineSaves";
 import type { State } from "@feat/gameplay/context/index";
 import { throwPitch } from "@feat/gameplay/context/newEngine";
@@ -445,6 +446,17 @@ describe("one old game that is opened", () => {
         engineGame: { stored: true },
         stateSnapshot: { state: { pitchKey: stateAt(0.5).pitchKey } },
       });
+    });
+
+    it("is played at the time on the schedule, which it was begun without", async () => {
+      const opened = await newEngine.open(
+        { ...noteOf(stateAt(0.5)), ...readSeasonGameProgress("sg_1")!, id: "sg_1" },
+        vi.fn(),
+      );
+      if (!opened.ok) throw new Error(opened.why);
+      await opened.keeper.stop();
+      expect(stateAt(0.5).timeOfDay).toBeUndefined();
+      expect(opened.game.view.timeOfDay).toBe(scheduledTimeOfDay("abc"));
     });
 
     it("but does go back when the player chose an older save", async () => {

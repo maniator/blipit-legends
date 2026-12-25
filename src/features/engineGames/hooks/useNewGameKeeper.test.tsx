@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import * as React from "react";
 
+import { scheduledTimeOfDay, type TimeOfDay } from "@blipit/league";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewGame } from "@feat/gameplay/context/newEngine";
@@ -71,8 +72,8 @@ const openPage = () => {
     now,
     unmount,
     send,
-    start: async (gameInstanceId = ID, seasonGameId?: string) => {
-      const payload = { ...makeNewEngineTeams(), newEngineSeed: 1, gameInstanceId };
+    start: async (gameInstanceId = ID, seasonGameId?: string, timeOfDay?: TimeOfDay) => {
+      const payload = { ...makeNewEngineTeams(), newEngineSeed: 1, gameInstanceId, timeOfDay };
       await send({ type: "setTeams", payload });
       await act(async () => now.keeper.begin({ ...NAME, seasonGameId }));
     },
@@ -115,7 +116,7 @@ describe("useNewGameKeeper", () => {
     localStorage.clear();
     const store = vi.spyOn(SaveStore, "storeEngineGame");
     let page = openPage();
-    await page.start(ID, ID);
+    await page.start(ID, ID, scheduledTimeOfDay(NAME.seed));
     expect(await page.now.keeper.saveNow()).toBe(ID);
     // The season's pages know of it before the first pitch.
     expect(readSeasonGameProgress(ID)).toMatchObject({ engineGame: { name: NAME.name } });
@@ -135,6 +136,21 @@ describe("useNewGameKeeper", () => {
       labels: { setup: { seasonGameId: ID } },
     });
     expect(page.view()).toEqual(before);
+  });
+
+  it("goes on with a league game at its time on the schedule, whatever was stored", async () => {
+    const onSchedule = scheduledTimeOfDay(NAME.seed);
+    const other = onSchedule === "sunset" ? "day" : "sunset";
+    let page = openPage();
+    await page.start(ID, ID, other);
+    await page.pitches(3);
+    expect(await page.now.keeper.saveNow()).toBe(ID);
+    page.unmount();
+    expect((await stored())?.timeOfDay).toBe(other);
+    const left = readSeasonGameProgress(ID)!;
+    page = openPage();
+    expect(await page.open({ ...left, id: ID })).toMatchObject({ ok: true });
+    expect(page.view().timeOfDay).toBe(onSchedule);
   });
 
   it("goes on from the same pitch after leaving, to the same end as a game never left", async () => {

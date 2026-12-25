@@ -22,7 +22,7 @@ const byTeam = (count: (team: 0 | 1) => number): Pair => [count(0), count(1)];
 export const scoreboardFeed = (
   state: State,
   looks: readonly [TeamLook, TeamLook],
-  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment">,
+  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment" | "commercialLine">,
 ): ScoreboardFeed => {
   const batterId = currentBatterId(state);
   const pitcher = currentPitcher(state);
