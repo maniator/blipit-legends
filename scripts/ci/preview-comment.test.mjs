@@ -105,7 +105,7 @@ test("a failed build links Vercel's log and not the preview", (t) => {
     const [body, ...more] = run(comment, { VERCEL, SOURCE: "commit-2" });
     assert.deepEqual(more, []);
     assert.match(body, /couldn't build a preview of commit-2.*\(https:\/\/vercel\.example\/log\)/);
-    assert.ok(!body.includes(ADDRESS));
+    assert.equal(body.match(/\]\(/g).length, 1, "the log is the only link");
   }
 });
 
