@@ -89,9 +89,18 @@ test("required build accepts only expected broadcast skips", () => {
 
 // GitHub knows a required check by its name alone. A second job of that name counts for it, also
 // when it is skipped, and the pull request then merges without waiting for the tests.
-test("no other workflow has a job with the name of the required build", () => {
-  const files = readdirSync(workflows).filter((file) =>
-    /^  build:|^    name: ["']?build["']?$/m.test(readFileSync(join(workflows, file), "utf8")),
+test("no two jobs have the same name on a pull request", () => {
+  const files = new Map();
+  for (const file of readdirSync(workflows)) {
+    const [, jobs] = readFileSync(join(workflows, file), "utf8").split(/^jobs:\n/m);
+    for (const job of jobs.split(/^(?=  [\w-]+:$)/m).filter((part) => /^  [\w-]/.test(part))) {
+      const name = job.match(/^    name: (.+)$/m)?.[1] ?? job.match(/^  ([\w-]+):/)[1];
+      files.set(name, [...(files.get(name) ?? []), file]);
+    }
+  }
+  assert.deepEqual(files.get("build"), ["ci.yml"]);
+  assert.deepEqual(
+    [...files].filter(([, from]) => from.length > 1),
+    [],
   );
-  assert.deepEqual(files, ["ci.yml"]);
 });
