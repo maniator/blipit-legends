@@ -1,5 +1,7 @@
+import { HOME_WHITE, ROAD_GRAY } from "@blipit/league";
 import { Color } from "three";
 
+import { inkOn } from "../../ink";
 import type { QualityLevel, TeamLook } from "../../types";
 import { type Seat, SECTIONS } from "../stands";
 import { between, choose, chooseWeighted, pick } from "../variety";
@@ -17,6 +19,7 @@ export const Pattern = {
   pinstripe: 6,
   /** The shirt they were photographed in. */
   own: 7,
+  sweater: 8,
 } as const;
 
 export interface Person {
@@ -36,6 +39,8 @@ export interface Person {
   shades: boolean;
   finger: boolean;
   pattern: number;
+  /** Index into the supported club’s fan shirts. */
+  player?: number;
   scale: number;
   headWidth: number;
   build: Build;
@@ -134,22 +139,35 @@ const dress = (
   let shirt = casual;
   let trim = new Color(choose(CASUAL, p(42)));
   let pattern: number = choose([Pattern.plain, Pattern.plain, Pattern.plain, Pattern.logo, Pattern.stripes, Pattern.flannel, Pattern.jacket, Pattern.jacket], p(43)); // prettier-ignore
-  if (loyal && team) {
-    const primary = new Color(team.primary);
-    const white = new Color(team.home ? "#eeebe4" : "#b9bcc0");
+  let player: number | undefined;
+  const club = team?.fanColors ?? team;
+  if (loyal && team && club) {
+    const visitors = teams[0].fanColors ?? teams[0];
+    const home = teams[1].fanColors ?? teams[1];
+    const cloth = choose(
+      [visitors.primary, visitors.secondary, home.primary, home.secondary, HOME_WHITE, ROAD_GRAY],
+      p(49),
+    );
     const kind = p(44);
-    if (kind < 0.42)
-      [shirt, trim, pattern] = [white, primary, p(45) < 0.25 ? Pattern.pinstripe : Pattern.jersey];
-    else if (kind < 0.62) [shirt, trim, pattern] = [primary, new Color("#f1eee6"), Pattern.jersey];
-    else if (kind < 0.88)
-      [shirt, trim, pattern] = [primary, new Color(team.secondary), Pattern.logo];
-    else [shirt, trim, pattern] = [primary, new Color(team.secondary), Pattern.jacket];
+    shirt = new Color(cloth);
+    trim = new Color(inkOn(cloth));
+    if (kind < 0.6) {
+      pattern = p(45) < 0.2 ? Pattern.pinstripe : Pattern.jersey;
+      const count = team.fanShirts?.length ?? 0;
+      if (count) player = Math.floor(p(50) * count);
+    } else if (kind < 0.8) pattern = Pattern.logo;
+    else if (kind < 0.93) pattern = Pattern.sweater;
+    else {
+      shirt = new Color(p(51) < 0.5 ? club.primary : club.secondary);
+      pattern = Pattern.plain;
+    }
   }
   if (!loyal && p(39) < 0.5) pattern = Pattern.own;
-  shirt = shirt.clone().multiplyScalar(between(0.78, 1.02, p(46)));
-  const capColor = loyal && team ? new Color(p(47) < 0.8 ? team.primary : team.secondary) : new Color(choose(CASUAL, p(48))); // prettier-ignore
+  if (!loyal) shirt = shirt.clone().multiplyScalar(between(0.78, 1.02, p(46)));
+  const capColor = loyal && club ? new Color(p(47) < 0.8 ? club.primary : club.secondary) : new Color(choose(CASUAL, p(48))); // prettier-ignore
   return {
     loyal,
+    player,
     pattern,
     cap: CAPPED.has(body) && p(60) < (loyal ? 0.85 : 0.4),
     shades: p(61) < 0.2,

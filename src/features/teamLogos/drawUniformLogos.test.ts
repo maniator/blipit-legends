@@ -43,10 +43,10 @@ describe("drawUniformLogos", () => {
     expect(home.chest!.size).toBe("small");
     expect(road.chest!.size).toBe("small");
     expect(home.letter).toBe(road.letter);
-    // Green reads on white. On the green road jersey the letters are white.
+    // Green reads on white. On the green road jersey the cap artwork uses cream.
     expect(home.chest!.picture).toContain(field.primary);
-    expect(road.chest!.picture).toContain("#f5f5f2");
-    expect(road.chest!.picture).not.toBe(road.letter);
+    expect(road.chest!.picture).toContain("#fff6e4");
+    expect(road.chest!.picture).toBe(road.letter);
   });
 
   it("puts the picked mascot on the chest, or nothing for the short name", async () => {

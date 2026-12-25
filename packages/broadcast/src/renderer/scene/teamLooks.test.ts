@@ -26,6 +26,7 @@ describe("teamLooks", () => {
     const colors = { primary: "#0b2a5b", secondary: "#c8102e" };
     const [away, home] = teamLooks(game, { ct_a: { colors }, ct_b: { colors } });
     expect(home).toMatchObject({ ...colors, home: true });
+    expect(away.fanColors).toEqual(colors);
     expect(away.home).toBe(false);
     expect(colorsLookAlike(away.primary, home.primary)).toBe(false);
   });

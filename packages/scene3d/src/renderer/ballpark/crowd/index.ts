@@ -2,7 +2,7 @@ import { type Camera, Color, Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { Vec3 } from "../../../field/geometry";
 import type { CrowdReaction } from "../../../timeline/types";
-import type { CrowdMusic } from "../../types";
+import type { CrowdMusic, DrawFieldLogo } from "../../types";
 import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats, type Seat, SECTIONS } from "../stands";
 import { pick, seedOf } from "../variety";
@@ -47,6 +47,7 @@ export interface Crowd {
 }
 
 interface CrowdOptions {
+  drawLogo?: DrawFieldLogo;
   library: CrowdLibrary;
   quality: QualityLevel;
   teams: readonly [TeamLook, TeamLook];
@@ -118,6 +119,7 @@ export const createCrowd = ({
   teams,
   identity,
   neighbours,
+  drawLogo,
   light = 1,
 }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
@@ -139,7 +141,7 @@ export const createCrowd = ({
   const texture = createPeopleTexture(cast, seed);
   const batches = createBatches();
   const rich = quality !== "low";
-  const letters = createLetters(teams);
+  const letters = createLetters(teams, drawLogo);
   const base = { library, people: texture, letters, rich, light };
   const seated: (Batch | null)[][] = bodies.map((count, body) =>
     Array.from({ length: LEVELS }, (_, level) => {

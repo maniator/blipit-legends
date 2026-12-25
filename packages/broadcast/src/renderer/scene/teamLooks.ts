@@ -40,6 +40,7 @@ export const teamLooks = (
   return matchupColors(away, home).map(
     (colors, team): TeamLook => ({
       ...colors,
+      ...(team === 0 && colors !== away ? { fanColors: away } : {}),
       home: team === 1,
       abbreviation: saved[teams[team]]?.abbreviation || initials(teamLabels?.[team] ?? teams[team]),
       logo: saved[teams[team]]?.logo,

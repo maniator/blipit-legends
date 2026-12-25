@@ -13,7 +13,7 @@ import { fetchCode } from "../offline/fetchCode";
 import type { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import type { Laundry } from "../renderer/scene/dirt";
 import { rostersOf } from "../renderer/scene/rosters";
-import type { SavedNumbers } from "../renderer/scene/shirts";
+import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 
 export type SceneStatus =
@@ -103,14 +103,18 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
       abort.signal.throwIfAborted();
+      const game = state.current();
+      const shirts = new Shirts(shirtNumbers.current);
+      const looks = JSON.parse(looksKey) as [TeamLook, TeamLook];
+      for (const side of [0, 1] as const) looks[side].fanShirts = shirts.fanShirts(game, side);
       const options = {
         canvas: surface,
         quality: quality === "auto" ? autoQuality() : quality,
         adaptive: quality === "auto",
         timeOfDay,
-        looks: JSON.parse(looksKey) as readonly [TeamLook, TeamLook],
+        looks,
         identity,
-        rosters: rostersOf(state.current(), playerLooks.current),
+        rosters: rostersOf(game, playerLooks.current),
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
         laundry,

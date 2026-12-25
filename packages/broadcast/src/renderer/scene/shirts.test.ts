@@ -21,6 +21,19 @@ const track = (role: ActorTrack["role"], team: 0 | 1 | null, playerId: string | 
   ({ role, team, playerId }) as ActorTrack;
 const during = (before: State, after = before) => ({ event: { before, after } }) as PlayScript;
 
+it("offers fans every player's on-field name and number", () => {
+  const game = named(makeMatchupState());
+  const shirts = new Shirts({ [game.teams[0]]: { [squadOf(game, 0)[0]!]: 7 } });
+  for (const team of [0, 1] as const) {
+    const replicas = shirts.fanShirts(game, team);
+    expect(replicas).toHaveLength(squadOf(game, team).length);
+    for (const id of squadOf(game, team)) {
+      const worn = shirts.wornBy(track("batter", team, id), during(game));
+      expect(replicas).toContainEqual({ name: worn.jerseyName, number: Number(worn.jerseyNumber) });
+    }
+  }
+});
+
 /** Reported: "do the coaches have names? They seem to be the only people without names on shirts." */
 it("puts a name and number on both coaches and everyone else in the dugout", () => {
   const script = during(named(makeMatchupState()));
