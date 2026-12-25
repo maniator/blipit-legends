@@ -8,11 +8,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TeamWithRoster } from "@storage/types";
 import {
   click,
+  openList,
   openPart,
   openPlayer,
+  openTab,
   renderEditor as renderAtStart,
   rowOf,
   rows,
+  save as saveNew,
 } from "@test/helpers/teamEditor";
 
 // ─── Hoisted DnD callback capture ─────────────────────────────────────────────
@@ -107,7 +110,12 @@ describe("CustomTeamEditor — create mode", () => {
     const onSave = vi.fn();
     renderAtStart({ onSave });
     click("custom-team-regenerate-defaults-button");
-    await act(async () => click("custom-team-save-button"));
+    click("custom-team-save-button");
+    // Ratings can't change afterwards, so it asks first.
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Save and lock the ratings?");
+    click("confirm-window-way-out");
+    expect(mockCreate).not.toHaveBeenCalled();
+    await saveNew();
     const [{ roster }] = mockCreate.mock.calls[0];
     // Saving gives everybody a new id, so the face they were shown with has to go along.
     for (const player of [...roster.lineup, ...roster.bench, ...roster.pitchers])
@@ -130,21 +138,20 @@ describe("CustomTeamEditor — create mode", () => {
     click("custom-team-regenerate-defaults-button");
     openPart("players");
     fireEvent.click(rows()[0]);
-    expect(screen.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
-    type(screen.getByLabelText("Height (feet)"), "6");
-    type(screen.getByLabelText("Height (inches)"), "4");
-    type(screen.getByLabelText("Height (inches)"), "3");
+    openTab("face");
+    fireEvent.click(screen.getByTestId("face-sports-male-03"));
+    openTab("body");
     type(screen.getByLabelText("Build"), "0.8");
-    click("custom-team-player-done");
-    await act(async () => click("custom-team-save-button"));
+    await saveNew();
     expect(createTeam.mock.calls[0][0].roster.lineup[0].look).toMatchObject({
-      height: 190.5,
+      face: "sports-male-03",
       bulk: 0.8,
     });
   });
 
   it("opens an added hitter, changes them, and removes them after a question", () => {
     renderEditor();
+    openList("bench");
     click("custom-team-add-bench-player-button");
     type(nameInput(), "Bench Player");
     type(screen.getByLabelText("Position"), "1B");
@@ -154,6 +161,7 @@ describe("CustomTeamEditor — create mode", () => {
     expect(rowOf("Bench Player")).toHaveTextContent("1B");
     expect(rowOf("Bench Player")).toHaveFocus();
     fireEvent.click(rowOf("Bench Player"));
+    click("team-editor-player-menu");
     click("custom-team-remove-player-button");
     expect(screen.getByRole("alertdialog")).toHaveTextContent("Remove Bench Player?");
     click("confirm-window-go-ahead");
@@ -169,8 +177,10 @@ describe("CustomTeamEditor — create mode", () => {
     click("custom-team-add-lineup-player-button");
     expect(screen.getByLabelText("Position")).toHaveValue("1B");
     click("custom-team-player-done");
+    openList("pitchers");
     click("custom-team-add-pitcher-button");
     expect(screen.getByLabelText("Position")).toHaveValue("SP");
+    openTab("ratings");
     type(screen.getByRole("slider", { name: "Velocity" }), "75");
     expect(screen.getByRole("slider", { name: "Velocity" })).toHaveValue("75");
   });
@@ -181,13 +191,13 @@ describe("CustomTeamEditor — create mode", () => {
     fireEvent.click(rows()[0]);
     const title = () => screen.getByRole("heading", { level: 1 }).textContent;
     const first = title();
-    expect(screen.getByTestId("previous-player")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("previous-player")).toBeDisabled();
     const next = screen.getByTestId("next-player");
     next.focus();
     fireEvent.click(next);
     expect(title()).not.toBe(first);
     expect(next).toHaveFocus();
-    expect(screen.getByText(`${title()}, 2 of 26`)).toBeInTheDocument();
+    expect(screen.getByText(/, 2 of 26$/)).toBeInTheDocument();
     click("previous-player");
     click("previous-player");
     expect(title()).toBe(first);
@@ -393,7 +403,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
       name: "Alice Stone",
       batting: { contact: 45, power: 45, speed: 45 },
     });
-    openPlayer("Alice Stone");
+    openPlayer("Alice Stone", "ratings");
     expect(screen.queryByRole("slider", { name: /contact/i })).toBeNull();
     expect(screen.getByTestId("locked-contact")).toHaveTextContent("45");
   });
@@ -457,7 +467,8 @@ describe("CustomTeamEditor — renaming a saved team", () => {
   it("asks for a pitcher when the last one is removed", async () => {
     await editSavedTeam(withPitcher);
     openPlayer(ace.name);
-    fireEvent.click(screen.getByTestId("custom-team-remove-player-button"));
+    click("team-editor-player-menu");
+    click("custom-team-remove-player-button");
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }),
     );
@@ -470,10 +481,8 @@ describe("CustomTeamEditor — renaming a saved team", () => {
   it("starts somebody from the bench in place of whoever plays there", async () => {
     await editSavedTeam(withPitcher);
     openPlayer("Bench Benny");
-    const swap = screen.getByRole("button", { name: "Start in place of Alice Smith" });
-    swap.focus();
-    fireEvent.click(swap);
-    expect(screen.getByRole("button", { name: "Move to the bench" })).toHaveFocus();
+    type(screen.getByLabelText("Start in place of"), "ep1");
+    expect(screen.getByLabelText("Move to the bench, and start")).toBeVisible();
     expect(screen.getByTestId("team-editor-said")).toHaveTextContent(
       "Bench Benny is in the lineup, and Alice Smith is on the bench.",
     );
@@ -488,7 +497,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     await editSavedTeam();
     cleanup();
     renderAtStart({ team: existingTeam }, true);
-    expect(screen.queryByTestId("team-card-lineup")).toBeNull();
+    expect(screen.queryByTestId("roster-switch-bench")).toBeNull();
     fireEvent.click(rowOf("Alice Smith"));
     const others = screen.getByRole("navigation", { name: "Players" });
     fireEvent.click(within(others).getByRole("button", { name: /Bench Benny/ }));
@@ -501,9 +510,11 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     await editSavedTeam();
     openPart("players");
     expect(screen.queryByTestId("custom-team-add-lineup-player-button")).toBeNull();
+    openList("bench");
     click("custom-team-add-bench-player-button");
     type(nameInput(), "Brand New Slugger");
     expect(nameInput()).toHaveValue("Brand New Slugger");
+    openTab("ratings");
     expect(screen.getByRole("slider", { name: /contact/i })).toBeInTheDocument();
   });
 });
@@ -533,7 +544,7 @@ describe("CustomTeamEditor — player controls and DnD handlers", () => {
 
   // ── DnD handler coverage ────────────────────────────────────────────────────
   // The DndContext mock wrapper captures onDragEnd callbacks in dndCallbacks.
-  // The component renders TWO DndContexts per mount:
+  // With all three lists in view, the component renders TWO DndContexts per mount:
   //   dndCallbacks[0] → handleLineupBenchDragEnd (outer lineup+bench context)
   //   dndCallbacks[1] → handlePitchersDragEnd    (inner pitchers context)
 
@@ -561,7 +572,8 @@ describe("CustomTeamEditor — player controls and DnD handlers", () => {
   });
 
   it("handlePitchersDragEnd: returns early when over is null", async () => {
-    renderEditor();
+    renderAtStart({}, true);
+    openPart("players");
     const handler = dndCallbacks[1];
     expect(handler).toBeDefined();
     await act(async () => {
@@ -570,7 +582,8 @@ describe("CustomTeamEditor — player controls and DnD handlers", () => {
   });
 
   it("handlePitchersDragEnd: returns early when active.id === over.id", async () => {
-    renderEditor();
+    renderAtStart({}, true);
+    openPart("players");
     const handler = dndCallbacks[1];
     expect(handler).toBeDefined();
     await act(async () => {

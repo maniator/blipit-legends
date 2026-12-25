@@ -16,8 +16,13 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
 }));
 
 vi.mock("../../components/CustomTeamEditor", () => ({
-  default: ({ onCancel, onSave }: { onCancel: () => void; onSave: () => void }) => (
+  default: ({
+    onCancel,
+    onLeave,
+    onSave,
+  }: Record<"onCancel" | "onLeave" | "onSave", () => void>) => (
     <div data-testid="custom-team-editor">
+      <button onClick={onLeave}>All teams</button>
       <button onClick={onSave}>Save</button>
       <button onClick={onCancel}>Cancel</button>
     </div>
@@ -166,17 +171,12 @@ describe("ManageTeamsScreen", () => {
     expect(screen.queryByTestId("custom-team-editor")).not.toBeInTheDocument();
   });
 
-  it("shows back-to-list button inside editor shell", () => {
+  it("goes back to the list when the editor is left", () => {
     renderAt("/teams");
     fireEvent.click(screen.getByTestId("manage-teams-create-button"));
-    expect(screen.getByTestId("manage-teams-editor-back-button")).toBeInTheDocument();
-  });
-
-  it("clicking editor-back-button returns to list view", () => {
-    renderAt("/teams");
-    fireEvent.click(screen.getByTestId("manage-teams-create-button"));
-    fireEvent.click(screen.getByTestId("manage-teams-editor-back-button"));
+    fireEvent.click(screen.getByRole("button", { name: "All teams" }));
     expect(screen.getByTestId("manage-teams-screen")).toBeInTheDocument();
+    expect(screen.queryByTestId("custom-team-editor")).toBeNull();
   });
 });
 

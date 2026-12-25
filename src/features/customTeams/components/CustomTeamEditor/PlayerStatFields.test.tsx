@@ -33,32 +33,29 @@ const makePitcher = (velocity = 40, control = 40, movement = 40) => ({
   movement,
 });
 
+const slider = (name: string) => screen.queryByRole("slider", { name });
+
 describe("PlayerStatFields", () => {
-  it("places the stats help before the rating controls", () => {
-    const { container } = render(<PlayerStatFields player={makeHitter()} onChange={vi.fn()} />);
+  it("links to what each stat does", () => {
+    render(<PlayerStatFields player={makeHitter()} onChange={vi.fn()} />);
     const link = screen.getByRole("link", { name: "What each stat does (new tab)" });
     expect(link).toHaveAttribute("href", "/help/teams/#what-each-stat-does");
-    expect(
-      link.compareDocumentPosition(screen.getByLabelText("Contact")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(container).toContainElement(link);
   });
 
   it("renders hitter sliders for contact, power, speed", () => {
     render(<PlayerStatFields player={makeHitter()} onChange={vi.fn()} />);
-    expect(screen.getByLabelText(/contact/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/power/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/speed/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/velocity/i)).not.toBeInTheDocument();
+    expect(slider("Contact")).toBeInTheDocument();
+    expect(slider("Power")).toBeInTheDocument();
+    expect(slider("Speed")).toBeInTheDocument();
+    expect(slider("Velocity")).not.toBeInTheDocument();
   });
 
   it("renders pitcher sliders for velocity, control, movement", () => {
     render(<PlayerStatFields player={makePitcher()} onChange={vi.fn()} />);
-    expect(screen.getByLabelText(/velocity/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/control/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/movement/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/contact/i)).not.toBeInTheDocument();
+    expect(slider("Velocity")).toBeInTheDocument();
+    expect(slider("Control")).toBeInTheDocument();
+    expect(slider("Movement")).toBeInTheDocument();
+    expect(slider("Contact")).not.toBeInTheDocument();
   });
 
   it("shows hitter total and cap in counter when under cap", () => {
@@ -89,9 +86,12 @@ describe("PlayerStatFields", () => {
   it("calls onChange with updated stat key when slider changes", () => {
     const onChange = vi.fn();
     render(<PlayerStatFields player={makeHitter(30, 30, 30)} onChange={onChange} />);
-    const contactSlider = screen.getByLabelText(/contact/i);
-    fireEvent.change(contactSlider, { target: { value: "50" } });
+    fireEvent.change(slider("Contact")!, { target: { value: "50" } });
     expect(onChange).toHaveBeenCalledWith({ contact: 50 });
+    fireEvent.click(screen.getByRole("button", { name: "Contact up" }));
+    expect(onChange).toHaveBeenLastCalledWith({ contact: 31 });
+    fireEvent.click(screen.getByRole("button", { name: "Contact down" }));
+    expect(onChange).toHaveBeenLastCalledWith({ contact: 29 });
   });
 
   it("shows 0 remaining when hitter is exactly at cap", () => {

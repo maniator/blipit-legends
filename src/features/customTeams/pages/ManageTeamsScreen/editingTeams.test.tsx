@@ -69,9 +69,8 @@ it("keeps two teams apart when the browser's history goes from one to the other"
 it("shows on the list which work isn't saved yet, and goes back to that team", async () => {
   const otters = await makeTeam("Otters");
   openAt(`/teams/${otters}/edit`);
-  fireEvent.click(await screen.findByTestId("team-card-name"));
+  fireEvent.click(await screen.findByTestId("team-step-name"));
   fireEvent.change(await nameField(), { target: { value: "Big Otters" } });
-  fireEvent.click(screen.getByTestId("team-editor-back"));
   fireEvent.click(await screen.findByTestId("manage-teams-editor-back-button"));
   const card = within(await cardOf("Otters"));
   expect(card.getByText(/changes you haven’t saved/)).toBeVisible();
@@ -81,7 +80,7 @@ it("shows on the list which work isn't saved yet, and goes back to that team", a
 it("saves player edits made locally in the team editor", async () => {
   const otters = await makeTeam("Otters", true);
   openAt(`/teams/${otters}/edit`);
-  fireEvent.click(await screen.findByTestId("team-card-lineup"));
+  await screen.findByTestId("roster-switch-lineup");
   fireEvent.click(rowOf("Otters Player"));
   fireEvent.change(await screen.findByTestId("custom-team-player-number-input"), {
     target: { value: "77" },
@@ -133,7 +132,6 @@ it("leaves filling to the editor while a team has changes that aren't saved", as
   const otters = await makeTeam("Otters");
   openAt(`/teams/${otters}/edit?part=name`);
   fireEvent.change(await nameField(), { target: { value: "Big Otters" } });
-  fireEvent.click(screen.getByTestId("team-editor-back"));
   fireEvent.click(await screen.findByTestId("manage-teams-editor-back-button"));
   const card = within(await cardOf("Otters"));
   expect(card.getByText("25 players short, no backup catcher")).toBeVisible();
