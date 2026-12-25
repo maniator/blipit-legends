@@ -1,11 +1,11 @@
 import * as React from "react";
 
-import { track } from "@feat/broadcast/analytics/events";
-import BetaNote from "@feat/broadcast/components/BetaNote";
-import { useBroadcastSettings } from "@feat/broadcast/components/settings";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
-import { broadcastSupport } from "@feat/broadcast/support";
+import { track } from "@blipit/broadcast/analytics/events";
+import BetaNote from "@blipit/broadcast/components/BetaNote";
+import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
+import { broadcastSupport } from "@blipit/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";
@@ -20,7 +20,7 @@ import PlayByPlay from "@feat/gameplay/components/PlayByPlay";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
-import { describeWeather, weatherForSeed } from "@feat/gameplay/context/ballInPlay";
+import { describeConditions, weatherForSeed } from "@feat/gameplay/context/ballInPlay";
 import type { GameAction, State, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -73,6 +73,7 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { getSeed, peekSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
+import { withTimeOfDay } from "@shared/utils/timeOfDay";
 import { useLocalStorage } from "usehooks-ts";
 
 import { dismissUnsaved } from "@storage/deviceSpace";
@@ -156,7 +157,7 @@ const NOT_OPENED: Record<NotOpened, { title: string; text: string }> = {
   missing: { title: "This game isn't there any more", text: "Its save was deleted." },
   damaged: {
     title: "This game can't be opened",
-    text: "The save is unchanged. You can still export it from the list of saves.",
+    text: "The save is unchanged. A future update may be able to open it.",
   },
   "no engine": {
     title: "This game couldn't be opened",
@@ -268,7 +269,9 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const [gameKey, setGameKey] = React.useState(0);
   const [gameActive, setGameActive] = React.useState(false);
-  const [managerModeAllowed, setManagerModeAllowed] = React.useState(true);
+  // The side the season gives the player in a league game, or null when it is only watched.
+  // Undefined in every other game, where the player picks the side and may change it.
+  const [leagueTeam, setLeagueTeam] = React.useState<0 | 1 | null | undefined>(undefined);
   const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
   const [detailsOpen, setDetailsOpen] = useLocalStorage("gameDetailsOpen", false);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
@@ -292,7 +295,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const management = {
     strategy,
     managerMode,
-    managedTeam: managerModeAllowed ? managedTeam : null,
+    managedTeam: leagueTeam === undefined ? managedTeam : leagueTeam,
     decisionValues: currentDecisionValues,
   };
   const { captureProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
@@ -476,7 +479,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       const turn = ++shownRef.current;
       const show = (game: ResumableGame, setup: GameSaveSetup, gameOver: boolean) => {
         setStrategy(setup.strategy);
-        setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
+        setLeagueTeam(setup.seasonGameId == null ? undefined : setup.managedTeam);
         setManagedTeam(setup.managedTeam ?? 0);
         setManagerMode(setup.managerMode && setup.managedTeam !== null);
         maybeShowStealClampToast(setup.decisionValues, setShowStealClampToast);
@@ -522,8 +525,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           actionBufferRef.current.length = 0;
           reinitSeed(opened.labels.seed);
           const { setup } = opened.labels;
-          // A league game goes on managed or watched as was chosen now.
-          const { managedTeam: chosenTeam, managerMode: chosenMode } = game.setup;
+          // A league game goes on managed or watched as was chosen now, whatever its record says.
+          const { managedTeam: chosenTeam, managerMode: chosenMode } = save.setup;
           const chosen = { managedTeam: chosenTeam, managerMode: chosenMode };
           show(
             game,
@@ -546,7 +549,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         dispatch({
           type: "restore_game",
           payload: {
-            ...snap.state,
+            ...withTimeOfDay(snap.state, save),
             teamLabels: resolveRestoreLabels(snap.state, customTeams),
             gameInstanceId: resolveInstanceId(save, snap.state),
           },
@@ -658,6 +661,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       playerOverrides,
       seasonGameId,
       umpires,
+      timeOfDay,
     } = start;
     const onNewEngine = newEngine !== null;
     shownRef.current++;
@@ -669,9 +673,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     setContinued(false);
-    // Exhibition games (no seasonGameId) always allow manager mode.
-    // League spectator games (seasonGameId set, managedTeam null) do not allow manager mode.
-    setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
+    // Exhibition games (no seasonGameId) always allow manager mode, for either team.
+    // League games allow it for the player's own team only, and not at all when just watched.
+    setLeagueTeam(seasonGameId == null ? undefined : managedTeam);
     setManagerMode(managedTeam !== null);
     if (managedTeam !== null) {
       setManagedTeam(managedTeam);
@@ -689,6 +693,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           playerOverrides,
           seasonGameId,
           umpires: umpires ?? umpiresForSeed(currentSeedStr()),
+          timeOfDay,
           gameInstanceId,
         }),
         ...(onNewEngine && { newEngineSeed: getSeed() ?? 0 }),
@@ -697,7 +702,10 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Until its own save is there, nothing may be written to an older one.
     if (onNewEngine) rxSaveIdRef.current = null;
 
-    dispatchLog({ type: "log", payload: describeWeather(weatherForSeed(peekSeed())) });
+    dispatchLog({
+      type: "log",
+      payload: describeConditions(weatherForSeed(peekSeed()), timeOfDay),
+    });
 
     // Create a new RxDB save for this session (fire-and-forget).
     // currentSeedStr() returns the seed that was already initialized for this
@@ -772,7 +780,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     dispatch({ type: "reset" });
     dispatchLog({ type: "reset" });
     setGameActive(false);
-    setManagerModeAllowed(true);
+    setLeagueTeam(undefined);
     setGameKey((k) => k + 1);
     // Navigate to /exhibition/new to start a fresh game.
     // onNewGame is optional only to support isolated unit tests; in production
@@ -992,7 +1000,8 @@ const GameInner: React.FunctionComponent<Props> = ({
             onLoadSave={handleModalLoad}
             onBackToHome={onBackToHome}
             isCommitting={isCommitting}
-            managerModeAllowed={managerModeAllowed}
+            managerModeAllowed={leagueTeam !== null}
+            leagueTeam={leagueTeam ?? undefined}
             view={gameView}
             onViewChange={handleViewChange}
             broadcastProblem={broadcastProblem}

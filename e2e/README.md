@@ -107,40 +107,37 @@ inside `e2e/tests/visual/` or a new subdirectory.
 
 ## Architecture
 
-| Spec                                                | What it covers                                                                                       |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `smoke.spec.ts`                                     | App loads, game starts, autoplay populates log                                                       |
-| `determinism.spec.ts`                               | Same seed → identical play-by-play (desktop Chromium only)                                           |
-| `save-load.spec.ts`                                 | Save, load, autoplay resumes after load, export roundtrip                                            |
-| `import.spec.ts`                                    | Import save from fixture file and load                                                               |
-| `modals.spec.ts`                                    | Exhibition Setup flow, Saves modal open/close, import form, delete                                   |
-| `manager-mode.spec.ts`                              | Manager Mode toggle, strategy selector, decision panel action                                        |
-| `notifications.spec.ts`                             | Notification permission + decision panel trigger (Chromium only)                                     |
-| `responsive-smoke.spec.ts`                          | Layout visible and non-zero on all 6 viewport projects                                               |
-| `custom-team-editor.spec.ts`                        | Team editor: guide, team page, player screens, keyboard dragging                                     |
-| `custom-team-editor-mobile-and-regressions.spec.ts` | Mobile team editor regressions                                                                       |
-| `manage-teams-and-custom-game-flow.spec.ts`         | Full Create/Edit/Delete team + start custom game                                                     |
-| `import-export-teams.spec.ts`                       | Export all teams / per-team, import round-trip, legacy-file import, tamper detection, duplicate skip |
-| `import-save-missing-teams.spec.ts`                 | Save import where the referenced custom teams are absent                                             |
-| `stats.spec.ts`                                     | Live batting stats + play-by-play lines                                                              |
-| `batting-stats.spec.ts`                             | Stat-budget regression                                                                               |
-| `stat-budget.spec.ts`                               | Stat-budget smoke                                                                                    |
-| `starting-pitcher-selection.spec.ts`                | Custom-game starting pitcher selector                                                                |
-| `substitution.spec.ts`                              | Pinch hitter substitution flow                                                                       |
-| `qa-regression.spec.ts`                             | Miscellaneous QA regression tests                                                                    |
-| `visual/home-and-dialogs.visual.spec.ts`            | Home screen, Exhibition Setup page, Help modal                                                       |
-| `visual/game-ui.visual.spec.ts`                     | Scoreboard, team tab bar, player stats panel, saves modal                                            |
-| `visual/team-editor.visual.spec.ts`                 | Manage Teams, Create/Edit Team editors, pitcher selector                                             |
-| `visual/manager-decision.visual.spec.ts`            | Manager decision panel, pinch hitter dropdown                                                        |
-| `visual/teams-import-export.visual.spec.ts`         | Teams import/export UI snapshots                                                                     |
+| Spec                                                | What it covers                                                         |
+| --------------------------------------------------- | ---------------------------------------------------------------------- |
+| `smoke.spec.ts`                                     | App loads, game starts, autoplay populates log                         |
+| `determinism.spec.ts`                               | Same seed → identical play-by-play (desktop Chromium only)             |
+| `save-load.spec.ts`                                 | Save, reload, load from the local library, autoplay resumes after load |
+| `modals.spec.ts`                                    | Exhibition Setup flow, Saves modal open/close, local load and delete   |
+| `manager-mode.spec.ts`                              | Manager Mode toggle, strategy selector, decision panel action          |
+| `notifications.spec.ts`                             | Notification permission + decision panel trigger (Chromium only)       |
+| `responsive-smoke.spec.ts`                          | Layout visible and non-zero on all 6 viewport projects                 |
+| `custom-team-editor.spec.ts`                        | Team editor: guide, team page, player screens, keyboard dragging       |
+| `custom-team-editor-mobile-and-regressions.spec.ts` | Mobile team editor regressions                                         |
+| `manage-teams-and-custom-game-flow.spec.ts`         | Full Create/Edit/Delete team + start custom game                       |
+| `stats.spec.ts`                                     | Live batting stats + play-by-play lines                                |
+| `batting-stats.spec.ts`                             | Stat-budget regression                                                 |
+| `stat-budget.spec.ts`                               | Stat-budget smoke                                                      |
+| `starting-pitcher-selection.spec.ts`                | Custom-game starting pitcher selector                                  |
+| `substitution.spec.ts`                              | Pinch hitter substitution flow                                         |
+| `qa-regression.spec.ts`                             | Miscellaneous QA regression tests                                      |
+| `visual/home-and-dialogs.visual.spec.ts`            | Home screen, Exhibition Setup page, Help modal                         |
+| `visual/game-ui.visual.spec.ts`                     | Scoreboard, team tab bar, player stats panel, saves modal              |
+| `visual/team-editor.visual.spec.ts`                 | Manage Teams, Create/Edit Team editors, pitcher selector               |
+| `visual/manager-decision.visual.spec.ts`            | Manager decision panel, pinch hitter dropdown                          |
 
 This table is a selective architecture index. The source of truth for active specs and project
 routing is `e2e/tests/` plus `playwright.config.ts`.
 
 ### Fixtures (`e2e/fixtures/`)
 
-Pre-crafted core save and team files for tests that need a specific state immediately. Other
-fixtures cover career stats, metrics, full squads, handedness and QA regressions.
+Pre-crafted save and team files for tests that need a specific state immediately. E2E setup
+helpers seed these records into the browser's local IndexedDB; tests then exercise the normal
+local save/load and team-editing flows instead of user-facing JSON transfer.
 
 | Fixture                                    | State                                                                               |
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
@@ -153,8 +150,8 @@ fixtures cover career stats, metrics, full squads, handedness and QA regressions
 | `legacy-teams-no-fingerprints.json`        | Pre-v2 teams export bundle (no player fingerprints) — used for migration regression |
 
 Use `loadFixture(page, "filename.json")` to load a fixture in a test. The helper
-navigates to `/`, opens the `/saves` page, imports the file, and waits for the game state
-to restore — all in one call, typically under 15 s.
+seeds the team and save records into local IndexedDB, loads the save through `/saves`,
+and waits for the game state to restore.
 
 ### Browser / viewport matrix
 
@@ -188,11 +185,11 @@ desktop, tablet, phone and browser-specific exclusions differ.
 | `openSavesModal(page)`                  | Click Saves button and wait for modal                                     |
 | `saveCurrentGame(page)`                 | Open modal and click Save                                                 |
 | `loadFirstSave(page)`                   | Open modal and click first Load button                                    |
-| `importSaveFromFixture(page, name)`     | Set fixture file on the file input                                        |
+| `seedSaveFixture(page, name)`           | Seed a save fixture in local IndexedDB for normal local-load tests        |
 | `assertFieldAndLogVisible(page)`        | Assert field-view and scoreboard are visible with non-zero bounding boxes |
 | `disableAnimations(page)`               | Inject CSS to zero all animation/transition durations                     |
 | `computeTeamsSignature(page, payload)`  | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in-browser   |
-| `importTeamsFixture(page, fixtureName)` | Navigate to `/teams`, import file, wait for `import-teams-success`        |
+| `importTeamsFixture(page, fixtureName)` | Seed custom-team fixture records in local IndexedDB for test setup        |
 
 ### `data-testid` reference
 
@@ -202,15 +199,15 @@ All stable test selectors used across the suite:
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
 
-**Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`, `slot-date`
+**Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `delete-save-button`, `slot-date`
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
-**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo`, `custom-team-edit-button`, `custom-team-delete-button`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
+**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo`, `custom-team-edit-button`, `custom-team-delete-button`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`
 
-**Custom Team Editor:** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
+**Custom Team Editor:** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
 
-**In-game controls:** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`
+**In-game controls:** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `back-to-home-button`
 
 **Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 

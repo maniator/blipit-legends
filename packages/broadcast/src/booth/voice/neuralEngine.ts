@@ -1,5 +1,4 @@
-import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
-
+import type { BoothLine, VoiceEngine } from "../types";
 import { PRIORITY } from "../writer/context";
 import { estimateSeconds } from "../writer/words";
 import { createPausableTimers, until } from "./pausable";

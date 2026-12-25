@@ -9,7 +9,7 @@ flowchart TB
   subgraph app["The app (src/)"]
     sim["The earlier engine<br/>features/gameplay/context"]
     classic["Classic view"]
-    three["3D Broadcast (beta)<br/>features/broadcast"]
+    three["3D Broadcast (beta)<br/>packages/broadcast"]
     teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]
@@ -155,7 +155,7 @@ Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch
 
 ### `managerModeAllowed` semantics
 
-`GameInner` holds `managerModeAllowed: boolean` state that gates the manager-mode toggle in `GameControls`. The rule is:
+`GameInner` holds `leagueTeam` state: the side the season gives the player in a league game, `null` when that game is only watched, and `undefined` in every other game. `managerModeAllowed` (`leagueTeam !== null`) gates the manager-mode toggle in `GameControls`. The rule is:
 
 | Game type                       | `managedTeam`    | `seasonGameId` | `managerModeAllowed` |
 | ------------------------------- | ---------------- | -------------- | -------------------- |
@@ -166,8 +166,10 @@ Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch
 Formula applied in all four paths in `GameInner` (fresh start, auto-restore, load save, modal-load):
 
 ```ts
-setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
+setLeagueTeam(seasonGameId == null ? undefined : managedTeam);
 ```
+
+In a league game, `leagueTeam` wins over the `managedTeam` in `localStorage` (`useGameControls`), and the team menu gives way to the team's name. `LeagueGamePage` asks the season which side it is (`playersSide`) each time it starts or continues a game, so nothing that was stored can hand the player the other team.
 
 **Do NOT change this to `managedTeam !== null` alone** — that would hide the manager-mode toggle for all exhibition games (regression introduced in PR #260 and fixed in the same branch).
 

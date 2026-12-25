@@ -1,17 +1,17 @@
 import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
-import type { Clip, DirectorListener } from "@feat/broadcast/director/Director";
-import { Director, REPLAY_COMES_IN } from "@feat/broadcast/director/Director";
-import { breakdownFor, breakdownNow, replaysFor } from "@feat/broadcast/director/replays";
-import { boothRequests } from "@feat/broadcast/hooks/boothRequests";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
 
+import type { Clip, DirectorListener } from "../director/Director";
+import { Director, REPLAY_COMES_IN } from "../director/Director";
+import { breakdownFor, breakdownNow, replaysFor } from "../director/replays";
+import { boothRequests } from "../hooks/boothRequests";
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
+import type { Stage } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 import { breakdownAt, discussionTime } from "./breakdown";
 import { closeLookOf } from "./closeLook";
 

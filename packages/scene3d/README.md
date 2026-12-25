@@ -4,6 +4,8 @@ Everything that draws a ballgame in 3D: the player models, their skeleton and mo
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
+When someone breaks into a run with a foot in the air, that foot swings on until the run takes over instead of pausing there. Going into anything else, a foot that ends off the ground, like on a bag, gets there early.
+
 ## What is in it
 
 | Folder                    | What it is                                                                                                        |
@@ -16,7 +18,7 @@ It draws a `PlayScript`: who is where at which moment, what they do, and where t
 | `src/renderer/cameras`    | Television cameras. `seat/` is a fan's view and `eyes/` a player's                                                |
 | `src/renderer/finish`     | What a camera does to a picture: blur, exposure, color                                                            |
 | `src/renderer/scene`      | The ball, close-ups for the big screen, and getting everything ready                                              |
-| `src/bigscreen`           | The shows on the big screen                                                                                       |
+| `src/bigscreen`           | The shows and the joke commercials on the big screen                                                              |
 | `public/broadcast`        | Models and pictures, served at `/broadcast/…`                                                                     |
 | `scripts`                 | What the models, pictures and recorded movements are built with. `characters/` and `ballpark/*` have READMEs      |
 
@@ -47,9 +49,13 @@ const joints = solvePose(pose, REST_SKELETON);
 copies it into a build. Tests can import `publicFile()` from the same module to resolve a public
 asset without depending on the current directory or repository layout.
 
+### Logos on the grass
+
+`createBallpark` takes a `drawFieldLogo` that returns the home team's logo as a square SVG. It is painted on the first-base side of home plate, and the game's own logo on the third-base side. Without it, or when it returns null or fails, the team's letters are painted instead. `src/field/logos.ts` has the places.
+
 ### Uniform previews
 
-The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `zoomFace(enabled)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. Face zoom applies only to a single player and keeps working after a resize or a change of clothes.
+The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `frameOn(shot)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. `frameOn` moves the camera to the face, the hands, the legs, the waist or the whole of a single player, stays after a resize or a change of clothes, and leaves a pair alone.
 
 `UniformTeam` supplies colors, abbreviation and logo metadata. `UniformPlayer` supplies a stable id, last name, number, saved look, held item (`glove`, `mitt` or `bat`) and side. `SAMPLE_PLAYERS` is the default pair for a team without roster players yet. The app shows a flat uniform drawing if WebGL or the 3D assets are unavailable.
 

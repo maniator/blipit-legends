@@ -1,8 +1,10 @@
-import type { BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
-import { discussionTime } from "@feat/broadcast/closePitch/breakdown";
-import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
-import type { Clip } from "@feat/broadcast/director/Director";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import type { BoothBeat } from "@blipit/scene3d/timeline/types";
+
+import type { BoothRequest, CommentaryStyle } from "../booth/types";
+import { discussionTime } from "../closePitch/breakdown";
+import { closeLookOf } from "../closePitch/closeLook";
+import type { Clip } from "../director/Director";
+import type { PlayScript } from "../timeline/playScript";
 
 interface Broadcast {
   style: CommentaryStyle;
@@ -10,6 +12,8 @@ interface Broadcast {
   /** The close pitch as it will be shown again, if it will. */
   breakdown?: Clip | null;
 }
+
+const OUTS = new Set<BoothBeat>(["first_out", "second_out"]);
 
 /** The booth's run-down for one play: what to talk about, when, and how long there is. */
 export const boothRequests = (
@@ -21,7 +25,9 @@ export const boothRequests = (
   const close = closeLookOf(event);
   const known = { event, style, significance, ...(close ? { close } : {}) };
   const live = beats.map(({ t, beat }, i): BoothRequest => {
-    const until = beats[i + 1]?.t ?? script.duration + 2;
+    // How long he talks as the ball is hit must not tell that somebody will be out.
+    const next = beats.slice(i + 1).find((later) => beat !== "contact" || !OUTS.has(later.beat));
+    const until = next?.t ?? script.duration + 2;
     const isPublic = t >= revealAt;
     return {
       ...(isPublic ? known : { event, style, significance }),

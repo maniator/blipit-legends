@@ -26,6 +26,10 @@ const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
 const SCORE: Page = { kind: "break" };
 /** Pictures a second while something on the screen moves. */
 const RATE = 12;
+/** A commercial is short and seldom, so a computer can afford it smoother. */
+const AD_RATE = 24;
+/** The moment of a commercial that viewers who want less movement see. */
+const AD_STILL = 3.8;
 /** Seconds a batter's card is up before a live picture may take its place. */
 const CARD_SECONDS = 7;
 
@@ -166,11 +170,12 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     const { page: due, since } = programme.at(now);
     // A race that does not move is no race: the score stays up instead.
     const page = still && due.kind === "show" ? SCORE : due;
-    const moving = isLively(page) && !still && Math.abs(now - drawnAt) >= 1 / RATE;
+    const rate = page.kind === "commercial" && !small ? AD_RATE : RATE;
+    const moving = isLively(page) && !still && Math.abs(now - drawnAt) >= 1 / rate;
     if (!screen.ink || !(stale || page !== drawn || moving)) return;
     const own = portrait && portrait.id === feed.stats?.batter.id ? portrait.picture : null;
-    const t = still ? 0 : now - since;
-    drawPage(screen.ink, page, { feed, teams, park: design.name, t, portrait: own });
+    const t = still ? (page.kind === "commercial" ? AD_STILL : 0) : now - since;
+    drawPage(screen.ink, page, { feed, teams, park: design.name, t, still, portrait: own });
     screen.texture.needsUpdate = true;
     drawn = page;
     drawnAt = now;
@@ -218,6 +223,10 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   };
 };
 
+/** What the ribbon calls out, by name: letters are left for a team that isn't saved any more. */
+const cheerFor = ({ logo, abbreviation }: TeamLook): string =>
+  `LET'S GO ${(logo?.name.trim() || abbreviation).toUpperCase()}`;
+
 const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) => {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -232,8 +241,9 @@ const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) =>
     g.font = `800 23px ${FONT}`;
     g.textBaseline = "middle";
     g.textAlign = "center";
-    g.fillText(design.name.toUpperCase(), 256, 17);
-    g.fillText(`LET'S GO ${home.abbreviation.toUpperCase()}`, 768, 17);
+    // Each has half of the ribbon. The widest names are squeezed a little rather than cut.
+    g.fillText(design.name.toUpperCase(), 256, 17, 480);
+    g.fillText(cheerFor(home), 768, 17, 480);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

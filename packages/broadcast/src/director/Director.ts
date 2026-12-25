@@ -1,15 +1,17 @@
 import type { BoothBeat, Cue, Pacing, PregameMoment, Shot } from "@blipit/scene3d/timeline/types";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PitchingPlans } from "@feat/broadcast/timeline/bullpen";
-import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
-import { buildPregame, isUntouched } from "@feat/broadcast/timeline/pregame";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { appLog } from "@shared/utils/logger";
+
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PitchingPlans } from "../timeline/bullpen";
+import type { SavedPlayerLooks } from "../timeline/physique";
+import type { PlayScript } from "../timeline/playScript";
+import { actAt } from "../timeline/playScript";
+import { buildPregame, isUntouched } from "../timeline/pregame";
+import type { Stage } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 
 /**
  * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
@@ -241,7 +243,8 @@ export class Director {
     const { script, time } = this;
     if (!script) return null;
     const { shownAgain } = this;
-    return { script, time, elapsed: time, replaying: false, rate: RATE[this.pacing], shownAgain };
+    const act = actAt(script, time);
+    return { ...act, elapsed: act.time, replaying: false, rate: RATE[this.pacing], shownAgain };
   }
 
   replay(): Replay | null {
@@ -495,8 +498,9 @@ export class Director {
     const { script: last, time, pacing, fromStands, plans, saved } = this;
     const script = attempt("building a play", () => {
       const joining = !last || (last.event.kind === "session" && !last.boards);
+      const act = last && actAt(last, time);
       return buildPlayScript(event, {
-        stage: joining ? this.stage : stageAfter(last, time),
+        stage: joining || !act ? this.stage : stageAfter(act.script, act.time),
         pacing,
         fromStands,
         plans,

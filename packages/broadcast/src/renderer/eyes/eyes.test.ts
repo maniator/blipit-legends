@@ -4,13 +4,19 @@ import { headOf } from "@blipit/scene3d/renderer/eyes/head";
 import { personAt } from "@blipit/scene3d/renderer/eyes/person";
 import type { EyesChoice, EyesRole } from "@blipit/scene3d/renderer/eyes/roles";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { filmGame, jointsOf } from "../../regressions/games.testHelper";
+import {
+  degreesBetween,
+  distance,
+  filmGame,
+  jointsOf,
+  segmentAt,
+} from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 
 const role = (name: EyesRole): EyesChoice => ({ kind: "role", role: name });
 const STEP = 1 / 30;
@@ -188,24 +194,6 @@ describe("the view", () => {
       }
   }, 60_000);
 
-  it("goes back to the play when asked to, even with motion turned off and the ball in play", () => {
-    view.setStill(true);
-    view.choose(role("C"));
-    const script = game.find(ended("single"))!;
-    const time = liveFrom(script) + 1;
-    const show = () => {
-      view.update({ script, time }, STEP);
-      return camera.getWorldDirection(new Vector3());
-    };
-    const before = show();
-    vi.spyOn(canvas, "clientHeight", "get").mockReturnValue(400);
-    canvas.dispatchEvent(Object.assign(new Event("keydown"), { key: "ArrowLeft" }));
-    canvas.dispatchEvent(Object.assign(new Event("keydown"), { key: "ArrowLeft" }));
-    expect(show().angleTo(before)).toBeGreaterThan(0.05);
-    view.look("play");
-    expect(show().angleTo(before)).toBeLessThan(0.01);
-  });
-
   it("has a place on the field for every position and umpire, all game long", () => {
     const missing: string[] = [];
     // Changes between halves come before the next side has left its dugout.
@@ -227,7 +215,8 @@ describe("the view", () => {
     view.choose(role(inside(game[at]!)!.role as EyesRole));
     watch(game[at - 1]!);
     const left = camera.position.clone();
-    watch(game[at]!, () => expect(camera.position.distanceTo(left)).toBeLessThan(0.01));
+    // Eyes sit in front of the neck, so they move a little as the head turns back to the field.
+    watch(game[at]!, () => expect(camera.position.distanceTo(left)).toBeLessThan(0.2));
     expect(view.own).toBeNull();
   });
 
@@ -241,33 +230,158 @@ describe("the view", () => {
     expect(camera.position.y).toBeLessThan(1.9);
   });
 
-  it("looks where the viewer drags, tells the buttons, and goes back to the play", () => {
-    const changed = vi.fn();
-    view.subscribe(changed);
-    view.choose(role("CF"));
-    const script = game.find(ended("fly_out"))!;
-    const show = (seconds: number) => {
-      for (let t = 0; t < seconds; t += STEP) view.update({ script, time: 1 }, STEP);
-      return camera.getWorldDirection(new Vector3());
-    };
-    vi.spyOn(canvas, "clientHeight", "get").mockReturnValue(400);
-    view.setActive(true);
-    const before = show(1);
-    const pointer = (type: string, x: number) =>
+  describe("when the viewer tries to move it", () => {
+    const pointer = (type: string, x: number, pointerId = 1) =>
       canvas.dispatchEvent(
-        Object.assign(new Event(type), { clientX: x, clientY: 100, pointerId: 1 }),
+        Object.assign(new Event(type), { button: 0, clientX: x, clientY: 100, pointerId }),
       );
-    pointer("pointerdown", 100);
-    pointer("pointermove", 160);
-    pointer("pointerup", 160);
-    expect(view.attention()).toBe("own");
-    expect(changed).toHaveBeenCalledOnce();
-    const away = show(1);
-    expect(away.angleTo(before)).toBeGreaterThan(0.05);
-    expect(show(1).angleTo(away)).toBeLessThan(0.01);
-    canvas.dispatchEvent(Object.assign(new Event("keydown"), { key: "Home" }));
-    expect(view.attention()).toBe("play");
-    expect(show(3).angleTo(before)).toBeLessThan(0.02);
+    const drag = () => {
+      pointer("pointerdown", 100);
+      for (const x of [104, 130, 190, 260]) pointer("pointermove", x);
+      pointer("pointerup", 260);
+    };
+    const pinch = () => {
+      pointer("pointerdown", 100, 1);
+      pointer("pointerdown", 140, 2);
+      for (const x of [170, 220]) pointer("pointermove", x, 2);
+      for (const id of [1, 2]) pointer("pointerup", 220, id);
+    };
+    const wheel = () => canvas.dispatchEvent(Object.assign(new Event("wheel"), { deltaY: -240 }));
+    const keys = () => {
+      for (const key of ["ArrowLeft", "ArrowUp", "+", "-", "Home"])
+        canvas.dispatchEvent(Object.assign(new Event("keydown"), { key }));
+    };
+
+    it.each([
+      ["a drag", drag, 1],
+      ["a pinch", pinch, 1],
+      ["the wheel", wheel, 1],
+      ["the keyboard", keys, 0],
+    ])("does not turn or zoom with %s, and tells once", (_, attempt, told) => {
+      const script = game.find(ended("fly_out"))!;
+      const pictures = (tries: boolean) => {
+        const seen: number[][] = [];
+        view.choose(role("CF"));
+        watch({ ...script, duration: 4 }, (time) => {
+          if (tries && Math.abs(time - 1) < STEP / 2) attempt();
+          const to = camera.getWorldDirection(new Vector3());
+          seen.push([...camera.position.toArray(), ...to.toArray(), camera.fov]);
+        });
+        return seen;
+      };
+      const listener = vi.fn();
+      const left = pictures(false);
+      view.onAttempt(listener);
+      const apart = pictures(true).map((one, i) => distance(one, left[i]!));
+      expect(Math.max(...apart)).toBeLessThan(1e-6);
+      expect(listener).toHaveBeenCalledTimes(told);
+    });
+
+    it("says nothing about a tap, or during a replay", () => {
+      const listener = vi.fn();
+      view.onAttempt(listener);
+      view.choose(role("CF"));
+      view.setActive(true);
+      pointer("pointerdown", 100);
+      pointer("pointermove", 104);
+      pointer("pointerup", 104);
+      view.setActive(false);
+      drag();
+      wheel();
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
+  /** Degrees between the middle of the picture and a spot on the ground plan. */
+  const offBy = (spot: readonly number[]): number => {
+    const to = camera.getWorldDirection(new Vector3());
+    const { x, z } = camera.position;
+    return Math.abs(
+      degreesBetween(Math.atan2(to.x, to.z), Math.atan2(spot[0]! - x, spot.at(-1)! - z)),
+    );
+  };
+
+  it("goes from a home run in the stands to the hitter on the way round", () => {
+    const off: number[] = [];
+    for (const script of game.filter(ended("homerun")).slice(0, 4)) {
+      const hitter = script.actors.find((actor) => actor.role === "batter")!;
+      const landed = script.ball.find(({ kind }) => kind === "dead")!.t0;
+      for (const name of ["LF", "RF", "C", "ump_first"] as const) {
+        view.choose(role(name));
+        let inReach = 0;
+        const look = (time: number) => {
+          const { at, speed } = sampleRoot(hitter, time);
+          const { facing } = headOf(view.own!.track, time);
+          const { x, z } = camera.position;
+          const turned = degreesBetween(Math.atan2(at[0] - x, at[1] - z), facing);
+          // Nobody turns the head right round after him, and coming round takes a moment.
+          const reaches = time > landed + 1.5 && speed > 3 && Math.abs(turned) < 80;
+          inReach = reaches ? inReach + STEP : 0;
+          if (inReach > 1.5) off.push(offBy(at));
+        };
+        watch(script, look, landed - 2);
+      }
+    }
+    expect(off.length).toBeGreaterThan(500);
+    expect(off.filter((angle) => angle < 15).length / off.length).toBeGreaterThan(0.95);
+  });
+
+  it("shows a batter who is out the way to the dugout, not the ball behind him", () => {
+    const outs = game.filter((s) => ended("ground_out")(s) || ended("fly_out")(s)).slice(0, 8);
+    let [ahead, all] = [0, 0];
+    for (const script of outs) {
+      view.choose(role("batter"));
+      let walking = 0;
+      watch(script, (time) => {
+        const track = view.own?.track;
+        const now = track && segmentAt(track, time);
+        const ball = script.ball.findLast(({ t0 }) => t0 <= time);
+        if (now?.motion !== "walk" || ball?.kind !== "held") return void (walking = 0);
+        walking += STEP;
+        const [dx, dz] = headOf(track!, time).moving;
+        // Time to hear that it is over, and to turn round.
+        if (walking < 3 || Math.hypot(dx, dz) < 1) return;
+        const { x, z } = camera.position;
+        all++;
+        if (offBy([x + dx, 0, z + dz]) < 40) ahead++;
+      });
+    }
+    expect(all).toBeGreaterThan(50);
+    expect(ahead / all).toBeGreaterThan(0.9);
+  });
+
+  it("sees a throw round the infield come to its own glove", () => {
+    let throws = 0;
+    for (const script of game) {
+      const contact = contactOf(script);
+      script.ball.forEach((part, i) => {
+        const [from, to] = [script.ball[i - 1], script.ball[i + 1]];
+        if (part.kind !== "flight" || from?.kind !== "held" || to?.kind !== "held") return;
+        if (!/^([123]B|SS)$/.test(to.by) || part.t1 > contact || part.t1 - part.t0 < 0.6) return;
+        if (throws >= 12) return;
+        throws++;
+        view.choose(role(to.by as EyesRole));
+        let off = 180;
+        const from0 = Math.max(0, part.t0 - 0.5);
+        watch(
+          { ...script, duration: part.t1 - 0.1 },
+          (time) => (off = offBy(sampleBall(script, time)!)),
+          from0,
+        );
+        expect(off, `#${script.event.seq} to ${to.by}`).toBeLessThan(25);
+      });
+    }
+    expect(throws).toBeGreaterThan(3);
+  });
+
+  it("turns back to the field once a batter has gone into the dugout", () => {
+    const script = game.find(
+      (s) => ended("strikeout")(s) && !personAt(s, s.duration - STEP, role("batter")),
+    )!;
+    view.choose(role("batter"));
+    watch({ ...script, duration: script.duration + 3 });
+    expect(view.own).toBeNull();
+    expect(offBy([0, 0, -9])).toBeLessThan(5);
   });
 
   it("gives the lens and the picture back to the cameras for a replay, and when left", () => {

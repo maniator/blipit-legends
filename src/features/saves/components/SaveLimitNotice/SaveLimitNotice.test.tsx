@@ -9,7 +9,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import type { GameSetup } from "@storage/types";
+import type { GameSetup, SaveRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 
 import SaveLimitNotice from "./index";
@@ -54,8 +54,39 @@ describe("SaveLimitNotice", () => {
     await addSave("Newest", 3);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Starting this game deletes Oldest/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/delete a different save first/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/export/i);
     await userEvent.click(screen.getByTestId("save-limit-open-saves"));
     expect(onOpenSaves).toHaveBeenCalled();
+  });
+
+  it("says how many saves to delete when there are more than the limit", async () => {
+    await addSave("Oldest", 1);
+    // Saves that came from files, in versions that could load those, were never limited.
+    const oldest = (await db.saves.findOne().exec())!.toJSON();
+    for (const [i, name] of ["Second", "Third", "Fourth", "Fifth"].entries())
+      await db.saves.insert({
+        ...oldest,
+        id: `save_extra_${i}`,
+        name,
+        updatedAt: 2 + i,
+      } as SaveRecord);
+    render(<SaveLimitNotice onOpenSaves={vi.fn()} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/deletes Oldest/);
+    expect(alert).toHaveTextContent(/delete 3 other saves first/);
+
+    const store = makeSaveStore(() => Promise.resolve(db));
+    await store.deleteSave("save_extra_3");
+    await waitFor(() => expect(alert).toHaveTextContent(/delete 2 other saves first/));
+    await store.deleteSave("save_extra_2");
+    await waitFor(() => expect(alert).toHaveTextContent(/delete a different save first/));
+    await store.deleteSave("save_extra_1");
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+
+    // What the notice promised: with those three gone, a new game deletes none.
+    await store.createSave(setup, { name: "New" });
+    expect((await store.listSaves()).map(({ name }) => name)).toEqual(["New", "Second", "Oldest"]);
   });
 
   it("names the right save when the game just left is saved late", async () => {

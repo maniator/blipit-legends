@@ -22,11 +22,22 @@ describe("generateDefaultCustomTeamDraft", () => {
     expect(a.city !== b.city || aFirstPlayer !== bFirstPlayer).toBe(true);
   });
 
-  it("output has correct roster shape: 9 lineup, 4 bench, 5 pitchers", () => {
+  it("output has correct roster shape: 9 lineup, 4 bench, 13 pitchers", () => {
     const draft = generateDefaultCustomTeamDraft(42);
     expect(draft.roster.lineup).toHaveLength(9);
     expect(draft.roster.bench).toHaveLength(4);
-    expect(draft.roster.pitchers).toHaveLength(5);
+    expect(draft.roster.pitchers).toHaveLength(13);
+  });
+
+  it("always has somebody on the bench for every part of the field", () => {
+    for (let seed = 0; seed < 500; seed++) {
+      const bench = generateDefaultCustomTeamDraft(seed).roster.bench.map((p) => p.position!);
+      expect(bench).toContain("C");
+      expect(bench).toContain("CF");
+      expect(bench.some((position) => ["SS", "2B"].includes(position))).toBe(true);
+      expect(bench).not.toContain("DH");
+      expect(new Set(bench).size).toBe(4);
+    }
   });
 
   it("batter batting stats are in [20, 100]", () => {
@@ -161,10 +172,12 @@ describe("generateDefaultCustomTeamDraft", () => {
     for (const p of draft.roster.pitchers) {
       expect(["SP", "RP"]).toContain(p.position);
     }
-    // First pitcher is SP; bullpen pitchers can be RP or SP/RP
-    expect(draft.roster.pitchers[0].position).toBe("SP");
-    expect(draft.roster.pitchers[0].pitchingRole).toBe("SP");
-    for (const p of draft.roster.pitchers.slice(1)) {
+    // Five starters come first; bullpen pitchers can be RP or SP/RP
+    for (const p of draft.roster.pitchers.slice(0, 5)) {
+      expect(p.position).toBe("SP");
+      expect(p.pitchingRole).toBe("SP");
+    }
+    for (const p of draft.roster.pitchers.slice(5)) {
       expect(["RP", "SP/RP"]).toContain(p.pitchingRole);
     }
   });
@@ -315,11 +328,11 @@ describe("generateDefaultCustomTeamDraft — seed variability", () => {
   });
 
   it("bullpen role composition is not always the same fixed pattern across seeds", () => {
-    // Bullpen relievers (indices 1-4) should have varied SP/RP role patterns across seeds.
+    // Bullpen relievers (after the five starters) should have varied SP/RP role patterns across seeds.
     const seeds = [1, 2, 3, 4, 5, 100, 200, 300, 400, 500];
     const bullpenPatterns = seeds.map((s) =>
       generateDefaultCustomTeamDraft(s)
-        .roster.pitchers.slice(1)
+        .roster.pitchers.slice(5)
         .map((p) => p.pitchingRole)
         .join(","),
     );

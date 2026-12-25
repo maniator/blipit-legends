@@ -2,10 +2,12 @@ import * as React from "react";
 
 import { useSearchParams } from "react-router";
 
-/** The parts of the editor. "team" is the page a saved team opens on. */
+/**
+ * The parts of a team, in order: the steps of making one, and the tabs of one that is saved.
+ * Another one only needs its place here, its name in `StepNav` and its page.
+ */
 export const STEPS = ["name", "look", "players"] as const;
-export type EditorStep = (typeof STEPS)[number];
-export type EditorPart = EditorStep | "team";
+export type EditorPart = (typeof STEPS)[number];
 
 export interface EditorPlace {
   part: EditorPart;
@@ -13,7 +15,7 @@ export interface EditorPlace {
   playerId?: string;
 }
 
-const isStep = (value: string | null): value is EditorStep => STEPS.some((step) => step === value);
+const isStep = (value: string | null): value is EditorPart => STEPS.some((step) => step === value);
 
 /**
  * Which part of the editor is open. It is in the address, so that the browser's back button goes

@@ -1,8 +1,13 @@
-import type { Ballpark, QualityLevel } from "@blipit/scene3d/renderer/types";
-import type { SceneFrame } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import type {
+  Ballpark,
+  CreateBallpark,
+  QualityLevel,
+  TeamLook,
+} from "@blipit/scene3d/renderer/types";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import type { SceneFrame } from "../renderer/scene/BroadcastScene";
+import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { filmGame } from "./games.testHelper";
 
 /** What the drawing surface was told to do, in order. */
@@ -50,7 +55,13 @@ const park: Ballpark = {
 const look = { primary: "#123456", secondary: "#ffffff", home: true, abbreviation: "HOM" };
 const NOTHING_YET: SceneFrame | null = null;
 
-const open = (quality: QualityLevel): Promise<BroadcastScene> =>
+const open = (
+  quality: QualityLevel,
+  {
+    looks = [look, look],
+    createBallpark = async () => park,
+  }: { looks?: readonly [TeamLook, TeamLook]; createBallpark?: CreateBallpark } = {},
+): Promise<BroadcastScene> =>
   BroadcastScene.create(
     {
       canvas: document.createElement("canvas"),
@@ -58,14 +69,14 @@ const open = (quality: QualityLevel): Promise<BroadcastScene> =>
       adaptive: true,
       shirtNumbers: {},
       timeOfDay: "day",
-      looks: [look, look],
+      looks,
       identity: "regression",
       baseUrl: "/",
       reducedMotion: false,
       signal: new AbortController().signal,
       onContextLost: () => {},
     },
-    { loadCharacterLibrary: null, createBallpark: async () => park },
+    { loadCharacterLibrary: null, createBallpark },
   );
 
 beforeEach(() => {
@@ -114,6 +125,22 @@ it.each<[QualityLevel, number]>([
   expect(ratio).toBeGreaterThanOrEqual(least);
   scene.dispose();
 });
+
+it("has the home team's own logo drawn for the field, in the colors it plays in", async () => {
+  const team = (id: string, primary: string, home: boolean) => ({
+    ...look,
+    primary,
+    home,
+    logo: { id, name: "Foxes", city: "Pomona", colors: { primary: "#999999", secondary: "#fff" } },
+  });
+  const createBallpark = vi.fn<CreateBallpark>(async () => park);
+  const looks = [team("ct_away", "#14305e", false), team("ct_home", "#0a7f3c", true)] as const;
+  const scene = await open("medium", { looks, createBallpark });
+  const { teams, drawFieldLogo } = createBallpark.mock.calls[0][0];
+  expect(teams[1]).toBe(looks[1]);
+  expect(await drawFieldLogo?.(teams[1])).toMatch(/^<svg .*#0a7f3c/s);
+  scene.dispose();
+}, 30_000);
 
 it("gives the board behind the plate the half inning of the play on screen, replays included", async () => {
   const scripts = filmGame(42);

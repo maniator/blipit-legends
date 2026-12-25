@@ -47,6 +47,7 @@ import {
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { quickestRelease, REACT, stepsAfter } from "./handling";
 import { keepApart } from "./keepApart";
+import { cueOuts } from "./outCalls";
 import type { Delivery } from "./pitchSequence";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -64,6 +65,9 @@ export const bagOf = (to: RunnerMove["to"]): Bag => (to === "home" ? 3 : (to as 
 /** With less than this between the catch and the runner, one call tells both. */
 export const CALLS_APART = 1.5;
 export const CAUGHT = new Set(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
+
+/** Is the catch called by itself? The same when it also costs a runner: silence would tell. */
+export const callsCatch = ({ outs }: PitchEvent): boolean => outs === 1 || outs === 2;
 
 interface Outcome {
   /** The last thing that decides the play. */
@@ -208,7 +212,7 @@ const fielderInWay = ({ draft, plan }: PlayContext): Run["around"] =>
   plan.fielder.endsWith("F") ? undefined : (t) => draft.get(plan.fielder).where(t).at;
 
 /** Fielders retire runners on the bases, one throw after another. */
-const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
+const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome & { outsAt: number[] } => {
   const { draft, event, plan, contactAt } = ctx;
   const outs = event.moves
     .filter((m) => m.to === "out" && m.outAt !== undefined)
@@ -216,6 +220,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   let holder: DefensivePosition = plan.fielder;
   let ready = quickestRelease(caughtAt, plan.fielded?.motion ?? "field_ground");
   let settledAt = caughtAt;
+  const outsAt: number[] = [];
   const around = fielderInWay(ctx);
   outs.forEach((move, i) => {
     const bag = move.outAt as Bag;
@@ -285,6 +290,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
         ready = arrive + ((pivot.release ?? 0.75) - (pivot.catch ?? 0.3));
       }
     }
+    outsAt.push(arrive);
     // Nobody runs into a fielder who is still on the bag with the ball.
     const margin = unassisted ? 0.6 : 0.22;
     const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + margin);
@@ -302,7 +308,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     settledAt = Math.max(settledAt, calledAt);
     headIn(draft, roleOf(move), { t: beaten + 2, team: event.battingTeam });
   });
-  return { settledAt };
+  return { settledAt, outsAt };
 };
 
 /** The same for runners who will be safe and who will be out, so a slide gives nothing away. */
@@ -776,8 +782,9 @@ export const playBall = (
   if (won) draft.revealAt = Math.min(draft.revealAt, safe.wonAt! + 0.1);
   // The catch is called when it is made, and the runner when he gets there.
   const apart = draft.revealAt - caughtAt > CALLS_APART;
-  if (CAUGHT.has(event.result ?? "") && event.outs === 1 && apart)
+  if (CAUGHT.has(event.result ?? "") && callsCatch(event) && apart)
     draft.cue({ t: caughtAt + 0.15, kind: "booth", beat: "caught" });
+  cueOuts(draft, event, { outsAt: outs.outsAt, pacing });
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   // Not over while the ball is still on its way to somebody.
   const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));

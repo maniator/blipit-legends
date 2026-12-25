@@ -1,10 +1,11 @@
 import * as React from "react";
 
 import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
-import { eyesFor, isPlaying } from "@feat/broadcast/components/eyesOptions";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
+
+import { eyesFor, isPlaying } from "../components/eyesOptions";
 
 /** Who came in for whom in the game on screen. Outlives a look at the Classic view. */
 const changes = { game: "", inFor: new Map<string, string>() };

@@ -1,9 +1,7 @@
 import * as React from "react";
 
 import { Actions, Body, GoAheadButton, Title, WayOutButton, Window } from "./styles";
-
-/** A second tap of the finger that opened the window must not answer it. */
-const DOUBLE_TAP_MS = 400;
+import { useQuestionWindow } from "./useQuestionWindow";
 
 type Props = {
   title: string;
@@ -12,6 +10,8 @@ type Props = {
   /** Says what it does, such as "Delete". */
   goAhead: string;
   wayOut?: string;
+  /** Nothing is lost by going ahead, so its button isn't the color of danger. */
+  isSafe?: boolean;
   onGoAhead: () => void;
   /** The way out, Escape and a tap beside the window all come here and must change nothing. */
   onClose: () => void;
@@ -27,42 +27,19 @@ const ConfirmWindow: React.FunctionComponent<Props> = ({
   children,
   goAhead,
   wayOut = "Cancel",
+  isSafe = false,
   onGoAhead,
   onClose,
 }) => {
-  const windowRef = React.useRef<HTMLDialogElement>(null);
-  const wayOutRef = React.useRef<HTMLButtonElement>(null);
-  const openedAt = React.useRef(0);
+  const { windowProps, focusRef, unlessTooSoon } = useQuestionWindow(onClose);
   const id = React.useId();
-
-  React.useLayoutEffect(() => {
-    const dialog = windowRef.current;
-    dialog?.showModal();
-    openedAt.current = performance.now();
-    wayOutRef.current?.focus();
-    // Closing it, rather than only removing it, gives focus back.
-    return () => dialog?.close();
-  }, []);
 
   return (
     <Window
-      ref={windowRef}
+      {...windowProps}
       role="alertdialog"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-body`}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onKeyDown={(e) => {
-        // Escape belongs to this window alone, not to what is behind it.
-        if (e.key === "Escape") e.stopPropagation();
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        const isBeside = e.target === e.currentTarget;
-        if (isBeside && performance.now() - openedAt.current > DOUBLE_TAP_MS) onClose();
-      }}
       data-testid="confirm-window"
     >
       <Body>
@@ -71,7 +48,7 @@ const ConfirmWindow: React.FunctionComponent<Props> = ({
       </Body>
       <Actions>
         <WayOutButton
-          ref={wayOutRef}
+          ref={focusRef}
           type="button"
           onClick={onClose}
           data-testid="confirm-window-way-out"
@@ -80,11 +57,8 @@ const ConfirmWindow: React.FunctionComponent<Props> = ({
         </WayOutButton>
         <GoAheadButton
           type="button"
-          onClick={(e) => {
-            const isTap = e.detail > 0;
-            if (isTap && performance.now() - openedAt.current < DOUBLE_TAP_MS) return;
-            onGoAhead();
-          }}
+          $isSafe={isSafe}
+          onClick={unlessTooSoon(onGoAhead)}
           data-testid="confirm-window-go-ahead"
         >
           {goAhead}

@@ -6,10 +6,10 @@ import {
   teamStaff,
 } from "@blipit/league";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { seatIn } from "@feat/broadcast/timeline/bench";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 
+import { seatIn } from "../../timeline/bench";
+import type { PlayScript } from "../../timeline/playScript";
 import { squadOf } from "./rosters";
 
 interface Shirt {

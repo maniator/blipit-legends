@@ -57,7 +57,7 @@ const openGame = {
   status: "open",
 } as const;
 
-const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`) => {
+const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`, search = "") => {
   const ctx = { onGameSessionStarted: vi.fn(), onGameOver: vi.fn() };
   const router = createMemoryRouter(
     [
@@ -69,7 +69,7 @@ const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`) => {
         ],
       },
     ],
-    { initialEntries: [{ pathname: `/game/league/${id}`, state, key }] },
+    { initialEntries: [{ pathname: `/game/league/${id}`, search, state, key }] },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -108,6 +108,15 @@ describe("LeagueGamePage", () => {
     expect(setUpLeagueGame).toHaveBeenCalledTimes(1);
   });
 
+  it("takes no time of day from its address or from the page before", async () => {
+    openPage({ choice: "watch", timeOfDay: "day" }, "sg_1", "key", "?timeOfDay=day&time=day");
+    await screen.findByTestId("game");
+    expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
+      managedTeam: null,
+      starterId: null,
+    });
+  });
+
   it("does not navigate when the game starts, which would cancel a Back", async () => {
     const router = openPage({ choice: "watch" });
     await screen.findByTestId("game");
@@ -121,7 +130,7 @@ describe("LeagueGamePage", () => {
     vi.mocked(continueLeagueGame).mockReturnValue(true);
     openPage();
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "continued");
-    expect(continueLeagueGame).toHaveBeenCalledWith("sg_1");
+    expect(continueLeagueGame).toHaveBeenCalledWith("sg_1", 1);
     expect(setUpLeagueGame).not.toHaveBeenCalled();
   });
 
@@ -274,6 +283,14 @@ describe("LeagueGamePage", () => {
       openPage({ choice: "manage" });
       await screen.findByTestId("game");
       expect(loadStarterChoices).not.toHaveBeenCalled();
+    });
+
+    it("continues with the player's own team", async () => {
+      vi.mocked(keptLeagueGame).mockReturnValue({ inning: 3, score: [0, 1], choice: "manage" });
+      vi.mocked(continueLeagueGame).mockReturnValue(true);
+      openPage(null, "s_1:final:2");
+      await screen.findByTestId("game");
+      expect(continueLeagueGame).toHaveBeenCalledWith("s_1:final:2", 1);
     });
 
     it("doesn't ask when the player's team isn't in it", async () => {

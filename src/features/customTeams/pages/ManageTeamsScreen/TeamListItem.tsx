@@ -1,6 +1,8 @@
 import * as React from "react";
 
+import { FULL_ROSTER_SIZE } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { shortRosterText } from "@feat/customTeams/shortRoster";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 
@@ -11,6 +13,7 @@ import {
   ActionBtn,
   DraftNote,
   ErrorMessage,
+  ShortRow,
   TeamActions,
   TeamInfo,
   TeamListItemCard,
@@ -23,12 +26,13 @@ export const editButtonId = (teamId: string): string => `edit-team-${teamId}`;
 
 type Props = {
   team: TeamWithRoster;
-  /** Why the last attempt to delete this team failed. */
+  /** Why the last attempt to delete or fill this team failed. */
   deleteError?: string;
   onCareerStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
-  onExport: (id: string) => void;
+  /** Brings in the players that a short team is missing. */
+  onFill: (id: string) => Promise<void>;
 };
 
 const TeamListItem: React.FunctionComponent<Props> = ({
@@ -37,7 +41,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   onCareerStats,
   onEdit,
   onDelete,
-  onExport,
+  onFill,
 }) => {
   const displayName = customTeamToDisplayName(team);
   const lineupCount = team.roster.lineup.length;
@@ -45,6 +49,9 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   const benchCount = team.roster.bench?.length ?? 0;
 
   const [asking, setAsking] = React.useState(false);
+  const [filling, setFilling] = React.useState(false);
+  const short = shortRosterText(team.roster);
+  const hasDraft = readDraft(team.id, team.updatedAt) !== null;
 
   return (
     <TeamListItemCard data-testid="custom-team-list-item">
@@ -54,7 +61,27 @@ const TeamListItem: React.FunctionComponent<Props> = ({
         <TeamMeta>
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
-        {readDraft(team.id, team.updatedAt) && <DraftNote>Has changes you haven’t saved</DraftNote>}
+        {short && (
+          <ShortRow>
+            <span>{short}</span>
+            {/* Unsaved changes belong to the roster as it is, so those are for the editor. */}
+            {!hasDraft && (
+              <ActionBtn
+                type="button"
+                aria-label={`Fill ${displayName} to ${FULL_ROSTER_SIZE}`}
+                disabled={filling}
+                onClick={() => {
+                  setFilling(true);
+                  void onFill(team.id).finally(() => setFilling(false));
+                }}
+                data-testid="custom-team-fill-button"
+              >
+                Fill to {FULL_ROSTER_SIZE}
+              </ActionBtn>
+            )}
+          </ShortRow>
+        )}
+        {hasDraft && <DraftNote>Has changes you haven’t saved</DraftNote>}
         {deleteError && (
           <ErrorMessage role="alert" data-testid="delete-team-error">
             {deleteError}
@@ -78,14 +105,6 @@ const TeamListItem: React.FunctionComponent<Props> = ({
           data-testid="custom-team-edit-button"
         >
           Edit
-        </ActionBtn>
-        <ActionBtn
-          type="button"
-          aria-label={`Export ${displayName}`}
-          onClick={() => onExport(team.id)}
-          data-testid="export-team-button"
-        >
-          Export
         </ActionBtn>
         <ActionBtn
           type="button"

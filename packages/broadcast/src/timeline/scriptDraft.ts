@@ -12,7 +12,6 @@ import type {
   Shot,
   SoundId,
 } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -21,6 +20,7 @@ import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
+import type { PlayScript } from "./playScript";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";

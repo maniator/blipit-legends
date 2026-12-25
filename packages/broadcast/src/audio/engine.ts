@@ -1,8 +1,8 @@
 import { UMPIRE_SPOTS } from "@blipit/scene3d/field/geometry";
 import type { OrganPiece, UmpireCall } from "@blipit/scene3d/timeline/types";
-import type { PlayerVoice } from "@feat/broadcast/timeline/fieldCalls";
-import { voiceOf } from "@feat/broadcast/timeline/fieldCalls";
 
+import type { PlayerVoice } from "../timeline/fieldCalls";
+import { voiceOf } from "../timeline/fieldCalls";
 import { createAnnouncements } from "./announcements";
 import type { ClipName, FetchClip } from "./clips";
 import { CLIP_NAMES, createClipLibrary } from "./clips";
@@ -73,6 +73,7 @@ const SKIP_FADE = 0.12;
 /** Seconds between two people in a commercial, and for the organ to make way for it. */
 const COMMERCIAL_GAP = 0.3;
 const COMMERCIAL_FADE = 0.8;
+const CUE_SECONDS = 0.05;
 /** Seconds within which a repeat is the same moment reported twice, not a second event. */
 const SAME_SOUND_GAP = 0.06;
 const SAME_REACTION_GAP = 0.6;
@@ -326,8 +327,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       });
       return Math.max(0, tuneEnds - ctx.currentTime);
     },
-    playCommercial: (wanted, { maxDuration }) => {
-      if (volumes.pa === 0) return;
+    playCommercial: (wanted, { maxDuration, onLine }) => {
       // Counted from here, however long the recordings take to arrive.
       const mine = program;
       const latest = ctx.currentTime + maxDuration;
@@ -337,31 +337,39 @@ export const createEngine = (options: EngineOptions): Engine => {
         if (!response.ok) throw new Error(`${url}: ${response.status}`);
         return ctx.decodeAudioData(await response.arrayBuffer());
       };
-      const play = async (): Promise<void> => {
-        const lines = await wanted;
-        if (!lines?.length || !isWanted()) return;
+      const play = async (): Promise<boolean> => {
+        const lines = isWanted() ? await wanted : null;
+        if (!lines?.length || !isWanted()) return false;
         const buffers = await Promise.all(lines.map(fetchLine));
         let when = ctx.currentTime + COMMERCIAL_FADE;
         const lasts = buffers.reduce((sum, { duration }) => sum + duration + COMMERCIAL_GAP, 0);
-        if (!isWanted() || when + lasts > latest) return;
+        if (!isWanted() || when + lasts > latest) return false;
         fadeOrgan(COMMERCIAL_FADE);
         const spot = program;
-        buffers.forEach((buffer, i) => {
+        const say = (buffer: AudioBuffer, at: number, then: () => void) => {
           const source = ctx.createBufferSource();
           source.buffer = buffer;
-          const onEnd = () => {
+          const onEnd = () => !disposed && spot === program && then();
+          commercial.start(source, { gain: 1, destination: mixer.inputs.pa, when: at, onEnd });
+        };
+        // Silence ends on the audio clock, which a pause stops, just before each line.
+        const cue = ctx.createBuffer(1, Math.ceil(CUE_SECONDS * ctx.sampleRate), ctx.sampleRate);
+        buffers.forEach((buffer, i) => {
+          say(cue, when - CUE_SECONDS, () => onLine?.(i));
+          say(buffer, when, () => {
             // The organist takes over again for what is left of the break.
             const left = latest - ctx.currentTime;
-            if (i < buffers.length - 1 || disposed || spot !== program) return;
-            if (left > MIN_MUSIC_AFTER_BREAK)
+            if (i === buffers.length - 1 && left > MIN_MUSIC_AFTER_BREAK)
               engine.playOrgan("half_inning", { maxDuration: left });
-          };
-          commercial.start(source, { gain: 1, destination: mixer.inputs.pa, when, onEnd });
+          });
           when += buffer.duration + COMMERCIAL_GAP;
         });
+        return true;
       };
       // Without all of it there is no joke. The organ plays on.
-      void play().catch(() => undefined);
+      void play()
+        .catch(() => false)
+        .then((isPlaying) => isPlaying || onLine?.(null));
     },
     fadeOrgan,
     dispose: () => {

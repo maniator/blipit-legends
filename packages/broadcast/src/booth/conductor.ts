@@ -1,12 +1,6 @@
 import type { BoothBeat } from "@blipit/scene3d/timeline/types";
-import type {
-  Announcer,
-  BoothLine,
-  BoothRequest,
-  CommentaryWriter,
-  VoiceEngine,
-} from "@feat/broadcast/booth/types";
 
+import type { Announcer, BoothLine, BoothRequest, CommentaryWriter, VoiceEngine } from "./types";
 import { createPausableTimers } from "./voice/pausable";
 import { PRIORITY } from "./writer/context";
 
@@ -37,6 +31,8 @@ export interface BoothConductor {
   whenReady(timeoutMs: number): Promise<void>;
   /** The clock reached a booth cue of the play with this `event.seq`. */
   cue(seq: number, beat: BoothBeat): void;
+  /** Whether these words are still to be said during the play with this `event.seq`. */
+  expects(seq: number, text: string): boolean;
   /** Skip, seek or view change: go quiet now and forget everything planned. */
   flush(): void;
   setPaused(paused: boolean): void;
@@ -197,6 +193,8 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
         if (mine === generation) onLine?.(null);
       });
     },
+    expects: (seq, text) =>
+      planned.some((beat) => beat.seq === seq && beat.lines.some((line) => line.text === text)),
     flush() {
       generation++;
       planned.forEach((p) => p.cancel.abort());

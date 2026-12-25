@@ -483,12 +483,12 @@ development_status:
   14-22-promos-for-shows-that-do-not-exist:
     status: in-progress
     priority: P2
-    description: "Story 14.22: Scripts are written, waiting for the owner to say yes"
+    description: "Story 14.22: The owner said yes to the scripts on 2026-12-24. They are in the booth, and silent until they are recorded"
 
   14-23-small-promos-in-the-corner-of-the-tv-picture:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 14.23: After 13.21"
+    description: "Story 14.23: The owner said yes to the pictures on 2026-12-24. A card shows while its promo is read"
 
   14-24-the-weather-on-the-title-card-and-the-big-screen:
     status: backlog
@@ -935,9 +935,9 @@ development_status:
     description: "Story 19.40: PR 522"
 
   19-41-each-game-has-its-own-time-of-day:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 19.41: Pictures are made, waiting for the owner to say yes"
+    description: "Story 19.41: The league's schedule or the setup page sets day, sunset or night. The owner said yes to the pictures on 2026-12-23"
 
   19-30-longer-seasons-for-eight-teams:
     status: done

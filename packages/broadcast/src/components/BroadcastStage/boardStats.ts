@@ -1,5 +1,8 @@
 import type { ScoreboardFeed, TeamLook } from "@blipit/scene3d/renderer/types";
-import { sponsorOf } from "@feat/broadcast/booth/writer/commercials";
+import type { State } from "@feat/gameplay/context/index";
+import { Hit } from "@shared/constants/hitTypes";
+
+import { sponsorOf } from "../../booth/writer/commercials";
 import {
   battingLine,
   battingStat,
@@ -9,9 +12,7 @@ import {
   finalInning,
   pitcherEntry,
   playerName,
-} from "@feat/broadcast/components/gameFacts";
-import type { State } from "@feat/gameplay/context/index";
-import { Hit } from "@shared/constants/hitTypes";
+} from "../gameFacts";
 
 type Pair = [number, number];
 
@@ -21,7 +22,7 @@ const byTeam = (count: (team: 0 | 1) => number): Pair => [count(0), count(1)];
 export const scoreboardFeed = (
   state: State,
   looks: readonly [TeamLook, TeamLook],
-  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment">,
+  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment" | "commercialLine">,
 ): ScoreboardFeed => {
   const batterId = currentBatterId(state);
   const pitcher = currentPitcher(state);

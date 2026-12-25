@@ -1,10 +1,10 @@
 import * as React from "react";
 
-import type { Director, DirectorSnapshot } from "@feat/broadcast/director/Director";
-import { useAutoReplay } from "@feat/broadcast/hooks/useAutoReplay";
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Director, DirectorSnapshot } from "../director/Director";
+import { useAutoReplay } from "../hooks/useAutoReplay";
 import { useIdleControls } from "./useIdleControls";
 
 type Options = Parameters<typeof useIdleControls>[1];

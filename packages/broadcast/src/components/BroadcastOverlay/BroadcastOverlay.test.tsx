@@ -1,8 +1,6 @@
 import * as React from "react";
 
 import type { PregameBoard } from "@blipit/scene3d/timeline/types";
-import type { ClipView } from "@feat/broadcast/director/Director";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -15,6 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dismissUnsaved, watchOpening } from "@storage/deviceSpace";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
+import type { BoothLine } from "../../booth/types";
+import { TV_SHOWS } from "../../booth/writer/phrases/promos";
+import type { ClipView } from "../../director/Director";
+import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
@@ -129,6 +131,16 @@ describe("on a full device", () => {
     expect(isFreeSpaceOpen()).toBe(true);
     setFreeSpaceOpen(false);
   });
+});
+
+it("has no way to change the time of day during a game", () => {
+  setup({ timeOfDay: "night" });
+  for (const name of ["Broadcast settings", "Manager", "More"]) {
+    press(name);
+    expect(screen.queryByText(/time of day|sunset/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/time of day|sunset/i)).not.toBeInTheDocument();
+    press(new RegExp(`^close ${name}`, "i"));
+  }
 });
 
 describe("scorebug", () => {
@@ -687,10 +699,20 @@ describe("through somebody's eyes", () => {
   };
   const eyes = () => ({
     onCover: vi.fn(),
-    onFollow: vi.fn(),
-    attention: () => "play" as const,
     choice: { kind: "role", role: "C" } as const,
-    subscribe: () => () => {},
+    onAttempt: vi.fn<(tried: () => void) => () => void>(() => () => {}),
+  });
+
+  it("leads whoever tries to look around to a seat, with the seat map open", () => {
+    const view = eyes();
+    const { props } = setup({}, { settings, eyes: view });
+    act(() => view.onAttempt.mock.lastCall![0]());
+    expect(screen.getByTestId("eyes-locked")).toHaveTextContent("take a seat");
+    press("Take a seat");
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ watching: "seat" }),
+    );
+    expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
   });
 
   it("opens the list of people, clear of the picture, and goes to the next with C", () => {
@@ -911,5 +933,66 @@ describe("the station's logo", () => {
     expect(logo()).toBeInTheDocument();
     update({ pendingDecision: { kind: "bunt" } as DecisionType });
     expect(logo()).toBeNull();
+  });
+});
+
+describe("the card for a show the announcers promote", () => {
+  const caption: BoothLine = {
+    speaker: "color",
+    text: TV_SHOWS[0].lines[1],
+    energy: "engaged",
+    priority: 8,
+  };
+  const card = () => screen.queryByTestId("promo-card");
+
+  it("is on television only", () => {
+    const { props, update } = setup({}, { caption });
+    expect(card()).toHaveTextContent("Infield Fly");
+    for (const watching of ["seat", "eyes"] as const) {
+      update({}, { settings: { ...props.settings, watching } });
+      expect(card()).toBeNull();
+    }
+    update({}, { settings: { ...props.settings, watching: "radio" }, picture: null });
+    expect(card()).toBeNull();
+    // Television that has only its sound so far.
+    update({}, { picture: null });
+    expect(card()).toBeNull();
+  });
+
+  it("makes way for an open panel, a decision, a replay and the final card", () => {
+    const { update } = setup({}, { caption });
+    press("Broadcast settings");
+    expect(card()).toBeNull();
+    press("Close broadcast settings");
+    expect(card()).toBeInTheDocument();
+    update({}, { autoReplay: true });
+    expect(card()).toBeNull();
+    const byHand = { position: 0, rate: 0.5, onSeek: vi.fn(), onRateChange: vi.fn() };
+    update({}, { replay: { ...byHand, onExit: vi.fn() } });
+    expect(card()).toBeNull();
+    update({ pendingDecision: { kind: "defensive_shift" } });
+    expect(card()).toBeNull();
+    update({ gameOver: true });
+    expect(card()).toBeNull();
+    update({});
+    expect(card()).toBeInTheDocument();
+  });
+
+  it("stands still while the game is paused", () => {
+    const { props, update } = setup({}, { caption });
+    const moves = () => getComputedStyle(card()!).animation;
+    expect(moves()).toMatch(/running/);
+    update({}, { playback: { ...props.playback, paused: true } });
+    expect(moves()).toMatch(/paused/);
+  });
+
+  it("moves down into the place of the controls while they are away, unless captions are there", () => {
+    const { props, update } = setup({}, { caption });
+    const row = () => getComputedStyle(card()!.parentElement!).gridRow;
+    expect(row()).not.toMatch(/transport/);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(row()).toMatch(/lower.*transport/);
+    update({}, { settings: { ...props.settings, captions: true } });
+    expect(row()).not.toMatch(/transport/);
   });
 });

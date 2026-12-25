@@ -1,10 +1,10 @@
 import type { DefensivePosition } from "@blipit/scene3d/field/geometry";
 import type { EyesChoice, EyesRole } from "@blipit/scene3d/renderer/eyes/roles";
 import { DEFAULT_EYES, ROLE_NAMES } from "@blipit/scene3d/renderer/eyes/roles";
-import { defenseOf } from "@feat/broadcast/timeline/cast";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
+import { defenseOf } from "../timeline/cast";
 import { playerName } from "./gameFacts";
 
 /** Who can be watched through, in words. No rendering. */

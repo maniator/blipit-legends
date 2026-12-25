@@ -1,13 +1,8 @@
 import type { BoothBeat } from "@blipit/scene3d/timeline/types";
-import type {
-  BoothLine,
-  BoothRequest,
-  CommentaryWriter,
-  VoiceEngine,
-} from "@feat/broadcast/booth/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBoothConductor } from "./conductor";
+import type { BoothLine, BoothRequest, CommentaryWriter, VoiceEngine } from "./types";
 
 const line = (text: string, priority = 6, speaker: BoothLine["speaker"] = "play_by_play") => ({
   text,
@@ -91,6 +86,18 @@ describe("booth conductor", () => {
     booth.cue(1, "windup");
     await pass(3000);
     expect(said).toEqual(["Deals."]);
+  });
+
+  it("knows whether something is still to be said", async () => {
+    const { booth, plan } = setUp([{ windup: [line("Deals.")], result: [line("Gone!", 10)] }]);
+    expect(booth.expects(1, "Gone!")).toBe(false);
+    plan(1);
+    expect(booth.expects(1, "Gone!")).toBe(true);
+    expect(booth.expects(2, "Gone!")).toBe(false);
+    expect(booth.expects(1, "Foul.")).toBe(false);
+    booth.cue(1, "result");
+    await pass(3000);
+    expect(booth.expects(1, "Gone!")).toBe(false);
   });
 
   it("takes turns and never talks over itself", async () => {

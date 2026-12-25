@@ -1,10 +1,14 @@
 import * as React from "react";
 
+import type { ScoreboardFeed } from "@blipit/scene3d/renderer/types";
 import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
-import { createStadiumAudio } from "@feat/broadcast/audio";
-import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/audio/types";
-import { walkingUp } from "@feat/broadcast/audio/walkUps";
-import type { BoothConductor } from "@feat/broadcast/booth";
+import type { State } from "@feat/gameplay/context/index";
+import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
+
+import { createStadiumAudio } from "../audio/index";
+import type { AudioChannel, CrowdMusic, StadiumAudio } from "../audio/types";
+import { walkingUp } from "../audio/walkUps";
+import type { BoothConductor } from "../booth/index";
 import {
   canReadLineups,
   commercialClips,
@@ -12,20 +16,18 @@ import {
   createCommentaryWriter,
   createVoiceEngine,
   gameRecordings,
-} from "@feat/broadcast/booth";
-import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
-import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
-import { type Clip, RATE } from "@feat/broadcast/director/Director";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
-import { RUNDOWN } from "@feat/broadcast/timeline/pregame";
-import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
-import type { SwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
-import { createSwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
-import type { State } from "@feat/gameplay/context/index";
-import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
-
+} from "../booth/index";
+import type { BoothLine, VoiceEngine, VoiceEngineKind } from "../booth/types";
+import type { BroadcastSettings } from "../components/settings";
+import { effectiveVolume, isInPark } from "../components/settings";
+import { type Clip, RATE } from "../director/Director";
+import type { PlayScript } from "../timeline/playScript";
+import { RUNDOWN } from "../timeline/pregame";
+import { checkStudioVoices, studioVoicePack } from "../voices/studioVoices";
+import type { SwitchingEngine } from "../voices/switchingEngine";
+import { createSwitchingEngine } from "../voices/switchingEngine";
 import { boothRequests } from "./boothRequests";
+import { commercialReader, useCommercialLine } from "./useCommercialLine";
 
 const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];
 /** Longest the first play waits for the announcers to find their voices. */
@@ -55,6 +57,8 @@ export interface BroadcastSound {
   /** Resolves when the booth can speak, or after a while if it cannot. Never rejects. */
   whenReady: () => Promise<void>;
   audio: () => StadiumAudio | null;
+  /** Which line of the commercial before the half on screen is being said, for the big screen. */
+  commercialLine: (shown: State) => ScoreboardFeed["commercialLine"];
   caption: BoothLine | null;
   voice: VoiceEngineKind;
   /** Why the booth gave up the studio voices, in words for the viewer. */
@@ -77,16 +81,15 @@ const playInPark = (
   audio: StadiumAudio,
   { event, cues }: PlayScript,
   settings: BroadcastSettings,
+  onLine: (line: number | null) => void,
 ): void => {
-  const { pacing, watching } = settings;
+  if (commercialReader(settings) !== "loudspeakers") return;
   const [from, until] = (["half_break", "windup"] as const).map(
     (beat) => cues.find((cue) => cue.kind === "booth" && cue.beat === beat)?.t ?? 0,
   );
-  const hasTime = pacing === "realistic" || pacing === "brisk";
-  if (!hasTime || !isInPark(watching) || effectiveVolume(settings, "booth") > 0) return;
-  if (effectiveVolume(settings, "pa") === 0) return;
   audio.playCommercial(commercialClips(event.before), {
-    maxDuration: (until - from) / RATE[pacing],
+    maxDuration: (until - from) / RATE[settings.pacing],
+    onLine,
   });
 };
 
@@ -105,6 +108,15 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
   const latest = React.useRef({ settings, state, paused, onMusic });
   latest.current = { settings, state, paused, onMusic };
+
+  const { onBreak, onSaid, onNumber, onOver, onCut, lineFor } = useCommercialLine();
+  const onCaption = React.useCallback(
+    (line: BoothLine | null) => {
+      setCaption(line);
+      if (commercialReader(latest.current.settings) === "booth") onSaid(line);
+    },
+    [onSaid],
+  );
 
   const checked = React.useRef<Promise<unknown>>(Promise.resolve());
 
@@ -159,7 +171,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     const writer = createCommentaryWriter(recordings);
     writer.reset(latest.current.state());
     engineRef.current = engine;
-    boothRef.current = createBoothConductor({ writer, engine, onLine: setCaption });
+    boothRef.current = createBoothConductor({ writer, engine, onLine: onCaption });
     boothRef.current.setPaused(latest.current.paused);
     setVoice(engine.kind);
     setVoiceReason(null);
@@ -216,7 +228,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       stopListening();
       setAnnouncementsSuppressed(false);
     };
-  }, [identity, game, applyVolumes]);
+  }, [identity, game, applyVolumes, onCaption]);
 
   React.useEffect(applyVolumes, [applyVolumes, settings]);
 
@@ -225,14 +237,18 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     boothRef.current?.setPaused(paused);
   }, [paused]);
 
-  const onScript = React.useCallback((script: PlayScript, breakdown: Clip | null = null) => {
-    started.current = true;
-    // Between plays, so nobody changes voice in the middle of a call.
-    nextVoice.current?.();
-    const { commentary, pacing } = latest.current.settings;
-    const broadcast = { style: commentary, rate: RATE[pacing], breakdown };
-    boothRef.current?.plan(boothRequests(script, broadcast));
-  }, []);
+  const onScript = React.useCallback(
+    (script: PlayScript, breakdown: Clip | null = null) => {
+      started.current = true;
+      // Between plays, so nobody changes voice in the middle of a call.
+      nextVoice.current?.();
+      const { commentary, pacing } = latest.current.settings;
+      const broadcast = { style: commentary, rate: RATE[pacing], breakdown };
+      boothRef.current?.plan(boothRequests(script, broadcast));
+      onBreak(script, commercialReader(latest.current.settings), boothRef.current);
+    },
+    [onBreak],
+  );
 
   const onTalk = React.useCallback((beat: BoothBeat, script: PlayScript) => {
     boothRef.current?.cue(script.event.seq, beat);
@@ -257,42 +273,50 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     });
   }, []);
 
-  const onCue = React.useCallback((cue: Cue, script: PlayScript, late: number) => {
-    const audio = audioRef.current;
-    if (!audio || cue.kind === "reveal" || late > STALE[cue.kind]) return;
-    switch (cue.kind) {
-      case "sound":
-        audio.playSound(cue.sound, cue.at, cue.gain);
-        break;
-      case "umpire":
-        audio.playUmpire(cue.call);
-        break;
-      case "player":
-        audio.playPlayer(cue.call, cue.by, cue.at);
-        break;
-      case "bench":
-        audio.playBench(cue.line);
-        break;
-      case "crowd":
-        audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
-        break;
-      case "organ":
-        audio.playOrgan(cue.piece, {
-          maxDuration: cue.maxDuration,
-          walkUp: cue.piece === "at_bat" ? walkingUp(script) : null,
-        });
-        break;
-      case "booth":
-        if (cue.beat === "windup") audio.fadeOrgan(0.8);
-        if (cue.beat === "half_break") playInPark(audio, script, latest.current.settings);
-        boothRef.current?.cue(script.event.seq, cue.beat);
-    }
-  }, []);
+  const onCue = React.useCallback(
+    (cue: Cue, script: PlayScript, late: number) => {
+      const audio = audioRef.current;
+      if (!audio || cue.kind === "reveal" || late > STALE[cue.kind]) return;
+      switch (cue.kind) {
+        case "sound":
+          audio.playSound(cue.sound, cue.at, cue.gain);
+          break;
+        case "umpire":
+          audio.playUmpire(cue.call);
+          break;
+        case "player":
+          audio.playPlayer(cue.call, cue.by, cue.at);
+          break;
+        case "bench":
+          audio.playBench(cue.line);
+          break;
+        case "crowd":
+          audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
+          break;
+        case "organ":
+          audio.playOrgan(cue.piece, {
+            maxDuration: cue.maxDuration,
+            walkUp: cue.piece === "at_bat" ? walkingUp(script) : null,
+          });
+          break;
+        case "booth":
+          if (cue.beat === "windup") {
+            audio.fadeOrgan(0.8);
+            onOver();
+          }
+          if (cue.beat === "half_break")
+            playInPark(audio, script, latest.current.settings, onNumber);
+          boothRef.current?.cue(script.event.seq, cue.beat);
+      }
+    },
+    [onNumber, onOver],
+  );
 
   const onFlush = React.useCallback(() => {
     audioRef.current?.flush();
     boothRef.current?.flush();
-  }, []);
+    onCut();
+  }, [onCut]);
 
   const whenReady = React.useCallback(async () => {
     const { settings: now } = latest.current;
@@ -305,6 +329,11 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const audio = React.useCallback(() => audioRef.current, []);
+  const reader = commercialReader(settings);
+  const commercialLine = React.useCallback(
+    (shown: State) => lineFor(shown, reader),
+    [lineFor, reader],
+  );
   return {
     onScript,
     onTalk,
@@ -314,6 +343,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     onFlush,
     whenReady,
     audio,
+    commercialLine,
     caption,
     voice,
     voiceReason,

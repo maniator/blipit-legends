@@ -29,9 +29,9 @@ export const HOUSE_SHAPE: Record<HouseSign, number> = {
   gumlark: 8.4 / 1.75,
   gumlarkSide: 5.6 / 0.84,
   yourAd: 8.4 / 1.75,
-  verticopolisPlate: 4.6 / 0.86,
-  gumlarkPlate: 4.6 / 0.86,
-  yourAdPlate: 4.6 / 0.86,
+  verticopolisPlate: 3.7 / 0.86,
+  gumlarkPlate: 3.7 / 0.86,
+  yourAdPlate: 3.7 / 0.86,
 };
 
 // Verticopolis's own "Metropolis Dusk" colors.
@@ -59,7 +59,7 @@ const STEPS = [
   [0.16, 0.12, 0],
 ] as const;
 
-const tower = (
+export const tower = (
   g: CanvasRenderingContext2D,
   center: number,
   ground: number,
@@ -99,7 +99,7 @@ const tower = (
 };
 
 /** The wordmark is set in the system's plain bold face, as the game's own picture has it. */
-const wordmark = (
+export const wordmark = (
   g: CanvasRenderingContext2D,
   left: number,
   baseline: number,
@@ -148,8 +148,7 @@ const verticopolisPlate = (g: CanvasRenderingContext2D, w: number, h: number): v
   // Neither as dark as a navy helmet nor as light as the ball, which both pass in front of it.
   g.fillStyle = "#4a3a78";
   g.fillRect(0, 0, w, h);
-  // An upright phone cuts off the left fifth of the board.
-  wordmark(g, w * 0.23, h * 0.65, w * 0.7, "#a297c8", "#c7983a");
+  wordmark(g, w * 0.07, h * 0.65, w * 0.86, "#a297c8", "#c7983a");
 };
 
 const LARK_BODY =
@@ -161,15 +160,15 @@ const GUMLARK_WORD =
 /** What the logo's drawing covers, in its own units. */
 const LOGO: Rect = [4, 14, 527, 79];
 
-const gumlark =
-  (paper: string, left = 0, share = 1) =>
+export const gumlark =
+  (paper: string) =>
   (g: CanvasRenderingContext2D, w: number, h: number): void => {
     g.fillStyle = paper;
     g.fillRect(0, 0, w, h);
     const [x, y, width, height] = LOGO;
-    const scale = Math.min((w * 0.88 * share) / width, (h * 0.72) / height);
+    const scale = Math.min((w * 0.88) / width, (h * 0.72) / height);
     g.save();
-    g.translate(w * (left + share / 2), h / 2);
+    g.translate(w / 2, h / 2);
     g.scale(scale, scale);
     g.translate(-x - width / 2, -y - height / 2);
     const fill = (d: string, color: string) => {
@@ -200,10 +199,10 @@ const gumlark =
   };
 
 /** Where to ask about the space on "Your ad could be here". */
-const CONTACT = "hello@gumlark.com";
+export const CONTACT = "hello@gumlark.com";
 
 const offer =
-  (paper: string, ink: string, accent: string, left = 0) =>
+  (paper: string, ink: string, accent: string) =>
   (g: CanvasRenderingContext2D, w: number, h: number): void => {
     g.fillStyle = paper;
     g.fillRect(0, 0, w, h);
@@ -212,7 +211,7 @@ const offer =
     const say = (text: string, y: number, size: number, color: string) => {
       g.fillStyle = color;
       g.font = `800 ${size}px 'Liberation Sans', Arial, Helvetica, sans-serif`;
-      g.fillText(text, (w * (1 + left)) / 2, y, w * (1 - left) * 0.9);
+      g.fillText(text, w / 2, y, w * 0.9);
     };
     say("YOUR AD COULD BE HERE", h * 0.36, h * 0.34, ink);
     say(CONTACT, h * 0.74, h * 0.3, accent);
@@ -225,8 +224,8 @@ const DRAW: Record<HouseSign, (g: CanvasRenderingContext2D, w: number, h: number
   // Burns out to white in the sun otherwise, right behind first base.
   gumlarkSide: gumlark("#d9cbb5"),
   yourAd: offer(NAVY, CREAM, BEAK),
-  gumlarkPlate: gumlark("#708cac", 0.2, 0.8),
-  yourAdPlate: offer("#8a3d5b", "#c9a3b2", "#d09a40", 0.2),
+  gumlarkPlate: gumlark("#708cac"),
+  yourAdPlate: offer("#8a3d5b", "#c9a3b2", "#d09a40"),
 };
 
 /** Draws a sign into its place on the sheet, squeezed by as much as its board will stretch it. */

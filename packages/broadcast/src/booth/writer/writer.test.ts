@@ -1,4 +1,3 @@
-import type { BoothRequest } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,11 +8,13 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import type { ClipLibrary } from "../recorded/library";
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
+import type { BoothRequest } from "../types";
 import { hasAdvance } from "./advances";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
 import { CONTACT } from "./phrases/contact";
 import { GREAT_PLAY } from "./phrases/greatPlays";
+import { RADIO_SHOWS, TV_SHOWS } from "./phrases/promos";
 import * as RES from "./phrases/results";
 import { fill } from "./tokens";
 import { countWords, scoreWords } from "./tokens";
@@ -44,8 +45,11 @@ beforeAll(() => {
 });
 
 const allBeats = () => aired.flatMap((a) => [...a.tv, ...a.radio]);
-const TALK = new Set(BANTER.flatMap((e) => e.lines.map((l) => l.text)));
-/** What is said about tonight's game. Their own stories and arguments are checked separately. */
+const TALK = new Set([
+  ...BANTER.flatMap((e) => e.lines.map((l) => l.text)),
+  ...[...TV_SHOWS, ...RADIO_SHOWS].flatMap(({ lines }) => lines),
+]);
+/** What is said about tonight's game. Their stories, arguments and promos are checked separately. */
 const aboutTheGame = (beats: SpokenBeat[]): SpokenBeat[] =>
   beats.map((b) => ({ ...b, lines: b.lines.filter((l) => !TALK.has(l.text)) }));
 const textOf = (beat: SpokenBeat) => beat.lines.map((l) => l.text).join(" ");

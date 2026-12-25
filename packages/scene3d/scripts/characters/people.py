@@ -1,7 +1,8 @@
 """Builds the people: photo faces, arms, hands, collars and hats, at three levels of detail.
 
-Run: python people.py <anny data dir> <folder of Rocketbox engine .glb files> <work dir> [--clothes]
+Run: python people.py <anny data dir> <folder of Rocketbox avatars> <work dir> [--clothes | --new]
 `--clothes` skips the faces and beards, and needs only the avatar named in BODY.
+`--new` builds only the faces that have no files yet, adds them to people.json and touches nothing else.
 Writes people-{near,mid,far}.glb, faces/*, arm and beard textures, and people.json and rig.json.
 """
 
@@ -22,9 +23,9 @@ from meshops import Nearest, clip, normals
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from part import ZONES, Part
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from rig import full_weights, helpers, top_four
-from rocketbox import BODY, Person, linear, rounded, save
+from rocketbox import BODY, Person, find, linear, rounded, save
 from skin import landmarks
 from wardrobe import HatBlock, cap, collar, undershirt
 
@@ -38,11 +39,20 @@ PLAYERS = [
     "business-male-06", "construction-male-08", "male-adult-01", "male-adult-07", "male-adult-08", "male-adult-10",
     "male-adult-11", "male-adult-12", "male-adult-16", "male-adult-20", "medical-male-02", "police-male-07",
     "police-male-01", "military-male-06",
+    "business-male-01", "business-male-04", "male-adult-04", "male-adult-15", "military-male-04", "military-male-05",
+    "pilot-male-02", "pilot-male-03", "police-male-06", "sports-male-03",
 ]  # fmt: skip
 VETERANS = ["male-adult-03", "male-adult-05", "male-adult-13", "male-adult-14", "business-male-07"]
 
 # Faces with facial hair of their own; the others can be given some.
-BEARDED = {"police-male-01", "police-male-07", "sports-male-01", "business-male-05", "construction-male-08"}
+BEARDED = {
+    "police-male-01", "police-male-07", "sports-male-01", "business-male-05", "construction-male-08", "male-adult-04",
+    "male-adult-15", "pilot-male-02",
+}  # fmt: skip
+# Whose hair is made of several pieces, all needed; anyone else's loose ones are hats and scarves.
+LOCKS = {"sports-male-03"}
+# Whose neck is lit as if a stiff collar still pressed on it.
+COLLARED = {"pilot-male-03"}
 # Whose beards are lent out, one per color channel, with how shaded the skin around them is.
 BARBER = {"police-male-01": 0.32, "police-male-07": 0.05, "sports-male-01": 0.05}
 # Clean-shaven faces to compare them with.
@@ -76,7 +86,7 @@ class Tailor:
         self.upper, self.elbow = self.joints["upperarm_l"], self.joints["lowerarm_l"]
 
     def path(self, avatar):
-        return self.avatars / f"{avatar}.glb"
+        return find(self.avatars, avatar)
 
     def person(self, avatar):
         return Person(self.path(avatar), self.joints, self.names, self.mark["eye"])
@@ -234,8 +244,10 @@ def lit_lids(v, f, n, blink):
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
-def bare_head(person):
+def bare_head(person, locks=False):
     """Head triangles without uniform caps, helmets and scarves: the face's own piece, eyes and mouth."""
+    if locks:
+        return person.is_head
     label, uv, at = person.islands(), person.uv[person.f], person.v[person.corner[person.f]]
     pieces = {i: label == i for i in np.unique(label[person.is_head])}
     face = max(pieces, key=lambda i: pieces[i].sum())
@@ -243,16 +255,54 @@ def bare_head(person):
     return person.is_head & np.isin(label, [i for i, m in pieces.items() if i == face or inner(m)])
 
 
-def faces(tailor, bare):
+def pressed(v):
+    """Long hair that lies closer to the head, as it does under a cap."""
+    middle, reach = np.array([0, 0.03]), np.array([0.092, 0.115])
+    out = (v[:, [0, 2]] - middle) / reach
+    far = np.linalg.norm(out, axis=1)
+    # The face stays as it is; nothing but hair is this far from the middle.
+    share = np.maximum(ramp(-v[:, 2], -0.105, -0.085), ramp(np.abs(v[:, 0]), 0.082, 0.090)) * ramp(v[:, 1], 1.55, 1.60)
+    near = np.where(far > 1, 1 + 0.3 * (far - 1), far) / np.maximum(far, 1e-6)
+    v = v.copy()
+    v[:, [0, 2]] = middle + out * reach * (1 + share * (near - 1))[:, None]
+    return v
+
+
+def bare_neck(v, f, n):
+    """Lights the neck by its own shape, where the avatar leaned it into a stiff collar."""
+    _, first, weld = np.unique(np.round(v, 5), axis=0, return_index=True, return_inverse=True)
+    weld = weld.reshape(-1)
+    share = ramp(-v[:, 1], -1.605, -1.585)[:, None]
+    n = n * (1 - share) + normals(v[first], weld[f])[weld] * share
+    return n / np.linalg.norm(n, axis=1, keepdims=True)
+
+
+def worn(image, f, uv):
+    """Blackens what no triangle shows: collars, badges and caps would only cost download."""
+    size = image.shape[0]
+    mask = Image.new("L", (size, size))
+    draw = ImageDraw.Draw(mask)
+    for corners in (uv[f] * [1, -1] + [0, 1]) * size:
+        draw.polygon([tuple(p) for p in corners], fill=255)
+    # A rim around it, for the smaller copies of the picture that are used from afar.
+    kept = np.asarray(mask.resize((size // 8, size // 8), Image.BOX).filter(ImageFilter.MaxFilter(9)).resize((size, size)))
+    return image * (kept > 0)[..., None]
+
+
+def faces(tailor, bare, avatars):
     folder = OUT / "faces"
     folder.mkdir(exist_ok=True)
     people = []
-    for avatar in [*PLAYERS, *VETERANS]:
+    for avatar in avatars:
         person = tailor.person(avatar)
-        v, f, n, uv, w = person.cut(bare_head(person))
+        v, f, n, uv, w = person.cut(bare_head(person, avatar in LOCKS))
+        if avatar in LOCKS:
+            v = pressed(v)
         # Collarbones stay under the jersey when the shoulders move.
         sunk = ramp(neckline(v), 0.0, 0.02) * ramp(-v[:, 1], -1.60, -1.56)
         v, f, n, uv, w = rooted(tailor, (v - n * 0.010 * sunk[:, None], f, n, uv, w), bare)
+        if avatar in COLLARED:
+            n = bare_neck(v, f, n)
         moving = np.zeros((len(v), len(EXPRESSIONS), 3))
         moving[: len(person.source)] = person.expressions[person.source]
         lit = lit_lids(v, f, n, moving[:, list(EXPRESSIONS).index("blink")])
@@ -266,8 +316,8 @@ def faces(tailor, bare):
             sizes[level] = write(writer, level, part, head, part.w, list(EXPRESSIONS))
             part.n = n
         size = writer.save(folder / f"{avatar}.glb")
-        save(person.images["head_color"], folder / f"{avatar}.webp", (1024, 1024), 78)
-        save(person.images["head_normal"], folder / f"{avatar}-normal.webp", (512, 512), 82)
+        save(worn(person.images["head_color"], f, uv), folder / f"{avatar}.webp", (1024, 1024), 78)
+        save(worn(person.images["head_normal"], f, uv), folder / f"{avatar}-normal.webp", (512, 512), 82)
         tone = [round(float(c), 4) for c in skin_tone(person.images["head_color"])]
         hair = [round(float(c), 4) for c in hair_tone(person.images["head_color"])]
         people.append({"face": avatar, "tone": tone, "hair": hair, "veteran": avatar in VETERANS, "bearded": avatar in BEARDED})
@@ -280,6 +330,12 @@ if __name__ == "__main__":
     names = tailor.names
     body = tailor.person(BODY)
     bare = body.cut(body.is_body)
+    everyone, listed = [*PLAYERS, *VETERANS], RENDERER / "people.json"
+    if "--new" in sys.argv:
+        known = json.loads(listed.read_text())
+        built = {p["face"]: p for p in known + faces(tailor, bare, [a for a in everyone if a not in {p["face"] for p in known}])}
+        listed.write_text(json.dumps([built[a] for a in everyone], indent=2) + "\n")
+        sys.exit()
     sewn = pickle.loads((Path(sys.argv[3]) / "parts.pickle").read_bytes())["jersey"]
     shirt = sewn.v, sewn.f, sewn.n, np.zeros((len(sewn.v), 2)), wide_enough(sewn, names)
     parts = [
@@ -304,7 +360,7 @@ if __name__ == "__main__":
         print(f"people-{level}.glb {size / 1024:5.0f} KB", counts)
 
     if "--clothes" not in sys.argv:
-        (RENDERER / "people.json").write_text(json.dumps(faces(tailor, bare), indent=2) + "\n")
+        listed.write_text(json.dumps(faces(tailor, bare, everyone), indent=2) + "\n")
     hand = next(p for p in parts if p.name == "hand")
     places = {b[0]: b[2] for b in tailor.bones}
     poses = grip.holds(grip.Hand(hand, names, places, tailor.joints, tailor.athlete.hands["hand_l"]))

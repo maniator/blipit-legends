@@ -1,8 +1,4 @@
-import {
-  BROADCAST_SETTINGS_KEY,
-  sanitizeBroadcastSettings,
-} from "@feat/broadcast/components/settings";
-
+import { BROADCAST_SETTINGS_KEY, sanitizeBroadcastSettings } from "../components/settings";
 import { stopStudioVoices, studioVoicePack } from "./studioVoices";
 
 /** "Not now" to the studio voices, from outside the settings, and removes them. */

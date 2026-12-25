@@ -1,8 +1,8 @@
 import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
-import type { Clip } from "@feat/broadcast/director/Director";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
+import type { Clip } from "../director/Director";
+import type { PlayScript } from "../timeline/playScript";
 import { closeLookOf } from "./closeLook";
 
 /** Seconds of the pitch before it leaves the hand, how slowly it comes, and how long it stands. */

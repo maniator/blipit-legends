@@ -1,50 +1,6 @@
 import * as React from "react";
 
 import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
-import { playName, track } from "@feat/broadcast/analytics/events";
-import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
-import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
-import { breakdownAt } from "@feat/broadcast/closePitch/breakdown";
-import Binoculars from "@feat/broadcast/components/Binoculars";
-import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
-import { highlightsRow } from "@feat/broadcast/components/highlightsRow";
-import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
-import type {
-  AlertControls,
-  HighlightControls,
-  ManagerControls,
-  ReplayControls,
-} from "@feat/broadcast/components/props";
-import RadioScreen from "@feat/broadcast/components/RadioScreen";
-import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
-import { scorebugView } from "@feat/broadcast/components/scorebugView";
-import { isInPark, playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
-import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
-import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
-import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
-import { Director } from "@feat/broadcast/director/Director";
-import { rememberIntroduced, wasIntroduced } from "@feat/broadcast/director/introduced";
-import { breakdownFor, breakdownNow, replaysFor } from "@feat/broadcast/director/replays";
-import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
-import type { BestPlays, Highlight } from "@feat/broadcast/highlights/bestPlays";
-import { buildReel } from "@feat/broadcast/highlights/buildReel";
-import { scorebugThen } from "@feat/broadcast/highlights/describe";
-import { useAutoReplay } from "@feat/broadcast/hooks/useAutoReplay";
-import {
-  autoQuality,
-  useBroadcastLoop,
-  useBroadcastScene,
-} from "@feat/broadcast/hooks/useBroadcastScene";
-import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
-import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
-import { usePitchingPlans } from "@feat/broadcast/hooks/usePitchingPlans";
-import { useStandIn } from "@feat/broadcast/hooks/useStandIn";
-import { lockScreenText } from "@feat/broadcast/lockScreen/lockScreenText";
-import { useLockScreen } from "@feat/broadcast/lockScreen/useLockScreen";
-import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
-import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
-import { type SavedLooks, teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -56,6 +12,41 @@ import { useMediaQuery } from "usehooks-ts";
 
 import { isDeviceFull } from "@storage/deviceSpace";
 
+import { playName, track } from "../../analytics/events";
+import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
+import { useStuckReport } from "../../analytics/useStuckReport";
+import { breakdownAt } from "../../closePitch/breakdown";
+import { Director } from "../../director/Director";
+import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
+import { breakdownFor, breakdownNow, replaysFor } from "../../director/replays";
+import { useFloatingWindow } from "../../floating/useFloatingWindow";
+import type { BestPlays, Highlight } from "../../highlights/bestPlays";
+import { buildReel } from "../../highlights/buildReel";
+import { scorebugThen } from "../../highlights/describe";
+import { useAutoReplay } from "../../hooks/useAutoReplay";
+import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { useBroadcastSound } from "../../hooks/useBroadcastSound";
+import { useHeldBack } from "../../hooks/useHeldBack";
+import { usePitchingPlans } from "../../hooks/usePitchingPlans";
+import { useStandIn } from "../../hooks/useStandIn";
+import { lockScreenText } from "../../lockScreen/lockScreenText";
+import { useLockScreen } from "../../lockScreen/useLockScreen";
+import { saveOffline } from "../../offline/offlineCopy";
+import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
+import { Laundry } from "../../renderer/scene/dirt";
+import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
+import Binoculars from "../Binoculars/index";
+import BroadcastOverlay from "../BroadcastOverlay/index";
+import { highlightsRow } from "../highlightsRow";
+import MatchupStrip from "../MatchupStrip/index";
+import type { AlertControls, HighlightControls, ManagerControls, ReplayControls } from "../props";
+import RadioScreen from "../RadioScreen/index";
+import ReplayWipe from "../ReplayWipe/index";
+import { scorebugView } from "../scorebugView";
+import { isInPark, playsAsRadio, timeOfDayOf, useBroadcastSettings } from "../settings";
+import { useDocumentHidden } from "../useDocumentHidden";
+import { useFullscreen } from "../useFullscreen";
+import { usePlaysUnseen } from "../usePlaysUnseen";
 import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
@@ -173,9 +164,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [introducing]);
 
   const looks = teamLooks(live, savedLooks);
+  const timeOfDay = timeOfDayOf(live, settings);
   const status = useBroadcastScene({
     canvas: canvasRef,
     settings,
+    timeOfDay,
     looks,
     identity,
     state: currentState,
@@ -302,6 +295,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const last = events[events.length - 1];
   const countFrame = useBroadcastAnalytics({
     settings,
+    timeOfDay,
     status,
     fullScreen: fullscreen.active,
     popOut: floating.active,
@@ -362,20 +356,21 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => observer.disconnect();
   }, [status, onlyFloating, floatingSize]);
 
+  const commercialLine = sound.commercialLine(onScreen);
   React.useEffect(() => {
     sound.audio()?.setExcitement(excitementOf(onScreen));
     if (status.phase !== "ready") return;
     const { scene } = status;
     // Each highlight is a moment of its own, not the next thing that happened.
     const moment = reel?.script.event.seq;
-    const about = { game: currentSeedStr(), pacing: settings.pacing, moment };
+    const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
     if (!wantsNoise || onScreen !== shown) return;
     scene.react("applause", 0.9, 1);
     sound.audio()?.playCrowd("applause", 0.9, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, shown, onScreen]);
+  }, [status, shown, onScreen, commercialLine, settings.pacing]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);
@@ -527,10 +522,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               inside
                 ? {
                     onCover: (covered) => status.scene.eyes.setCovered(covered),
-                    onFollow: () => status.scene.eyes.look("play"),
-                    attention: status.scene.eyes.attention,
                     choice: standIn,
-                    subscribe: status.scene.eyes.subscribe,
+                    onAttempt: status.scene.eyes.onAttempt,
                   }
                 : null
             }

@@ -4,6 +4,7 @@ import {
   type AutogenParity,
   type AutogenTheme,
   autogenVersionFor,
+  FULL_ROSTER,
   generateLeagueTeams,
 } from "./generateLeagueTeams";
 
@@ -217,7 +218,48 @@ describe("names for 16 teams", () => {
   );
 
   it("are only used by a season of more than eight teams", () => {
-    expect([8, 16].map(autogenVersionFor)).toEqual([3, 4]);
+    expect([8, 16].map(autogenVersionFor)).toEqual([5, 6]);
     expect(generate()[0].autogen.version).toBe(3);
+  });
+});
+
+describe("teams of 26", () => {
+  const full = (count: number, seed: string) =>
+    generateLeagueTeams({
+      count,
+      theme: "mix",
+      parity: "random",
+      masterSeed: seed,
+      autogenSubSeed: "full",
+      version: autogenVersionFor(count),
+      rosterMinimums: FULL_ROSTER,
+    });
+
+  it("have five starters, eight relievers, and somebody behind every part of the field", () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const teams = full(seed % 2 ? 16 : 8, `full-${seed}`);
+      const ids = new Set<string>();
+      for (const { roster } of teams) {
+        const { lineup, bench = [], pitchers } = roster;
+        const everyone = [...lineup, ...bench, ...pitchers];
+        everyone.forEach(({ id }) => ids.add(id));
+        expect(everyone).toHaveLength(26);
+        expect(new Set(everyone.map(({ name }) => name)).size).toBe(26);
+        expect(new Set(lineup.map(({ position }) => position)).size).toBe(9);
+        expect(bench.map(({ position }) => position)).toEqual(["C", "SS", "CF", "1B"]);
+        const roles = pitchers.map((p) => p.role === "pitcher" && p.pitchingRole);
+        expect(roles.filter((role) => role === "SP")).toHaveLength(5);
+        expect(roles.filter((role) => role === "RP")).toHaveLength(8);
+      }
+      expect(ids.size).toBe(26 * teams.length);
+    }
+  });
+
+  it("never repeat a city, nickname or abbreviation in a season of 16", () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const teams = full(16, `names-${seed}`);
+      for (const key of ["city", "name", "abbreviation"] as const)
+        expect(new Set(teams.map((team) => team[key])).size).toBe(16);
+    }
   });
 });

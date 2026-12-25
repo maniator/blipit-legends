@@ -34,8 +34,8 @@ const SEATS = PLACES.length;
 const FAVOURITES = [0, 6, 3, 5, 1, 7, 4, 2] as const;
 /** At most this many places go to people without a name. */
 const NAMELESS = 4;
-/** How many different faces there are for players. Nobody may look like a teammate. */
-export const PLAYER_FACES = 20;
+/** A team with this many names fills its own dugout. Never more than there are faces for players. */
+export const FULL_SQUAD = 20;
 /** Metres behind the rail at which `benchSpot` puts someone standing. */
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
@@ -66,8 +66,8 @@ export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>):
 const COMPANY = 5;
 
 /**
- * Places that people without a name may fill: as many as there are faces left for. A dugout that
- * would be all but empty gets them anyway, and a face twice is the smaller flaw.
+ * Places that people without a name may fill: as many as the squad is short. A dugout that would be
+ * all but empty gets them anyway.
  */
 const namelessFrom = (state: State, team: 0 | 1, waiting: number): number => {
   const named = new Set([
@@ -76,7 +76,7 @@ const namelessFrom = (state: State, team: 0 | 1, waiting: number): number => {
     ...(state.rosterBench?.[team] ?? []),
     ...(state.substitutedOut?.[team] ?? []),
   ]);
-  const wanted = Math.max(PLAYER_FACES - named.size, COMPANY - waiting);
+  const wanted = Math.max(FULL_SQUAD - named.size, COMPANY - waiting);
   return SEATS - Math.max(0, Math.min(NAMELESS, wanted));
 };
 

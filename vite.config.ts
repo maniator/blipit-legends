@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import { chunkFileName } from "./scripts/broadcast/chunkFileName";
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
 import { LongestFirst } from "./scripts/longestFirst";
@@ -63,22 +64,7 @@ export default defineConfig(({ mode }) => ({
     sourcemap: true,
     rollupOptions: {
       output: {
-        // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds, facadeModuleId }) => {
-          const has = (part: RegExp) =>
-            moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
-          if (
-            has(
-              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/features\/broadcast\/(renderer|components\/BroadcastStage|booth\/(writer|classic))\//,
-            )
-          )
-            return "assets/broadcast/[name]-[hash].js";
-          // A name of its own, so a browser test can play without the new engine.
-          if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
-            return "assets/engineAdapter-[hash].js";
-          if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
-          return "assets/[name]-[hash].js";
-        },
+        chunkFileNames: chunkFileName,
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -110,7 +96,6 @@ export default defineConfig(({ mode }) => ({
     alias: {
       "@storage": path.resolve(__dirname, "src/storage"),
       "@test": path.resolve(__dirname, "src/test"),
-      "@feat/broadcast": path.resolve(__dirname, "packages/broadcast/src"),
       "@feat": path.resolve(__dirname, "src/features"),
       "@feat/leagues": path.resolve(__dirname, "src/features/leagues"),
       "@shared": path.resolve(__dirname, "src/shared"),
@@ -179,7 +164,7 @@ export default defineConfig(({ mode }) => ({
     setupFiles: [
       "@blipit/testing/setup/react-global",
       "@blipit/testing/setup/crypto-subtle",
-      "@blipit/testing/setup/setup",
+      "./test/setup.ts",
     ],
     coverage: {
       provider: "v8",

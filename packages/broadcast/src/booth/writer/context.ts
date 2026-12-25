@@ -1,5 +1,4 @@
-import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "@feat/broadcast/booth/types";
-
+import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "../types";
 import type { BanterDirector } from "./banter/director";
 import type { Deck } from "./deck";
 import type { BoothMemory } from "./memory";
@@ -18,6 +17,10 @@ export interface Booth {
   available: number;
   /** The play whose catch has been called, while a runner was still on his way. */
   caught: number | null;
+  /** The play whose outs on the bases are called as they are made, and what the second got. */
+  outs: { seq: number; second: string | null } | null;
+  /** The play whose runner was called as he left the bag, so that his arrival can be brief. */
+  going: number | null;
   /** The last play was called with the number of outs in it. */
   outsTold: boolean;
   /** The outs are told by what follows, so the play leaves them out. */

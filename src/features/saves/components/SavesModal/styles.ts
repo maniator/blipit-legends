@@ -89,35 +89,10 @@ export const SectionHeading = styled.h3`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
 `;
 
-export const ImportArea = styled.textarea`
-  width: 100%;
-  background: ${({ theme }) => theme.colors.bgImport};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  color: ${({ theme }) => theme.colors.textBody};
-  font-family: monospace;
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm};
-  resize: vertical;
-  box-sizing: border-box;
-`;
-
 export const ErrorMsg = styled.p`
   color: ${({ theme }) => theme.colors.textDanger};
   font-size: ${({ theme }) => theme.fontSizes.label};
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
-`;
-
-export const SuccessMsg = styled(ErrorMsg)`
-  color: ${({ theme }) => theme.colors.statusSuccess};
-`;
-
-export const Row = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.s6};
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: ${({ theme }) => theme.spacing.s6};
 `;
 
 export const CloseButton = styled.button`
@@ -138,10 +113,4 @@ export const EmptyMsg = styled.p`
   color: ${({ theme }) => theme.colors.textModalLink};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0 0 ${({ theme }) => theme.spacing.md};
-`;
-
-export const FileInput = styled.input`
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textLink};
 `;

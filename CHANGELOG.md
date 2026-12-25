@@ -2,6 +2,37 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 2.0.0
+
+- The game can no longer import or export games, teams, players or career history as files or text; existing data remains on this device.
+- The six joke commercials between innings now play on the ballpark's big screen, in time with the announcers.
+- Late in a game, Walt and Jim promote a show that doesn't exist: one of three on TV, and one of three on the radio.
+- On TV, a small card for the show slides into the corner of the picture while they talk about it.
+- **Fill them for me** and **Make the whole team for me** now make a team of 26, with five starting pitchers, eight relievers and a backup catcher.
+- Manage Teams shows which of your teams are short of players. **Fill to 26** brings in only the ones that are missing, and everyone you have now stays.
+- The Riverside Rockets and Lakewood Legends, the two teams a new player starts with, now have 26 players each, with a backup catcher and a full bullpen. If you never changed yours, they get the new players by themselves, after their season when they are in a league.
+- Both teams are now the same on every device: faces, builds, shirt numbers, fielding, colors and logo. A team you changed stays yours.
+- Fans in the stands now come in all builds, from slim to heavy.
+- The Blipit logo and the home team's logo are painted on the grass on either side of home plate in 3D Broadcast.
+- Teams made for a new league have 26 players: five starting pitchers, eight relievers and a bench of four with a backup catcher. Leagues you have already started stay as they are.
+- New players can have one of ten more faces, so a full team of 26 has no twins. Players you already have keep theirs.
+- Editing a player fits one screen on a phone: the player stays in view, with their info, face, body, gear and ratings on tabs below, and Next goes to the following player.
+- All 30 faces show at once, with the number of the teammate who already has one.
+- Every game now has its own time of day. A league's schedule says which games are played by day, at sunset or at night, and you pick the time before an exhibition game.
+- Before a new game in 3D, both teams loosen up on the grass: they play catch, stretch and run, and then the home side takes the field.
+- Before a new league or a league's next season starts, the game says which teams have fewer than 26 players. You can fill every roster at once, choose team by team, or play as is. Everyone you have now stays.
+- A league can no longer start with a team that has fewer than nine hitters or no pitcher.
+- Double plays are called as they happen, one out at a time, instead of after the play is over.
+- In a league game you can only manage your own team, not the one you play against.
+- Manager Mode no longer calls a team "Unknown Team" for a moment when a game opens.
+- Watching through a player's or umpire's eyes, the view always follows what they look at. You can no longer turn or zoom it, and the game tells you how to take a seat if you want to look around.
+- A player's view follows the hitter around the bases after a home run, sees throws come to their glove, and looks ahead on the walk to the dugout.
+- The turning ad behind home plate has its words in the middle of the board, and "Your ad could be here" moved from the left-field corner to the wall in right-center, where the TV picture shows it more often.
+- The ballpark's ribbon boards cheer for the home team by its name, as in "Let's go Hawks".
+- A runner who tags up on a fly ball gets a call as he leaves, a camera that follows him, and a crowd that cheers for the right side.
+- Two announcer lines that sounded cut off or robotic are gone until they are recorded again.
+- Runners move more naturally when starting a run during a sharp turn.
+
 ## 1.4.0
 
 - Customize your players' faces, body shapes, and equipment in the team editor.

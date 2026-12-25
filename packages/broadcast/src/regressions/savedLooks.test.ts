@@ -2,9 +2,6 @@
 import { generateLeagueTeams, type PlayerLook, playerLooks } from "@blipit/league";
 import { Casting } from "@blipit/scene3d/renderer/characters/casting";
 import { createIdentity } from "@blipit/scene3d/renderer/characters/identity";
-import { personId, rostersOf } from "@feat/broadcast/renderer/scene/rosters";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { physiqueOf, type SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import {
   customTeamToBenchRoster,
   customTeamToLineupOrder,
@@ -17,6 +14,10 @@ import { describe, expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/testHelpers";
+
+import { personId, rostersOf } from "../renderer/scene/rosters";
+import { buildPlayScript } from "../timeline/buildScript";
+import { physiqueOf, type SavedPlayerLooks } from "../timeline/physique";
 
 const [first, second] = generateLeagueTeams({
   count: 4,
@@ -45,8 +46,10 @@ const playersOf = ({ roster: { lineup, bench = [], pitchers } }: TeamWithRoster)
   ...bench,
   ...pitchers,
 ];
-const looksFor = ({ id, roster: { lineup, bench = [], pitchers } }: TeamWithRoster) =>
-  Object.fromEntries(playerLooks(id, { hitters: [...lineup, ...bench], pitchers }));
+const looksFor = (
+  { id, roster: { lineup, bench = [], pitchers } }: TeamWithRoster,
+  options?: { seenBefore: boolean },
+) => Object.fromEntries(playerLooks(id, { hitters: [...lineup, ...bench], pitchers }, options));
 
 /** What 3D shows of everyone on one side, by player id. */
 const shown = (state: State, team: 0 | 1, ids: readonly string[], saved?: SavedPlayerLooks) => {
@@ -65,12 +68,14 @@ const idsOf = (team: TeamWithRoster) => playersOf(team).map(({ id }) => id);
 
 describe("saved looks in 3D", () => {
   it("are the ones that players had before looks were saved", () => {
-    // Beyond 20 players, faces have to be shared, and depended on who pitched.
+    // Beyond 20 players, faces had to be shared, and depended on who pitched.
     const pitchers = first.roster.pitchers.slice(0, 7);
     const team = { ...first, roster: { ...first.roster, pitchers } };
     const state = stateOf([team, second]);
     const before = shown(state, 0, idsOf(team));
-    const after = shown(state, 0, idsOf(team), { [team.id]: looksFor(team) });
+    const after = shown(state, 0, idsOf(team), {
+      [team.id]: looksFor(team, { seenBefore: true }),
+    });
     expect(after).toHaveLength(20);
     after.forEach(({ scale, shapes, beard, ...look }, i) => {
       const { scale: height, shapes: build, beard: grown, ...rest } = before[i];

@@ -7,5 +7,12 @@ export const saveToReplace = <T extends { updatedAt: number }>(saves: readonly T
     ? null
     : saves.reduce((oldest, save) => (save.updatedAt < oldest.updatedAt ? save : oldest));
 
+/**
+ * How many saves have to go before a new one deletes none. It is more than one for somebody who
+ * loaded saves from files, back when the game could: those were kept beyond the limit.
+ */
+export const savesToDelete = (saves: readonly unknown[]): number =>
+  Math.max(0, saves.length - MAX_SAVES + 1);
+
 export const lastPlayedFirst = <T extends { updatedAt: number }>(saves: readonly T[]): T[] =>
   [...saves].sort((a, b) => b.updatedAt - a.updatedAt);

@@ -1,9 +1,10 @@
 import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
-import type { AnnouncerChoice, CameraChoice, QualityChoice } from "@feat/broadcast/components/settings"; // prettier-ignore
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
+
+import type { AnnouncerChoice, CameraChoice, QualityChoice } from "../components/settings"; // prettier-ignore
+import type { GameView } from "../components/ViewSwitcher/index";
 
 export type FailureReason = "download" | "graphics_lost" | "crash";
 export type DownloadStep = "started" | "finished" | "failed" | "stopped";
@@ -13,7 +14,6 @@ export interface ViewerChoices {
   camera: CameraChoice;
   pace: Pacing;
   picture: QualityChoice;
-  time_of_day: TimeOfDay;
   announcers: AnnouncerChoice;
   captions: "on" | "off";
   full_screen: "on" | "off";
@@ -38,6 +38,8 @@ export type BroadcastEvents = {
     load: "first" | "again";
     load_seconds: number;
     quality: QualityLevel;
+    /** Set by the game, not a choice made in 3D. */
+    time_of_day: TimeOfDay;
   };
   broadcast_failed: { reason: FailureReason };
   /** How smoothly it ran since the previous report, measured only while it could be seen. */

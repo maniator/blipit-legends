@@ -10,12 +10,12 @@ import {
   turnBy,
 } from "@blipit/scene3d/timeline/sampling";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
+import type { PlayScript } from "./playScript";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 

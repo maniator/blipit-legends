@@ -1,8 +1,5 @@
 import * as React from "react";
 
-import { ANNOUNCERS } from "@feat/broadcast/booth";
-import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
-import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
@@ -10,6 +7,9 @@ import { useUnsaved } from "@feat/space/useUnsaved";
 
 import type { Unsaved } from "@storage/deviceSpace";
 
+import { ANNOUNCERS } from "../../booth/index";
+import type { Highlight } from "../../highlights/bestPlays";
+import { describeHighlight, scorebugThen } from "../../highlights/describe";
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
 import EyesPicker from "../EyesPicker";
@@ -22,6 +22,7 @@ import { HighlightCaption, HighlightsBar } from "../Highlights";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
 import MorePanel from "../MorePanel";
+import PromoCard from "../PromoCard";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
@@ -29,7 +30,7 @@ import { pitchReading, scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
 import SeatPicker from "../SeatPicker";
-import { nextCamera } from "../settings";
+import { chooseWatching, nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
 import StationLogo from "../StationLogo";
@@ -49,6 +50,7 @@ import {
   LowerSlot,
   Panel,
   PanelHeader,
+  PromoSlot,
   ReplayTag,
   SideSlot,
   SpaceTag,
@@ -223,6 +225,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     deciding || panel !== null || showFinal || (settings.camera === "free" && !controlsIdle);
   const hasLogo = settings.watching === "tv" && picture !== null && !cornerTaken;
 
+  /** Only over a live television picture, and never over a decision, a panel or the final card. */
+  const hasPromos =
+    settings.watching === "tv" &&
+    picture !== null &&
+    !(deciding || panel !== null || showFinal || replaying || autoReplay);
+
   /** From the list of ways to watch straight on to where from. */
   const goOnTo = (name: PanelName) => {
     setPanel(name);
@@ -286,6 +294,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             <HighlightCaption text={describeHighlight(past, highlights?.clip.revealed === true)} />
           )}
         </LowerSlot>
+        {hasPromos && (
+          <PromoSlot $clear={controlsIdle && !settings.captions}>
+            <PromoCard caption={caption} paused={playback.paused} reducedMotion={reducedMotion} />
+          </PromoSlot>
+        )}
         {showFinal && (
           <FinalSlot>
             <FinalCard
@@ -412,6 +425,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             idle={controlsIdle}
             dismissed={dismissed}
             onChangePerson={() => togglePanel("eyes")}
+            onTakeSeat={() => {
+              onSettingsChange(chooseWatching(settings, "seat"));
+              goOnTo("seat");
+            }}
           />
         )}
       </Frame>

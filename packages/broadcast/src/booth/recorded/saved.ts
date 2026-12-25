@@ -1,7 +1,7 @@
-import { BOOTH_CACHE } from "@feat/broadcast/offline/cacheNames";
-import { isPage } from "@feat/broadcast/offline/isPage";
-
 import { keepInCache } from "@storage/deviceSpace";
+
+import { BOOTH_CACHE } from "../../offline/cacheNames";
+import { isPage } from "../../offline/isPage";
 
 /** The device's own copy of the recordings, which the service worker answers from. */
 const open = async (): Promise<Cache | null> =>

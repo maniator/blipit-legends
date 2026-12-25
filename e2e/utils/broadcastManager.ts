@@ -4,9 +4,10 @@ import path from "path";
 
 import { ASKED_WHEN, type Question } from "./decisionMoments";
 import {
-  computeSaveSignature,
   importTeamsFixture,
+  loadLocalSaveByName,
   resetAppState,
+  seedSaveData,
   showEveryPitch,
   skipDrawing,
 } from "./helpers";
@@ -98,13 +99,8 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
   setup.managerMode = scenario.managerMode ?? true;
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
-  save.sig = await computeSaveSignature(page, save.header, save.events);
-  await page.getByTestId("home-load-saves-button").click();
-  await page.getByTestId("import-save-file-input").setInputFiles({
-    name: "save.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(save)),
-  });
+  await loadLocalSaveByName(page, await seedSaveData(page, save));
+  // In 3D nothing is asked before the picture is there.
   await expect(
     page
       .getByTestId("scoreboard")

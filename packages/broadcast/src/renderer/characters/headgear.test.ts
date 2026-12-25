@@ -15,7 +15,6 @@ import {
   tuckChest,
   tuckUnder,
 } from "@blipit/scene3d/renderer/characters/tuck";
-import { physiqueOf } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Texture, TextureLoader } from "three";
@@ -23,6 +22,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 import { makeState } from "@test/testHelpers";
+
+import { physiqueOf } from "../../timeline/physique";
 
 // Every head against every hat takes a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });

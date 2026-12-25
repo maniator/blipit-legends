@@ -12,9 +12,10 @@ import { parseCrowd } from "@blipit/scene3d/renderer/ballpark/crowd/library";
 import { SONG, SONG_CLAPS, SONG_SECONDS } from "@blipit/scene3d/renderer/ballpark/crowd/lyrics";
 import { createWalkers, stepOf } from "@blipit/scene3d/renderer/ballpark/crowd/walkers";
 import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
-import { STRETCH } from "@feat/broadcast/audio/organ/repertoire/ceremony";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+
+import { STRETCH } from "../../../audio/organ/repertoire/ceremony";
 
 const file = readFileSync(publicFile("broadcast/ballpark/crowd.bin"));
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;

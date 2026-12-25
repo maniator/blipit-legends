@@ -1,9 +1,10 @@
 import * as React from "react";
 
-import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { announcerChoice } from "@feat/broadcast/components/settings";
-import type { SceneStatus } from "@feat/broadcast/hooks/useBroadcastScene";
+import type { TimeOfDay } from "@blipit/league";
 
+import type { BroadcastSettings } from "../components/settings";
+import { announcerChoice } from "../components/settings";
+import type { SceneStatus } from "../hooks/useBroadcastScene";
 import type { ViewerChoices } from "./events";
 import { track } from "./events";
 import { FrameMeter } from "./FrameMeter";
@@ -18,6 +19,7 @@ const CHOICE_SETTLES_MS = 1500;
 
 interface Options {
   settings: BroadcastSettings;
+  timeOfDay: TimeOfDay;
   status: SceneStatus;
   fullScreen: boolean;
   popOut: boolean;
@@ -35,24 +37,32 @@ const oneDecimal = (value: number): number => Math.round(value * 10) / 10;
 /** Watches 3D Broadcast for the reports. Returns what the drawing loop calls for each frame. */
 export const useBroadcastAnalytics = (options: Options): (() => void) => {
   const { settings, status, fullScreen, popOut, paused, managing, gameOver, finalPlay } = options;
-  const { camera, pacing: pace, quality: picture, timeOfDay: time_of_day, captions } = settings;
+  const { camera, pacing: pace, quality: picture, captions } = settings;
   const announcers = announcerChoice(settings);
   const choices = React.useMemo<ViewerChoices>(
     () => ({
       camera,
       pace,
       picture,
-      time_of_day,
       announcers,
       captions: onOff(captions),
       full_screen: onOff(fullScreen),
       pop_out: onOff(popOut),
       manager: onOff(managing),
     }),
-    [camera, pace, picture, time_of_day, announcers, captions, fullScreen, popOut, managing],
+    [camera, pace, picture, announcers, captions, fullScreen, popOut, managing],
   );
-  const latest = React.useRef({ status, choices, popOut, idle: paused || gameOver });
-  latest.current = { status, choices, popOut, idle: paused || gameOver };
+  const latest = React.useRef({
+    status,
+    choices,
+    timeOfDay: options.timeOfDay,
+    popOut,
+    idle: paused || gameOver,
+  });
+  latest.current = {
+    ...{ status, choices, popOut, timeOfDay: options.timeOfDay },
+    idle: paused || gameOver,
+  };
 
   const [meter] = React.useState(() => new FrameMeter());
   const scene = status.phase === "ready" ? status.scene : null;
@@ -72,7 +82,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
     if (phase !== "loading") return;
     const started = performance.now();
     return () => {
-      const { status, choices } = latest.current;
+      const { status, choices, timeOfDay } = latest.current;
       if (status.phase !== "ready") return;
       const { full_screen: _full, pop_out: _popOut, ...kept } = choices;
       const again = progress.loaded;
@@ -82,6 +92,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
         load: again ? "again" : "first",
         load_seconds: oneDecimal(seconds),
         quality: status.scene.stats().quality,
+        time_of_day: timeOfDay,
       });
       progress.loaded = true;
     };

@@ -112,6 +112,8 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 
 **Where a change goes.** A merge to `master` shows up on `staging.blipit.net`, which has its own saves. Players on `blipit.net` get only releases.
 
+**To try a branch before it is merged**, add the `preview` label to its pull request. The Preview workflow then has Vercel build it, and builds it again on every push while the label stays; a comment on the pull request has the link, and so does its "Preview" status. Without the label, Vercel builds only `master` and `production` (`git.deploymentEnabled` in `vercel.json`), because every build costs money. A pull request from a fork gets no preview.
+
 **Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
 
 **To release** what is on `master`:

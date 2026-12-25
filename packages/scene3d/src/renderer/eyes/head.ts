@@ -4,7 +4,7 @@ import { REST_SKELETON, solvePose } from "../../motion";
 import { boneOffset } from "../../motion/skeleton";
 import type { BoneName } from "../../motion/types";
 import { add, multiply, rotate } from "../../motion/vec";
-import { sampleActor, toWorld } from "../../timeline/sampling";
+import { isLocomotion, sampleActor, toWorld } from "../../timeline/sampling";
 import type { ActorTrack } from "../../timeline/types";
 
 export interface HeadPlace {
@@ -16,6 +16,8 @@ export interface HeadPlace {
   feet: Vec3;
   /** Over the ground, in metres a second along x and z. */
   moving: GroundPoint;
+  /** On the way somewhere, and not just shifting about on the spot. */
+  walks: boolean;
 }
 
 const UP_THE_BACK: readonly BoneName[] = ["spine_01", "spine_02", "spine_03", "neck_01", "head"];
@@ -32,6 +34,11 @@ const hipsAt = ({ root, scale, pose }: ReturnType<typeof sampleActor>): GroundPo
 const movingAt = (track: ActorTrack, time: number): GroundPoint => {
   const [from, to] = [-0.5, 0.5].map((k) => hipsAt(sampleActor(track, time + k * PACE)));
   return [(to[0] - from[0]) / PACE, (to[1] - from[1]) / PACE];
+};
+
+const walksAt = ({ segments }: ActorTrack, time: number): boolean => {
+  const now = segments.findLast(({ t0 }) => t0 <= time) ?? segments[0];
+  return now !== undefined && isLocomotion(now.motion);
 };
 
 /** Where a person's head is, worked out from the bones alone. */
@@ -55,5 +62,6 @@ export const headOf = (track: ActorTrack, time: number): HeadPlace => {
     facing: root.yaw + (upright ? Math.atan2(x, z) : 0),
     feet: [hipX, groundHeight(...root.at), hipZ],
     moving: movingAt(track, time),
+    walks: walksAt(track, time),
   };
 };

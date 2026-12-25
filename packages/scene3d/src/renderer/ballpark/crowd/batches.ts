@@ -54,6 +54,10 @@ export const createBatches = () => {
       if (by) geometry.setAttribute(move, by);
     }
     geometry.setAttribute("skin", source.getAttribute("skin"));
+    for (const shape of ["heft", "bend"]) {
+      const by = source.getAttribute(shape);
+      if (by) geometry.setAttribute(shape, by);
+    }
     const stride = o.walking ? WALK_FLOATS : FLOATS;
     const data = new Float32Array(Math.max(1, o.capacity) * stride);
     const buffer = new InstancedInterleavedBuffer(data, stride);

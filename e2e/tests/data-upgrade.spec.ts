@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { readFile } from "node:fs/promises";
 
 import { importTeamsFixture, resetAppState } from "../utils/helpers";
 
@@ -98,24 +97,27 @@ test.describe("Database upgrades", () => {
     await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
   });
 
-  test("a failed upgrade keeps the data, offers a copy, and works once it is fixed", async ({
+  test("a failed upgrade keeps the data, hides JSON download, and recovers when fixed", async ({
     page,
   }) => {
     const ids = await downgradeTeams(page, { breakOne: true });
 
     await page.goto("/teams");
     await expect(page.getByTestId("data-upgrade-failed")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("download-data-copy")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /download/i })).toHaveCount(0);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("data-upgrade-failed")).toBeVisible({ timeout: 15_000 });
 
-    const downloading = page.waitForEvent("download");
-    await page.getByTestId("download-data-copy").click();
-    const copy = await readFile(await (await downloading).path(), "utf8");
-    for (const id of ids) expect(copy).toContain(id);
+    await expect(page.getByTestId("data-upgrade-failed").getByRole("status")).toContainText(
+      "Your data hasn't changed",
+    );
 
     await repairTeam(page);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(teamsShown(page)).toHaveCount(ids.length, { timeout: 15_000 });
+    await expect(teamsShown(page).getByText("Visitors")).toBeVisible();
+    await expect(teamsShown(page).getByText("Locals")).toBeVisible();
   });
 
   test("starting over needs a confirmation and then works", async ({ page }) => {

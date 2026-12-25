@@ -1,14 +1,14 @@
+import type { State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
+
+import type { ClipLibrary } from "../recorded/library";
 import type {
   Announcer,
   BoothLine,
   BoothRequest,
   CommentaryStyle,
   CommentaryWriter,
-} from "@feat/broadcast/booth/types";
-import type { State } from "@feat/gameplay/context/index";
-import { isSubstitution } from "@feat/gameplay/context/playEvents";
-
-import type { ClipLibrary } from "../recorded/library";
+} from "../types";
 import * as after from "./after";
 import { createBanterDirector } from "./banter/director";
 import type { BanterHistory } from "./banter/history";
@@ -20,6 +20,7 @@ import { createDeck } from "./deck";
 import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
+import * as outs from "./outs";
 import * as plays from "./plays";
 import * as pregame from "./pregame";
 import * as setup from "./setup";
@@ -87,6 +88,10 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
       return plays.contact(booth, presented, event.contact, request.ball);
     case "caught":
       return event.kind === "pitch" ? plays.catchMade(booth, event, request.ball) : [];
+    case "first_out":
+      return event.kind === "pitch" ? outs.firstOut(booth, event) : [];
+    case "second_out":
+      return event.kind === "pitch" ? outs.secondOut(booth, event) : [];
     case "result":
       // For anything but a play, the news is the move itself.
       if (isSubstitution(event)) return substitution(booth, event);
@@ -183,6 +188,8 @@ export const createCommentaryWriter = (
     recorded: repertoire.active,
     available: 0,
     caught: null,
+    outs: null,
+    going: null,
     outsTold: false,
     outsFollow: false,
     sinceReset: 0,

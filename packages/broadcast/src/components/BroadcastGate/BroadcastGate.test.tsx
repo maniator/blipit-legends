@@ -1,12 +1,12 @@
 import * as React from "react";
 
-import { fetchCode } from "@feat/broadcast/offline/fetchCode";
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { fetchCode } from "../../offline/fetchCode";
 import BroadcastGate from ".";
 
-vi.mock("@feat/broadcast/offline/fetchCode", () => ({ fetchCode: vi.fn(async () => {}) }));
+vi.mock("../../offline/fetchCode", () => ({ fetchCode: vi.fn(async () => {}) }));
 const imported = vi.hoisted(() => vi.fn());
 
 vi.mock("../BroadcastStage", () => {

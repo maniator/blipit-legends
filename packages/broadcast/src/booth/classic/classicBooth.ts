@@ -1,8 +1,8 @@
-import type { BoothLine, BoothRequest, CommentaryWriter } from "@feat/broadcast/booth/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 
 import type { RecordedVoice } from "../recorded/engine";
 import { sentencesOf } from "../recorded/library";
+import type { BoothLine, BoothRequest, CommentaryWriter } from "../types";
 import { createPausableTimers, until } from "../voice/pausable";
 import type { ClassicPace } from "./requests";
 import { classicRequests, openingRequests } from "./requests";

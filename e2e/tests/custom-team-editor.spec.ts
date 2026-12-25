@@ -44,7 +44,7 @@ test.describe("The guide for a new team", () => {
     await expect(page.getByTestId("custom-team-lock-warning")).toBeVisible();
 
     await page.getByTestId("custom-team-fill-roster-button").click();
-    await expect(page.getByTestId("custom-team-open-player")).toHaveCount(18);
+    await expect(page.getByTestId("custom-team-open-player")).toHaveCount(26);
     await saveTeam(page);
     await expect(page.getByTestId("team-saved-message")).toContainText("Otters");
     await expect(page.getByTestId("custom-team-list")).toContainText("Otters");

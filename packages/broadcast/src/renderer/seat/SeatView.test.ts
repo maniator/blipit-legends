@@ -7,13 +7,13 @@ import {
   seatFor,
 } from "@blipit/scene3d/renderer/seat/seats";
 import { ballToFollow, pitcherToFollow, SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { playUntil } from "@test/helpers/broadcast";
 
 import { filmGame } from "../../regressions/games.testHelper";
+import { buildPlayScript } from "../../timeline/buildScript";
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   Object.assign(new Event(type), { clientX: x, clientY: y, pointerId });

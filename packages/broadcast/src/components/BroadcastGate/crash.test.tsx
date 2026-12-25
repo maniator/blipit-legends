@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import BroadcastGate from ".";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
-vi.mock("@feat/broadcast/offline/fetchCode", () => ({ fetchCode: async () => {} }));
+vi.mock("../../offline/fetchCode", () => ({ fetchCode: async () => {} }));
 vi.mock("../BroadcastStage", () => ({
   default: () => {
     throw new Error("no such bone");

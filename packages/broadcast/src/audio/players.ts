@@ -1,7 +1,7 @@
 import type { ActorRole, PlayerCall } from "@blipit/scene3d/timeline/types";
-import type { PlayerVoice } from "@feat/broadcast/timeline/fieldCalls";
-import { voiceOf } from "@feat/broadcast/timeline/fieldCalls";
 
+import type { PlayerVoice } from "../timeline/fieldCalls";
+import { voiceOf } from "../timeline/fieldCalls";
 import type { ClipName } from "./clips";
 
 const TAKES: Record<PlayerVoice, Partial<Record<PlayerCall, readonly ClipName[]>>> = {

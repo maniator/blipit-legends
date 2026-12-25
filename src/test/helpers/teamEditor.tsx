@@ -16,7 +16,7 @@ export const renderEditor = (props: Partial<Props> = {}, isDesktop = false) => {
   setScreen(isDesktop);
   return render(
     <MemoryRouter initialEntries={["/teams/new"]}>
-      <CustomTeamEditor onSave={vi.fn()} onCancel={vi.fn()} {...props} />
+      <CustomTeamEditor onLeave={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} {...props} />
     </MemoryRouter>,
   );
 };
@@ -27,10 +27,7 @@ export const click = (testId: string) => fireEvent.click(screen.getByTestId(test
 export const openPart = (part: "name" | "look" | "players") => {
   const back = screen.queryByTestId("team-editor-back");
   if (back) fireEvent.click(back);
-  if (screen.queryByTestId("team-editor-back")) click("team-editor-back");
-  const step = screen.queryByTestId(`team-step-${part}`);
-  if (step) return fireEvent.click(step);
-  click(part === "players" ? "team-card-lineup" : `team-card-${part}`);
+  click(`team-step-${part}`);
 };
 
 export const openLook = (tab: "colors" | "jersey" | "mascot") => {
@@ -38,18 +35,35 @@ export const openLook = (tab: "colors" | "jersey" | "mascot") => {
   click(`look-tab-${tab}`);
 };
 
-/** Opens somebody on the roster by name. */
-export const openPlayer = (name: string) => {
+/** On a phone one list shows at a time. */
+export const openList = (section: "lineup" | "bench" | "pitchers") => {
+  const button = screen.queryByTestId(`roster-switch-${section}`);
+  if (button) fireEvent.click(button);
+};
+
+export type PlayerTab = "info" | "face" | "body" | "gear" | "ratings";
+export const openTab = (tab: PlayerTab) => click(`player-tab-${tab}`);
+
+/** Opens somebody on the roster by name, on a tab if one is given. */
+export const openPlayer = (name: string, tab?: PlayerTab) => {
   openPart("players");
+  for (const section of ["lineup", "bench", "pitchers"] as const) {
+    openList(section);
+    if (rowOf(name)) break;
+  }
   fireEvent.click(rowOf(name));
+  if (tab) openTab(tab);
 };
 
 export const rows = () => screen.queryAllByTestId("custom-team-open-player");
 export const rowOf = (name: string): HTMLElement =>
   rows().find((row) => row.textContent?.includes(name))!;
 
-export const save = () => {
+export const save = async () => {
   // A player's own screen has no save button.
   if (screen.queryByTestId("custom-team-player-done")) click("custom-team-player-done");
-  return act(async () => click("custom-team-save-button"));
+  await act(async () => click("custom-team-save-button"));
+  // A new team asks before its players' main ratings are locked.
+  const goAhead = screen.queryByTestId("confirm-window-go-ahead");
+  if (goAhead) await act(async () => fireEvent.click(goAhead));
 };

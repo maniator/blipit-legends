@@ -34,7 +34,7 @@ startRecordingIfAllowed();
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;
 window.setTimeout(() => {
-  void import("@feat/broadcast/offline/offlineCopy")
+  void import("@blipit/broadcast/offline/offlineCopy")
     .then(({ refreshOffline }) => refreshOffline())
     .catch(() => undefined);
 }, UPDATE_DELAY_MS);

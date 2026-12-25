@@ -2,33 +2,36 @@ import * as React from "react";
 
 import Icon from "@shared/components/Icon";
 
-import type { EditorStep } from "./useEditorPlace";
+import type { EditorPart } from "./useEditorPlace";
 import { STEPS } from "./useEditorPlace";
 import { RowProblem, SrOnly, StepButton, StepList } from "./workspaceStyles";
 
-const NAMES: Record<EditorStep, string> = { name: "Name", look: "Look", players: "Players" };
+const NAMES: Record<EditorPart, string> = { name: "Name", look: "Look", players: "Players" };
 
 type Props = {
-  step: EditorStep;
+  step: EditorPart;
+  /** A saved team has the same parts, but in no order. */
+  isGuide: boolean;
   /** The steps that still miss something, once the user went past them. */
-  unfinished: ReadonlySet<EditorStep>;
-  onOpen: (step: EditorStep) => void;
+  unfinished: ReadonlySet<EditorPart>;
+  onOpen: (step: EditorPart) => void;
 };
 
-/** The steps of making a team. Any of them can be opened at any time. */
-export const StepNav: React.FunctionComponent<Props> = ({ step, unfinished, onOpen }) => (
-  <nav aria-label="Steps">
+/** The parts of a team, any of which can be opened at any time. */
+export const StepNav: React.FunctionComponent<Props> = ({ step, isGuide, unfinished, onOpen }) => (
+  <nav aria-label={isGuide ? "Steps" : "Parts of the team"}>
     <StepList>
       {STEPS.map((one, i) => (
         <li key={one}>
           <StepButton
             type="button"
-            $done={i < STEPS.indexOf(step)}
-            aria-current={one === step ? "step" : undefined}
+            $done={isGuide && i < STEPS.indexOf(step)}
+            aria-current={one === step ? (isGuide ? "step" : "page") : undefined}
             onClick={() => onOpen(one)}
             data-testid={`team-step-${one}`}
           >
-            {i + 1}. {NAMES[one]}
+            {isGuide && `${i + 1}. `}
+            {NAMES[one]}
             {one !== step && unfinished.has(one) && (
               <RowProblem>
                 {" "}

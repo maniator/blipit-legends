@@ -1,6 +1,7 @@
 import type { Material, Texture, WebGLProgramParametersWithUniforms } from "three";
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial } from "three";
 
+import { BESIDE, BROADER, BUILD_STEPS, ELBOWS, HEFT, RAISED } from "./builds";
 import type { CrowdLibrary } from "./library";
 
 /** One shader for every spectator: poses, body variety, clothing and accessories. */
@@ -10,6 +11,7 @@ export const SHIFT_STEPS = 500;
 const VERTEX_DECLARATIONS = /* glsl */ `
 attribute vec4 rest;
 attribute vec4 skin;
+attribute vec4 heft;
 attribute vec4 pose;
 attribute vec4 gaze;
 #ifdef WALKING
@@ -23,6 +25,7 @@ uniform vec3 crownAt;
 #ifdef FACES
 attribute vec4 gape;
 attribute vec4 purse;
+attribute vec4 bend;
 #endif
 varying vec4 vRest;
 varying vec2 vPlace;
@@ -60,9 +63,15 @@ vec3 p = rest.xyz / UNITS;
 vec3 n = normal;
 bool capped = mod(tone.w, 2.0) > 0.5;
 
+// How they are built: slim or heavy all over, and how much of a belly.
+float built = floor(tone.w / 4.0);
+float girth = mod(built, ${BUILD_STEPS + 1}.0) * ${(2 / BUILD_STEPS).toFixed(6)} - 1.0;
+float belly = floor(built / ${BUILD_STEPS + 1}.0) / ${BUILD_STEPS}.0;
+p += (heft.xyz * girth + vec3(0.0, 0.0, heft.w * belly)) * ${HEFT};
+
 bool shown = part > 15.5
   || (part < 8.5 && capped)
-  || (part == 9.0 && tone.w > 1.5)
+  || (part == 9.0 && mod(tone.w, 4.0) > 1.5)
   || part == floor(gaze.z);
 
 #ifdef FACES
@@ -70,6 +79,7 @@ bool shown = part > 15.5
 float spoken = fract(gaze.z) * 64.0;
 float open = floor(spoken) / 63.0, purseBy = max(0.0, fract(spoken) * 2.0 - 1.0) * step(1.0, spoken);
 p += (gape.xyz * open * 0.7 + purse.xyz * purseBy) * GAPE;
+n += bend.xyz * (girth + belly) * 0.5;
 #endif
 // A cap presses the hair beneath it flat.
 if (capped && (part == 16.0 || part == 18.0)) p = mix(p, crownAt, 0.06 * level);
@@ -97,7 +107,11 @@ vec3 localNormal = vec4(n, 0.0) * bone;
 // where it is, and nobody leans back into their chair.
 vec4 own = fract(worn.y * vec4(17.3, 29.9, 41.7, 53.1)) - 0.5;
 float above = clamp((local.y - 0.78) * 2.2, 0.0, 1.2);
-local.x *= 1.0 + (0.03 + 0.1 * own.x) * (1.0 - head);
+local.x *= 1.0 + (0.025 + 0.03 * own.x + ${BROADER} * girth) * (1.0 - head);
+if (skin.x > 19.5 || (skin.x > 6.5 && skin.x < 13.5 && skin.x != 10.0))
+  local.x += sign(local.x) * ${ELBOWS} * girth * (part > 15.5 ? along : 1.0)
+    * smoothstep(${BESIDE.map((v) => v.toFixed(2)).join()}, abs(local.x))
+    * (1.0 - smoothstep(${RAISED.map((v) => v.toFixed(2)).join()}, local.y));
 #ifndef WALKING
 float twist = own.y * 0.4 * min(above, 1.0), ct = cos(twist), st = sin(twist);
 mat2 round_ = mat2(ct, -st, st, ct);

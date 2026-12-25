@@ -52,24 +52,24 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 
 ### Helper functions (`e2e/utils/helpers*.ts`)
 
-`e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
+`e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.flows.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
 
-| Helper                                               | Purpose                                                                                                                              |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `resetAppState(page)`                                | Navigate to `/` and wait for DB loading to finish                                                                                    |
-| `startGameViaPlayBall(page, options?)`               | Navigate to `/exhibition/new`, fill seed-input field (if provided), configure teams, click Play Ball                                 |
-| `configureNewGame(page, options?)`                   | Fill seed/team fields on `/exhibition/new` without submitting                                                                        |
-| `loadFixture(page, fixtureName)`                     | Navigate to `/` → Load Saved Game → import file fixture → auto-load restores state — self-contained, no prior `resetAppState` needed |
-| `waitForLogLines(page, count, timeout?)`             | Expand log if collapsed, poll until ≥ count entries (default 60 s timeout)                                                           |
-| `captureGameSignature(page, minLines?, logTimeout?)` | Wait for entries, read `data-log-index` 0–4, return joined string                                                                    |
-| `openSavesModal(page)`                               | Click the in-game Saves button and wait for the modal                                                                                |
-| `saveCurrentGame(page)`                              | Open the in-game Saves modal and save the current game                                                                               |
-| `loadFirstSave(page)`                                | Open the in-game modal, load its first save and wait for the modal to close                                                          |
-| `importSaveFromFixture(page, fixtureName)`           | Open the in-game modal and set its file input to a fixture (requires an active game)                                                 |
-| `assertFieldAndLogVisible(page)`                     | Assert field-view + scoreboard visible with non-zero bounding boxes                                                                  |
-| `disableAnimations(page)`                            | Inject CSS to zero all animation/transition durations (use before visual snapshots)                                                  |
-| `computeTeamsSignature(page, payload)`               | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in the browser page context                                             |
-| `importTeamsFixture(page, fixtureName)`              | Navigate to `/teams`, set `import-teams-file-input` to fixture path, wait for `import-teams-success`                                 |
+| Helper                                               | Purpose                                                                                              |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `resetAppState(page)`                                | Navigate to `/` and wait for DB loading to finish                                                    |
+| `startGameViaPlayBall(page, options?)`               | Navigate to `/exhibition/new`, fill seed-input field (if provided), configure teams, click Play Ball |
+| `configureNewGame(page, options?)`                   | Fill seed/team fields on `/exhibition/new` without submitting                                        |
+| `loadFixture(page, fixtureName)`                     | Seed teams and a save in IndexedDB, then load it through the local Saves page                        |
+| `waitForLogLines(page, count, timeout?)`             | Expand log if collapsed, poll until ≥ count entries (default 60 s timeout)                           |
+| `captureGameSignature(page, minLines?, logTimeout?)` | Wait for entries, read `data-log-index` 0–4, return joined string                                    |
+| `openSavesModal(page)`                               | Click the in-game Saves button and wait for the modal                                                |
+| `saveCurrentGame(page)`                              | Open the in-game Saves modal and save the current game                                               |
+| `loadFirstSave(page)`                                | Open the in-game modal, load its first save and wait for the modal to close                          |
+| `assertFieldAndLogVisible(page)`                     | Assert field-view + scoreboard visible with non-zero bounding boxes                                  |
+| `disableAnimations(page)`                            | Inject CSS to zero all animation/transition durations (use before visual snapshots)                  |
+| `importTeamsFixture(page, fixtureName)`              | Seed team and player fixture records into IndexedDB for a test                                       |
+| `seedSaveFixture(page, fixtureName)`                 | Seed a save and its events into IndexedDB and return its name                                        |
+| `loadLocalSaveByName(page, saveName)`                | Load a locally persisted save by name through the Saves page                                         |
 
 **3D Broadcast** (`helpers.broadcast.ts`). Specs start with `test.use({ launchOptions: SOFTWARE_3D })` and are tagged `@desktop-only`; phones and tablets are viewport sizes in Chromium.
 
@@ -103,11 +103,11 @@ All stable test selectors added to the app:
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
 
-**Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`
+**Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `delete-save-button`
 
 **Home page's league card (`/`):** `league-play-teaser`, `home-browse-leagues-button` (none in play), `home-continue-season-button` (one in play), `home-league-row` (several in play), `home-leagues-button`
 
-**Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`
+**Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`, `short-rosters` (the window before a season with short teams), `short-team`
 
 **Season schedule (`/leagues/:seasonId/schedule`):** `season-schedule`, `game-row-<season game id>` (a link once the game is finished), `play-game-<id>`, `watch-game-<id>`
 
@@ -115,13 +115,13 @@ All stable test selectors added to the app:
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
-**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
+**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button`, `custom-team-fill-button` (only beside a team with fewer than 26 players), `team-filled-message`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`
 
-**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
+**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
 
 `e2e/utils/helpers.teams.ts` has `openNewTeam`, `openWholeNewTeam`, `openRoster`, `openPlayer`, `pressSave`, `saveTeam` and `editTeam`. A player's screen has "Done" and no Save, so `pressSave` presses Done first: don't press it yourself just before.
 
-**In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
+**In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
 
 **Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 
@@ -165,11 +165,13 @@ A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose 
 
 A video is recorded only when a failed test runs again: recording them all took a third of the time. The first failure leaves a screenshot, the second try a trace and a video.
 
-`.github/workflows/ci.yml` runs the app's unit tests in four parts at once (`scripts/unit-tests.mjs`). The part `counted` holds the total to the coverage limits. The other three share the long files, which play and film complete games in 3D: counting coverage makes those take nearly twice as long, and the limits hold without them. So `yarn test:coverage` shows a little more than CI counts; `node scripts/unit-tests.mjs counted` shows the same. `scripts/long-unit-tests.json` lists them with their seconds. Add a new test file there once it takes more than about 20 seconds with coverage, and correct the numbers when one of the parts takes much longer than the others. Forgetting it does no harm: a file that isn't listed runs in `counted`.
+`.github/workflows/ci.yml` runs the app's unit tests in four parts at once (`scripts/unit-tests.mjs`). The part `counted` holds the total to the coverage limits. The other three share the long files, which play and film complete games in 3D: counting coverage makes those take nearly twice as long, and the limits hold without them. `yarn test:coverage` counts the whole app suite.
 
-`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux. See `e2e/README.md`.
+The broadcast package runs its counted tests and twelve parts of its long tests in parallel (`scripts/broadcast-tests.mjs`). Each part collects coverage; a separate job merges their reports and checks the package's usual thresholds. The required `build` waits for that check as well as every test part. `scripts/long-unit-tests.json` lists both app and broadcast files with their seconds. Add a new test file there once it takes more than about 20 seconds with coverage, and correct the numbers when one of the parts takes much longer than the others. Forgetting it does no harm: a file that isn't listed runs in `counted`.
 
-`.github/workflows/photo-booth.yml` — on a pull request that can change how 3D looks, draws ten fixed pictures (players in poses, bat, glove, ballpark, scoreboard, fans) before and after it, and links them in one comment for a person to compare. Not a required check. It fails only when a picture is blank, its player or the park is missing, or a file or shader doesn't load, never because something looks different.
+`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux in six groups at once, the complete games split by pacing and the other files by name. When one group takes much longer than the others, move files or games between them in the workflow's `matrix`. See `e2e/README.md`.
+
+`.github/workflows/photo-booth.yml` — on a pull request that can change how 3D looks, draws twelve fixed pictures (players in poses, bat, glove, ballpark, logos on the grass, scoreboard, fans) before and after it, and links them in one comment for a person to compare. Not a required check. It fails only when a picture is blank, its player or the park is missing, or a file or shader doesn't load, never because something looks different.
 
 - Run it yourself with `node scripts/broadcast/booth/shoot.mjs` (compares with where the branch left `origin/master`; about two minutes without a graphics card). Set `CHROMIUM_PATH` to use another Chromium. Add names, such as `batter hands`, for only those pictures.
 - No pictures are stored. Two machines never draw quite the same picture, so both versions are drawn on the same one.
@@ -182,11 +184,11 @@ A video is recorded only when a failed test runs again: recording them all took 
 - **Auto-trigger:** every push to a pull request into `master` that can change how a screen looks (`paths` in the workflow); not without a pull request, and not while it has a merge conflict.
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
-- Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
+- Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request. On `master`, a running `ci`, `lint` or `playwright-3d` run finishes and only the newest waiting one follows it, so a commit merged in between has no result of its own.
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
 
-A draft runs only `lint` and `ci` (unit tests, types and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name.
+A draft runs only `lint` and `ci` (unit tests, types and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft, closes or merges. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name. For the same reason `stop-closed.yml` stops the `ci` run of a pull request that closes or merges: it takes the run's place in its concurrency group and has nothing to do. `scripts/ci/stop-old-runs.test.mjs` checks that the groups match.
 
 A pull request runs only the checks that its changes call for. `scripts/what-to-check.mjs` decides, over the whole pull request:
 
@@ -238,44 +240,23 @@ await loadFixture(page, "pending-decision.json");
 // No startGameViaPlayBall, no waitForLogLines, no long timeouts needed.
 ```
 
-`loadFixture` navigates to **Home → "Load Saved Game" → `/saves` page**, imports the file through the saves page file input, waits for the auto-load to restore state and navigate to `/game`, and confirms the scoreboard is visible — all in one call.
+`loadFixture` seeds the fixture's teams, players, save and events into the browser's local IndexedDB, then loads the save through **Home → Load Saved Game → `/saves`** and waits for the scoreboard. This is test setup, not a player-facing file import.
 
 ### Available fixtures
 
 | File                                       | State summary                                                   | Covers                                                |
 | ------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------- |
-| `sample-save.json`                         | Inning 2, Visitors vs Locals, no pending decision               | Import smoke tests with bundled custom teams          |
+| `sample-save.json`                         | Inning 2, Visitors vs Locals, no pending decision               | Local save/load tests with bundled custom teams       |
 | `pending-decision.json`                    | Inning 4 bottom, defensive_shift pending, managerMode on        | Manager decision UI with bundled custom teams         |
 | `pending-decision-pinch-hitter.json`       | Inning 7 top, pinch_hitter pending + 2 candidates               | Pinch-hitter dropdown visual snapshot                 |
 | `pending-decision-pinch-hitter-teams.json` | Same as above but with custom teams + player sigs in the bundle | Signed custom-team fixture with player fingerprints   |
 | `mid-game-with-rbi.json`                   | Inning 5 top, Visitors vs Locals, 3-2, playLog has RBI entries  | RBI display and save/reload with bundled custom teams |
 | `finished-game.json`                       | Completed game, FINAL banner shown                              | Game-over state regression tests                      |
-| `legacy-teams-no-fingerprints.json`        | Pre-v2 teams bundle (no player or team fingerprints)            | Legacy import migration regression                    |
+| `legacy-teams-no-fingerprints.json`        | Pre-v2 teams bundle (no player or team fingerprints)            | Historical fixture data                               |
 
 ### Authoring a new fixture
 
-Fixtures are signed JSON bundles (`RxdbExportedSave` format). The signature is a FNV-1a 32-bit checksum. **Always use Node.js (not Python)** to compute signatures — Python's `json.dumps` escapes non-ASCII characters differently from JS `JSON.stringify` (e.g. `·` → `\u00b7`), which causes sig mismatches at import time.
-
-```js
-const RXDB_EXPORT_KEY = "ballgame:rxdb:v1";
-
-function fnv1a(str) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i += 1) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
-}
-
-function makeSig(header, events) {
-  const inner = JSON.stringify({ header, events });
-  return fnv1a(RXDB_EXPORT_KEY + inner);
-}
-
-const events = []; // empty for most fixtures; populate if your fixture needs recorded events
-const payload = { version: 1, header, events, sig: makeSig(header, events) };
-```
+Save fixtures retain their historical JSON bundle shape. The test helper reads the `header` and `events` fields and seeds those records directly; it does not validate the historical signature.
 
 **Key fields in `header.stateSnapshot.state`:**
 
@@ -295,20 +276,12 @@ const payload = { version: 1, header, events, sig: makeSig(header, events) };
 
 1. Build `header` object with `id`, `name`, `seed`, `homeTeamId`, `awayTeamId`, `schemaVersion: 1`, `setup`, and `stateSnapshot`
 2. Start from `BASE_STATE` (all array/object fields present with safe defaults) and override only what you need
-3. Compute `sig = makeSig(header, events)` using the Node.js snippet above (run via `node` in a scratch script)
-4. Place file in `e2e/fixtures/<name>.json`
-5. Use `await loadFixture(page, "<name>.json")` in the test
+3. Place the header and events in `e2e/fixtures/<name>.json`
+4. Use `await loadFixture(page, "<name>.json")` in the test
 
 ### State restoration mechanics
 
-When `loadFixture` imports a save, `useSavesModal.ts` calls `handleLoad` which:
-
-1. `dispatch({ type: "restore_game", payload: snap.state })` — applies `stateSnapshot.state` via `backfillRestoredState` (safe-defaults for any missing fields)
-2. `onSetupRestore({ strategy, managedTeam, managerMode })` — writes to localStorage
-3. `onLoadActivate(slot.id)` — sets `gameActive = true` so the DecisionPanel renders
-4. Closes the modal
-
-Because `pendingDecision` is part of `State` and `backfillRestoredState` merges `restored` over `fresh` defaults, a fixture that carries `pendingDecision: { kind: "defensive_shift" }` will render the manager decision panel instantly on load — no pitch needs to be thrown.
+The Saves page loads the seeded local record through the normal save restoration path. Legacy fixtures may be migrated to the current engine before play resumes; tests should assert the intended restored state rather than rely on a file-import path.
 
 ---
 
@@ -432,7 +405,7 @@ This is the **fastest way for an agent to collect 200+ browser game metrics**. I
    localStorage.setItem("managerMode", "false"); // fully unmanaged
    ```
    > **Speed note:** There is no speed selector on the `/exhibition/new` form. Speed is read from `localStorage.speed` by the game when it starts. The `"speed": "0"` set here (SPEED_INSTANT) is shared across all same-origin tabs in Chromium — you only need to set it once. Do **not** try to inject a speed `<select>` on the new-game form; no such element exists. If you are unsure whether Instant mode is active, confirm via the game controls dropdown on any running game tab — it will show "Instant" selected.
-4. Navigate to `/teams` and import `e2e/fixtures/metrics-teams.json` via the **Import from File** button. Teams persist in RxDB for the entire Chrome session — this only needs to be done once.
+4. Seed `e2e/fixtures/metrics-teams.json` using the Playwright `importTeamsFixture` helper before collecting metrics. The app has no player-facing file import. Teams persist in RxDB for the entire browser session.
 5. Clear any previous results and console error log:
    ```js
    localStorage.removeItem("metricsResults");
@@ -733,7 +706,7 @@ The recommended approach is the **single-tab batch-loop evaluate**: a single `pl
 ```js
 // Single batch-loop evaluate: runs N games on the current tab in one MCP call.
 // ⬇ Edit these three values before calling:
-const away = "Charlotte Bears"; // away team name — must exactly match an imported team name
+const away = "Charlotte Bears"; // away team name — must exactly match a seeded team name
 const home = "Denver Raiders"; // home team name — valid names: Charlotte Bears, Denver Raiders, San Antonio Giants, Portland Foxes, Nashville Comets
 const prefix = "s1"; // seed prefix, e.g. 's1' → s1g1, s1g2, …
 (async () => {

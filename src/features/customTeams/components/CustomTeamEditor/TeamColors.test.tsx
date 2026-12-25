@@ -1,4 +1,4 @@
-import { canRun3D } from "@feat/broadcast/support";
+import { canRun3D } from "@blipit/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -9,9 +9,11 @@ import type { TeamWithRoster } from "@storage/types";
 import { makeTeam } from "@test/helpers/customTeams";
 import {
   click,
+  openList,
   openLook,
   openPart,
   openPlayer,
+  openTab,
   renderEditor,
   rows,
   save,
@@ -21,8 +23,8 @@ import { generateDefaultCustomTeamDraft } from "../../generation/generateDefault
 import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 
-vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
-vi.mock("@feat/broadcast/components/UniformModel", () => ({
+vi.mock("@blipit/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
   default: ({
     children: _,
     equipmentAction,
@@ -106,15 +108,24 @@ describe("team colors in the editor", () => {
     expect(screen.getByText(/this device can’t show 3D/)).toBeInTheDocument();
   });
 
-  it("shows a bat or fielding glove on the player preview", () => {
+  it("moves the picture to what is being changed, with a bat for its color", () => {
     show(team);
-    openPlayer(roster.lineup[0].name);
+    const { name } = roster.lineup.find(({ position }) => position !== "DH")!;
+    openPlayer(name, "gear");
     const model = () => JSON.parse(screen.getByTestId("uniform-model").textContent!);
     expect(model().players[0].holds).not.toBe("bat");
-    fireEvent.click(screen.getByRole("button", { name: "Show bat" }));
+    expect(model().shot).toBe("whole");
+    const pickAnother = (label: string) => {
+      const colors = within(screen.getByRole("group", { name: label })).getAllByRole("radio");
+      fireEvent.click(colors.find((color) => !(color as HTMLInputElement).checked)!);
+    };
+    pickAnother("Bat");
     expect(model().players[0].holds).toBe("bat");
-    fireEvent.click(screen.getByRole("button", { name: "Show fielding glove" }));
+    expect(model().shot).toBe("hands");
+    pickAnother("Glove");
     expect(model().players[0].holds).not.toBe("bat");
+    openTab("face");
+    expect(model().shot).toBe("face");
   });
 
   it("asks before the 3D download when the browser saves data", () => {
@@ -154,6 +165,7 @@ describe("team colors in the editor", () => {
     show(team);
     fireEvent.click(swatch("accent", "Gold"));
     openPart("players");
+    openList("pitchers");
     fireEvent.click(rows().at(-1)!);
     const position = screen.getByTestId<HTMLSelectElement>("custom-team-player-position-select");
     fireEvent.change(position, { target: { value: position.value === "SP" ? "RP" : "SP" } });
@@ -228,8 +240,10 @@ describe("team colors in the editor", () => {
   it("saves the roster after a player was added and removed again", async () => {
     show(team);
     openPart("players");
+    openList("pitchers");
     const count = rows().length;
     click("custom-team-add-pitcher-button");
+    click("team-editor-player-menu");
     click("custom-team-remove-player-button");
     click("confirm-window-go-ahead");
     expect(rows()).toHaveLength(count);

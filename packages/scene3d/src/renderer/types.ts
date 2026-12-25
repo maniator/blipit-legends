@@ -154,6 +154,11 @@ export type DrawLogos = (
   look: Pick<TeamLook, "logo" | "primary" | "secondary" | "home">,
 ) => Promise<TeamDrawings | null>;
 
+/** Draws the logo that a team paints on its field, as a square SVG. Null for a team without one. */
+export type DrawFieldLogo = (
+  look: Pick<TeamLook, "logo" | "primary" | "secondary">,
+) => Promise<string | null>;
+
 export type LoadCharacterLibrary = (options: {
   /** Lets teammates get different faces, and only the faces of this game be fetched. */
   rosters?: readonly TeamRoster[];
@@ -199,6 +204,11 @@ export interface ScoreboardFeed {
   /** Whose joke commercial belongs to the break before this half, if there is one. Set all half long,
    * and at every pacing, so show it only during the break and never in a fast game. */
   commercial?: Sponsor | null;
+  /**
+   * Which of its three lines is being said, so that picture and words land together: null while the
+   * first is still to come. Left out when nobody reads it, and the screen keeps its own time.
+   */
+  commercialLine?: 0 | 1 | 2 | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }
@@ -274,4 +284,6 @@ export type CreateBallpark = (options: {
   /** Stable text; seeds signage and crowd variety without the game PRNG. */
   identity: string;
   baseUrl: string;
+  /** Without it the home team's letters are painted on the grass in place of its logo. */
+  drawFieldLogo?: DrawFieldLogo;
 }) => Promise<Ballpark>;

@@ -4,7 +4,8 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, BallSegment, Cue, PlayerCall } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+
+import type { PlayScript } from "./playScript";
 
 /**
  * What fielders shout to each other. All of it follows from what everybody can see at that

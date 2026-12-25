@@ -1,6 +1,6 @@
 import { outOfRange, seasonTable, SeasonTally } from "@blipit/engine/testing";
 import { playerLooks } from "@blipit/league";
-import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
+import { FULL_ROSTER, generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
@@ -14,7 +14,8 @@ const leagueTeams = (league: number): TeamWithRoster[] => {
   const teams = generateLeagueTeams({
     ...{ count: 8, theme: "whimsical", parity: "balanced" },
     ...{ masterSeed: `majors-${league}`, autogenSubSeed: "teams" },
-    rosterMinimums: { lineup: 9, bench: 4, startingPitchers: 5, reliefPitchers: 4 },
+    version: 5,
+    rosterMinimums: FULL_ROSTER,
   }) as TeamWithRoster[];
   return teams.map((team) => {
     const { lineup, bench = [], pitchers } = team.roster;

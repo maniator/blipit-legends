@@ -1,19 +1,17 @@
 import { expect, test } from "@playwright/test";
-import * as fs from "fs";
-import * as path from "path";
 
 import {
-  fillAndDispatchInput,
   goAhead,
-  importSaveFromFixture,
   importTeamsFixture,
   openSavesModal,
   resetAppState,
   saveCurrentGame,
+  seedSaveFixture,
   startGameViaPlayBall,
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { loadSaveByName } from "../utils/helpers.saves";
 
 /**
  * Modal / dialog smoke tests — verify open/close behavior, form state,
@@ -45,13 +43,21 @@ test.describe("Modals", () => {
   // ── Saves modal ────────────────────────────────────────────────────────────
 
   test.describe("Saves modal", () => {
-    test("opens via the Saves button and shows the import section", async ({ page }) => {
+    test("shows local saves without JSON transfer controls", async ({ page }) => {
       await startGameViaPlayBall(page, { seed: "modal1" });
       await openSavesModal(page);
       const modal = page.getByTestId("saves-modal");
       await expect(modal).toBeVisible();
-      // Import textarea is always present inside the modal.
-      await expect(modal.getByTestId("import-save-textarea")).toBeVisible();
+      await expect(modal.getByTestId("load-save-button").first()).toBeVisible();
+      for (const testId of [
+        "import-save-textarea",
+        "import-save-button",
+        "import-save-file-input",
+        "import-history-file-input",
+        "export-save-button",
+      ]) {
+        await expect(modal.getByTestId(testId)).toHaveCount(0);
+      }
     });
 
     test("Close button dismisses the modal", async ({ page }) => {
@@ -60,23 +66,6 @@ test.describe("Modals", () => {
       await expect(page.getByTestId("saves-modal")).toBeVisible();
       await page.getByRole("button", { name: /close/i }).click();
       await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 5_000 });
-    });
-
-    test("import textarea clears after a successful import", async ({ page }) => {
-      await startGameViaPlayBall(page, { seed: "modal3" });
-      await openSavesModal(page);
-
-      // Read the sample fixture and paste it into the import textarea.
-      const fixturePath = path.resolve(__dirname, "../fixtures/sample-save.json");
-      const fixtureJson = fs.readFileSync(fixturePath, "utf-8");
-      const importTextareaEl = page.getByTestId("import-save-textarea");
-      await fillAndDispatchInput(importTextareaEl, fixtureJson);
-      await expect(page.getByTestId("import-save-button")).toBeEnabled({ timeout: 5_000 });
-
-      await page.getByTestId("import-save-button").click();
-
-      // After a successful import the app clears the textarea.
-      await expect(page.getByTestId("import-save-textarea")).toHaveValue("", { timeout: 10_000 });
     });
 
     test("delete button removes a save from the list", async ({ page }) => {
@@ -106,33 +95,6 @@ test.describe("Modals", () => {
     });
   });
 
-  // ── Import save form ───────────────────────────────────────────────────────
-
-  test.describe("Import save form", () => {
-    test("Import from text button is disabled when textarea is empty", async ({ page }) => {
-      await startGameViaPlayBall(page, { seed: "modal5" });
-      await openSavesModal(page);
-      const importBtn = page.getByTestId("import-save-button");
-      await expect(importBtn).toBeDisabled();
-    });
-
-    test("invalid JSON in import textarea shows an error message", async ({ page }) => {
-      await startGameViaPlayBall(page, { seed: "modal6" });
-      await openSavesModal(page);
-
-      // Enter clearly invalid JSON.
-      // fillAndDispatchInput ensures React's synthetic onChange fires on
-      // WebKit, where Playwright's .fill() may not trigger it automatically.
-      const importTextarea = page.getByTestId("import-save-textarea");
-      await fillAndDispatchInput(importTextarea, "not-valid-json");
-      await expect(page.getByTestId("import-save-button")).toBeEnabled({ timeout: 5_000 });
-      await page.getByTestId("import-save-button").click();
-
-      // An error message should appear inside the modal.
-      await expect(page.getByTestId("import-error")).toBeVisible({ timeout: 5_000 });
-    });
-  });
-
   // ── Regression: load-from-modal autoplay + save ───────────────────────────
   //
   // These tests guard the two bugs fixed in this PR:
@@ -143,6 +105,10 @@ test.describe("Modals", () => {
 
   test.describe("Modal load regression", () => {
     test("autoplay continues after loading a save from the in-game modal", async ({ page }) => {
+      await importTeamsFixture(page, "fixture-teams.json");
+      await seedSaveFixture(page, "sample-save.json", ({ header }) => {
+        header["name"] = "E2E modal fixture";
+      });
       // Start a fresh game so the scheduler is running.
       await startGameViaPlayBall(page, { seed: "regr-autoplay" });
       await waitForLogLines(page, 5);
@@ -153,8 +119,9 @@ test.describe("Modals", () => {
         .locator("[data-log-index]")
         .count();
 
-      // Import + auto-load an in-progress fixture via the in-game saves modal.
-      await importSaveFromFixture(page, "sample-save.json");
+      // Load a locally persisted fixture through the normal in-game Saves modal.
+      await openSavesModal(page);
+      await loadSaveByName(page, "E2E modal fixture");
 
       // After the modal load the scheduler must resume — new log entries must
       // appear within a reasonable timeout.
@@ -170,10 +137,15 @@ test.describe("Modals", () => {
     test("saving after loading from the in-game modal succeeds without DataCloneError", async ({
       page,
     }) => {
+      await importTeamsFixture(page, "fixture-teams.json");
+      await seedSaveFixture(page, "sample-save.json", ({ header }) => {
+        header["name"] = "E2E modal fixture";
+      });
       // Start a fresh game, then load a different save via the in-game modal.
       await startGameViaPlayBall(page, { seed: "regr-dataclone" });
       await waitForLogLines(page, 5);
-      await importSaveFromFixture(page, "sample-save.json");
+      await openSavesModal(page);
+      await loadSaveByName(page, "E2E modal fixture");
 
       // Open the saves modal and trigger a save of the restored game.
       // If dispatch leaked into the stored snapshot this would throw DataCloneError
@@ -189,14 +161,17 @@ test.describe("Modals", () => {
     });
 
     // This test uses the exact save + teams that the user reported in the PR comment
-    // (Boston Pioneers vs Portland Dynamo, Inning 8). Both teams must be imported first
-    // because importRxdbSave validates that referenced custom teams exist locally.
+    // (Boston Pioneers vs Portland Dynamo, Inning 8). Both teams must be present
+    // in local storage before loading the save.
     test("exact user-reported save loads and autoplay resumes (regression: inning-8 custom teams)", async ({
       page,
     }) => {
-      // Import the custom teams referenced by the user's save before starting any game.
+      // Seed the custom teams and save into local persistence before starting any game.
       await resetAppState(page);
       await importTeamsFixture(page, "pr-regression-teams.json");
+      await seedSaveFixture(page, "pr-regression-inning8-save.json", ({ header }) => {
+        header["name"] = "E2E inning eight fixture";
+      });
 
       // Start a game with fixture teams so the scheduler is running.
       await startGameViaPlayBall(page, { seed: "regr-pr-save" });
@@ -208,7 +183,8 @@ test.describe("Modals", () => {
         .count();
 
       // Load the exact user-reported inning-8 save via the in-game modal.
-      await importSaveFromFixture(page, "pr-regression-inning8-save.json");
+      await openSavesModal(page);
+      await loadSaveByName(page, "E2E inning eight fixture");
 
       // Autoplay must resume after the modal load.
       await expect(async () => {

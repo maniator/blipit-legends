@@ -1,45 +1,30 @@
 import * as React from "react";
 
-import { SrOnly } from "@feat/broadcast/components/shared.styles";
+import { SrOnly } from "@blipit/broadcast/components/shared.styles";
+import { rosterSize } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
-import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
-import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
 import { isOutOfSpace } from "@storage/deviceSpace";
-import { downloadJson, teamsFilename } from "@storage/saveIO";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
 import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
-import { useImportCustomTeams } from "../../hooks/useImportCustomTeams";
 import {
   BackBtn,
   CreateBtn,
-  DuplicateConfirmActions,
-  DuplicateConfirmBanner,
-  DuplicateConfirmList,
-  DuplicateConfirmNote,
-  DuplicateConfirmTitle,
   EditorLoading,
   EditorShell,
   EditorShellHeader,
   EmptyState,
-  ErrorMessage,
-  FileInput,
-  HeaderActions,
-  ImportExportBtn,
-  ImportExportRow,
-  ImportExportSection,
-  ImportExportTitle,
   InfoBanner,
+  ManageTeamsActionBtn,
   NotFoundMsg,
-  PasteActions,
-  PasteTextarea,
   PlayRow,
   ScreenContainer,
   ScreenHeader,
@@ -67,77 +52,17 @@ type Props = {
   hasActiveGame?: boolean;
 };
 
-const formatImportSuccessMessage = (result: ImportCustomTeamsResult): string => {
-  const count = result.created + result.remapped;
-  if (count === 0) {
-    if (result.skipped > 0) {
-      return `${result.skipped} team(s) already exist. Nothing new was imported.`;
-    }
-    return "No teams imported.";
-  }
-  const remapNote = result.remapped > 0 ? ` (${result.remapped} ID(s) remapped)` : "";
-  const skippedNote = result.skipped > 0 ? ` (${result.skipped} already existed, skipped)` : "";
-  const playerDupNote =
-    result.duplicatePlayerWarnings.length > 0
-      ? ` Player duplicate: ${result.duplicatePlayerWarnings[0]}`
-      : "";
-  return `Imported ${count} team(s).${remapNote}${skippedNote}${playerDupNote}`;
-};
-
 const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
   const { teams, loading, deleteTeam, refresh } = useCustomTeams();
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
   const { savedTeamId, returnTo } = (location.state ?? {}) as ListState;
-  const [params] = useSearchParams();
-  const importFileRef = React.useRef<HTMLInputElement>(null);
-  const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
   const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
     null,
   );
   const [deletedName, setDeletedName] = React.useState("");
-  const [exportError, setExportError] = React.useState<string | null>(null);
-
-  const {
-    pasteJson,
-    setPasteJson,
-    importError,
-    importing,
-    pendingDuplicateImport,
-    confirmDuplicateImport,
-    cancelDuplicateImport,
-    handleFileImport,
-    handlePasteImport,
-    handlePasteFromClipboard,
-  } = useImportCustomTeams({
-    importFn: (json, options) => CustomTeamStore.importCustomTeams(json, options),
-    onSuccess: (result) => {
-      refresh();
-      setDeletedName("");
-      setImportSuccess(formatImportSuccessMessage(result));
-    },
-  });
-
-  const handleExportTeam = async (id: string) => {
-    try {
-      setExportError(null);
-      const json = await CustomTeamStore.exportCustomTeams([id]);
-      downloadJson(json, teamsFilename());
-    } catch {
-      setExportError("Failed to export team. Please try again.");
-    }
-  };
-
-  const handleExportAll = async () => {
-    try {
-      setExportError(null);
-      const json = await CustomTeamStore.exportCustomTeams();
-      downloadJson(json, teamsFilename());
-    } catch {
-      setExportError("Failed to export teams. Please try again.");
-    }
-  };
+  const [filledText, setFilledText] = React.useState("");
 
   /** Who gets focus once a deleted team is off the page. */
   const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
@@ -157,7 +82,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       await deleteTeam(id);
       afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
       setDeletedName(customTeamToDisplayName(teams[at]));
-      // Or it would say so again once the team is imported.
+      // Clear this so a later deletion can announce the name again.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
       setDeleteError({
@@ -172,13 +97,35 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     }
   };
 
+  const handleFillTeam = async (id: string) => {
+    setDeleteError(null);
+    setFilledText("");
+    const team = teams.find((one) => one.id === id);
+    try {
+      const joined = await fillTeam(CustomTeamStore, id);
+      if (team) {
+        const newcomers = joined === 1 ? "1 of them is new" : `${joined} of them are new`;
+        setFilledText(
+          `${customTeamToDisplayName(team)} now has ${rosterSize(team.roster) + joined} players, and ${newcomers}.`,
+        );
+      }
+      // The button that was pressed goes away with the gap it filled.
+      document.getElementById(editButtonId(id))?.focus();
+      refresh();
+    } catch (err) {
+      const message =
+        err instanceof CustomTeamLockedError
+          ? err.message
+          : problemText(err, "Failed to fill the team. Please try again.");
+      setDeleteError({ teamId: id, message });
+    }
+  };
+
   const isCreating = location.pathname === "/teams/new";
   const isEditing = Boolean(teamId);
   const editingTeam = isEditing ? teams.find((t) => t.id === teamId) : undefined;
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
-  // Deeper in the editor, its own way back is the only one.
-  const isInsideEditor = params.has("player") || (isEditing && params.has("part"));
   const goToSavedTeam = (id: string) => {
     refresh();
     navigate("/teams", { state: { savedTeamId: id, returnTo: SAVED_ID } satisfies ListState });
@@ -199,7 +146,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     target.focus();
   }, [isCreating, isEditing, returnTo, location.key, teams]);
 
-  const editorHeader = !isInsideEditor && (
+  const editorHeader = (
     <EditorShellHeader>
       <BackBtn
         onClick={leaveEditor}
@@ -208,25 +155,18 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       >
         ← Team List
       </BackBtn>
-      {editingTeam && (
-        <HeaderActions>
-          <ImportExportBtn
-            type="button"
-            onClick={() => navigateToTeamCareerStats(editingTeam.id)}
-            data-testid="manage-teams-editor-career-stats-button"
-          >
-            Career Stats
-          </ImportExportBtn>
-        </HeaderActions>
-      )}
     </EditorShellHeader>
   );
 
   if (isCreating) {
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
-        {editorHeader}
-        <CustomTeamEditor key="new" onSave={goToSavedTeam} onCancel={leaveEditor} />
+        <CustomTeamEditor
+          key="new"
+          onLeave={leaveEditor}
+          onSave={goToSavedTeam}
+          onCancel={leaveEditor}
+        />
       </EditorShell>
     );
   }
@@ -253,12 +193,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     }
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
-        {editorHeader}
         {/* The browser's history can go from one team straight to another. */}
         <CustomTeamEditor
           key={editingTeam.id}
           team={editingTeam}
-          onTeamChanged={refresh}
+          onLeave={leaveEditor}
+          onCareerStats={() => navigateToTeamCareerStats(editingTeam.id)}
           onSave={goToSavedTeam}
           onCancel={leaveEditor}
         />
@@ -278,23 +218,31 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         <Icon name="teams" /> Manage Teams
       </ScreenTitle>
 
+      <InfoBanner data-testid="team-portability-notice">
+        Your custom teams remain saved on this device. Importing and exporting teams are currently
+        unavailable.
+      </InfoBanner>
+
       <div role="status">
         {savedTeam && (
           <SuccessMessage id={SAVED_ID} tabIndex={-1} data-testid="team-saved-message">
             {customTeamToDisplayName(savedTeam)} is saved.
           </SuccessMessage>
         )}
+        {filledText && (
+          <SuccessMessage data-testid="team-filled-message">{filledText}</SuccessMessage>
+        )}
         {deletedName && <SrOnly>{deletedName} is deleted.</SrOnly>}
       </div>
       {savedTeam && (
         <PlayRow>
-          <ImportExportBtn
+          <ManageTeamsActionBtn
             type="button"
             onClick={() => navigate("/exhibition/new")}
             data-testid="team-saved-play-button"
           >
             Play a game
-          </ImportExportBtn>
+          </ManageTeamsActionBtn>
         </PlayRow>
       )}
 
@@ -327,113 +275,11 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}
               onDelete={handleDeleteTeam}
-              onExport={handleExportTeam}
+              onFill={handleFillTeam}
             />
           ))}
         </TeamList>
       )}
-
-      <ImportExportSection data-testid="teams-import-export-section">
-        <ImportExportTitle>Import / Export Teams</ImportExportTitle>
-        <ImportExportRow>
-          {teams.length > 0 && (
-            <ImportExportBtn
-              type="button"
-              onClick={handleExportAll}
-              data-testid="export-all-teams-button"
-            >
-              ↓ Export All Teams
-            </ImportExportBtn>
-          )}
-          <ImportExportBtn
-            type="button"
-            onClick={() => {
-              setImportSuccess(null);
-              importFileRef.current?.click();
-            }}
-            disabled={importing}
-            data-testid="import-teams-button"
-          >
-            {importing ? "Importing…" : "↑ Import from File"}
-          </ImportExportBtn>
-          <FileInput
-            ref={importFileRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFileImport}
-            data-testid="import-teams-file-input"
-            aria-label="Import teams file"
-          />
-        </ImportExportRow>
-        <Fold label="Paste a team as text instead" data-testid="import-teams-paste-fold">
-          <PasteTextarea
-            value={pasteJson}
-            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
-            placeholder='{"type":"customTeams","formatVersion":1,"payload":{"teams":[…]}}'
-            data-testid="import-teams-paste-textarea"
-            aria-label="Paste teams JSON"
-          />
-          <PasteActions>
-            <ImportExportBtn
-              type="button"
-              onClick={() => {
-                setImportSuccess(null);
-                handlePasteImport();
-              }}
-              disabled={importing}
-              data-testid="import-teams-paste-button"
-            >
-              {importing ? "Importing…" : "↑ Import from Text"}
-            </ImportExportBtn>
-            {typeof navigator !== "undefined" && navigator.clipboard && (
-              <ImportExportBtn
-                type="button"
-                onClick={handlePasteFromClipboard}
-                data-testid="import-teams-clipboard-button"
-              >
-                Paste from Clipboard
-              </ImportExportBtn>
-            )}
-          </PasteActions>
-        </Fold>
-        {exportError && <ErrorMessage data-testid="export-teams-error">{exportError}</ErrorMessage>}
-        {importError && <ErrorMessage data-testid="import-teams-error">{importError}</ErrorMessage>}
-        {pendingDuplicateImport && (
-          <DuplicateConfirmBanner data-testid="teams-duplicate-banner" role="alert">
-            <DuplicateConfirmTitle>
-              <Icon name="warning" /> Duplicate players detected
-            </DuplicateConfirmTitle>
-            <DuplicateConfirmList>
-              {pendingDuplicateImport.warnings.map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </DuplicateConfirmList>
-            <DuplicateConfirmNote>
-              These players may already be in your collection and will be duplicated if you
-              continue.
-            </DuplicateConfirmNote>
-            <DuplicateConfirmActions>
-              <ImportExportBtn
-                type="button"
-                onClick={cancelDuplicateImport}
-                data-testid="teams-duplicate-cancel-button"
-              >
-                Cancel
-              </ImportExportBtn>
-              <ImportExportBtn
-                type="button"
-                onClick={confirmDuplicateImport}
-                data-testid="teams-duplicate-confirm-button"
-              >
-                Import anyway
-              </ImportExportBtn>
-            </DuplicateConfirmActions>
-          </DuplicateConfirmBanner>
-        )}
-        {importSuccess && !importError && !pendingDuplicateImport && (
-          <SuccessMessage data-testid="import-teams-success">{importSuccess}</SuccessMessage>
-        )}
-      </ImportExportSection>
     </ScreenContainer>
   );
 };
