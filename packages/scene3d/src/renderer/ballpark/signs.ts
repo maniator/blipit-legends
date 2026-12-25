@@ -23,7 +23,7 @@ const SPONSORS: readonly Sponsor[] = [
   { name: "TALLOW & REED", line: "HARDWARE SINCE 1911", ink: "#1c2a44", paper: "#e9dfc6", font: SERIF },
   { name: "Bluebarrow", line: "HONEST ROOT BEER", ink: "#ffffff", paper: "#1d5a8f", font: SANS },
   { name: "OXBOW TIRE", line: "ROLL HOME SAFE", ink: "#f8d038", paper: "#1a1a1c", font: SANS, calm: true },
-  { name: "Marigold Dairy", line: "ICE CREAM BY THE SCOOP", ink: "#8a2f1c", paper: "#f6d77a", font: SERIF },
+  { name: "Teasel Dairy", line: "ICE CREAM BY THE SCOOP", ink: "#8a2f1c", paper: "#f6d77a", font: SERIF },
   { name: "KESTREL AIR", line: "THREE FLIGHTS A DAY", ink: "#ffffff", paper: "#a12a33", font: SANS },
   { name: "Lumen County Credit Union", line: "NEIGHBORS FIRST", ink: "#ffffff", paper: "#1f6b4a", font: SANS },
   { name: "Whistlestop Hot Dogs", line: "MUSTARD ENCOURAGED", ink: "#fff3cf", paper: "#b5391f", font: SERIF, calm: true },
