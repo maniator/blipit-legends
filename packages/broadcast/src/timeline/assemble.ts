@@ -315,8 +315,11 @@ const EDITED = 0.8;
 
 /** Seconds the hitters let the coaches go ahead, who only walk. */
 const AFTER_COACHES = 3;
-/** Seconds longer a break takes when the side in the field comes all the way from the clubhouse. */
-const CLUBHOUSE = 2.4;
+/**
+ * Seconds a pitcher and a catcher need once both are out there: a warm-up pitch before the first
+ * hitter walks across in front of the plate, and time to get set after it.
+ */
+const WARM_UP = 13.5;
 /** Latest anyone sets off, so a realistic wait can be made long enough for all of them. */
 const SET_OFF = 1.1;
 /** Everyone is still this long before the pitcher comes set. */
@@ -568,8 +571,12 @@ export const assemble = (
   const others = runners.flatMap(({ role, at }) => [at, origins.get(role)?.at ?? at]);
   const farthest = (a: CastMember, b: CastMember): number =>
     distance(wayIn(b.team!, b.role)[0], b.at) - distance(wayIn(a.team!, a.role)[0], a.at);
-  // Whoever has the farthest to go comes out in front.
-  const fresh = cast.filter(({ role }) => !origins.has(role)).sort(farthest);
+  // Between innings the pitcher comes out first, to have time to warm up. After them, whoever has
+  // the farthest to go is in front.
+  const goesFirst = ({ role }: CastMember): number => Number(BREAKS.has(kind) && role === "P");
+  const fresh = cast
+    .filter(({ role }) => !origins.has(role))
+    .sort((a, b) => goesFirst(b) - goesFirst(a) || farthest(a, b));
   // Between innings the two coaches come out by the same doorway, in front of the hitters.
   const first = BREAKS.has(kind) ? 2 : 0;
   const inFile = (role: ActorRole): number =>
@@ -602,16 +609,6 @@ export const assemble = (
     return (first && !edits ? AFTER_COACHES : 0.3) + 0.4 * (inFile(role) - first);
   };
 
-  const fromClubhouse = !edits && BREAKS.has(kind) && filing.length ? CLUBHOUSE : 0;
-  const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12) + fromClubhouse;
-  const ready =
-    edits || inPlace
-      ? usual
-      : Math.max(usual, secondsNeeded(cast, matched, { kind, wayFrom, filesOut }));
-
-  // With time to get loose, the side in the field doesn't dawdle on the way out.
-  const runsOut = BREAKS.has(kind) && !edits;
-  let edited = false;
   // There is no room to pass between the bench and the rail: whoever is nearest to the opening goes first.
   const fromDoor = ({ team, role }: CastMember): number =>
     distance(origins.get(role)!.at, wayIn(team!, role)[1]);
@@ -630,13 +627,40 @@ export const assemble = (
     inTurn.length && lastOut
       ? Math.max(0, GETS_UP + (lastOut - fromDoor(inTurn[0])) / THROUGH_THE_DOOR)
       : 0;
+  /** Seconds a fielder waits for those who come out before them. */
+  const waitsFor = (member: CastMember): number => {
+    const place = inTurn.indexOf(member);
+    return place >= 0 ? letsBy + place * GETS_UP : 0;
+  };
+  /** When the pitcher and the catcher are both out there. */
+  const battery = (): number =>
+    Math.max(
+      ...cast
+        .filter(({ role }) => role === "P" || role === "C")
+        .map((member) => {
+          const { source, lane } = wayFrom(member);
+          const start = waitsFor(member) + (filesOut(member) ?? 0.4);
+          return start + runOut(routeLength([source, ...lane, member.at]));
+        }),
+    );
+
+  // With time to get loose, the side in the field doesn't dawdle on the way out.
+  const runsOut = BREAKS.has(kind) && !edits;
+  const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
+  const ready =
+    edits || inPlace
+      ? usual
+      : Math.max(
+          usual,
+          secondsNeeded(cast, matched, { kind, wayFrom, filesOut }),
+          runsOut ? battery() + WARM_UP : 0,
+        );
+  let edited = false;
   for (const member of cast) {
     const origin = origins.get(member.role);
     const eager = runsOut && member.team !== state.atBat;
-    const place = inTurn.indexOf(member);
-    const turn = eager && place >= 0 ? letsBy + place * GETS_UP : 0;
     const start =
-      turn +
+      (eager ? waitsFor(member) : 0) +
       (filesOut(member) ?? vary.range(0.05, kind === "same_batter" || eager ? 0.4 : SET_OFF)) *
         Math.min(1, ready / 5);
     const runner = member.role.startsWith("runner");

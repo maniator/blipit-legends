@@ -83,6 +83,36 @@ const lean = (
   });
 };
 
+/** Seconds over which stepping aside is evened out. */
+const EVENS_OUT = 0.1;
+
+/** Where there is little room somebody can only step aside so far: they slow into that, rather than stop dead. */
+const evenOut = (track: ActorDraft["track"], usual: readonly PathKey[]): void => {
+  const { path } = track;
+  if (path === usual) return;
+  const aside = path.map(({ at }, i): GroundPoint => [
+    at[0] - usual[i].at[0],
+    at[1] - usual[i].at[1],
+  ]);
+  track.path = path.map((key, i) => {
+    const total: [number, number, number] = [0, 0, 0];
+    const add = (j: number): boolean => {
+      const away = Math.abs((path[j]?.t ?? Infinity) - key.t) / EVENS_OUT;
+      if (away > 3) return false;
+      const share = Math.exp(-(away ** 2));
+      total[0] += aside[j][0] * share;
+      total[1] += aside[j][1] * share;
+      total[2] += share;
+      return true;
+    };
+    add(i);
+    // As many before as after, so that whoever stands still stays where they are.
+    for (let by = 1; i >= by && i + by < path.length && add(i - by) && add(i + by); by += 1);
+    const [x, z] = usual[i].at;
+    return { ...key, at: [x + total[0] / total[2], z + total[1] / total[2]] };
+  });
+};
+
 /** The moment two people are closest while they touch, and the gap between them then. */
 const meeting = (a: ActorDraft, b: ActorDraft, [since, until]: readonly [number, number]) => {
   const from = Math.max(a.track.visible[0], b.track.visible[0], since);
@@ -161,6 +191,7 @@ export const keepApart = (
         }
       }),
     );
-    if (!met) return;
+    if (!met) break;
   }
+  for (const one of walkers) evenOut(one.track, usual.get(one)!);
 };
