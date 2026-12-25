@@ -17,6 +17,8 @@ const GAMES = 6;
 const greatCalls = Object.values(GREAT_PLAY).flat();
 /** Lines with a name in them are left out: they are not written the way they are said. */
 const wordsOf = (lines: BoothLine[]) => lines.map(({ text }) => text).join(" ");
+/** That the inning or the game is over. */
+const CLOSES = /inning|side|three out|aboard|left on|strands|ball game|it's over|final out/i;
 const isGreatCall = (text: string) => greatCalls.some((words) => text.includes(words));
 
 describe("great plays, over whole games", () => {
@@ -74,10 +76,17 @@ describe("great plays, over whole games", () => {
     const catches = new Map(
       aired.filter(({ beat }) => beat === "caught").map(({ event, lines }) => [event, lines]),
     );
-    const calls = results.map(({ event, lines, request }) => ({
-      great: request.ball?.great,
-      text: `${wordsOf(catches.get(event) ?? [])} ${wordsOf(lines)}`,
-    }));
+    // The outs of a double play are called one by one, as they are made: `booth/writer/outs`.
+    const turned = new Set(
+      aired.filter(({ beat, heard }) => beat === "second_out" && heard.length).map((a) => a.event),
+    );
+    expect(turned.size).toBeGreaterThan(0);
+    const calls = results
+      .filter(({ event }) => !turned.has(event))
+      .map(({ event, lines, request }) => ({
+        great: request.ball?.great,
+        text: `${wordsOf(catches.get(event) ?? [])} ${wordsOf(lines)}`,
+      }));
     const special = calls.filter(({ great }) => great);
     expect(special.filter(({ text }) => isGreatCall(text)).length / special.length).toBeGreaterThan(
       0.85,
@@ -129,7 +138,7 @@ describe("great plays, over whole games", () => {
         event.endsHalf,
     );
     expect(last.length).toBeGreaterThan(3);
-    const closed = last.filter(({ heard }) => heard.length > 1);
+    const closed = last.filter(({ heard }) => CLOSES.test(wordsOf(heard)));
     expect(closed.length / last.length).toBeGreaterThan(0.8);
   });
 

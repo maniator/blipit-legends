@@ -48,6 +48,12 @@ export const RUNNER_OUT_ON_FLY = {
     "It's caught, and they double off the runner!",
   ],
 };
+/** The runner's out by itself, once the catch has been called. */
+export const RUNNER_TOO = [
+  "They got the runner! Double play!",
+  "{ifThrownOut}The throw's in time! Double play!",
+  "{ifThrownOut}Got the runner! Two outs on one fly ball!",
+];
 /** Jim, on a runner who took the extra base. */
 export const TAG_UP_REACTION = [
   "That's a smart runner. Deep enough, and gone.",

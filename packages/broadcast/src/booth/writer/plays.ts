@@ -10,12 +10,14 @@ import {
   isRunAndOut,
   outBehindTheRun,
   outOnFly,
+  runnerToo,
 } from "./advances";
 import * as closePitch from "./closePitch";
 import type { BattedBall, Booth } from "./context";
 import { asItHappens, pbp, PRIORITY, reply } from "./context";
 import type { Deck } from "./deck";
 import { positionWord, spokenPlayer } from "./names";
+import { afterTheOuts } from "./outs";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
 import { CHASE, GREAT_PLAY } from "./phrases/greatPlays";
 import * as PITCH from "./phrases/pitches";
@@ -41,6 +43,8 @@ const TOWARD: Record<BattedBall["toward"], { field: string; side: string; chaser
   },
   right: { field: "to right field", side: "to the right side", chaser: "the right fielder" },
 };
+/** Seconds from the bat to the first out of the quickest double plays, and a little more. */
+const BEFORE_THE_OUT = 2.4;
 /** How often he follows the fielder too, when somebody has to run for it. */
 const CHASE_SHARE = 0.6;
 /** The third out has its own lines. */
@@ -81,7 +85,11 @@ export const contact = (
   };
   const energy: Energy =
     kind === "deep_fly" ? "excited" : kind === "line_drive" ? "excited" : "engaged";
-  const call = booth.deck.draw(CONTACT[kind], tokens, { maxSeconds: booth.available });
+  // They may go for two, so he keeps it short on any ground ball that lets them.
+  const grounder = kind === "weak_grounder" || kind === "hard_grounder";
+  const forTwo = grounder && Boolean(presented.baseLayout[0]) && presented.outs < 2;
+  const maxSeconds = Math.min(booth.available, forTwo ? BEFORE_THE_OUT : Infinity);
+  const call = booth.deck.draw(CONTACT[kind], tokens, { maxSeconds });
   const flight =
     booth.style === "radio" && booth.available > 4
       ? booth.deck.draw(FLIGHT_RADIO[kind] ?? [], tokens)
@@ -326,7 +334,8 @@ const tellsOfTheCatch = (words: string): boolean => !/^(\{\w+\})?\{batter\} is r
 /** The catch itself, called when it is made. What the runners do with it is still to be seen. */
 export const catchMade = (booth: Booth, event: PitchEvent, ball?: BattedBall): BoothLine[] => {
   if (!event.result) return [];
-  const view = buildView(settledState(event));
+  // Whether a runner is out as well is still to be seen, so only the catch counts.
+  const view = buildView(settledState({ ...event, outs: 1 }));
   const tokens = pitchTokens(booth, view, event, ball);
   const { deck, available: maxSeconds } = booth;
   const great = ball?.great;
@@ -376,9 +385,15 @@ export const pitchResult = (
       })
     : null;
   // A winning run is the whole call, whatever was said about the catch.
-  const isCalled = booth.caught === event.seq && !walkOff;
+  const isCaught = booth.caught === event.seq && !walkOff;
+  const last = event.endsHalf || event.endsGame ? LAST_OUT_SECONDS : 0;
+  const rest = walkOff
+    ? undefined
+    : afterTheOuts(booth, event, { tokens, maxSeconds: available - last });
+  const isCalled = isCaught || rest !== undefined;
+  const outcome = isCaught ? runnerToo(booth, event) : rest;
   let lines = pbp(
-    isCalled ? null : (special ?? drawOutcome(deck, event, tokens, available - room)),
+    isCalled ? (outcome ?? null) : (special ?? drawOutcome(deck, event, tokens, available - room)),
     energy,
     PRIORITY.call,
   );

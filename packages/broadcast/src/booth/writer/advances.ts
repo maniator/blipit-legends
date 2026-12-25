@@ -76,10 +76,20 @@ export const advanceLine = (
 /** A caught ball that cost a runner too, or null when nobody was caught off the bag. */
 export const outOnFly = (event: PitchEvent): readonly string[] | null => {
   // A run comes first, and nobody has words here for three at once.
-  if (!isInTheAir(event) || event.outs !== 2 || event.runs > 0) return null;
+  const isCaught = isInTheAir(event) || CAUGHT.has(event.result);
+  if (!isCaught || event.outs !== 2 || event.runs > 0) return null;
   const out = event.moves.find(({ from, to }) => typeof from === "number" && to === "out");
   if (!out) return null;
   return out.outAt === undefined || out.outAt === out.from
     ? MOVED.RUNNER_OUT_ON_FLY.offTheBag
     : MOVED.RUNNER_OUT_ON_FLY.tagging;
+};
+
+/** The runner who was out on a catch that has been called already, or null when nobody was. */
+export const runnerToo = ({ deck }: Booth, event: PitchEvent): string | null => {
+  if (!outOnFly(event)) return null;
+  const outs = event.recorded?.steps.flatMap((s) => (s.type === "out" ? [s.out.how] : [])) ?? [];
+  // Between two bags the record names no base, so a long fly tells that he went for the next one.
+  const ifThrownOut = flag(event.result === "fly_out" && outs.includes("tag"));
+  return deck.draw(MOVED.RUNNER_TOO, { ifThrownOut });
 };

@@ -159,6 +159,10 @@ export type BoothBeat =
   | "contact"
   /** The ball is caught, and a runner is still on his way. */
   | "caught"
+  /** A runner is out on a ball on the ground, and the play goes on. */
+  | "first_out"
+  /** The second out of a double play is made. */
+  | "second_out"
   | "result"
   | "aftermath"
   /** A close pitch is about to be shown again: what did it look like? */
