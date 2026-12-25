@@ -35,7 +35,7 @@ describe("ground", () => {
   it("lays home plate and the rubber where they can be seen from above", () => {
     const { group, dispose } = createGround(
       new Texture(),
-      { grass: new Texture(), clay: new Texture() },
+      { grass: new Texture(), clay: new Texture(), logos: new Texture() },
       designFor("x", home),
       false,
     );

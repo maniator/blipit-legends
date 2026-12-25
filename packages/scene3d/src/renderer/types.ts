@@ -154,6 +154,11 @@ export type DrawLogos = (
   look: Pick<TeamLook, "logo" | "primary" | "secondary" | "home">,
 ) => Promise<TeamDrawings | null>;
 
+/** Draws the logo that a team paints on its field, as a square SVG. Null for a team without one. */
+export type DrawFieldLogo = (
+  look: Pick<TeamLook, "logo" | "primary" | "secondary">,
+) => Promise<string | null>;
+
 export type LoadCharacterLibrary = (options: {
   /** Lets teammates get different faces, and only the faces of this game be fetched. */
   rosters?: readonly TeamRoster[];
@@ -274,4 +279,6 @@ export type CreateBallpark = (options: {
   /** Stable text; seeds signage and crowd variety without the game PRNG. */
   identity: string;
   baseUrl: string;
+  /** Without it the home team's letters are painted on the grass in place of its logo. */
+  drawFieldLogo?: DrawFieldLogo;
 }) => Promise<Ballpark>;
