@@ -39,6 +39,39 @@ test.describe("League game page", { tag: "@league" }, () => {
     expect(await pitchesKept(page)).toBeGreaterThan(0);
   });
 
+  test("only the player's own team can be managed", async ({ page }) => {
+    const own = await page.getByText("Your team:").locator("strong").innerText();
+    await openNextGame(page, "play");
+    const team = page.getByTestId("managed-team-name");
+    const expectOwnTeam = async () => {
+      await expect(team).toHaveText(own);
+      await expect(page.getByRole("combobox", { name: "Team" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Substitution", exact: true }).click();
+      await expect(page.getByTestId("substitution-panel")).toContainText(`${own} Substitutions`);
+      await page.getByLabel("Close substitution panel").click();
+    };
+    await expectOwnTeam();
+    await page.getByTestId("manager-mode-toggle").uncheck();
+    await page.getByTestId("manager-mode-toggle").check();
+    await expectOwnTeam();
+
+    // A game left on an older version, where the other team could be picked.
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
+    const address = page.url();
+    await page.getByTestId("back-to-home-button").click();
+    await expect(page.getByTestId("season-schedule")).toBeVisible();
+    await page.evaluate(() => {
+      const key = `seasonGameInProgress:${localStorage.getItem("seasonGameWasLast")}`;
+      const kept = JSON.parse(localStorage.getItem(key)!);
+      kept.setup.managedTeam = 1 - kept.setup.managedTeam;
+      localStorage.setItem(key, JSON.stringify(kept));
+      localStorage.setItem("managedTeam", String(kept.setup.managedTeam));
+    });
+    await page.goto(address);
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expectOwnTeam();
+  });
+
   test("leaving leads to the schedule, and the game continues from there", async ({ page }) => {
     await openNextGame(page, "watch");
     const address = page.url();

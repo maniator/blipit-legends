@@ -88,6 +88,18 @@ describe("booth conductor", () => {
     expect(said).toEqual(["Deals."]);
   });
 
+  it("knows whether something is still to be said", async () => {
+    const { booth, plan } = setUp([{ windup: [line("Deals.")], result: [line("Gone!", 10)] }]);
+    expect(booth.expects(1, "Gone!")).toBe(false);
+    plan(1);
+    expect(booth.expects(1, "Gone!")).toBe(true);
+    expect(booth.expects(2, "Gone!")).toBe(false);
+    expect(booth.expects(1, "Foul.")).toBe(false);
+    booth.cue(1, "result");
+    await pass(3000);
+    expect(booth.expects(1, "Gone!")).toBe(false);
+  });
+
   it("takes turns and never talks over itself", async () => {
     const { booth, plan, said, overlap, captions } = setUp([
       {

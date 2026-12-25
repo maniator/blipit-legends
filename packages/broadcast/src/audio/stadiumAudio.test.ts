@@ -631,6 +631,12 @@ describe("createStadiumAudio", () => {
       expect(said.slice(3).map(([line]) => line)).toEqual([null, null]);
     });
 
+    it("says at once that there will be none before sound is allowed", () => {
+      const onLine = vi.fn();
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration: 60, onLine });
+      expect(onLine).toHaveBeenCalledExactlyOnceWith(null);
+    });
+
     it("stays out when the list of recordings comes too late", async () => {
       const ctx = await unlock();
       let arrive = (_: string[]) => {};
