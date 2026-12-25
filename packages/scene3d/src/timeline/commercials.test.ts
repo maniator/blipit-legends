@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { showBefore } from "../renderer/ballpark/screenShow";
-import { commercialBefore, SPONSORS } from "./commercials";
+import { commercialBefore, promoBefore, SPONSORS } from "./commercials";
 
 const games = Array.from({ length: 200 }, (_, i) => `game-${i}`);
 const halves = Array.from({ length: 24 }, (_, i) => ({
@@ -33,4 +33,20 @@ it("leaves the first pitch, the seventh-inning stretch and the big screen's show
   );
   expect(shows.length).toBeGreaterThan(300);
   expect(shows.filter((at) => taken.includes(at))).toEqual([]);
+});
+
+it("promotes one show a game, in a break without a commercial, the stretch or a show on the big screen", () => {
+  const shows = ["a", "b", "c"];
+  const promos = games.map((game) =>
+    halves.flatMap(({ inning, half }) => {
+      const show = promoBefore(shows, game, inning, half);
+      return show ? [{ show, inning, half, sponsor: commercialBefore(game, inning, half) }] : [];
+    }),
+  );
+  expect(promos.every((night) => night.length === 1 && night[0]!.sponsor === null)).toBe(true);
+  // Before the ninth is over, and after the big screen's race.
+  const at = promos.flat().map(({ inning, half }) => inning * 2 + half - 2);
+  expect(new Set(at)).toEqual(new Set([12, 14, 15, 16]));
+  const counts = shows.map((name) => promos.flat().filter(({ show }) => show === name).length);
+  expect(Math.min(...counts)).toBeGreaterThan(40);
 });

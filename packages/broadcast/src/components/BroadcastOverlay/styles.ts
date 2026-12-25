@@ -112,6 +112,25 @@ export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
   }
 `;
 
+/**
+ * The corner away from the cards and the scorebug: bottom right, like the cards in the controls'
+ * place while those are away. On an upright phone the cards take the whole width, so it is below
+ * the scorebug there.
+ */
+export const PromoSlot = styled.div<{ $clear: boolean }>`
+  grid-row: lower / ${({ $clear }) => ($clear ? "transport" : "lower")};
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+
+  ${cq.narrow} {
+    align-items: flex-start;
+  }
+`;
+
 export const FinalSlot = styled.div`
   grid-area: lower / bug / lower / side;
   display: flex;
