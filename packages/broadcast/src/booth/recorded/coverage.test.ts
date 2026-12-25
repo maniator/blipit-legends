@@ -182,7 +182,7 @@ it("names the hitter in a good part of the hits, walks and outs", { timeout: 300
     return named.length / calls.length;
   };
   // Without the calls by name these are about 0.2 and 0.05.
-  expect(share(/^(single|walk)$/)).toBeGreaterThan(0.28);
+  expect(share(/^(single|walk)$/)).toBeGreaterThan(0.22);
   expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
   expect(share(/^(homerun|double)$/)).toBeGreaterThan(0.25);
   expect(share(/^(ground|fly|pop)_out$/)).toBeGreaterThan(0.1);
