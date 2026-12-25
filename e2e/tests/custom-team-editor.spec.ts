@@ -1,377 +1,491 @@
 /**
- * Custom Team Editor — position, handedness, abbreviation UI and validation E2E tests.
- *
- * Covers:
- * 1. Position dropdown is present for player rows
- * 2. Handedness dropdown is present for player rows
- * 3. Save is blocked when required field positions are missing, error shown
- * 4. Fixing positions unblocks the save
- * 5. Edit mode loads saved positions and handedness
- * 6. Mobile viewport — selects are visible and layout is usable
- * 7. Tablet/desktop — full label text is readable
- * 8. Abbreviation field — required, validation, generation, edit-load
- * 9. Save error is discoverable on failed submit (shown near save/cancel area)
+ * The team editor: a guide in three steps makes a team, one page changes it, and every player
+ * has a screen of their own.
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { resetAppState } from "../utils/helpers";
+import {
+  editTeam,
+  goAhead,
+  openNewTeam,
+  openPlayer,
+  openRoster,
+  openWholeNewTeam,
+  resetAppState,
+  saveTeam,
+} from "../utils/helpers";
 
-const REQUIRED_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"];
+const FIELD_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 
-/** Helper: open Manage Teams → click Create → Generate Random. Returns when name input is filled. */
-async function openCreateEditorWithDefaults(page: Parameters<typeof resetAppState>[0]) {
-  await page.getByTestId("home-manage-teams-button").click();
-  await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-  await page.getByTestId("manage-teams-create-button").click();
-  await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId("custom-team-regenerate-defaults-button").click();
-  await expect(page.getByTestId("custom-team-name-input")).not.toHaveValue("", { timeout: 10_000 });
-}
+const expectNoSidewaysScroll = async (page: Page) =>
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
 
-/** Helper: save a generated team under a custom name. */
-async function saveGeneratedTeam(page: Parameters<typeof resetAppState>[0], teamName: string) {
-  await openCreateEditorWithDefaults(page);
-  await page.getByTestId("custom-team-name-input").fill(teamName);
-  await page.getByTestId("custom-team-save-button").click();
-  await expect(page.getByText(teamName)).toBeVisible({ timeout: 15_000 });
-}
-
-// ─── Position dropdown ──────────────────────────────────────────────────────
-test.describe("Custom Team Editor — position dropdown", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("lineup player rows show a position dropdown after Generate Random", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const positionSelects = page.getByTestId("custom-team-player-position-select");
-    // Should be at least one visible (first lineup row)
-    await expect(positionSelects.first()).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("generated defaults pre-select a position for each lineup player", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const positionSelects = page.getByTestId("custom-team-player-position-select");
-    const count = await positionSelects.count();
-    expect(count).toBeGreaterThan(0);
-
-    // First lineup player should have a position value set (not empty "— select —")
-    const firstValue = await positionSelects.first().inputValue();
-    expect(firstValue).not.toBe("");
-  });
-
-  test("position dropdown includes standard field positions as options", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const firstSelect = page.getByTestId("custom-team-player-position-select").first();
-    await expect(firstSelect).toBeVisible();
-
-    // Check that at least one required position is an option
-    const optionText = await firstSelect.locator("option").allTextContents();
-    const optionValues = await firstSelect
-      .locator("option")
-      .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
-    // Should contain the 8 required positions plus DH
-    for (const pos of ["C", "1B", "SS", "LF", "CF", "RF"]) {
-      expect(optionValues).toContain(pos);
-    }
-    expect(optionText.length).toBeGreaterThan(5);
-  });
+test.beforeEach(async ({ page }) => {
+  await resetAppState(page);
 });
 
-// ─── Handedness dropdown ────────────────────────────────────────────────────
-test.describe("Custom Team Editor — handedness dropdown", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
+test.describe("The guide for a new team", () => {
+  test("goes from the name to the look to the players and saves", async ({ page }) => {
+    await openNewTeam(page);
+    await page.getByTestId("custom-team-name-input").fill("Otters");
+    await expect(page.getByTestId("custom-team-abbreviation-input")).toHaveValue(/^[A-Z]{2,3}$/);
+    // Nothing to save yet, so the guide only leads on.
+    await expect(page.getByTestId("custom-team-save-button")).toBeHidden();
+
+    await page.getByTestId("custom-team-next-step").click();
+    // The first 3D picture can hold the page up for seconds where there is no graphics card.
+    await expect(page.getByTestId("team-step-look")).toHaveAttribute("aria-current", "step", {
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("heading", { name: "Colors, jersey and mascot" })).toBeFocused();
+    await page.getByTestId("custom-team-next-step").click();
+    await expect(page.getByTestId("custom-team-lock-warning")).toBeVisible();
+
+    await page.getByTestId("custom-team-fill-roster-button").click();
+    await expect(page.getByTestId("custom-team-open-player")).toHaveCount(18);
+    await saveTeam(page);
+    await expect(page.getByTestId("team-saved-message")).toContainText("Otters");
+    await expect(page.getByTestId("custom-team-list")).toContainText("Otters");
   });
 
-  test("lineup player rows show a batting handedness dropdown", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const handednessSelects = page.getByTestId("custom-team-player-handedness-select");
-    await expect(handednessSelects.first()).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("generated defaults pre-select a handedness for each lineup player", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const handednessSelects = page.getByTestId("custom-team-player-handedness-select");
-    const firstValue = await handednessSelects.first().inputValue();
-    expect(["R", "L", "S"]).toContain(firstValue);
-  });
-
-  test("handedness dropdown has R, L, S options with readable labels", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const firstSelect = page.getByTestId("custom-team-player-handedness-select").first();
-    const optionValues = await firstSelect
-      .locator("option")
-      .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
-    expect(optionValues).toContain("R");
-    expect(optionValues).toContain("L");
-    expect(optionValues).toContain("S");
-
-    const optionLabels = await firstSelect.locator("option").allTextContents();
-    // Labels should be readable (Right/Left/Switch), not just R/L/S
-    const labelText = optionLabels.join(" ");
-    expect(labelText).toMatch(/Right/i);
-    expect(labelText).toMatch(/Left/i);
-    expect(labelText).toMatch(/Switch/i);
-  });
-});
-
-// ─── Validation blocking save ───────────────────────────────────────────────
-test.describe("Custom Team Editor — required position validation", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("saving a manually built team with no positions set shows a validation error", async ({
-    page,
-  }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-
-    // Fill just a name + valid abbreviation, then add one player without selecting a position
-    await page.getByTestId("custom-team-name-input").fill("Incomplete Team");
-    // Abbreviation is required; fill it so that validation reaches the position check.
-    await page.getByTestId("custom-team-abbreviation-input").fill("INC");
-    await page.getByTestId("custom-team-add-lineup-player-button").click();
-    // Fill player name
-    const nameInputs = page.locator('[aria-label="Player name"]');
-    await nameInputs.first().fill("John Doe");
-
-    // Attempt to save without setting any positions
-    await page.getByTestId("custom-team-save-button").click();
-
-    // Should show a validation error mentioning missing positions
-    const errorMsg = page.locator('[role="alert"]');
-    await expect(errorMsg).toBeVisible({ timeout: 15_000 });
-    const errorText = await errorMsg.textContent();
-    // Error should mention at least one required position
-    expect(REQUIRED_POSITIONS.some((pos) => errorText?.includes(pos))).toBe(true);
-  });
-
-  test("saving a generated-defaults team succeeds (all positions pre-assigned)", async ({
-    page,
-  }) => {
-    await openCreateEditorWithDefaults(page);
+  test("makes the whole team at once, ready to save from the first step", async ({ page }) => {
+    await openNewTeam(page);
+    const whole = page.getByTestId("custom-team-regenerate-defaults-button");
+    await expect(whole).toContainText("Make the whole team for me");
+    await whole.click();
+    await expect(page.getByTestId("custom-team-abbreviation-input")).toHaveValue(/^.{2,3}$/);
     await page.getByTestId("custom-team-name-input").fill("Auto Filled FC");
+    await saveTeam(page);
+    await expect(page.getByTestId("custom-team-list")).toContainText("Auto Filled FC");
+  });
+
+  test("the browser's Back goes to the step before and keeps what was typed", async ({ page }) => {
+    await openNewTeam(page);
+    await page.getByTestId("custom-team-name-input").fill("Otters");
+    await page.getByTestId("custom-team-next-step").click();
+    await expect(page.getByTestId("look-tab-colors")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Otters");
+  });
+
+  test("lists what is missing, and each line leads to its place", async ({ page }) => {
+    await openNewTeam(page);
+    await page.getByTestId("custom-team-name-input").fill("Incomplete Team");
+    await page.getByTestId("custom-team-abbreviation-input").fill("");
+    await openRoster(page);
     await page.getByTestId("custom-team-save-button").click();
-    // Should return to the team list
-    await expect(page.getByTestId("custom-team-list")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Auto Filled FC")).toBeVisible();
+
+    const problems = page.getByTestId("custom-team-editor-error-summary");
+    await expect(problems).toBeFocused();
+    await expect(problems).toContainText("The lineup is empty");
+    await problems.getByRole("button", { name: /short name/i }).click();
+    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeFocused({
+      timeout: 15_000,
+    });
+  });
+
+  test("a player added by hand gets the first open position and a screen", async ({ page }) => {
+    await openNewTeam(page);
+    await openRoster(page);
+    await page.getByTestId("custom-team-add-lineup-player-button").click();
+    const name = page.getByTestId("custom-team-player-name-input");
+    await expect(name).toBeEditable({ timeout: 15_000 });
+    await name.fill("Sam Reyes");
+    await expect(page.getByTestId("custom-team-player-position-select")).toHaveValue("C");
+    await page.getByTestId("custom-team-player-done").click();
+
+    const row = page.getByTestId("custom-team-open-player");
+    await expect(row).toContainText("Sam Reyes");
+    await expect(row).toBeFocused();
   });
 });
 
-// ─── Edit mode preserves positions + handedness ─────────────────────────────
-test.describe("Custom Team Editor — edit mode loads positions and handedness", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
+test.describe("A saved team's page", () => {
+  test("opens each part, and keeps what was saved", async ({ page }) => {
+    await openWholeNewTeam(page, "Page Team");
+    const short = await page.getByTestId("custom-team-abbreviation-input").inputValue();
+    const first = await openPlayer(page);
+    const position = await first.getByTestId("custom-team-player-position-select").inputValue();
+    const hand = await first.getByTestId("custom-team-player-handedness-select").inputValue();
+    expect(FIELD_POSITIONS).toContain(position);
+    await saveTeam(page);
+
+    await editTeam(page, "Page Team");
+    await page.getByTestId("team-card-name").click();
+    await expect(page.getByTestId("custom-team-abbreviation-input")).toHaveValue(short);
+    // A saved roster is never replaced by a random one.
+    await expect(page.getByTestId("custom-team-regenerate-defaults-button")).toBeHidden();
+    await page.getByTestId("team-editor-back").click();
+    await page.getByTestId("team-card-look").click();
+    await expect(page.getByTestId("look-tab-colors")).toBeVisible();
+    await page.getByTestId("team-editor-back").click();
+
+    const saved = await openPlayer(page);
+    await expect(saved.getByTestId("custom-team-player-position-select")).toHaveValue(position);
+    await expect(saved.getByTestId("custom-team-player-handedness-select")).toHaveValue(hand);
+    await expect(saved.getByTestId("locked-contact")).toBeVisible();
   });
 
-  test("editing a saved team shows the same position values that were stored", async ({ page }) => {
-    // Create a team with Generate Random (positions are pre-assigned)
-    await saveGeneratedTeam(page, "Position Edit Team");
-
-    // Open the editor for this team
-    await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
-
-    // Position selects should be visible and have non-empty values
-    const positionSelects = page.getByTestId("custom-team-player-position-select");
-    await expect(positionSelects.first()).toBeVisible();
-    const firstPos = await positionSelects.first().inputValue();
-    expect(firstPos).not.toBe("");
-    // Should be a valid position from BATTING_POSITIONS
-    expect(["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"]).toContain(firstPos);
-  });
-
-  test("editing a saved team shows the same handedness values that were stored", async ({
-    page,
-  }) => {
-    await saveGeneratedTeam(page, "Handedness Edit Team");
-    await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
-
-    const handednessSelects = page.getByTestId("custom-team-player-handedness-select");
-    await expect(handednessSelects.first()).toBeVisible();
-    const firstHand = await handednessSelects.first().inputValue();
-    expect(["R", "L", "S"]).toContain(firstHand);
+  test("asks before changes are thrown away", async ({ page }) => {
+    await openWholeNewTeam(page, "Keep Asking");
+    await saveTeam(page);
+    await editTeam(page, "Keep Asking");
+    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("custom-team-name-input").fill("Other Name");
+    await page.getByTestId("custom-team-cancel-button").click();
+    const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+    await question.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Other Name");
+    await page.getByTestId("custom-team-cancel-button").click();
+    await goAhead(page);
+    await expect(page.getByTestId("custom-team-list")).toContainText("Keep Asking");
   });
 });
 
-// ─── Mobile viewport ─────────────────────────────────────────────────────────
-test.describe("Custom Team Editor — position/handedness selects on mobile", () => {
+test.describe("A player's screen", () => {
+  test("appearance controls fit and do not offer beard sliders", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const player = await openPlayer(page);
+    const appearance = player.getByRole("region", { name: "Appearance and body" });
+    const face = appearance.getByRole("group", { name: "Face", exact: true });
+
+    for (const name of ["Goatee", "Full beard", "Scruff"]) {
+      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
+    }
+    await face.getByRole("button", { name: "Next face" }).click();
+    for (const name of ["Goatee", "Full beard", "Scruff"]) {
+      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
+    }
+
+    const controls = [
+      face.getByRole("button", { name: "Previous face" }),
+      face.getByRole("button", { name: "Next face" }),
+      ...[
+        "Complexion adjustment",
+        "Height (feet)",
+        "Height (inches)",
+        "Build",
+        "Muscle definition",
+        "High socks",
+        "Long sleeves",
+        "Batting gloves",
+        "Batting gloves color",
+        "Shoes",
+        "Fielding glove color",
+        "Bat color",
+      ].map((name) => appearance.getByLabel(name, { exact: true })),
+    ];
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      await expect(control).toBeEnabled();
+      const bounds = await control.evaluate((element) => {
+        const { left, right, width } = element.getBoundingClientRect();
+        return { left, right, width, viewportWidth: window.innerWidth };
+      });
+      expect(bounds.width).toBeGreaterThan(0);
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth);
+    }
+    await expectNoSidewaysScroll(page);
+
+    const battingGloves = appearance.getByLabel("Batting gloves", { exact: true });
+    const wasChecked = await battingGloves.isChecked();
+    await battingGloves.setChecked(!wasChecked);
+    await expect(battingGloves).toBeChecked({ checked: !wasChecked });
+  });
+
+  test("saves a player's appearance and body after a reload", async ({ page }) => {
+    await openWholeNewTeam(page, "Appearance Team");
+    await saveTeam(page);
+    await editTeam(page, "Appearance Team");
+
+    const player = await openPlayer(page);
+    const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
+    await expect(player.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
+
+    const face = player.getByRole("group", { name: "Face", exact: true });
+    const counter = face.getByRole("status");
+    const originalFace = await counter.innerText();
+    await face.getByRole("button", { name: "Next face" }).click();
+    await expect(counter).not.toHaveText(originalFace);
+    const chosenFace = await counter.innerText();
+
+    const build = player.getByLabel("Build");
+    const originalBuild = await build.inputValue();
+    const chosenBuild = originalBuild === "1" ? "-1" : "1";
+    await build.focus();
+    await build.press(chosenBuild === "-1" ? "Home" : "End");
+    await expect(build).toHaveValue(chosenBuild);
+
+    await player.getByLabel("Height (feet)").fill("6");
+    const heightInches = player.getByLabel("Height (inches)");
+    await heightInches.fill("4");
+    await heightInches.fill("3");
+    await saveTeam(page);
+
+    await page.reload();
+    await expect(page.getByTestId("custom-team-list")).toContainText("Appearance Team");
+    await editTeam(page, "Appearance Team");
+    const savedPlayer = await openPlayer(page);
+    await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
+    await expect(savedPlayer.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
+    await expect(
+      savedPlayer.getByRole("group", { name: "Face", exact: true }).getByRole("status"),
+    ).toHaveText(chosenFace);
+    await expect(savedPlayer.getByLabel("Build")).toHaveValue(chosenBuild);
+    await expect(savedPlayer.getByLabel("Height (feet)")).toHaveValue("6");
+    await expect(savedPlayer.getByLabel("Height (inches)")).toHaveValue("3");
+  });
+
+  test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const hitter = await openPlayer(page);
+    const positions = hitter.getByTestId("custom-team-player-position-select").locator("option");
+    const values = await positions.evaluateAll((all) =>
+      all.map((one) => (one as HTMLOptionElement).value),
+    );
+    expect(values).toEqual(expect.arrayContaining(FIELD_POSITIONS));
+    await expect(hitter.getByLabel("Bats").locator("option")).toHaveText([
+      /Right/,
+      /Left/,
+      /Switch/,
+    ]);
+
+    await page.getByTestId("team-editor-back").click();
+    const pitcher = await openPlayer(page, { section: "pitchers" });
+    await expect(pitcher.getByLabel("Throws")).toBeVisible();
+    await expect(pitcher.getByLabel("Bats")).toHaveCount(0);
+  });
+
+  test("offers to swap when a position is taken", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const screen = await openPlayer(page);
+    const position = screen.getByTestId("custom-team-player-position-select");
+    const mine = await position.inputValue();
+    await position.selectOption(mine === "SS" ? "CF" : "SS");
+    await expect(screen.getByTestId("custom-team-position-taken")).toBeVisible();
+    await screen.getByTestId("custom-team-swap-positions").click();
+    await expect(screen.getByTestId("custom-team-position-taken")).toBeHidden();
+    await saveTeam(page);
+  });
+
+  test("previous and next go through the whole roster", async ({ page }) => {
+    await openWholeNewTeam(page);
+    await openPlayer(page);
+    const name = page.getByTestId("custom-team-player-name-input");
+    const first = await name.inputValue();
+    await expect(page.getByTestId("previous-player")).toHaveAttribute("aria-disabled", "true");
+    await page.getByTestId("next-player").click();
+    await expect(name).not.toHaveValue(first);
+    await page.getByTestId("previous-player").click();
+    await expect(name).toHaveValue(first);
+  });
+});
+
+for (const [name, viewport] of [
+  ["a phone", { width: 393, height: 780 }],
+  ["a desktop", { width: 1280, height: 800 }],
+] as const)
+  test(`the notice of a new version doesn't cover Save on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/teams/new?_sw_update=1");
+    const notice = page.getByTestId("update-banner");
+    await expect(notice).toBeVisible();
+    const bar = page.getByTestId("custom-team-cancel-button");
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    // boundingBox waits until the bar stops moving. The 3D picture and the notice
+    // keep shifting it, so the wait never ends even when the notice is already clear.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const button = document.querySelector("[data-testid='custom-team-cancel-button']");
+            const below = document.querySelector("[data-testid='update-banner']");
+            if (!(button instanceof HTMLElement) || !(below instanceof HTMLElement)) return -1;
+            const bar = button.getBoundingClientRect();
+            const notice = below.getBoundingClientRect();
+            return notice.top - (bar.top + bar.height);
+          }),
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThanOrEqual(0);
+  });
+
+test.describe("The team editor on a phone", () => {
   test.use({ viewport: { width: 393, height: 659 } });
 
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
+  test("what has focus is never under the bars", async ({ page }) => {
+    await openWholeNewTeam(page);
+    await openPlayer(page);
+    await page.getByTestId("custom-team-player-name-input").focus();
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press("Tab");
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const element = document.activeElement as HTMLElement;
+              if (!element.closest("[data-testid=custom-team-player-screen]")) return "";
+              const done = document.querySelector("[data-testid=custom-team-player-done]") as
+                | HTMLElement
+                | undefined;
+              if (!done) return "";
+              const { top, height } = element.getBoundingClientRect();
+              const doneTop = done.getBoundingClientRect().top;
+              return top + height / 2 < doneTop
+                ? ""
+                : element.id || element.getAttribute("data-testid") || element.tagName;
+            }),
+          { timeout: 3_000 },
+        )
+        .toBe("");
+    }
   });
 
-  test("position and handedness selects are visible and usable on mobile", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-
-    const posSelect = page.getByTestId("custom-team-player-position-select").first();
-    const handSelect = page.getByTestId("custom-team-player-handedness-select").first();
-
-    await posSelect.scrollIntoViewIfNeeded();
-    await expect(posSelect).toBeVisible();
-    await handSelect.scrollIntoViewIfNeeded();
-    await expect(handSelect).toBeVisible();
-
-    // No horizontal overflow from added controls
-    const hasHorizontalOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(hasHorizontalOverflow).toBe(false);
-  });
-});
-
-// ─── Abbreviation field ──────────────────────────────────────────────────────
-test.describe("Custom Team Editor — team abbreviation field", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("abbreviation input is visible in Team Info section", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeVisible({
-      timeout: 15_000,
-    });
-  });
-
-  test("Generate Random populates the abbreviation field automatically", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    const abbrevInput = page.getByTestId("custom-team-abbreviation-input");
-    const value = await abbrevInput.inputValue();
-    expect(value.length).toBeGreaterThanOrEqual(2);
-    expect(value.length).toBeLessThanOrEqual(3);
-  });
-
-  test("Create Team shows Generate Random button", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    const btn = page.getByTestId("custom-team-regenerate-defaults-button");
-    await expect(btn).toBeVisible({ timeout: 15_000 });
-    await expect(btn).toContainText(/Generate Random/i);
-  });
-
-  test("Edit Team does not show Generate Random button", async ({ page }) => {
-    // First create a team
-    await openCreateEditorWithDefaults(page);
-    await page.getByTestId("custom-team-name-input").fill("No Generate Team");
-    await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("No Generate Team")).toBeVisible({ timeout: 15_000 });
-    // Open edit mode
-    await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
-    // Generate Random button should NOT be visible in edit mode
-    const btn = page.getByTestId("custom-team-regenerate-defaults-button");
-    await expect(btn).not.toBeVisible({ timeout: 10_000 });
-  });
-
-  test("attempting to save with empty abbreviation shows a validation error", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    await page.getByTestId("custom-team-name-input").fill("No Abbrev Team");
-    // The name suggests one, so empty it
-    await page.getByTestId("custom-team-abbreviation-input").fill("");
-    await page.getByTestId("custom-team-save-button").click();
-    const summary = page.getByTestId("custom-team-editor-error-summary");
-    await expect(summary).toBeVisible({ timeout: 10_000 });
-    const text = await summary.textContent();
-    expect(text?.toLowerCase()).toMatch(/short name/i);
-  });
-
-  test("save error hint appears near Save/Cancel buttons on failed submit (mobile-friendly UX)", async ({
+  test("mobile preview actions sit below the picture, clear of the face", async ({
     page,
-  }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    // Wait for the editor to mount before clicking Save to ensure React has
-    // hydrated the form state and the save button is interactive.
-    await expect(page.getByTestId("custom-team-save-button")).toBeVisible({ timeout: 15_000 });
-    // Attempt save without any data — triggers "Team name is required." validation
-    await page.getByTestId("custom-team-save-button").click();
-    // Error hint near the save button area
-    const hint = page.getByTestId("custom-team-save-error-hint");
-    await expect(hint).toBeVisible({ timeout: 10_000 });
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
+    await openWholeNewTeam(page);
+    let player = await openPlayer(page);
+    if ((await player.getByLabel("Position").inputValue()) === "DH") {
+      await page.getByTestId("team-editor-back").click();
+      player = await openPlayer(page, { at: 1 });
+    }
+    const model = page.getByTestId("uniform-model");
+    if (!(await model.isVisible())) test.skip(true, "This browser has no 3D preview.");
+    await expect(model).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+
+    const picture = model.getByRole("img");
+    const pictureBox = await picture.boundingBox();
+    expect(pictureBox).not.toBeNull();
+    expect(pictureBox!.height).toBeGreaterThan(50);
+    const viewport = page.viewportSize()!;
+
+    const faceZoom = model.getByRole("button", { name: "Zoom in on face" });
+    const equipment = model.getByRole("button", { name: /^Show (fielding glove|bat)$/ });
+    await expect(faceZoom).toBeVisible();
+    await expect(equipment).toBeVisible();
+    for (const action of [faceZoom, equipment]) {
+      const actionBox = await action.boundingBox();
+      expect(actionBox).not.toBeNull();
+      // The preview controls are below the picture, so they cannot cover the player's face.
+      expect(actionBox!.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height);
+      expect(actionBox!.x).toBeGreaterThanOrEqual(0);
+      expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(viewport.width);
+      expect(actionBox!.y).toBeGreaterThanOrEqual(0);
+      expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(viewport.height);
+    }
+
+    await faceZoom.click();
+    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    const initialEquipmentAction = await equipment.innerText();
+    const nextEquipmentAction =
+      initialEquipmentAction === "Show bat" ? "Show fielding glove" : "Show bat";
+    await equipment.click();
+    await expect(
+      model.getByRole("button", { name: nextEquipmentAction, exact: true }),
+    ).toBeVisible();
+    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    await equipment.click();
+    await expect(
+      model.getByRole("button", { name: initialEquipmentAction, exact: true }),
+    ).toBeVisible();
+    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+
+    const highSocks = player.getByLabel("High socks");
+    const longSleeves = player.getByLabel("Long sleeves");
+    const battingGloves = player.getByLabel("Batting gloves", { exact: true });
+    await expect(highSocks).toBeVisible();
+    await expect(longSleeves).toBeVisible();
+    await expect(battingGloves).toBeVisible();
+    const highSocksBox = await highSocks.boundingBox();
+    const longSleevesBox = await longSleeves.boundingBox();
+    const battingGlovesBox = await battingGloves.boundingBox();
+    expect(highSocksBox).not.toBeNull();
+    expect(longSleevesBox).not.toBeNull();
+    expect(battingGlovesBox).not.toBeNull();
+    expect(Math.abs(highSocksBox!.y - longSleevesBox!.y)).toBeLessThan(2);
+    expect(Math.abs(highSocksBox!.x - battingGlovesBox!.x)).toBeLessThan(2);
+    expect(longSleevesBox!.x).toBeGreaterThan(highSocksBox!.x);
+
+    // Measure the groups, since wrapped labels can shift the controls within a row.
+    const gloveSelect = await player.getByLabel("Batting gloves color").locator("..").boundingBox();
+    const shoesSelect = await player.getByLabel("Shoes").locator("..").boundingBox();
+    const gloveColor = await player.getByLabel("Fielding glove color").locator("..").boundingBox();
+    const batColor = await player.getByLabel("Bat color").locator("..").boundingBox();
+    expect(gloveSelect).not.toBeNull();
+    expect(shoesSelect).not.toBeNull();
+    expect(gloveColor).not.toBeNull();
+    expect(batColor).not.toBeNull();
+    expect(Math.abs(gloveSelect!.y - shoesSelect!.y)).toBeLessThan(2);
+    expect(Math.abs(gloveColor!.y - batColor!.y)).toBeLessThan(2);
+    expect(gloveColor!.y).toBeGreaterThanOrEqual(gloveSelect!.y + gloveSelect!.height);
+    expect(batColor!.y).toBeGreaterThanOrEqual(shoesSelect!.y + shoesSelect!.height);
+    expect(Math.abs(gloveSelect!.x - gloveColor!.x)).toBeLessThan(2);
+    expect(Math.abs(shoesSelect!.x - batColor!.x)).toBeLessThan(2);
+    expect(shoesSelect!.x).toBeGreaterThan(gloveSelect!.x);
   });
 
-  test("Generate Random populates the abbreviation field automatically (abbreviation section)", async ({
-    page,
-  }) => {
-    // Create a team with Generate Random (abbreviation is pre-filled)
-    await openCreateEditorWithDefaults(page);
-    await page.getByTestId("custom-team-name-input").fill("Abbrev Load Team");
-    // Record the generated abbreviation, which follows the new name
-    const generated = await page.getByTestId("custom-team-abbreviation-input").inputValue();
-    await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Abbrev Load Team")).toBeVisible({ timeout: 15_000 });
-
-    // Open edit mode
-    await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeVisible({
-      timeout: 15_000,
-    });
-    const loaded = await page.getByTestId("custom-team-abbreviation-input").inputValue();
-    expect(loaded).toBe(generated);
+  test("fits the width on every step and on a player's screen", async ({ page }) => {
+    await openWholeNewTeam(page);
+    await expectNoSidewaysScroll(page);
+    await page.getByTestId("custom-team-next-step").click();
+    for (const tab of ["colors", "jersey", "mascot"]) {
+      await page.getByTestId(`look-tab-${tab}`).click();
+      await expectNoSidewaysScroll(page);
+    }
+    await openRoster(page);
+    await expectNoSidewaysScroll(page);
+    await openPlayer(page);
+    await expect(page.getByTestId("custom-team-player-handedness-select")).toBeVisible();
+    await expectNoSidewaysScroll(page);
   });
 });
 
-// ─── Pitcher THROWS label ─────────────────────────────────────────────────────
-test.describe("Custom Team Editor — pitcher handedness label", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
+test.describe("Moving players by hand", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a starter dragged onto the bench trades places with whoever is there", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const lineup = await openRoster(page);
+    const bench = page.getByTestId("custom-team-bench-section");
+    const names = "custom-team-open-player";
+    const starter = await lineup.getByTestId(names).nth(1).getAttribute("id");
+    const from = await lineup
+      .getByRole("button", { name: /^Move / })
+      .nth(1)
+      .boundingBox();
+    const to = await bench
+      .getByRole("button", { name: /^Move / })
+      .nth(2)
+      .boundingBox();
+    await page.mouse.move(from!.x + 10, from!.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(to!.x, to!.y, { steps: 8 });
+    await page.mouse.move(to!.x + 10, to!.y + 10, { steps: 4 });
+    await page.mouse.up();
+    await expect(bench.getByTestId(names).nth(2)).toHaveAttribute("id", starter!);
+    await expect(lineup.getByTestId(names)).toHaveCount(9);
+    await expect(bench.getByTestId(names)).toHaveCount(4);
   });
 
-  test("pitcher rows display 'Throws' label (not 'Bats') for handedness", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    // Navigate to the Pitchers section
-    const pitchersSection = page.getByTestId("custom-team-pitchers-section");
-    await expect(pitchersSection).toBeVisible({ timeout: 15_000 });
-
-    // Each pitcher card should have a label containing 'Throws', not 'Bats'
-    const cards = pitchersSection.locator("[data-testid='custom-team-player-handedness-select']");
-    const count = await cards.count();
-    expect(count).toBeGreaterThan(0);
-
-    // Check the label text in pitcher section - should say Throws
-    const throwsLabels = pitchersSection.getByText("Throws");
-    await expect(throwsLabels.first()).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("lineup/bench player rows display 'Bats' label for handedness", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-    // Lineup section
-    const lineupSection = page.getByTestId("custom-team-lineup-section");
-    await expect(lineupSection).toBeVisible({ timeout: 15_000 });
-
-    const batsLabels = lineupSection.getByText("Bats");
-    await expect(batsLabels.first()).toBeVisible({ timeout: 10_000 });
-  });
-});
-
-// ─── Drag handles in bench and pitchers ─────────────────────────────────────
-test.describe("Custom Team Editor — drag handles in bench and pitchers", () => {
-  test.use({ viewport: { width: 1280, height: 800 } }); // desktop only
-
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("bench and pitchers sections show drag handles (no up/down buttons)", async ({ page }) => {
-    await openCreateEditorWithDefaults(page);
-
-    // Bench section should be visible
-    const benchSection = page.getByTestId("custom-team-bench-section");
-    await expect(benchSection).toBeVisible({ timeout: 15_000 });
-
-    // No up/down buttons anywhere in the editor
-    await expect(page.locator('button[aria-label="Move up"]')).toHaveCount(0);
-    await expect(page.locator('button[aria-label="Move down"]')).toHaveCount(0);
-
-    // Drag handles should be present in bench section (generated defaults include bench players)
-    const dragHandles = benchSection.locator('span[aria-label*="Drag"]');
-    const handleCount = await dragHandles.count();
-    expect(handleCount).toBeGreaterThan(0);
+  test("the keyboard moves a hitter down the batting order", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const lineup = await openRoster(page);
+    const names = lineup.getByTestId("custom-team-open-player");
+    const [first, second] = await names.allTextContents();
+    const handle = lineup.getByRole("button", { name: /^Move / }).first();
+    await handle.focus();
+    await page.keyboard.press("Space");
+    await expect(handle).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByText(/ is over /)).toBeAttached();
+    await page.keyboard.press("Space");
+    await expect
+      .poll(async () => (await names.allTextContents()).slice(0, 2))
+      .toEqual([second, first]);
   });
 });

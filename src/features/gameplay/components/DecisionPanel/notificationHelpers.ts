@@ -21,9 +21,9 @@ export const getNotificationBody = (d: DecisionType): string => {
     case "bunt":
       return "Sacrifice bunt opportunity";
     case "count30":
-      return "Count is 3-0 — Take or swing?";
+      return "Count is 3-0. Take or swing?";
     case "count02":
-      return "Count is 0-2 — Protect or swing?";
+      return "Count is 0-2. Protect or swing?";
     case "ibb":
       return "Intentional walk opportunity";
     case "ibb_or_steal":

@@ -44,6 +44,10 @@ yarn install --immutable                 # don't link another checkout's node_mo
 yarn vite --port 5199 --host 127.0.0.1   # film.mjs needs this dev server
 ```
 
+When a review is part of a stack, identify the exact base and commits in the checked-out worktree before judging anything. #536's workspace/package and Turborepo changes are merged to `master`; #537 is the engine-package cutover based on that work. Review only what is present in the tested commit, and compare "new" versus "already there" against that PR's actual merge target; verify the current merge target rather than relying on this status note.
+
+For engine cutover or save-opening changes, test older saves, migration and export paths, and league games that cannot be played. The #537 cutover removes the earlier-engine runtime fallback; do not assume a failed engine-package load will continue in the compatibility engine.
+
 Offline use, downloads and file sizes only show in a production build: `yarn build && yarn vite preview`. Without one, list them under "Not judged".
 
 `play.mjs --url` also takes the address of a Vercel preview that opens without signing in. Keep the merge target running too (another worktree and port): when something looks wrong, check whether it was already wrong there.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { vitestArguments as broadcastArguments } from "../../scripts/broadcast-tests.mjs";
 import { deal, listTests } from "../../scripts/browser-tests.mjs";
 import long from "../../scripts/long-unit-tests.json";
 import { split, vitestArguments } from "../../scripts/unit-tests.mjs";
@@ -13,6 +14,59 @@ describe("the unit tests in parts", () => {
       ["src/b.test.ts"],
       ["src/c.test.ts", "src/d.test.ts"],
     ]);
+  });
+
+  describe("the broadcast unit tests in parts", () => {
+    const broadcastLong = {
+      "src/a.test.ts": 50,
+      "src/b.test.ts": 40,
+      "src/c.test.ts": 30,
+    };
+
+    it("excludes every long package test from coverage", () => {
+      expect(broadcastArguments(["counted"], broadcastLong)).toEqual([
+        "run",
+        "--coverage",
+        "--exclude=src/a.test.ts",
+        "--exclude=src/b.test.ts",
+        "--exclude=src/c.test.ts",
+      ]);
+    });
+
+    it("balances long package tests", () => {
+      expect(broadcastArguments(["long", "2/3"], broadcastLong)).toEqual(["run", "src/b.test.ts"]);
+    });
+
+    it("allows coverage options shared by counted and long shards", () => {
+      expect(broadcastArguments(["counted", "--coverage"], {})).toEqual(["run", "--coverage"]);
+      expect(broadcastArguments(["long", "1/3", "--coverage"], broadcastLong)).toEqual([
+        "run",
+        "src/a.test.ts",
+        "--coverage",
+      ]);
+    });
+
+    it("runs each long package file once across twelve shards", () => {
+      const listed = Object.fromEntries(
+        Object.entries(long)
+          .filter(([file]) => file.startsWith("packages/broadcast/"))
+          .map(([file, seconds]) => [file.slice("packages/broadcast/".length), seconds]),
+      );
+      const parts = Array.from({ length: 12 }, (_, index) =>
+        broadcastArguments(["long", `${index + 1}/12`], listed),
+      );
+      expect(parts.every(Boolean)).toBe(true);
+      expect(
+        parts
+          .filter(Boolean)
+          .flatMap((args) => args?.slice(1) ?? [])
+          .sort(),
+      ).toEqual(Object.keys(listed).sort());
+    });
+
+    it("refuses an invalid package test part", () => {
+      expect(() => broadcastArguments(["long", "3/2"], broadcastLong)).toThrow(/which part/);
+    });
   });
 
   it("counts the coverage of all the others", () => {
@@ -40,8 +94,12 @@ describe("the unit tests in parts", () => {
     ]);
   });
 
-  it("lists long files of the app only, because the parts exclude them from its folder", () => {
-    expect(Object.keys(long).filter((file) => !file.startsWith("src/"))).toEqual([]);
+  it("uses only long files of the app, because counted tests run from the app root", () => {
+    const appLong = Object.keys(long).filter((file) => file.startsWith("src/"));
+    const counted = vitestArguments(["counted"], long) ?? [];
+    const excluded = counted.filter((arg) => arg.startsWith("--exclude="));
+    expect(excluded).toHaveLength(appLong.length);
+    expect(excluded.some((arg) => arg.includes("packages/broadcast/"))).toBe(false);
   });
 
   it("runs nothing, rather than everything, for a part without files", () => {

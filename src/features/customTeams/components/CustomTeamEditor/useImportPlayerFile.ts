@@ -13,10 +13,10 @@ import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { problemText } from "@feat/space/problemText";
 import { estimatedFielding } from "@shared/utils/fielding";
 
+import { generatePlayerId } from "@storage/generateId";
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
-import { makePlayerId } from "./editorState";
 
 export type PendingPlayerImport = {
   player: EditorPlayer;
@@ -89,7 +89,7 @@ export function useImportPlayerFile({
           const editorPlayer: EditorPlayer =
             expectedRole === "pitcher"
               ? {
-                  id: makePlayerId(),
+                  id: generatePlayerId(),
                   name: importedPlayer.name,
                   role: "pitcher",
                   // Normalize legacy "P" position (and empty) to "SP"/"RP" so the
@@ -109,11 +109,14 @@ export function useImportPlayerFile({
                   ...(importedPlayer.pitchingRole && { pitchingRole: importedPlayer.pitchingRole }),
                 }
               : {
-                  id: makePlayerId(),
+                  id: generatePlayerId(),
                   name: importedPlayer.name,
                   role: "batter",
                   position: importedPlayer.position ?? "",
                   handedness: importedPlayer.handedness ?? "R",
+                  ...(importedPlayer.role === "batter" && importedPlayer.throwingHand !== undefined
+                    ? { throwingHand: importedPlayer.throwingHand }
+                    : {}),
                   contact: importedPlayer.batting?.contact ?? 40,
                   power: importedPlayer.batting?.power ?? 40,
                   speed: importedPlayer.batting?.speed ?? 40,

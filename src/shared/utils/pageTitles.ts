@@ -32,13 +32,24 @@ export const PAGE_TITLES: Record<string, string> = {
   "/leagues/:seasonId/teams/:seasonTeamId/players/:playerId": "Season Player",
 };
 
+/** The parts of the team editor, which are in the address behind the question mark. */
+const EDITOR_PARTS: Record<string, string> = { name: "Name", look: "Look", players: "Players" };
+
+const partOf = (path: string, search: string): string => {
+  if (path !== "/teams/new" && path !== "/teams/:teamId/edit") return "";
+  const params = new URLSearchParams(search);
+  const part = params.has("player") ? "Player" : EDITOR_PARTS[params.get("part") ?? ""];
+  return part ? `${part}: ` : "";
+};
+
 /** Keeps the browser's title in step with the page that is open. */
 export const titlePages = (router: Router): void => {
   const homeTitle = document.title;
-  const update = ({ initialized, navigation, matches }: Router["state"]): void => {
+  const update = ({ initialized, navigation, matches, location }: Router["state"]): void => {
     if (!initialized || navigation.state !== "idle") return;
-    const page = PAGE_TITLES[`/${matches.flatMap(({ route }) => route.path ?? []).join("/")}`];
-    document.title = page ? `${page} | ${GAME}` : homeTitle;
+    const path = `/${matches.flatMap(({ route }) => route.path ?? []).join("/")}`;
+    const page = PAGE_TITLES[path];
+    document.title = page ? `${partOf(path, location.search)}${page} | ${GAME}` : homeTitle;
   };
   update(router.state);
   router.subscribe(update);

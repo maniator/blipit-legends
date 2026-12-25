@@ -69,6 +69,7 @@ export function getPitcherFatigueConstants(rulesetVersion: number): PitcherFatig
     case 1:
     case 2:
     case 3:
+    case 4:
       return V1_CONSTANTS;
     default:
       // Unknown version — return v1 as a safe fallback.

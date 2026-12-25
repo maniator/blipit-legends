@@ -270,6 +270,39 @@ describe("old saves, when the app has been updated", () => {
 });
 
 describe("one old game that is opened", () => {
+  it.each([false, true])(
+    "shows the right fielding arms immediately when opening a saved game (finished: %s)",
+    async (finished) => {
+      await put(saveOf("save_1", stateAt(0.4)));
+      await carryOverAll();
+      let legacy = "";
+      let recorded = "";
+      await writeStoredDoc(db.engineGames, "game_run", (stored) => {
+        const body = structuredClone(stored!.body);
+        const view = body.app.view!;
+        [legacy, recorded] = view.lineupOrder[1];
+        delete view.playerOverrides[1][legacy].throwingHand;
+        view.playerOverrides[1][recorded] = {
+          ...view.playerOverrides[1][recorded],
+          throwingHand: "R",
+        };
+        body.game.setup.teams[1].players[legacy].bats = "L";
+        body.game.setup.teams[1].players[legacy].throws = "R";
+        body.game.setup.teams[1].players[recorded].throws = "L";
+        if (finished) {
+          body.game.snapshot = null;
+          view.gameOver = true;
+        }
+        return { ...stored!, body };
+      });
+      const opened = await newEngine.open({ id: "game_run" }, () => {});
+      if (!opened.ok) throw new Error(opened.why);
+      expect(opened.game.view.playerOverrides[1][legacy].throwingHand).toBe("L");
+      expect(opened.game.view.playerOverrides[1][recorded].throwingHand).toBe("L");
+      await opened.keeper.stop();
+    },
+  );
+
   it("goes on where this tab left it, which can be further than its save", async () => {
     const save = saveOf("save_1", stateAt(0.4), { updatedAt: Date.now() });
     const further = stateAt(0.45);

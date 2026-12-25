@@ -1,4 +1,10 @@
-export { type Body, type BodyRatings, drawBody } from "./bodies";
+export {
+  type Body,
+  type BodyRatings,
+  drawBody,
+  REFERENCE_BODY_HEIGHT_CM,
+  referenceWeightKg,
+} from "./bodies";
 export {
   buildRoster,
   clampPlayerStats,
@@ -37,6 +43,7 @@ export {
   generateDefaultCustomTeamDraft,
   type GeneratedPlayer,
   makeAbbreviation,
+  wordAbbreviation,
 } from "./generateDefaultTeam";
 export {
   type AutogenMarker,
@@ -52,7 +59,15 @@ export {
 export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from "./jerseys";
 export { automaticStripes, stripesAt } from "./jerseyStripes";
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
-export { drawKit, type LookRoster, type LookWearer, parseLook, playerLooks } from "./looks";
+export {
+  drawKit,
+  type LookRoster,
+  type LookWearer,
+  MAX_PLAYER_WEIGHT_KG,
+  MIN_PLAYER_WEIGHT_KG,
+  parseLook,
+  playerLooks,
+} from "./looks";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

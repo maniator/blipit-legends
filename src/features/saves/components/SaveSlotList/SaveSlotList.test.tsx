@@ -1,21 +1,15 @@
 import * as React from "react";
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@storage/saveIO", () => ({
   formatSaveDate: vi.fn(() => "Jan 1, 2025"),
 }));
 
-// jsdom doesn't implement window.confirm; provide a controllable mock.
-const confirmMock = vi.fn(() => true);
-vi.stubGlobal("confirm", confirmMock);
-afterAll(() => vi.unstubAllGlobals());
-
 import { makeSaveDoc } from "@test/helpers/saves";
 import { expectPseudoInset } from "@test/testHelpers";
 
-import { DELETE_SAVE_CONFIRM_MSG } from "./index";
 import SaveSlotList from "./index";
 
 const defaultProps = {
@@ -28,7 +22,6 @@ const defaultProps = {
 describe("SaveSlotList", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    confirmMock.mockReturnValue(true);
   });
 
   it("renders save slot items", () => {
@@ -47,25 +40,23 @@ describe("SaveSlotList", () => {
     expect(screen.getByTestId("delete-save-button")).toBeInTheDocument();
   });
 
-  it("calls window.confirm before deleting a save", () => {
+  it("deletes a save only after its question, which names it, is answered", () => {
     const onDelete = vi.fn();
     render(<SaveSlotList {...defaultProps} onDelete={onDelete} />);
     fireEvent.click(screen.getByTestId("delete-save-button"));
-    expect(confirmMock).toHaveBeenCalledWith(DELETE_SAVE_CONFIRM_MSG);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Test Save");
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith("save_1");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("calls onDelete with the save id when confirm returns true", () => {
+  it("keeps the save after Cancel", () => {
     const onDelete = vi.fn();
     render(<SaveSlotList {...defaultProps} onDelete={onDelete} />);
     fireEvent.click(screen.getByTestId("delete-save-button"));
-    expect(onDelete).toHaveBeenCalledWith("save_1");
-  });
-
-  it("does NOT call onDelete when confirm returns false", () => {
-    confirmMock.mockReturnValue(false);
-    const onDelete = vi.fn();
-    render(<SaveSlotList {...defaultProps} onDelete={onDelete} />);
-    fireEvent.click(screen.getByTestId("delete-save-button"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onDelete).not.toHaveBeenCalled();
   });
 

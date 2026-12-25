@@ -229,25 +229,24 @@ Each draw is looked up from the seed, the pitch, its purpose and the player it i
 
 ```mermaid
 flowchart LR
-  engine["Engine:<br/>an ordered list of events"]:::core -- "first, directly" --> rec["Records:<br/>save, stats, season"]
-  engine --> hap(("Happened")):::new
-  hap --> an["Analytics"]
-  hap --> play["Playback:<br/>Classic or 3D"]
-  play -- "as you see it" --> sho(("Shown")):::new
-  sho --> snd["Sound"]
-  sho --> ann["Announcers"]
-  sho --> scr["Score and prompts"]
-  classDef new stroke:#a9552f,stroke-width:3px
+  engine["@blipit/engine events"]:::core --> adapter["App engine adapter"]
+  adapter --> reducer["withNewEngine reducer step"]
+  reducer --> rec["engineGames / engineEvents records"]
+  reducer --> events["Bounded typed PlayEvent array"]
+  events --> presentation["PresentationProvider<br/>revealed sequence"]
+  presentation --> classic["Classic display"]
+  presentation --> broadcast["3D Broadcast"]
+  presentation --> outputs["Sound, announcers, score and prompts"]
   classDef core fill:#17633a,color:#fff
 ```
 
 **Inside the engine there is no event emitter.** Each step returns its events as a plain ordered list. That is what lets saves, tests and skipped games be exact: nothing depends on who happens to be listening or in what order.
 
-**Around the engine there is one.** It is [Nano Events](https://github.com/ai/nanoevents), a tiny free library (MIT license, version 10.0.0 of July 2026), inside a small wrapper of our own. The library stops at the first listener that fails, so the wrapper catches and logs each failure and the rest carry on. It adds a few hundred bytes and doesn't depend on the database. We tested it against Mitt, whose last release was in 2023, and RxJS, which the app already carries for its database.
+**The app keeps the same ordered list.** The adapter translates engine output into app state. The reducer appends a bounded typed `PlayEvent` array, and `PresentationProvider` reveals that array in order so the Classic view and 3D cannot show a result too early.
 
 - **Records come first and don't listen.** They get the list directly and first. Answers and final results are saved before they show. If the device is full, the game goes on. A listener that is missing or broken can't lose a result.
-- **Two moments, one channel each.** _Happened_ goes out when the engine has decided. _Shown_ goes out as the picture reaches that moment, such as the ball hitting the glove. Sound, announcers, the score and the next prompt follow _shown_, so nothing gives the play away. Classic sends _shown_ too, and so does the game itself if 3D fails. Analytics follows _happened_.
-- **Listeners only listen.** They can't answer a question, change a game or send events of their own. One that fails is logged and the others carry on.
+- **Happened and shown are reducer state, not bus topics.** The authoritative game state is updated first. The presentation sequence is advanced as Classic or the 3D picture reaches the moment, such as the ball hitting the glove. Sound, announcers, the score and the next prompt follow that reveal so nothing gives the play away.
+- **Consumers do not mutate an event stream.** They read typed state and ask the existing app reducer or presentation provider to advance. The system has no event-emitter dependency to keep synchronized with persistence.
 - **Arriving late is fine.** A screen that opens mid-game reads the current game and its book, and isn't sent old events.
 - **Skipped games send nothing.** Their finished record is saved directly.
 

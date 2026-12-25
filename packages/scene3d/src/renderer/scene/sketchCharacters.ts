@@ -104,6 +104,8 @@ export const createSketchLibrary = (): CharacterLibrary => {
         },
       };
     },
+    // They have no faces to fetch.
+    welcome: async () => {},
     dispose: () => {
       head.dispose();
       wood.dispose();

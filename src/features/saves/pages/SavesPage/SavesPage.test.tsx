@@ -3,7 +3,7 @@ import * as React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock SaveStore so tests don't need IndexedDB
 vi.mock("@feat/saves/storage/saveStore", () => ({
@@ -29,11 +29,6 @@ vi.mock("@storage/saveIO", async (importOriginal) => {
     downloadJson: vi.fn(),
   };
 });
-
-// jsdom doesn't implement window.confirm; stub it to return true so delete actions work.
-const confirmMock = vi.fn(() => true);
-vi.stubGlobal("confirm", confirmMock);
-afterAll(() => vi.unstubAllGlobals());
 
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { tellSavesMoved } from "@feat/saves/utils/savesMoved";
@@ -84,7 +79,6 @@ const pageDefaults = {
 describe("SavesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    confirmMock.mockReturnValue(true);
     vi.mocked(SaveStore.listSaves).mockResolvedValue([]);
     vi.mocked(SaveStore.importRxdbSave).mockResolvedValue(
       makeSaveDoc({ ...pageDefaults, id: "imported_save" }),
@@ -112,6 +106,7 @@ describe("SavesPage", () => {
     act(tellSavesMoved);
     await screen.findByText("Moved");
     await userEvent.click(screen.getByRole("button", { name: /delete/i }));
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     expect(SaveStore.deleteSave).toHaveBeenCalledWith("game_new");
   });
 
@@ -139,6 +134,7 @@ describe("SavesPage", () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("delete-save-button")).toBeInTheDocument());
     await user.click(screen.getByTestId("delete-save-button"));
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     expect(SaveStore.deleteSave).toHaveBeenCalledWith("save_1");
     await waitFor(() => expect(mockOnSaveDeleted).toHaveBeenCalledTimes(1));
   });

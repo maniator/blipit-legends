@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { automaticStripes, JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf } from "@blipit/league";
-import { canRun3D } from "@feat/broadcast/support";
 import Jersey from "@feat/customTeams/components/UniformDrawing/Jersey";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { teamColorsOf } from "@shared/utils/teamColors";
@@ -9,20 +8,13 @@ import { teamColorsOf } from "@shared/utils/teamColors";
 import type { JerseyFront, JerseyStripes, TeamJersey } from "@storage/types";
 
 import { type EditorAction, type EditorState, logoChoiceOf } from "./editorState";
-import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
-import {
-  ColorFieldset,
-  ColorLegend,
-  ResetRow,
-  UniformCaption,
-  UniformFigure,
-} from "./teamColorsStyles";
+import { FieldHint, FormSection, GenerateBtn } from "./styles";
+import { ColorFieldset, ColorLegend, ResetRow } from "./teamColorsStyles";
 import {
   JerseyGrid,
   JerseyLabel,
   JerseyName,
   JerseyOption,
-  JerseyPair,
   JerseyRadio,
   JerseySvg,
 } from "./teamJerseyStyles";
@@ -96,7 +88,6 @@ type Props = {
 };
 
 export const TeamJerseySection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
-  const [canShow3D] = React.useState(canRun3D);
   /** What was picked before the automatic jersey, for as long as nothing else is picked. */
   const [undone, setUndone] = React.useState<TeamJersey>();
   // Typing a name or dragging a color must not wait for a dozen drawings.
@@ -124,16 +115,14 @@ export const TeamJerseySection: React.FunctionComponent<Props> = ({ teamId, stat
     setUndone(jersey);
     setJersey(undone);
   };
-  const shirt = (worn: TeamJersey | undefined, site: "home" | "road") => (
+  const atHome = (worn: TeamJersey) => (
     <JerseySvg viewBox={SHIRT_ONLY} aria-hidden="true">
-      <Jersey team={{ ...team, jersey: worn }} colors={colors} letters={letters} site={site} />
+      <Jersey team={{ ...team, jersey: worn }} colors={colors} letters={letters} site="home" />
     </JerseySvg>
   );
-  const atHome = (worn: TeamJersey) => shirt(worn, "home");
 
   return (
     <FormSection data-testid="team-jersey-section">
-      <SectionHeading>Team Jerseys</SectionHeading>
       <Choices
         id="ct-jersey-front"
         title="Front"
@@ -160,19 +149,10 @@ export const TeamJerseySection: React.FunctionComponent<Props> = ({ teamId, stat
         draw={atHome}
         onPick={pick}
       />
-      <JerseyPair>
-        {(["home", "road"] as const).map((site) => (
-          <UniformFigure key={site} data-testid={`jersey-${site}`}>
-            {shirt(jersey, site)}
-            <UniformCaption>{site === "home" ? "Home" : "Road"}</UniformCaption>
-          </UniformFigure>
-        ))}
-      </JerseyPair>
       <FieldHint role="status">
         {(stripes ?? automatic) === "pinstripes" &&
           "Only the home jersey has pinstripes. On the road, the sleeves and collar are striped."}
       </FieldHint>
-      {canShow3D && <FieldHint>To see it on 3D players, open them under Team Colors.</FieldHint>}
       <ResetRow>
         <GenerateBtn
           type="button"

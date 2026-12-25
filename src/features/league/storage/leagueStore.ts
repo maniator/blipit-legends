@@ -16,6 +16,7 @@ import {
   drawDivisions,
   findSeasonFormat,
   isPlayoffGame,
+  MEASUREMENT_EFFECTS_RULESET,
   nextInLine,
   playoffFormatFor,
   type SeasonDivision,
@@ -56,6 +57,7 @@ import {
   seasonNameOr,
 } from "@feat/league/utils/seasonName";
 import { settleSeason } from "@feat/league/utils/settleSeason";
+import { playerWeightKg } from "@shared/utils/playerMeasurements";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
@@ -65,9 +67,18 @@ import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
 import type { TeamPlayer } from "@storage/types";
 
-/** A season's own copy of its players leaves out their looks, which never change. */
-const withoutLooks = (players: readonly TeamPlayer[] = []) =>
-  players.map(({ look: _, ...player }) => player);
+/** Keep appearance out of season rosters, but retain measurements used by their ruleset. */
+const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
+  players.map(({ look, ...player }) => ({
+    ...player,
+    ...(CURRENT_RULESET_VERSION >= MEASUREMENT_EFFECTS_RULESET &&
+      look && {
+        look: {
+          height: look.height,
+          weightKg: playerWeightKg(look),
+        },
+      }),
+  }));
 
 // ---------------------------------------------------------------------------
 // Input / Output types
@@ -315,9 +326,9 @@ function buildStore(getDbFn: GetDb) {
           rosterSnapshot["city"] = team.city;
           rosterSnapshot["nickname"] = team.nickname;
           rosterSnapshot["slug"] = team.slug;
-          rosterSnapshot["lineup"] = withoutLooks(roster.lineup);
-          rosterSnapshot["bench"] = withoutLooks(roster.bench);
-          rosterSnapshot["pitchers"] = withoutLooks(roster.pitchers);
+          rosterSnapshot["lineup"] = withoutAppearance(roster.lineup);
+          rosterSnapshot["bench"] = withoutAppearance(roster.bench);
+          rosterSnapshot["pitchers"] = withoutAppearance(roster.pitchers);
         }
 
         const seasonTeamId = generateSeasonTeamId();

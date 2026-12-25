@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
+import InstalledAppOffer from "@blipit/broadcast/components/InstalledAppOffer";
 import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";

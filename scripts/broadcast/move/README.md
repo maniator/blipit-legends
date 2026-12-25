@@ -21,7 +21,7 @@ If it says that a file "would move, but needs … from the app", your branch mad
 
 | Before                                                            | Now                                                                 |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `src/features/broadcast/{field,motion,bigscreen,renderer}`        | the same folders in `packages/scene3d/src`, apart from the next row |
+| `packages/broadcast/src/{field,motion,bigscreen,renderer}`        | the same folders in `packages/scene3d/src`, apart from the next row |
 | `renderer/stadium.ts` and seven files of `renderer/scene`         | still there: they read the state of a game                          |
 | `timeline/{types,sampling,contact,ballistics,poseBlend,cosmetic}` | `packages/scene3d/src/timeline`; the rest stays                     |
 | `public/broadcast/{characters,ballpark}`                          | `packages/scene3d/public/broadcast`, at the same web address        |

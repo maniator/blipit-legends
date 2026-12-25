@@ -54,7 +54,9 @@ export const handleSimAction = (
       const fp = action.payload as { pitchType?: OldPitchType };
       const pt = fp?.pitchType;
       if (state.strikes < 2) return playerStrike(state, log, true, true, pt);
-      const msg = pt ? `${pitchName(pt)} — foul ball — count stays.` : "Foul ball — count stays.";
+      const msg = pt
+        ? `${pitchName(pt)}, foul ball. The count stays.`
+        : "Foul ball. The count stays.";
       log(msg);
       // Count this pitch (foul with 2 strikes — count stays, but a pitch was thrown).
       const stateWithPitch = incrementPitchCount(state);

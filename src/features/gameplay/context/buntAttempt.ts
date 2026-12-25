@@ -29,7 +29,7 @@ export const buntAttempt = (
 
   const fcChance = singleChance + 12;
   if (roll < fcChance) {
-    log("Fielder's choice! Lead runner thrown out — batter reaches first safely.");
+    log("Fielder's choice! Lead runner thrown out, batter reaches first safely.");
     const oldBase = stateWithPitch.baseLayout;
     const newBase: [number, number, number] = [1, 0, 0];
     let runsScored = 0;
@@ -159,7 +159,7 @@ export const buntAttempt = (
     return checkWalkoff(playerOut(afterBunt, log, true), log);
   }
 
-  log("Bunt popped up — out!");
+  log("Bunt popped up. Out!");
   return playerOut(
     {
       ...stateWithPitch,

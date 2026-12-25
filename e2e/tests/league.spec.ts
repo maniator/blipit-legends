@@ -115,8 +115,8 @@ test.describe("League Mode", () => {
       // Wait for the wizard step navigation to appear (the dialog opens asynchronously).
       await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
 
-      // The ModalShell renders a close button with aria-label="Close dialog".
-      const closeBtn = page.getByRole("button", { name: /close dialog/i });
+      // The ModalShell renders a close button with aria-label="Close".
+      const closeBtn = page.getByRole("button", { name: /close/i });
       await expect(closeBtn).toBeVisible({ timeout: 10_000 });
       await closeBtn.click();
 
