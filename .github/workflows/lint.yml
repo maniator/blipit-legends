@@ -57,8 +57,8 @@ jobs:
       - name: Check E2E spec sizes
         run: node scripts/check-spec-sizes.mjs
 
-      - name: Check dependency caching
-        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs
+      - name: Check the workflows
+        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/stop-old-runs.test.mjs
 
       - name: Check for circular dependencies
         run: yarn check:circular-deps

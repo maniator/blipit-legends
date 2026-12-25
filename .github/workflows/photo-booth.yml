@@ -8,7 +8,8 @@ on:
   pull_request:
     # No "edited" here, for the reason given in playwright-3d.yml.
     # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # Closing or merging stops it too: that run replaces the older one and skips every job.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
     paths:
@@ -25,14 +26,15 @@ on:
       - "scripts/broadcast/booth/**"
       - ".github/workflows/photo-booth.yml"
 
+# By the pull request's number, because github.ref is the base branch once it has merged.
 concurrency:
-  group: photo-booth-${{ github.ref }}
+  group: photo-booth-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: true
 
 jobs:
   pictures:
     name: 3D photo booth
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

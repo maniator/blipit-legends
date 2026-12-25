@@ -24,7 +24,8 @@ on:
   pull_request:
     # No "edited"; see playwright-e2e.yml.
     # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # Closing or merging stops it too: that run replaces the older one and skips every job.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
     # Only what can change how the pictured screens look. Rules and logic are left out, and so is
@@ -71,7 +72,7 @@ jobs:
     name: Update snapshots (${{ matrix.browser }})
     # A draft waits until it is ready. A fork's branch cannot be pushed to from here.
     if: >-
-      ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) }}
+      ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     # Same container as playwright-e2e.yml — ensures baselines match CI rendering.
     container:
