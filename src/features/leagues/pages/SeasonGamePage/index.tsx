@@ -17,6 +17,7 @@ import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/
 import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import BoxLineScore from "./BoxLineScore";
@@ -60,7 +61,8 @@ type BreakdownProps = {
 };
 
 const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenPlayer }) => {
-  const { teams, lineScore, innings, gameDay, playoffGame, missing, pitchersOfRecord } = breakdown;
+  const { teams, lineScore, innings, gameDay, timeOfDay, playoffGame, missing, pitchersOfRecord } =
+    breakdown;
   const [away, home] = teams;
   const extraInnings = innings !== null && innings !== REGULATION_INNINGS ? ` (${innings})` : "";
   const results = pitchersWithResults(breakdown);
@@ -72,6 +74,7 @@ const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenP
       <GameMeta>
         {playoffGame ? playoffGame.name : `Day ${gameDay + 1}`} · Final
         {extraInnings}
+        {!missing.includes("forfeit") && ` · ${TIME_OF_DAY_LABELS[timeOfDay]} game`}
       </GameMeta>
       {lineScore ? (
         <BoxLineScore teams={teams} lineScore={lineScore} />

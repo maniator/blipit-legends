@@ -13,3 +13,13 @@ export const PageTitle = styled.h1`
     margin-bottom: ${({ theme }) => theme.spacing.lg};
   }
 `;
+
+/** One row, so that Play Ball stays as near as it can on a small phone. */
+export const TimeChoices = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.xl};
+
+  & > label {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+`;

@@ -8,7 +8,12 @@
  * set to `game.derivedSeed` so that GameInner can reinitSeed at the correct
  * point in the game bootstrap sequence (after navigation, before handleStart).
  */
-import { BODY_WEIGHT_RULESET, MEASUREMENT_EFFECTS_RULESET, resolveRole } from "@blipit/league";
+import {
+  BODY_WEIGHT_RULESET,
+  MEASUREMENT_EFFECTS_RULESET,
+  resolveRole,
+  scheduledTimeOfDay,
+} from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -127,6 +132,7 @@ export async function buildSeasonGameSetup(
     // Pass the season game ID so GameInner can mark the game completed in the
     // seasonGames collection and advance currentGameDay when the game ends.
     seasonGameId: game.id,
+    timeOfDay: scheduledTimeOfDay(game.derivedSeed),
     umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
     playerOverrides: {
       away: awayPlayers,
