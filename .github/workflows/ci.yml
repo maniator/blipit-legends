@@ -266,8 +266,10 @@ jobs:
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
     needs: [unit, packages, select-broadcast, broadcast, broadcast-coverage]
-    # Always, because GitHub counts a skipped required check as passed.
-    if: always()
+    # Also runs when a test fails, because GitHub counts a skipped required check as passed. Not after
+    # a cancellation: with always(), a replaced run held up its replacement until this job got a
+    # machine. GitHub then marks it cancelled, which doesn't count as passed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: {}
 
