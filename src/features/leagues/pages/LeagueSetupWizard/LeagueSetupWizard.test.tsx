@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import { divisionsOf, FOUR_TEAM_FORMAT } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { writePlayerRecords } from "@feat/customTeams/storage/customTeamPlayerDocs";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import {
   makeInitialState,
@@ -15,6 +16,8 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import type { TeamWithRoster } from "@storage/types";
+import { rosterOf } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
 import LeagueSetupWizard from "./index";
@@ -41,8 +44,9 @@ vi.mock("@feat/league/storage/storedTeams", async (importOriginal) => {
 
 let db: BallgameDb;
 
-const insertTeam = (id: string, name: string) =>
-  db.teams.insert({
+/** A team of 26, unless `pitchers` leaves it with fewer. */
+const insertTeam = async (id: string, name: string, pitchers = 13) => {
+  await db.teams.insert({
     id,
     name,
     nameLowercase: name.toLowerCase(),
@@ -51,6 +55,8 @@ const insertTeam = (id: string, name: string) =>
     updatedAt: new Date().toISOString(),
     metadata: {},
   });
+  await writePlayerRecords(db, id, rosterOf(id, pitchers));
+};
 
 const openWizard = (step: WizardState["step"], changes: Partial<WizardState> = {}) => {
   saveWizardState({
@@ -150,6 +156,42 @@ describe("LeagueSetupWizard, while another league plays", () => {
     expect(await screen.findByText(/Here \(Coast League\)/)).toBeVisible();
     expect(await db.teams.find().exec()).toHaveLength(1);
     expect(await db.seasons.find().exec()).toHaveLength(1);
+  });
+});
+
+describe("LeagueSetupWizard, when a chosen team is short of players", () => {
+  const create = async () => fireEvent.click(await screen.findByTestId("create-season-button"));
+  const pitchersOfHere = async () => {
+    const [here] = await db.seasonTeams.find({ selector: { customTeamId: "ct_short" } }).exec();
+    return (here.rosterSnapshot as unknown as TeamWithRoster["roster"]).pitchers.length;
+  };
+
+  beforeEach(async () => {
+    await insertTeam("ct_short", "Shorties", 4);
+    openWizard(6, { selectedTeamIds: ["ct_short"], managedTeam: { kind: "nobody" } });
+  });
+
+  it("asks before the league is made, and fills the team for good", async () => {
+    await create();
+    const dialog = await screen.findByRole("alertdialog", { name: "Some rosters are short" });
+    expect(dialog).toHaveAccessibleDescription(/^Your team has fewer than 26 players, so its/);
+    expect(await db.seasons.find().exec()).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fill every roster" }));
+    expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await pitchersOfHere()).toBe(13);
+    expect(await db.players.find({ selector: { teamId: "ct_short" } }).exec()).toHaveLength(26);
+  });
+
+  it("makes no league and no teams when the player goes back to the setup", async () => {
+    await create();
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("create-season-button")).toBeEnabled();
+    expect(await db.seasons.find().exec()).toHaveLength(0);
+    expect((await db.teams.find().exec()).filter(({ autogen }) => autogen)).toHaveLength(0);
+    expect(await db.players.find({ selector: { teamId: "ct_short" } }).exec()).toHaveLength(17);
   });
 });
 

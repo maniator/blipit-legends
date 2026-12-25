@@ -107,7 +107,7 @@ All stable test selectors added to the app:
 
 **Home page's league card (`/`):** `league-play-teaser`, `home-browse-leagues-button` (none in play), `home-continue-season-button` (one in play), `home-league-row` (several in play), `home-leagues-button`
 
-**Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`
+**Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`, `short-rosters` (the window before a season with short teams), `short-team`
 
 **Season schedule (`/leagues/:seasonId/schedule`):** `season-schedule`, `game-row-<season game id>` (a link once the game is finished), `play-game-<id>`, `watch-game-<id>`
 

@@ -16,6 +16,7 @@ import {
   SEASON_NAME_MAX_LENGTH,
   seasonNameOr,
 } from "@feat/league/utils/seasonName";
+import { useShortRosters } from "@feat/leagues/hooks/useShortRosters";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import { problemText } from "@feat/space/problemText";
@@ -465,6 +466,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
 
   const [creating, setCreating] = React.useState(false);
   const [createError, setCreateError] = React.useState<string | null>(null);
+  const { askAboutRosters, question } = useShortRosters();
 
   React.useEffect(() => {
     saveWizardState(state);
@@ -515,6 +517,11 @@ function LeagueSetupWizardInner(): React.ReactElement {
           dispatch({ type: "KEEP_TEAMS", teamIds: free });
           throw new Error(playingProblem);
         }
+        // Also before, so that going back to the setup leaves no team behind.
+        if (!(await askAboutRosters(allTeamIds, "Create League"))) {
+          setCreating(false);
+          return;
+        }
 
         const recipe = seasonTeamsRecipe(state);
         if (recipe) {
@@ -545,7 +552,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       setCreateError(problemText(err, "Failed to create the league."));
       setCreating(false);
     }
-  }, [state, defaultName, navigate]);
+  }, [state, defaultName, navigate, askAboutRosters]);
 
   const step6Errors = React.useMemo(
     () => (state.step === 6 ? validateAllSteps(state) : []),
@@ -633,6 +640,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       <ModalShell title={title} onClose={handleClose} open footer={footer}>
         {stepContent}
       </ModalShell>
+      {question}
     </div>
   );
 }

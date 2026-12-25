@@ -335,6 +335,7 @@ describe("LeaguesHubPage after a season", () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(button).toBeDisabled();
+    await waitFor(() => expect(playNextSeason).toHaveBeenCalled());
     expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
     finish(NEXT);
     await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
@@ -353,6 +354,7 @@ describe("LeaguesHubPage after a season", () => {
     fireEvent.click(button);
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent("Starting…");
+    await waitFor(() => expect(playNextSeason).toHaveBeenCalled());
     expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
     finish(NEXT);
     await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
