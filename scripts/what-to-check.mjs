@@ -89,8 +89,18 @@ const checksFor = (file) => {
   }
 
   if (REPORT_FORM.test(file)) return { packages: [], unit: "all", browser: false };
-  if (file.startsWith("src/")) return { packages: [], unit: "all", browser: !UNIT_TEST.test(file) };
-  if (file.startsWith("public/")) return { packages: [], unit: "all", browser: true };
+  if (file.startsWith("src/"))
+    return {
+      packages: UNIT_TEST.test(file) ? [] : ["broadcast"],
+      unit: "all",
+      browser: !UNIT_TEST.test(file),
+    };
+  if (file.startsWith("public/"))
+    return {
+      packages: file.startsWith("public/broadcast/") ? ["broadcast"] : [],
+      unit: "all",
+      browser: true,
+    };
   if (/^(help-site|e2e\/tests|e2e\/utils)\//.test(file)) {
     return { packages: [], unit: "none", browser: true };
   }

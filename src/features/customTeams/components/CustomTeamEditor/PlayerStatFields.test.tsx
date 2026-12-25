@@ -34,6 +34,17 @@ const makePitcher = (velocity = 40, control = 40, movement = 40) => ({
 });
 
 describe("PlayerStatFields", () => {
+  it("places the stats help before the rating controls", () => {
+    const { container } = render(<PlayerStatFields player={makeHitter()} onChange={vi.fn()} />);
+    const link = screen.getByRole("link", { name: "What each stat does (new tab)" });
+    expect(link).toHaveAttribute("href", "/help/teams/#what-each-stat-does");
+    expect(
+      link.compareDocumentPosition(screen.getByLabelText("Contact")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(container).toContainElement(link);
+  });
+
   it("renders hitter sliders for contact, power, speed", () => {
     render(<PlayerStatFields player={makeHitter()} onChange={vi.fn()} />);
     expect(screen.getByLabelText(/contact/i)).toBeInTheDocument();

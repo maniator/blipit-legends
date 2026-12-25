@@ -227,7 +227,7 @@ export const subscribeToDbUpgradeError = (listener: () => void): (() => void) =>
 /**
  * FOR TESTS ONLY — closes the cached singleton DB and resets the promise so
  * the next `getDb()` call creates a fresh database instance. This allows test
- * isolation without full module reloads, keeping OPEN_COLLECTIONS count < 16.
+ * isolation without full module reloads or exceeding RxDB's collection limit.
  */
 export const _resetDbSingletonForTests = async (): Promise<void> => {
   if (dbPromise) {

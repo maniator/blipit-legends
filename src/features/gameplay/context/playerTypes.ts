@@ -15,6 +15,8 @@ export type PlayerCustomization = {
   position?: string;
   /** Batter/pitcher throwing side. "S" is allowed for switch hitters. */
   handedness?: Handedness;
+  /** Fielding throwing hand, independent of batting side. */
+  throwingHand?: "L" | "R";
   contactMod?: ModPreset;
   powerMod?: ModPreset;
   speedMod?: ModPreset;
@@ -39,6 +41,8 @@ export type PlayerCustomization = {
   startsSoon?: boolean;
   /** What the presets above were rounded from. Only the new engine reads these. */
   stats?: PlayerStats;
+  /** Gameplay measurements captured at setup, in centimetres and kilograms. */
+  physical?: { heightCm?: number; weightKg?: number };
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

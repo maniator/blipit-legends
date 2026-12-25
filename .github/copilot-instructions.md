@@ -64,6 +64,7 @@ Use these canonical docs directly:
 
 - Repo layout, aliases, and feature ownership: `docs/repo-layout.md`
 - Architecture and gameplay flow details: `docs/architecture.md`
+- Game and league package boundaries, engine behavior, and package checks: `packages/engine/README.md`, `packages/league/README.md`, and `yarn packages:check`
 - RxDB schema/versioning/migrations: `docs/rxdb-persistence.md`
 - E2E projects/helpers/fixtures/snapshots/CI: `docs/e2e-testing.md`
 - UI rules and tokens: `docs/style-guide.md`
@@ -74,6 +75,7 @@ Copilot-specific policy that remains in this file:
 - Prefer extracting shared logic over duplication.
 - Use American English in user-facing copy and docs.
 - Ensure PR title/body describe the full branch scope, not just the latest commit.
+- For player-visible changes, add a note under `.changes/`; never edit the app version. Follow the versioning rules in `CONTRIBUTING.md`.
 - Always follow `.github/pull_request_template.md` when writing or updating PR descriptions. The `prDescription` field passed to `report_progress` **must** include `## Summary`, `## Changes`, `## Testing`, and `## Risks` H2 sections with prose content. Checklist-only bodies fail the `pr-description-check` CI workflow.
 - **When you notice duplication**, fix it before adding more: extract first, then wire both consumers.
 - **Duplication in tests is acceptable** when it aids test readability, but shared test setup belongs in `@test/testHelpers`.
@@ -136,6 +138,10 @@ Before starting any task, check whether it belongs to a specialist agent. The ta
 ## Code Review Process
 
 When asked to perform a code review — including via the **GitHub "Request Copilot review" PR flow**, a diff review, or any GitHub Copilot Code Review — apply a **BMAD party-mode multi-persona approach** rather than a single generic reviewer.
+
+For stacked or related PRs, inspect the actual commit ancestry and merge target before reviewing. #536's broadcast/testing packages and Turborepo workspace tooling are merged to `master`; #537 is the engine-package cutover based on that work and removes the earlier engine runtime path. Review only changes present in the requested commit, compare against its true target, and read package docs/task configuration from that checkout. Do not treat #537 as part of `master` unless the commit graph confirms it.
+
+For workspace/package moves, check package boundaries and READMEs, root workspace/Turborepo task configuration, app aliases, test ownership, and CI path filters. Do not assume a feature remains under `src/` after the reviewed branch moves it.
 
 - **In agent/coding contexts** (tool access available): invoke `bmad-code-review` first, then invoke `bmad-party-mode` to run a multi-persona deliberation on the findings. **Both skills are mandatory — never invoke one without the other.**
 - **In the GitHub PR review context** (no tool access): apply the approach directly by reasoning through each relevant lens in sections 1–4 below and synthesizing the findings yourself.
@@ -206,7 +212,7 @@ If the diff touches **any** of: RxDB collections, schema properties/indexes/vers
 - **`webkitAudioContext`** — use `(window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext` for the Safari fallback in `audio.ts`.
 - **Never import GameContext directly** — always use the `useGameContext()` hook from `@feat/gameplay/context/index`.
 - **`announce.ts` is a barrel re-export** — always import from `@feat/gameplay/utils/announce`; never import directly from `tts.ts` or `audio.ts`.
-- **Context module cycle-free order** — `strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`. No module may import from a module later in this chain.
+- **Earlier-engine context module cycle-free order** — `strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`. No module may import from a module later in this chain. `packages/engine` has its own layer boundaries.
 - **`Function` type is banned** — use explicit function signatures: `(action: GameAction) => void` for dispatch, `(action: LogAction) => void` for dispatchLog.
 - **Options-hash convention for new functions** — any new function with more than two non-`state`/`log` parameters must use an options object as its final argument instead of positional params. Define a named `interface` (or `type`) for it, give every field a clear name, and provide defaults via destructuring. This avoids callers passing magic `0` / `false` sentinels to skip optional params. Example:
 
@@ -240,7 +246,7 @@ If the diff touches **any** of: RxDB collections, schema properties/indexes/vers
 - **Every package has its own README and docs** (`packages/*/README.md`, `packages/*/docs/`, `help-site/README.md`). Read them before you change the package, and update them in the same pull request. A new package gets a README; `yarn lint` fails without one. What goes in it: `CONTRIBUTING.md`, "Package docs".
 - **FNV-1a hash is in `@storage/hash`** — import `fnv1a` from there (in `packages/league`, from its `base`). Never reimplement it in components or store modules.
 - **`generateId.ts` is the only source of new DB IDs** — always call `generateTeamId()`, `generatePlayerId()`, `generateSaveId()` from `@storage/generateId`. Never use `Date.now()` or `Math.random()` directly for IDs.
-- **Seed input is on ExhibitionSetupPage** — the seed is settable via `data-testid="seed-input"` on `/exhibition/new`. The field is pre-populated with a fresh random seed via `generateFreshSeed()`. On form submit, `reinitSeed(seedStr)` in `rng.ts` re-initializes the PRNG. The seed is **not** written to the URL. E2E tests fill this field via `configureNewGame(page, { seed: "..." })` — no URL navigation needed.
+- **Seed input is on ExhibitionSetupPage** — the seed is settable via `data-testid="seed-input"` on `/exhibition/new`, pre-populated by `generateFreshSeed()`, and not written to the URL. The new engine receives the submitted seed in its setup and uses keyed draws from `packages/engine/src/random/`; the earlier engine uses `reinitSeed()` and `src/shared/utils/rng.ts`. E2E tests fill the field via `configureNewGame(page, { seed: "..." })` — no URL navigation needed.
 - **Always use `mq` helpers in styled-components** — never write raw `@media` strings inline. Import `mq` from `@shared/utils/mediaQueries` and interpolate: `${mq.mobile} { … }`, `${mq.desktop} { … }`, `${mq.tablet} { … }`, `${mq.notMobile} { … }`, `${mq.twoColumns} { … }` (560px to 1023px). This keeps all breakpoints in sync with the SCSS variables in `index.scss`. Breakpoints: mobile ≤ 768 px, desktop ≥ 1024 px.
 - **UI style guide** — before adding any new color, font size, button variant, or interactive component, consult [`docs/style-guide.md`](../docs/style-guide.md). It is the single source of truth for every visual token and pattern in the app. Never introduce one-off colors or component shapes that deviate from it.
 - **NewGameDialog mobile compaction** — `NewGameDialog/styles.ts` uses `${mq.mobile}` blocks on every styled component (Dialog, Title, FieldGroup, FieldLabel, Input, Select, SectionLabel, RadioLabel, ResumeButton, Divider, PlayBallButton, SeedHint) to reduce padding/margins so the modal fits without scrolling on phone viewports. `PlayerCustomizationPanel.styles.ts` does the same for `PanelSection`. The Dialog's `max-height` uses `min(96dvh, 820px)` on mobile (vs `90dvh` on desktop) to reclaim browser-chrome space. Never revert these to desktop-only values.

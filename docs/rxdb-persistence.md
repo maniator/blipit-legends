@@ -4,7 +4,7 @@
 
 ## RxDB Persistence Layer (`src/storage/`)
 
-Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.0.0-beta.7`). No replication, no sync, no leader election.
+Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.7.2`). No replication, no sync, no leader election.
 
 ### React integration — `rxdb/plugins/react`
 
@@ -64,7 +64,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 Before bumping the `rxdb` version in `package.json`:
 
-1. Recount the collections in `COLLECTION_CONFIGS` in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (16 in 17.0.0-beta.7; the app currently registers 13).
+1. Recount the collections in `COLLECTION_CONFIGS` in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (13 in 17.7.2; the app currently registers 13, leaving no spare slots).
 2. The cap is enforced at runtime in `node_modules/rxdb/dist/esm/rx-collection.js` (`COL23` error) regardless of dev-mode plugin presence; switching storage adapters does NOT bypass it. The cap is also process-wide (a global `OPEN_COLLECTIONS` Set), so a second `RxDatabase` does not help.
 3. If the new cap would be exceeded, mitigations (in order of preference): fold collections together, make seldom-used collections lazy-open with `close()` on unmount, only as a last resort consider RxDB Premium (`setPremiumFlag()`).
 
@@ -77,7 +77,7 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 | `saves`             | One header per save game (`SaveRecord`): setup, `progressIdx` and `stateSnapshot` (full game `State` + `rngState`). Starting a new save when there are already three (`MAX_SAVES`) deletes the one played longest ago. Imported saves aren't limited.                                                                                                           | 0              |
 | `events`            | Append-only event log (`EventRecord`). One document per game action, keyed `${saveId}:${idx}`.                                                                                                                                                                                                                                                                  | 0              |
 | `teams`             | Teams (`TeamRecord`): name, colors and metadata, **without the roster**. v0→v1: optional `activeLeagueIds` and `autogen`; v1→v2: new `autogen` marker shape; v2→v3: optional `colors`, read through `teamColorsOf`; v3→v4: optional `logo`, the picked mascot; v4→v5: optional `logo.hiddenOnUniforms`; v5→v6: optional `jersey`, the picked front and stripes. | 6              |
-| `players`           | Players (`PlayerRecord`), keyed by a player ID that stays the same when the player changes teams. `teamId`, `section` and `orderIndex` place the player on a roster; a player without a team has `teamId` `FREE_AGENT_TEAM_ID`. v0→v1: optional `look`: face, body and kit.                                                                                     | 1              |
+| `players`           | Players (`PlayerRecord`), keyed by a player ID that stays the same when the player changes teams. `teamId`, `section` and `orderIndex` place the player on a roster; a player without a team has `teamId` `FREE_AGENT_TEAM_ID`. v0→v1: optional `look`: face, body and kit. v1→v2: optional hitter `throwingHand`, left absent for existing players.            | 2              |
 | `completedGames`    | Finished games (`CompletedGameRecord`), keyed by `gameInstanceId`, so several saves of the same game share one record.                                                                                                                                                                                                                                          | 0              |
 | `batterGameStats`   | Batting stats per player per game (`BatterGameStatRecord`), keyed `${gameId}:${teamId}:${playerId}`.                                                                                                                                                                                                                                                            | 0              |
 | `pitcherGameStats`  | Pitching stats per pitcher per game (`PitcherGameStatRecord`), with the same key. Stores counts, such as outs, hits, runs, earned runs, saves, holds and blown saves. ERA, WHIP and innings are worked out from them.                                                                                                                                           | 0              |
@@ -156,7 +156,7 @@ A player's optional `fingerprint` is stored in the DB. It is `fnv1a(JSON.stringi
 
 ### Player Looks (`look` on `PlayerRecord`)
 
-How a player looks in 3D is drawn once and saved with the player: face, complexion, beard, height in centimetres, bulk, softness, socks, sleeves, shoes, batting gloves, and the colors of glove and bat. The rule is in `packages/league/src/teams/looks.ts`. Nothing in a game reads it.
+How a player looks in 3D is drawn once and saved with the player: face, complexion, beard, height in centimetres, bulk, softness, socks, sleeves, shoes, batting gloves, and the colors of glove and bat. The rule is in `packages/league/src/teams/looks.ts`. Height and any previously saved weight can also affect ratings in new games; existing season rulesets and saved game setups retain their original behavior.
 
 - `writePlayerRecords()` gives a look to everyone on a roster who has none, whatever way they joined. A look that comes with a player, as in an imported file, is kept. Nothing else replaces a saved one.
 - A newcomer keeps their look even if a teammate has the same face.

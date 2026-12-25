@@ -24,7 +24,7 @@ const readLong = () =>
   Object.fromEntries(
     Object.entries(
       JSON.parse(readFileSync(path.join(import.meta.dirname, "long-unit-tests.json"), "utf8")),
-    ).filter(([file]) => existsSync(path.join(ROOT, file))),
+    ).filter(([file]) => file.startsWith("src/") && existsSync(path.join(ROOT, file))),
   );
 
 /** Splits the files into parts that take about as long: the longest first, each to the shortest part. */
@@ -46,7 +46,9 @@ export const vitestArguments = ([kind, ...rest], seconds = readLong()) => {
       ? []
       : ["--coverage"];
     // Unlike file names, Vitest reads these from its own root, which is src/.
-    const long = Object.keys(seconds).map((file) => `--exclude=${file.replace(/^src\//, "")}`);
+    const long = Object.keys(seconds)
+      .filter((file) => file.startsWith("src/"))
+      .map((file) => `--exclude=${file.replace(/^src\//, "")}`);
     return ["run", ...coverage, ...long, ...rest];
   }
   const [, part, count] = (kind === "long" && rest[0]?.match(/^([1-9]\d*)\/([1-9]\d*)$/)) || [];

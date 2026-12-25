@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node", "vitest/globals", "@testing-library/jest-dom"],
+    "paths": {
+      "@feat/*": ["../../src/features/*"],
+      "@shared/*": ["../../src/shared/*"],
+      "@storage/*": ["../../src/storage/*"],
+      "@test/*": ["../../src/test/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "../../src/styled.d.ts"]
+}
