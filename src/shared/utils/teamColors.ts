@@ -54,11 +54,8 @@ const AUTO_COLORS: readonly TeamColors[] = [
   { primary: "#c25a12", secondary: "#12284b" },
 ];
 
-/** Main colors this light can't be told from a white home jersey, so the road jersey goes gray. */
-const PALE_LUMINANCE = 0.3;
-
 const HOME_WHITE = "#e9e8e4";
-const ROAD_GRAY = "#5a5f64";
+const ROAD_GRAY = "#9ea2a7";
 const LETTER_WHITE = "#f5f5f2";
 const LETTER_BLACK = "#17181b";
 
@@ -78,22 +75,14 @@ export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColor
   parseTeamColors(team.colors) ?? autoTeamColors(team.id);
 
 /**
- * What each team wears when they meet: [away, home]. The home team always keeps its colors. A road
- * team whose main color looks like the home team's swaps it with its accent (if dark), or wears
- * black/silver so the road jersey stays a chosen or high-contrast color instead of grey.
+ * What each team wears when they meet: [away, home].
+ * MLB-style: each team keeps the colors it chose. Home wears white; road wears gray.
+ * No opponent-based swapping.
  */
 export const matchupColors = (
   away: TeamColors,
   home: TeamColors,
-): readonly [away: TeamColors, home: TeamColors] => {
-  const clashes = (color: string) => colorsLookAlike(color, home.primary);
-  if (!clashes(away.primary)) return [away, home];
-  // Prefer a dark accent when available so the road jersey stays the team's color instead of grey.
-  const secondaryDark = luminance(away.secondary) < PALE_LUMINANCE && !clashes(away.secondary);
-  const main = clashes("#1d1d1f") ? "#a7b1b7" : "#1d1d1f";
-  const primary = secondaryDark ? away.secondary : main;
-  return [{ primary, secondary: away.primary }, home];
-};
+): readonly [away: TeamColors, home: TeamColors] => [away, home];
 
 const contrast = (a: string, b: string): number => {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
@@ -130,11 +119,10 @@ export interface UniformColors {
   pants: string;
 }
 
-/** White at home; the main color over gray pants on the road, or all gray if that color is pale. */
+/** White at home; gray on the road (team colors for lettering, trim, and cap). */
 export const uniformColors = (colors: TeamColors, site: "home" | "road"): UniformColors => {
   const { primary, secondary } = colors;
-  const roadJersey = luminance(primary) < PALE_LUMINANCE ? primary : ROAD_GRAY;
-  const jersey = site === "home" ? HOME_WHITE : roadJersey;
+  const jersey = site === "home" ? HOME_WHITE : ROAD_GRAY;
   return {
     cap: primary,
     capLetter: readableOn(primary, secondary),
