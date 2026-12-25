@@ -105,7 +105,10 @@ describe("winning a playoff series", () => {
       const [game, series, title] = [undefined, DECIDER.series, DECIDER.title].map((stakes) =>
         film(ending, stakes),
       );
-      expect(party(series), label(game)).toBeGreaterThan(party(game) + 2);
+      // The files of an ordinary win take their time to pass each other. This is a party instead.
+      expect(party(series), label(game)).toBeGreaterThan(20);
+      if (walksOff(ending)) expect(party(series), label(game)).toBeGreaterThan(party(game) + 2);
+      expect(party(title), label(game)).toBeGreaterThan(party(game) + 5);
       expect(party(title), label(game)).toBeGreaterThan(party(series) + 6);
       const roars = ({ cues }: PlayScript) =>
         cues.filter((cue) => cue.kind === "crowd" && cue.reaction === "roar").length;

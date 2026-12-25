@@ -474,6 +474,46 @@ describe("buildSeasonGameSetup", () => {
     expect(await umpiresFor(opener)).toEqual(first);
   });
 
+  it("tells a playoff game how its series stands, and the game on screen keeps it", async () => {
+    const homeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+    const awaySeasonTeam = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+    await db.seasons.insert({
+      id: "season-1",
+      name: "Spring",
+      status: "active",
+      createdAt: 1,
+      completedAt: null,
+      preset: "mini",
+      seasonLength: "sprint",
+      masterSeed: "seed",
+      leagues: [],
+      currentGameDay: 0,
+      rulesetVersion: CURRENT_RULESET_VERSION,
+      playoffFormat: "final",
+      userCustomTeamId: null,
+    });
+    const regular = makeSeasonGameRecord("st-home", "st-away");
+    const second = { ...regular, id: "season-1:final:2" };
+    const opener = {
+      ...makeSeasonGameRecord("st-away", "st-home"),
+      id: "season-1:final:1",
+      status: "completed",
+      boxscore: { homeScore: 5, awayScore: 2 },
+    } as SeasonGameRecord;
+    await db.seasonGames.bulkInsert([regular, opener, second]);
+
+    const setupOf = (game: SeasonGameRecord) =>
+      buildSeasonGameSetup(db, game, homeSeasonTeam, awaySeasonTeam, null);
+    expect(await setupOf(regular)).not.toHaveProperty("series");
+    const setup = await setupOf(second);
+    const series = { bestOf: 3, wins: [1, 0], next: null };
+    expect(setup.series).toEqual(series);
+
+    const game = startNewEngineGame(7, buildSetTeamsPayload(setup));
+    game.pitch();
+    expect(game.view().series).toEqual(series);
+  });
+
   it("throws if home team doc is missing from the DB", async () => {
     const badHomeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", "nonexistent-team-id");
     const awaySeasonTeam = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);

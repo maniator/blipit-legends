@@ -177,6 +177,8 @@ export const WALK_OFF_HOMER = [
   "Gone! It is over! {batter} ends it with one swing! {home} win{home:s}!",
   "That ball is out of here, and so are we! A walk-off home run for {batter}! {home} win{home:s} it!",
   "{ifRecorded}Gone! It is over! A walk-off home run! What a finish!",
+  // "It is over!" was never recorded, and without this line nobody said a word.
+  "{ifRecorded}Gone! A walk-off home run! What a finish!",
   "{ifRecorded}Here comes the winning run! They win it! They win it in the last at-bat!",
 ];
 export const WALK_OFF = [

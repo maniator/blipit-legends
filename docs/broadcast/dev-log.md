@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-25 — A series win worth a party
+
+- Asked for by the owner: "proper celebration by the players and announcers for a series win etc". Until now the end of a playoff series looked and sounded like the end of any game, because the broadcast didn't know that it was one.
+- **What the game knows.** A playoff game now carries how its series stood before it (`State.series`, from `seriesStakesOf` in `@blipit/league`): best of how many, each side's wins, and where the winner goes. `wonWith` says whether a win is the title, a series or a game. Games begun before this don't have it, and end as before.
+- **Players.** A series won in the field has the catcher run out to his pitcher and the whole team jump round the two (`celebration/mound.ts`). Won at bat, the pile round the hitter is larger. `celebration/party.ts` holds how long and with how many: 17 seconds once they are together for a series, 26 for the title, when everyone in the dugout comes out. The crowd gets up again and again.
+- **Booth.** The calls written for it (`booth/writer/phrases/playoffs.ts`, word for word from the scripts) take the place of the usual ones, and Walt is quiet for a moment before Jim answers. None is recorded yet. With the recorded voices the usual end of a game is called until all words of an ending are there, and then it changes over by itself; device voices say the new ones now. Classic leaves 24 seconds for them.
+- Found on the way: with the recorded voices nobody called a home run that ended the game, as "It is over!" was never recorded. The same call without those words stands in.
+- `regressions/seriesWin.test.ts`, `booth/writer/seriesWin.test.ts` and `seriesStakes.test.ts` hold it. Not yet seen in a running game.
+
 ## 2026-12-23 — Joke commercials on the big screen
 
 The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.
