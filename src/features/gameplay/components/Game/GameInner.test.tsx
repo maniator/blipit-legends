@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { SavedGame } from "@blipit/engine";
+import { scheduledTimeOfDay } from "@blipit/league";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
@@ -788,6 +789,20 @@ describe("GameInner — custom team label resolution", () => {
       update.mockClear();
     });
 
+    it("is played at the time on the schedule, whatever the save says", async () => {
+      const { seed, setup, stateSnapshot } = seasonSave;
+      const timeOfDay = scheduledTimeOfDay(seed) === "night" ? "day" : "night";
+      const changed = {
+        ...seasonSave,
+        setup: { ...setup, seasonGameId: "sg_1" },
+        stateSnapshot: { ...stateSnapshot!, state: { ...stateSnapshot!.state, timeOfDay } },
+      } as SaveRecord;
+      const restored = await renderWith({ pendingLoadSave: changed });
+      expect(restored.timeOfDay).toBe(scheduledTimeOfDay(seed));
+      const exhibition = { ...changed, setup };
+      expect((await renderWith({ pendingLoadSave: exhibition })).timeOfDay).toBe(timeOfDay);
+    });
+
     it("says that a copy doesn't count", async () => {
       await renderWith({ pendingLoadSave: seasonSave }, { gameInstanceId: copyId });
       expect(screen.getByText("Copy of a league game")).toBeInTheDocument();
@@ -863,6 +878,24 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       </GameProviderWrapper>,
     );
     expect(screen.getByTestId("plate-umpire")).toHaveTextContent("Pat Example");
+  });
+
+  it("is played at the time of day in its setup, and says so in the play-by-play", () => {
+    const TimeShown = () => {
+      const { timeOfDay, log } = useGameContext();
+      return (
+        <output>
+          time {timeOfDay}, {log.join()}
+        </output>
+      );
+    };
+    render(
+      <GameProviderWrapper>
+        <TimeShown />
+        <GameInner pendingGameSetup={{ ...pendingSetup, timeOfDay: "sunset" }} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByText(/^time sunset,.*Sunset game\./)).toBeInTheDocument();
   });
 
   it("calls onConsumeGameSetup after consuming the setup", () => {

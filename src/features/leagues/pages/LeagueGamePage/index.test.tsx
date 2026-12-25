@@ -57,7 +57,7 @@ const openGame = {
   status: "open",
 } as const;
 
-const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`) => {
+const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`, search = "") => {
   const ctx = { onGameSessionStarted: vi.fn(), onGameOver: vi.fn() };
   const router = createMemoryRouter(
     [
@@ -69,7 +69,7 @@ const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`) => {
         ],
       },
     ],
-    { initialEntries: [{ pathname: `/game/league/${id}`, state, key }] },
+    { initialEntries: [{ pathname: `/game/league/${id}`, search, state, key }] },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -106,6 +106,15 @@ describe("LeagueGamePage", () => {
     openPage({ choice }, "sg_1", key);
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "continued");
     expect(setUpLeagueGame).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes no time of day from its address or from the page before", async () => {
+    openPage({ choice: "watch", timeOfDay: "day" }, "sg_1", "key", "?timeOfDay=day&time=day");
+    await screen.findByTestId("game");
+    expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
+      managedTeam: null,
+      starterId: null,
+    });
   });
 
   it("does not navigate when the game starts, which would cancel a Back", async () => {

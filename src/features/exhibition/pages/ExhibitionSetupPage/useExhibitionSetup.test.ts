@@ -53,3 +53,20 @@ it("falls back to a default when the chosen team is gone", () => {
   rerender();
   expect(result.current.customHomeId).toBe("rockets");
 });
+
+it("starts with the time of day of the last game that was set up", () => {
+  teamsAre("legends", "rockets");
+  const { result, unmount } = setup();
+  expect(result.current.timeOfDay).toBe("day");
+  act(() => result.current.setTimeOfDay("sunset"));
+  unmount();
+  expect(setup().result.current.timeOfDay).toBe("sunset");
+  localStorage.clear();
+});
+
+it("goes by the 3D setting when the time of the last game can't be read", () => {
+  teamsAre("legends", "rockets");
+  localStorage.setItem("exhibitionTimeOfDay", JSON.stringify("noon"));
+  expect(setup().result.current.timeOfDay).toBe("day");
+  localStorage.clear();
+});
