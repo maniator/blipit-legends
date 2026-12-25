@@ -9,8 +9,17 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - `PlayScript.acts` holds scripts that are shown one after another, each with a clock of its own. The Director keeps one clock, one set of cues and one Skip for the whole.
 - On the air the cut to the pitcher hides that the battery is on the mound already. In the stands both come out of the dugout.
 - Nobody is on the infield in the first act, so a grounds crew has room to work there.
-- Tested with the scripts: nobody jumps between the acts, runs into somebody or outruns a person, and every camera has something to show. Not looked at in a browser yet.
+- Tested with the scripts: nobody jumps between the acts, runs into somebody or outruns a person, and every camera has something to show. Watched on the pull request's preview, in Chrome on a Windows PC, on the air at Realistic. Not from a seat, nor on a phone.
 - To come: the starters in the bullpens.
+
+## 2026-12-24 — Logos on the grass
+
+- Asked for by the owner: the Blipit logo and the home team's logo on the field, one on each side of home plate, as in a real stadium.
+- Real parks paint a pair in the strips of foul grass, along the base lines, from just past the dirt around the plate to about a third of the way to the base ([Citi Field before a 2022 Wild Card game](https://commons.wikimedia.org/wiki/File:Citi_Field_before_the_start_of_Game_3_of_the_2022_National_League_Wild_Card_Series.jpg)), sprayed on the blades with a white edge and green showing through ([Progressive Field, 2016](https://www.flickr.com/photos/apardavila/30540506705)). Ours follow both. No real logo was copied.
+- The home team's is on the first-base side, in front of its dugout, and Blipit's on the third-base side. They are 7.2 m wide, stand upright toward the infield, and keep off the plate's dirt, the on-deck circles, the coaches' boxes, the runner's lane and the warning track (`field/logos.test.ts`).
+- The ground's shader paints them, so they take the park's light at every time of day, and the mowing shows through. One texture for both, 512 to 2048 pixels wide by picture quality, drawn at run time (`fieldLogos.ts`); nothing is downloaded. A team that isn't saved any more gets its letters on a disc.
+- The pitching camera's picture is too narrow to show them, as on television. They show from behind the plate, from the seats, on plays and in the wide views.
+- Checked by drawing the ground's real shader alone in software, and then in a game on the pull request's preview, in Chrome on a Windows PC: right by day, at sunset and at night, with the stands and players. Not tried on real phones.
 
 ## 2026-12-23 — Joke commercials on the big screen
 
