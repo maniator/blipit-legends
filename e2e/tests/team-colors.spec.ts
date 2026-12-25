@@ -81,7 +81,9 @@ test.describe("Team colors", () => {
 
     const main = page.getByTestId("ct-color-main");
     await main.getByRole("radio", { name: "Yellow" }).check();
-    await expect(page.getByTestId("team-colors-section")).toContainText("On the road it wears gray");
+    await expect(page.getByTestId("team-colors-section")).toContainText(
+      "On the road it wears gray",
+    );
     await expect(main.getByRole("status")).toBeEmpty();
 
     const reset = page.getByTestId("custom-team-colors-reset");
