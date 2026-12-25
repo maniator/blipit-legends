@@ -30,6 +30,25 @@ preview is ready; changing the held item preserves the chosen zoom. Both control
 picture so they do not obscure the face. The drawing and retry control remain the fallback when 3D
 cannot load.
 
+## Outs called as they are made
+
+The booth has its say at the `result` cue, when the last umpire has made his call. Some plays are
+told in parts instead, each as it happens:
+
+- `caught`: a fly ball is caught and a runner is still on his way. The runner follows at `result`.
+- `first_out`, then `second_out`: a ground ball with fewer than two outs. Each cue comes as the ball
+  reaches the glove, and the rest follows at `result`.
+
+The first out sounds the same whether or not a second follows. `first_out` is cued on both
+(`timeline/outCalls.ts`), its words are chosen without looking at the outcome
+(`booth/writer/outs.ts`), and the time that the contact call gets leaves these cues out. Keep it that
+way, or the call gives the play away. First outs have to be short: the second is about 1.4 seconds
+later. When it comes sooner than 1.2 seconds, one call at `second_out` tells of both. At the fastest
+speed everything is told at `result`.
+
+A line in `booth/writer/phrases/outs.ts` that has no recording is never picked while the recorded
+announcers are on. Once its clip is in the manifest it is used without another change.
+
 ## Validation
 
 ```bash

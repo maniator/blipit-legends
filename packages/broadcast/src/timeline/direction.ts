@@ -300,9 +300,14 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   const last = event.endsHalf || event.endsGame;
   const great = draft.hit?.great && pacing === "realistic";
   const greatCall = GREAT_CALL_SECONDS[last ? "lastOut" : "out"];
-  const isSplit = draft.cues.some((cue) => cue.kind === "booth" && cue.beat === "caught");
+  const isSplit = draft.cues.some(
+    (cue) => cue.kind === "booth" && (cue.beat === "caught" || cue.beat === "second_out"),
+  );
   const movedUp = pacing === "realistic" && isMovedUp(event);
-  const outOnly = (great && !isSplit ? greatCall : 3) + (movedUp ? MOVED_UP_SECONDS : 0);
+  // The rest of a double play, and then that the inning is over.
+  const splitCall = last && event.outs === 2 ? GREAT_CALL_SECONDS.out : 3;
+  const call = isSplit ? splitCall : great ? greatCall : 3;
+  const outOnly = call + (movedUp ? MOVED_UP_SECONDS : 0);
   const talkAt = runs && pacing !== "fast" ? 7 : outOnly;
   if (big >= 0.25 && (!runs || homer))
     draft.cue({ t: t + talkAt, kind: "booth", beat: "aftermath" });
