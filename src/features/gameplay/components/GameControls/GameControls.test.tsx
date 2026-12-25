@@ -52,9 +52,6 @@ vi.mock("@feat/saves/components/SavesModal", () => ({
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
   useSaveStore: vi.fn(() => ({
     saves: [],
-    createSave: vi.fn().mockResolvedValue("save_1"),
-    appendEvents: vi.fn().mockResolvedValue(undefined),
-    updateProgress: vi.fn().mockResolvedValue(undefined),
     deleteSave: vi.fn().mockResolvedValue(undefined),
     exportRxdbSave: vi.fn().mockResolvedValue("{}"),
     importRxdbSave: vi.fn().mockResolvedValue(undefined),

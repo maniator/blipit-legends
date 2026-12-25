@@ -159,12 +159,13 @@ const SESSION_ACTIONS = ["reset", "setTeams", "restore_game"];
 export interface TwoEngineState extends SimulationState {
   /** Set while the game on screen is played by the new engine. */
   newGame: NewGame | null;
+  newEngineStartFailed?: boolean;
 }
 
 /** Lets a game that asks for it, when its teams are set, be played by the new engine. */
 export const withNewEngine =
   (
-    classic: (sim: SimulationState, action: GameAction) => SimulationState,
+    screen: (sim: SimulationState, action: GameAction) => SimulationState,
     engineRef: { current: NewEngine | null },
     log: (line: string) => void,
   ) =>
@@ -173,8 +174,8 @@ export const withNewEngine =
     const engine = engineRef.current;
     if (action.type === "new_engine_restore") {
       const opened = action.payload as NewGame;
-      const next = classic(sim, { type: "restore_game", payload: opened.view });
-      return { ...next, newGame: opened, game: opened.view };
+      const next = screen(sim, { type: "restore_game", payload: opened.view });
+      return { ...next, newGame: opened, game: opened.view, newEngineStartFailed: false };
     }
     if (engine && newGame && !SESSION_ACTIONS.includes(action.type)) {
       const step = engine.act(newGame, action);
@@ -186,20 +187,25 @@ export const withNewEngine =
         game: step.game.view,
         events: [...sim.events, ...events].slice(-PLAY_EVENT_BUFFER),
         nextSeq: sim.nextSeq + events.length,
+        newEngineStartFailed: false,
       };
     }
     if (OWN_ACTIONS.includes(action.type)) return sim;
 
-    const next: TwoEngineState = { ...classic(sim, action), newGame: null };
+    const next: TwoEngineState = {
+      ...screen(sim, action),
+      newGame: null,
+      newEngineStartFailed: false,
+    };
     const seed = (action.payload as { newEngineSeed?: number } | undefined)?.newEngineSeed;
     if (action.type !== "setTeams" || seed === undefined || !engine)
-      return next.game === sim.game && newGame === null ? sim : next;
+      return next.game === sim.game && newGame === null && !sim.newEngineStartFailed ? sim : next;
     try {
       const started = engine.start(next.game, seed);
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
-      appLog.error("The new engine can't play these teams, so the old engine does:", error);
-      return next;
+      appLog.error("newEngine: could not start a game", error);
+      return { ...sim, newGame: null, newEngineStartFailed: true };
     }
   };
 
@@ -207,6 +213,7 @@ export const withNewEngine =
 export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
 export const NewEngineGameContext = React.createContext<NewGame | null>(null);
+export const NewEngineStartFailureContext = React.createContext(false);
 /** Null where the new engine isn't loaded. */
 export const NewEngineContext = React.createContext<NewEngine | null>(null);
 /**

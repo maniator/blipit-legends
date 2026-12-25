@@ -74,8 +74,8 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 
 | Collection          | Purpose                                                                                                                                                                                                                                                                                                                                                         | Schema version |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `saves`             | One header per save game (`SaveRecord`): setup, `progressIdx` and `stateSnapshot` (full game `State` + `rngState`). Starting a new save when there are already three (`MAX_SAVES`) deletes the one played longest ago. Imported saves aren't limited.                                                                                                           | 0              |
-| `events`            | Append-only event log (`EventRecord`). One document per game action, keyed `${saveId}:${idx}`.                                                                                                                                                                                                                                                                  | 0              |
+| `saves`             | Old save headers kept for listing, migration, import, and export. The live game no longer writes to this collection.                                                                                                                                                                                                                                            | 0              |
+| `events`            | The old append-only event logs, retained for export and migration. The live game no longer writes to this collection.                                                                                                                                                                                                                                           | 0              |
 | `teams`             | Teams (`TeamRecord`): name, colors and metadata, **without the roster**. v0→v1: optional `activeLeagueIds` and `autogen`; v1→v2: new `autogen` marker shape; v2→v3: optional `colors`, read through `teamColorsOf`; v3→v4: optional `logo`, the picked mascot; v4→v5: optional `logo.hiddenOnUniforms`; v5→v6: optional `jersey`, the picked front and stripes. | 6              |
 | `players`           | Players (`PlayerRecord`), keyed by a player ID that stays the same when the player changes teams. `teamId`, `section` and `orderIndex` place the player on a roster; a player without a team has `teamId` `FREE_AGENT_TEAM_ID`. v0→v1: optional `look`: face, body and kit. v1→v2: optional hitter `throwingHand`, left absent for existing players.            | 2              |
 | `completedGames`    | Finished games (`CompletedGameRecord`), keyed by `gameInstanceId`, so several saves of the same game share one record.                                                                                                                                                                                                                                          | 0              |
@@ -85,7 +85,7 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 | `seasonTeams`       | One per team in a season (`SeasonTeamRecord`), with its roster as it was when the season began.                                                                                                                                                                                                                                                                 | 0              |
 | `seasonGames`       | One per scheduled or played league game (`SeasonGameRecord`).                                                                                                                                                                                                                                                                                                   | 0              |
 | `seasonPlayerState` | How tired each pitcher is in a season (`SeasonPlayerStateRecord`), keyed `${seasonId}:${seasonTeamId}:${playerId}`.                                                                                                                                                                                                                                             | 0              |
-| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                                                                                                                                      | 0              |
+| `engineGames`       | One game on the engine package (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                                                                                                                                  | 0              |
 | `engineEvents`      | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                                                                                                                           | 0              |
 
 `TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
@@ -93,9 +93,6 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 ### SaveStore API
 
 ```ts
-SaveStore.createSave(setup: GameSetup, meta?: { name?: string; id?: string }): Promise<string>
-SaveStore.appendEvents(saveId: string, events: GameEvent[]): Promise<void>
-SaveStore.updateProgress(saveId: string, progressIdx: number, summary?: ProgressSummary): Promise<void>
 SaveStore.deleteSave(saveId: string): Promise<void>
 SaveStore.listSaves(): Promise<SaveRecord[]>               // most recently updated first
 SaveStore.exportRxdbSave(saveId: string): Promise<string>   // FNV-1a signed JSON bundle
@@ -106,19 +103,19 @@ SaveStore.importRxdbSave(json: string): Promise<SaveRecord> // verifies signatur
 
 Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 
-### Games on the new engine
+### Games on the engine package
 
 `src/features/engineGames/` stores them. `engineAdapter/keeper.ts` connects it to the engine, and the `useNewGameKeeper` hook to the screens.
 
 - `SaveStore` lists, deletes, exports and imports the saves of both engines, and its limit of three counts them together. Such a save has `onNewEngine: true` (`engineSaves.ts`). That file is part of the first download, so it must not import the engine.
-- A game has one record, which is also its save. `useRxdbGameSync` writes nothing for it.
+- A game has one record, which is also its save. The `saves` and `events` collections are never used to play or persist a live game.
 - `body.app` is what only the app knows: the save's name, the setup with the manager's settings, and `view`, the `State` that the screens showed. It is written with every state, so the two never disagree.
 - An answer is stored first and played after that (`answered` and `goOn` in `context/newEngine.ts`).
 - A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then. A game outside a league that was over when the app closed is counted three seconds after the next start (`countFinishedGames.ts`).
 - A league game has the id of its scheduled game and `seasonGameId` set, whatever that id looks like. It is on no list of saves and takes the place of none.
   - The season's pages find it by its note in `localStorage` (`seasonGameProgress.ts`), written at every half inning and when the page goes away. `noteKeptEngineGames` writes the note again if only the database has the game.
   - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishNewEngineGame.ts`).
-  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats, as for the earlier engine.
+  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats.
 - When the page goes away, the exact position also goes to `gameLeft` in `sessionStorage`, as for today's games. `openStored` takes whichever of the two is further along, and the other one if that is damaged.
 - A game that was left while the device is full is tried again for a minute, every five seconds (`gameSaver.ts`). Opening it again in that minute stores it first.
 
@@ -127,7 +124,7 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - Games with a higher `format` than this app knows are never written to, except to delete them.
 - `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
 - `claimGame` keeps a game to one tab.
-- Games of the old engine move over (`engineAdapter/carryOverSaves.ts`). `moveOldGames` looks for them after the app starts, and `GameInner` moves the one it opens. The new record is written first, and the old save is deleted after that. `body.app.carriedFrom` names that save, and `carriedAt` says when it was last saved, so a move that was cut short isn't done twice. One tab moves games at a time (a Web Lock), and a save that changed meanwhile is moved again. `canCarryOver` tells which saves can move: those from before February 25, 2026 don't say who pitches. A league game that is already on the new engine only goes back to an older position when the player chose that save (`chosen` in its note). A second save of the same game gets `countsAs`, the id under which its result counts. Both only happen while the new engine is on.
+- Games of the old engine move over (`engineAdapter/carryOverSaves.ts`). `moveOldGames` looks for them after the app starts, and `GameInner` moves the one it opens. The new record is written first, and the old save is deleted after that. `body.app.carriedFrom` names that save, and `carriedAt` says when it was last saved, so a move that was cut short isn't done twice. One tab moves games at a time (a Web Lock), and a save that changed meanwhile is moved again. `canCarryOver` tells which saves can move: those from before February 25, 2026 don't say who pitches. Those saves remain unchanged and exportable and never resume under the old engine. A league game that is already on the engine only goes back to an older position when the player chose that save (`chosen` in its note). A second save of the same game gets `countsAs`, the id under which its result counts.
 - `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert` in new code (imports and `leagueStore` still use `upsert`): after one failed write that collection's later ones wait forever.
 - RxDB keeps deleted documents on the disk with everything in them, and the app doesn't run its cleanup. That is why `removeStoredDoc` empties the big fields.
 
@@ -190,21 +187,8 @@ Import flow in `useImportCustomTeams` hook:
 
 ### Game Loop Integration
 
-```
-dispatch(action)
-  ├─→ onDispatchRef.current(action)   ← pushes into actionBufferRef (Game/index.tsx)
-  └─→ rawDispatch(action)             ← React state update → pitchKey++
-
-useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
-  ├─→ drain actionBufferRef, keep only game events (GAME_EVENT_TYPES)
-  └─→ SaveStore.appendEvents(saveId, events)
-
-new save made / half-inning / gameOver / manual save / going to another page of the app (not a reload or closed tab)
-  └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
-```
+`GameProviderWrapper` sends each action to `@blipit/engine` through `withNewEngine`. The adapter returns the next screen-facing `State`, play-by-play and typed events. `useNewGameKeeper` writes that engine save after each pitch and flushes manager answers before the resulting play is shown. `saves` and `events` have no live-game role.
 
 **Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored`, or `patchAllStored` for many documents at once (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
 
-**When the page may be going away** (`pagehide`, a hidden tab, or another screen of the app), `useRxdbGameSync` saves the exact position twice: in the save, and in `sessionStorage` under `gameLeft` (`leftGame.ts`), because a page that reloads may not live long enough for the database write. `GameInner` continues from `gameLeft` unless that game's save is further along or gone. Every write also stores the current `setup`, so changes to strategy and Manager Mode survive.
-
-**Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.
+**When the page may be going away**, the engine keeper writes the exact position to `engineGames` and `gameLeft` in `sessionStorage`. `GameInner` opens whichever engine position is further along. Setup changes and Manager Mode are part of the engine record's app labels.

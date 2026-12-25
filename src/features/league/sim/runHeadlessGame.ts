@@ -11,13 +11,15 @@
  * rows, which are written only once. That is why stats go first: once a game is 'completed'
  * nobody comes back for them.
  */
+import { isPlayoffGame } from "@blipit/league";
 import {
   GameHistoryStore,
   NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
+import { withNineSpots } from "@feat/gameplay/engineAdapter/lineups";
 import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
-import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
+import { setUpGame, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
@@ -76,19 +78,60 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-/** Where the new engine can't be loaded, or can't play a game, the old one does, as on screen. */
-const playToTheEnd = async (
-  options: HeadlessGameOptions,
-): Promise<HeadlessGame & { onNewEngine: boolean }> => {
-  try {
-    const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-    const game = await runNewEngineGameSim(options);
-    if (game) return { ...game, onNewEngine: true };
-  } catch (err) {
-    // The seed would fail the same way every time, and the season could never go on.
-    appLog.error("[runHeadlessGame] the old engine plays, because the new one failed:", err);
+const tiedForEngineFailure = (): GameSummary => ({
+  homeScore: 0,
+  awayScore: 0,
+  innings: 9,
+  lineScore: [[], []],
+  hits: [0, 0],
+  pitchers: [[], []],
+});
+
+const isTeamUnplayable = ({
+  order,
+  pitchers,
+}: {
+  order: string[];
+  pitchers: string[] | undefined;
+}): boolean => order.length < 9 || !pitchers?.length;
+
+const sideForEngineStartFailure = (
+  setup: HeadlessGameOptions["setup"],
+): "home" | "away" | "both" | null => {
+  const normalized = withNineSpots(setUpGame(setup));
+  const awayUnplayable = isTeamUnplayable({
+    order: normalized.lineupOrder[0],
+    pitchers: normalized.rosterPitchers[0],
+  });
+  const homeUnplayable = isTeamUnplayable({
+    order: normalized.lineupOrder[1],
+    pitchers: normalized.rosterPitchers[1],
+  });
+  if (awayUnplayable && !homeUnplayable) return "away";
+  if (homeUnplayable && !awayUnplayable) return "home";
+  if (homeUnplayable && awayUnplayable) return "both";
+  return null;
+};
+
+type HeadlessPlayResult =
+  | { kind: "played"; game: HeadlessGame }
+  | { kind: "forfeit"; side: "home" | "away" | "both" };
+
+const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessPlayResult> => {
+  const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+  const game = await runNewEngineGameSim(options);
+  if (!game) {
+    const side = sideForEngineStartFailure(options.setup);
+    if (!side) {
+      throw new Error("The engine could not start a game with playable lineups");
+    }
+    appLog.warn(
+      "[runHeadlessGame] The engine could not start this game. Recording a terminal result.",
+      { seasonGameId: options.setup.seasonGameId, side },
+    );
+    return { kind: "forfeit", side };
   }
-  return { ...runHeadlessGameSim(options), onNewEngine: false };
+  return { kind: "played", game };
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
@@ -115,10 +158,24 @@ async function playAndRecord(
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const { finalState, rngState, onNewEngine } = await playToTheEnd({
+  const played = await playToTheEnd({
     setup: { ...setup, seed: game.derivedSeed },
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
+  if (played.kind === "forfeit") {
+    // Both rosters are unplayable: choose the same team even when home field switches.
+    const outcome =
+      played.side !== "both"
+        ? forfeitedBy(played.side)
+        : isPlayoffGame(game)
+          ? forfeitedBy(game.homeSeasonTeamId < game.awaySeasonTeamId ? "away" : "home")
+          : tiedForEngineFailure();
+    const result: GameSummary = { ...outcome, engineFailure: "unplayable-roster" };
+    return (await applySeasonGameResult(db, game.id, result, { settleLater }))
+      ? { homeScore: result.homeScore, awayScore: result.awayScore }
+      : null;
+  }
+  const { finalState, rngState } = played.game;
   const summary = summarizeGame(finalState);
   const { homeScore, awayScore, innings } = summary;
 
@@ -134,7 +191,7 @@ async function playAndRecord(
     homeScore,
     awayScore,
     innings,
-    ...(onNewEngine && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
+    schemaVersion: NEW_ENGINE_HISTORY_VERSION,
   };
   for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
     try {

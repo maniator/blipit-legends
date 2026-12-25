@@ -107,7 +107,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
-    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
+    │   ├── engineGames/storage/    # Saved games of the engine package; see docs/rxdb-persistence.md
     │   ├── (no broadcast folder)   # 3D Broadcast code moved to packages/broadcast/src; this tree keeps route-level app integration
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
     │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
@@ -150,18 +150,17 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── index.tsx           # Saves page at /saves
     │   │   │   └── styles.ts           # Styled components for saves page
     │   │   ├── components/SavesModal/
-    │   │   │   ├── index.tsx           # Save management overlay: list, create, load, delete, export, import
+    │   │   │   ├── index.tsx           # Save overlay: keep current engine game; list, load, delete, export, import
     │   │   │   ├── styles.ts           # Styled components for saves modal
-    │   │   │   └── useSavesModal.ts    # Hook: calls useSaveStore for all save CRUD operations
+    │   │   │   └── useSavesModal.ts    # Hook: engine-game keep action plus old-save read/delete/import/export
     │   │   ├── components/SaveLimitNotice/  # Warns before a new game replaces the oldest save
     │   │   ├── components/SaveSlotList/
     │   │   │   ├── index.tsx           # Save row list UI + Load/Export/Delete buttons
     │   │   │   └── styles.ts           # Styled components for save slot list
     │   │   ├── hooks/
     │   │   │   ├── useImportSave.ts    # Save import from file or paste (used by SavesModal + SavesPage)
-    │   │   │   ├── useRxdbGameSync.ts  # Drains actionBufferRef → appendEvents on pitchKey advance
     │   │   │   ├── useSaveSlotActions.ts  # Stable callbacks: handleLoad, handleExport, handleDelete
-    │   │   │   └── useSaveStore.ts     # useLiveRxQuery wrapper for reactive saves list + stable write callbacks
+    │   │   │   └── useSaveStore.ts     # Reactive old/engine save list + stable view actions
     │   │   └── storage/
     │   │       ├── saveStore.ts        # SaveStore singleton + makeSaveStore() factory
     │   │       ├── schemaV1.ts         # saves (v0) + events (v0) schemas

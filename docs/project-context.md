@@ -51,7 +51,7 @@
 | Area                 | Key Files                                                                                                 |
 | -------------------- | --------------------------------------------------------------------------------------------------------- |
 | Simulation engine    | `packages/engine` (rules and decisions), `src/features/gameplay/engineAdapter/` (its link to the screens) |
-| Earlier engine       | `src/features/gameplay/context/reducer.ts` and adjacent files: old-save compatibility and load fallback   |
+| Legacy reducer       | Test fixtures only; production uses `screenReducer.ts` plus `@blipit/engine` through `engineAdapter/`     |
 | PRNG                 | New games: `packages/engine/src/random/`; earlier-engine compatibility: `src/shared/utils/rng.ts`         |
 | RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                            |
 | Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                                     |

@@ -7,33 +7,33 @@
 ```mermaid
 flowchart TB
   subgraph app["The app (src/)"]
-    sim["The earlier engine<br/>features/gameplay/context"]
+    bridge["Screen state and event adapter<br/>features/gameplay/context"]
     classic["Classic view"]
     three["3D Broadcast (beta)<br/>packages/broadcast"]
     teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]
-    store["Saved games of the new engine<br/>features/engineGames"]
+    store["Saved games of the engine package<br/>features/engineGames"]
   end
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
   scene["@blipit/scene3d<br/>packages/scene3d"]
-  sim -- "games saved on it" --> classic
-  sim -- "play events" --> three
-  sim -- "saves, stats" --> db
   league -- "plays skipped games" --> engine
   league --> db
   league --> rules
   engine -- "every new game" --> classic
   engine -- "every new game" --> three
   engine -- "saves" --> store
+  engine -- "state and events" --> bridge
+  bridge --> classic
+  bridge --> three
   three -- "play scripts" --> scene
   teamEditor -- "uniform preview" --> scene
   scene --> rules
   store -.-> db
 ```
 
-- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` remains for older saves and load fallback. Parts of this page that name files in that folder describe the earlier engine.
+- **Every game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** `src/features/gameplay/context/` still supplies the screen-facing state and bridges older saved data, but it no longer plays a production game.
 - **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
 - **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
@@ -51,7 +51,7 @@ Each package describes itself, and its README is the place for details:
 | [`@blipit/scene3d`](../packages/scene3d/README.md)     | Draws 3D Broadcast: players, movements, ballpark and cameras. Knows no rules and no screens |                                                                                                                                             |
 | [`@blipit/testing`](../packages/testing/README.md)     | Shared Vitest setup modules used by root app tests and package tests                        |                                                                                                                                             |
 
-None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. `@blipit/engine` plays every new game: how the app plugs it in is [below](#the-engine-plugged-in), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
+None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. `@blipit/engine` plays every game: how the app plugs it in is [below](#the-engine-plugged-in), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-engine-package).
 
 **A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
@@ -125,10 +125,10 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 **Persistence split:**
 
-| What                                                               | Where                                                       |
-| ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Game save state + events                                           | RxDB (`saves` + `events` collections via `useRxdbGameSync`) |
-| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                                              |
+| What                                                               | Where                                 |
+| ------------------------------------------------------------------ | ------------------------------------- |
+| Legacy save files and event logs (read/import/export only)         | RxDB (`saves` + `events` collections) |
+| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                        |
 
 ---
 
@@ -141,15 +141,15 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). The earlier engine plays one that the new engine can't be loaded for or can't finish. The parts:
+`packages/engine` plays every game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). A game is not allowed to fall back to the earlier rules if the engine cannot start or a saved game cannot migrate. The parts:
 
-- `context/newEngine.ts` is the bridge and type boundary to the engine adapter. `withNewEngine` wraps the earlier engine's reducer and hands every action of a new-engine game to that adapter.
-- `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
+- `context/newEngine.ts` is the bridge and type boundary to the engine adapter. `withNewEngine` wraps the screen-state reducer and hands every game action to that adapter.
+- `engineAdapter/` is loaded by `Game/index.tsx` for the game route. A load failure leaves the page with a reload message instead of starting the earlier engine. The adapter translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - `engineAdapter/teams.ts` makes a small, bounded power/speed tradeoff from rostered players' height and weight when building the team sheet. Each measurement works independently; a missing weight is estimated from height, and a player without a look stays neutral. The saved engine setup contains the adjusted ratings, so changing a roster later cannot change a game already in progress; no extra random draws are made. New games made from older teams with generated heights can differ from earlier versions.
 - Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
-- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
-- The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
+- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the engine package](rxdb-persistence.md#games-on-the-engine-package).
+- Older saves are copied into the engine's format before they open. A save that lacks the player information needed for migration stays unchanged and exportable; it is not played under the earlier rules.
 
 Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch" card to games in that browser: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`). `?engine=today` takes it away again.
 

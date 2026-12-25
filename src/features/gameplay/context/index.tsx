@@ -8,12 +8,13 @@ import type { NewEngine, PitchNote } from "./newEngine";
 import {
   NewEngineContext,
   NewEngineGameContext,
+  NewEngineStartFailureContext,
   PitchNotesContext,
   withNewEngine,
 } from "./newEngine";
 import type { PlayEvent } from "./playEvents";
 import { withPlayEvents } from "./playEvents";
-import reducer from "./reducer";
+import { screenReducer } from "./screenReducer";
 
 export type { DecisionType, OnePitchModifier } from "./decisionTypes";
 export type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
@@ -60,16 +61,11 @@ const initialState: State = createFreshGameState(["A", "B"]);
 
 export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
-  onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-  /** The new engine, once loaded. Without it the earlier engine plays. */
+  /** The engine used to play the game. Omitted by tests that only build screen state. */
   newEngine?: NewEngine | null;
-}> = ({ children, onDispatch, announcePreprocessor, newEngine = null }) => {
+}> = ({ children, announcePreprocessor, newEngine = null }) => {
   const [logState, dispatchLogger] = React.useReducer(logReducer, { announcements: [] });
-
-  // Use a ref so the wrapped dispatch is stable even if onDispatch identity changes.
-  const onDispatchRef = React.useRef(onDispatch);
-  onDispatchRef.current = onDispatch;
 
   // Use a ref so the preprocessor is always-current without re-creating the wrapper.
   const preprocessorRef = React.useRef(announcePreprocessor);
@@ -98,15 +94,15 @@ export const GameProviderWrapper: React.FunctionComponent<{
   const newEngineRef = React.useRef(newEngine);
   newEngineRef.current = newEngine;
 
-  const [{ game: state, events, newGame }, rawDispatch] = React.useReducer(
-    withNewEngine(withPlayEvents(reducer(injectingDispatch)), newEngineRef, (line) =>
-      injectingDispatch({ type: "log", payload: line }),
-    ),
-    { game: initialState, events: [], nextSeq: 1, newGame: null },
-  );
+  const [{ game: state, events, newGame, newEngineStartFailed = false }, rawDispatch] =
+    React.useReducer(
+      withNewEngine(withPlayEvents(screenReducer), newEngineRef, (line) =>
+        injectingDispatch({ type: "log", payload: line }),
+      ),
+      { game: initialState, events: [], nextSeq: 1, newGame: null },
+    );
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback((action) => {
-    onDispatchRef.current?.(action);
     rawDispatch(action);
   }, []);
 
@@ -122,11 +118,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
       <GameContext.Provider value={value}>
         <PlayEventsContext.Provider value={events}>
           <NewEngineContext.Provider value={newEngine}>
-            <NewEngineGameContext.Provider value={newGame}>
-              <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
-                {children}
-              </PitchNotesContext.Provider>
-            </NewEngineGameContext.Provider>
+            <NewEngineStartFailureContext.Provider value={newEngineStartFailed}>
+              <NewEngineGameContext.Provider value={newGame}>
+                <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
+                  {children}
+                </PitchNotesContext.Provider>
+              </NewEngineGameContext.Provider>
+            </NewEngineStartFailureContext.Provider>
           </NewEngineContext.Provider>
         </PlayEventsContext.Provider>
       </GameContext.Provider>

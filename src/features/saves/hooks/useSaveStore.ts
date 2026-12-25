@@ -6,14 +6,11 @@ import { lastPlayedFirst } from "@feat/saves/storage/saveLimit";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
-import type { GameEvent, GameSetup, ProgressSummary, SaveRecord } from "@storage/types";
+import type { SaveRecord } from "@storage/types";
 
 export interface SaveStoreHook {
   /** Reactively-updated list of all saves, sorted by most recently updated. */
   saves: SaveRecord[];
-  createSave: (setup: GameSetup, meta?: { name?: string; id?: string }) => Promise<string>;
-  appendEvents: (saveId: string, events: GameEvent[]) => Promise<void>;
-  updateProgress: (saveId: string, progressIdx: number, summary?: ProgressSummary) => Promise<void>;
   deleteSave: (saveId: string) => Promise<void>;
   exportRxdbSave: (saveId: string) => Promise<string>;
   importRxdbSave: (json: string) => Promise<SaveRecord>;
@@ -59,22 +56,6 @@ export const useSaveStore = (): SaveStoreHook => {
     [results, engineGames, isLoading],
   );
 
-  const createSave = React.useCallback(
-    (setup: GameSetup, meta?: { name?: string; id?: string }) => SaveStore.createSave(setup, meta),
-    [],
-  );
-
-  const appendEvents = React.useCallback(
-    (saveId: string, events: GameEvent[]) => SaveStore.appendEvents(saveId, events),
-    [],
-  );
-
-  const updateProgress = React.useCallback(
-    (saveId: string, progressIdx: number, summary?: ProgressSummary) =>
-      SaveStore.updateProgress(saveId, progressIdx, summary),
-    [],
-  );
-
   const deleteSave = React.useCallback((saveId: string) => SaveStore.deleteSave(saveId), []);
 
   const exportRxdbSave = React.useCallback(
@@ -86,9 +67,6 @@ export const useSaveStore = (): SaveStoreHook => {
 
   return {
     saves,
-    createSave,
-    appendEvents,
-    updateProgress,
     deleteSave,
     exportRxdbSave,
     importRxdbSave,

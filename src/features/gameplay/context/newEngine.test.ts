@@ -37,16 +37,17 @@ describe("withNewEngine", () => {
     expect(sim).toMatchObject({ newGame: started, game: started.view });
   });
 
-  it("falls back to the old engine when the new one isn't there or can't play the teams", () => {
+  it("preserves the previous screen when the engine cannot start", () => {
     const broken = engineWith({
       start: () => {
         throw new Error("no catcher");
       },
     });
-    for (const current of [null, broken]) {
-      const sim = withNewEngine(classic, { current }, vi.fn())(idle, setTeams(7));
-      expect(sim).toMatchObject({ newGame: null, game: { teams: ["classic", "classic"] } });
-    }
+    const reduce = withNewEngine(classic, { current: broken }, vi.fn());
+    const result = reduce(idle, setTeams(7));
+    expect(result).toEqual({ ...idle, newEngineStartFailed: true });
+    expect(result.game).toBe(idle.game);
+    expect(result.events).toBe(idle.events);
   });
 
   it("numbers the events, writes the lines, and changes nothing when nothing happened", () => {
