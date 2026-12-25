@@ -7,7 +7,6 @@ import { significanceOf } from "../../timeline/significance";
 import { directionOf } from "../../timeline/toward";
 import type { BoothRequest } from "../types";
 import { sponsorOf } from "../writer/commercials";
-import { promoOf } from "../writer/promos";
 
 /** `quick` is for the Fast speed: only the call of a play, and only a short one. */
 export type ClassicPace = "full" | "quick";
@@ -19,7 +18,7 @@ const SECONDS = {
   matchup: 5,
   stretch: 6,
   half_break: 10,
-  /** With a commercial or a promo in it, so that the score and the next hitter are still told. */
+  /** With a commercial in it, so that the score and the next hitter are still told. */
   sponsored_break: 16,
   final: 14,
   /** Jim's turn: a word on a play, or some talk between two pitches. */
@@ -108,11 +107,10 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
   // The break ends with who comes to bat.
   if (endsHalf) {
     const isStretch = after.inning === 7 && after.atBat === 1;
-    const isSponsored = sponsorOf(after) !== null || promoOf(after, "radio") !== null;
     return [
       ...calls,
       ...(isStretch ? [at("stretch")] : []),
-      at("half_break", isSponsored ? SECONDS.sponsored_break : SECONDS.half_break),
+      at("half_break", sponsorOf(after) ? SECONDS.sponsored_break : SECONDS.half_break),
     ];
   }
   // A runner thrown out leaves the same hitter at the plate.
