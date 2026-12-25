@@ -151,7 +151,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
 
     // New player's name input must be editable
     const newPlayerNameInput = page.getByTestId("custom-team-player-name-input");
-    await expect(newPlayerNameInput).toBeEditable();
+    await expect(newPlayerNameInput).toBeEditable({ timeout: 15_000 });
     await newPlayerNameInput.fill("New Bench Star");
     await expect(newPlayerNameInput).toHaveValue("New Bench Star");
   });

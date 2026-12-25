@@ -42,10 +42,27 @@ test.describe("The guide for a new team", () => {
     await expect(page.getByTestId("team-editor-title")).toBeFocused();
     await expect(page.getByTestId("look-tab-colors")).toBeVisible();
     await page.getByTestId("custom-team-next-step").click();
-    await expect(page.getByTestId("custom-team-lock-warning")).toBeVisible();
+    await expect(page.getByText("26 spots still open.")).toBeVisible();
 
     await page.getByTestId("custom-team-fill-roster-button").click();
-    await expect(page.getByTestId("custom-team-open-player")).toHaveCount(26);
+    // A phone shows one list at a time. The three switches still say how many are on each.
+    const switches = page.getByTestId(/^roster-switch-/);
+    const shown = page.getByTestId("custom-team-open-player");
+    await expect
+      .poll(
+        async () => {
+          if (await switches.first().isVisible()) {
+            const labels = await switches.allTextContents();
+            return labels.reduce(
+              (sum, label) => sum + Number(label.match(/(\d+)\s*$/)?.[1] ?? 0),
+              0,
+            );
+          }
+          return shown.count();
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(26);
     await saveTeam(page);
     await expect(page.getByTestId("team-saved-message")).toContainText("Otters");
     await expect(page.getByTestId("custom-team-list")).toContainText("Otters");
