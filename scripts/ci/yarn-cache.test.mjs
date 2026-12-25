@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 
 test("dependency-installing jobs use the cache with the right container image", () => {
   const counts = {
-    "ci.yml": 4,
+    "ci.yml": 3,
     "copilot-setup-steps.yml": 1,
     "lint.yml": 1,
     "photo-booth.yml": 1,

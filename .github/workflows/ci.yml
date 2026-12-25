@@ -240,17 +240,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Use Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Install dependencies
-        uses: ./.github/actions/yarn-install
-
+      # The reports are Vitest blob files. Merging them with the same Istanbul
+      # library Vitest uses is the coverage check, without a workspace install
+      # on the way to the required build.
       - name: Download coverage
         uses: actions/download-artifact@v4
         with:
@@ -259,9 +251,7 @@ jobs:
           merge-multiple: true
 
       - name: Check merged coverage
-        run: >-
-          yarn vitest --config packages/broadcast/vitest.config.ts
-          --merge-reports=.vitest-reports --coverage
+        run: node scripts/merge-broadcast-coverage.mjs .vitest-reports
 
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
