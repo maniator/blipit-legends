@@ -74,16 +74,6 @@ export const autoTeamColors = (teamId: string): TeamColors =>
 export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColors =>
   parseTeamColors(team.colors) ?? autoTeamColors(team.id);
 
-/**
- * What each team wears when they meet: [away, home].
- * MLB-style: each team keeps the colors it chose. Home wears white; road wears gray.
- * No opponent-based swapping.
- */
-export const matchupColors = (
-  away: TeamColors,
-  home: TeamColors,
-): readonly [away: TeamColors, home: TeamColors] => [away, home];
-
 const contrast = (a: string, b: string): number => {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);

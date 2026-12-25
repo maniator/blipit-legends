@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   autoTeamColors,
-  colorsLookAlike,
-  matchupColors,
   smallTextOn,
   TEAM_COLOR_OPTIONS,
   teamColorsOf,
@@ -13,7 +11,6 @@ import {
 } from "./teamColors";
 
 const NAVY_RED = { primary: "#0b2a5b", secondary: "#c8102e" };
-const SLATE_SKY = { primary: "#263746", secondary: "#62b5e5" };
 const GREEN_GOLD = { primary: "#0a5c3a", secondary: "#e0a526" };
 
 describe("autoTeamColors", () => {
@@ -66,41 +63,6 @@ describe("teamColorsOf", () => {
   });
 });
 
-describe("matchupColors", () => {
-  it("leaves clearly different teams alone", () => {
-    expect(matchupColors(NAVY_RED, GREEN_GOLD)).toEqual([NAVY_RED, GREEN_GOLD]);
-  });
-
-  it("swaps the road team's colors when both wear a dark blue", () => {
-    expect(matchupColors(NAVY_RED, SLATE_SKY)).toEqual([
-      { primary: "#c8102e", secondary: "#0b2a5b" },
-      SLATE_SKY,
-    ]);
-  });
-
-  it("swaps when both teams chose the same colors", () => {
-    expect(matchupColors(NAVY_RED, NAVY_RED)[0].primary).toBe("#c8102e");
-  });
-
-  it("wears silver when both of the road team's colors are too close to a dark home color", () => {
-    const allNavy = { primary: "#0b2a5b", secondary: "#12284b" };
-    expect(matchupColors(allNavy, NAVY_RED)[0]).toEqual({
-      primary: "#a7b1b7",
-      secondary: "#0b2a5b",
-    });
-  });
-
-  it("never lets two teams wear main colors that look alike, whatever they picked", () => {
-    const values = TEAM_COLOR_OPTIONS.map((option) => option.value);
-    for (const home of values)
-      for (const primary of values)
-        for (const secondary of values) {
-          const [away] = matchupColors({ primary, secondary }, { primary: home, secondary: home });
-          expect(colorsLookAlike(away.primary, home)).toBe(false);
-        }
-  });
-});
-
 describe("uniformColors", () => {
   it("dresses the home team in white with team-color lettering", () => {
     const home = uniformColors(NAVY_RED, "home");
@@ -108,15 +70,11 @@ describe("uniformColors", () => {
     expect(home).toMatchObject({ cap: "#0b2a5b", capLetter: "#c8102e", lettering: "#0b2a5b" });
   });
 
-  it("dresses the road team in its main color over gray", () => {
+  it("dresses the road team in gray with team-color lettering", () => {
     const road = uniformColors(NAVY_RED, "road");
-    expect(road.jersey).toBe("#0b2a5b");
-    expect(road.pants).not.toBe(road.jersey);
-  });
-
-  it("uses a gray road jersey when the main color is pale", () => {
-    const road = uniformColors({ primary: "#ffd700", secondary: "#1d1d1f" }, "road");
-    expect(road.jersey).toBe(road.pants);
+    expect(road.jersey).toBe("#9ea2a7");
+    expect(road.pants).toBe("#9ea2a7");
+    expect(road.cap).toBe("#0b2a5b");
   });
 
   it("takes the clearer accent for letters when the main color is weak on the jersey", () => {
