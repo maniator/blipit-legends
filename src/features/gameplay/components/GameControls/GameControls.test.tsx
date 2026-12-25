@@ -349,6 +349,18 @@ describe("GameControls", () => {
       expect(screen.getByRole("heading", { name: "Red Sox Substitutions" })).toBeInTheDocument();
     });
 
+    it("names the team before the teams are read, and when it was deleted", () => {
+      localStorage.setItem("managerMode", "true");
+      renderWithContext(
+        <GameControls gameStarted leagueTeam={1} />,
+        makeContextValue({
+          teams: ["ct_yankees", "ct_redsox"],
+          teamLabels: ["Yankees", "Red Sox"],
+        }),
+      );
+      expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
+    });
+
     it("keeps the team when Manager Mode is turned off and on, or another tab picks a team", () => {
       localStorage.setItem("managerMode", "true");
       localStorage.setItem("managedTeam", "1");
