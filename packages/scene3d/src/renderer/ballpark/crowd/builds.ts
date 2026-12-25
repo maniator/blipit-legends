@@ -27,6 +27,8 @@ const SIDES = [
   { upperarm: 7, lowerarm: 8, hand: 9, thigh: 14, calf: 15, foot: 16 },
   { upperarm: 11, lowerarm: 12, hand: 13, thigh: 17, calf: 18, foot: 19 },
 ] as const;
+/** The part of a model that is its clothes and the skin between them, as numbered in `build.py`. */
+const CLOTHES = 17;
 const THIGHS: readonly number[] = SIDES.map((bone) => bone.thigh);
 /** Pelvis, spine, neck, head and shoulder blades. */
 const TRUNK: ReadonlySet<number> = new Set([0, 1, 2, 3, 4, 5, 6, 10]);
@@ -54,6 +56,7 @@ const LIMBS = {
 } as const satisfies Record<string, Profile>;
 /** Heights between which the trunk hands over to the legs. */
 const [LEGS, HIPS] = [0.44, 0.52];
+const SHOULDERS = 0.83;
 /** Hands rest on the top of a thigh, so that hardly moves. */
 const THIGH_TOP = 0.1;
 
@@ -201,6 +204,139 @@ const bellyAt = ({ stature, spine, front }: Figure, [x, y, z]: Vector): number =
   return at(BELLY, y / stature) * (stature / 1.8) * round * deep;
 };
 
+/** Where along a triangle its cloth is compared with somebody heavier: its middle and its edges. */
+const SPOTS = [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]] as const; // prettier-ignore
+/** Rounds of moving the corners closer to what the cloth between them should do. */
+const ROUNDS = 10;
+
+/**
+ * A simple body may have no point at all between its hips and its chest, and then no belly either:
+ * it would pop out as somebody comes near. So the corners of its cloth move as far as it takes for
+ * the cloth between them to be about where it is on the most detailed body.
+ */
+const stretch = (
+  moves: Float32Array,
+  rest: Float32Array,
+  corners: readonly number[],
+  weld: Uint32Array,
+  body: Figure,
+): void => {
+  const count = (corners.length / 3) * SPOTS.length;
+  const wanted = new Float32Array(count * 4);
+  for (let s = 0; s < count; s++) {
+    const t = Math.floor(s / SPOTS.length) * 3;
+    const spot = SPOTS[s % SPOTS.length]!;
+    const p: Vector = [0, 0, 0];
+    for (let c = 0; c < 3; c++)
+      for (let k = 0; k < 3; k++) p[k]! += rest[corners[t + c]! * 3 + k]! * spot[c]!;
+    const own: Vector = [0, 0, 0];
+    addCore(own, body, p, 1);
+    wanted.set(own, s * 4);
+    wanted[s * 4 + 3] = bellyAt(body, p);
+  }
+  const pull = new Float32Array(moves.length);
+  const weight = new Float32Array(weld.length);
+  for (let round = 0; round < ROUNDS; round++) {
+    pull.fill(0);
+    weight.fill(0);
+    for (let s = 0; s < count; s++) {
+      const t = Math.floor(s / SPOTS.length) * 3;
+      const [u, v, w] = SPOTS[s % SPOTS.length]!;
+      const [a, b, c] = [weld[corners[t]!]!, weld[corners[t + 1]!]!, weld[corners[t + 2]!]!];
+      weight[a]! += u;
+      weight[b]! += v;
+      weight[c]! += w;
+      for (let k = 0; k < 4; k++) {
+        const off = wanted[s * 4 + k]! - u * moves[a * 4 + k]! - v * moves[b * 4 + k]! - w * moves[c * 4 + k]!; // prettier-ignore
+        pull[a * 4 + k]! += u * off;
+        pull[b * 4 + k]! += v * off;
+        pull[c * 4 + k]! += w * off;
+      }
+    }
+    for (let i = 0; i < weld.length; i++)
+      if (weight[i]) for (let k = 0; k < 4; k++) moves[i * 4 + k]! += pull[i * 4 + k]! / weight[i]!;
+  }
+  const most = [0, 1, 2, 3].map((k) => {
+    let top = 0;
+    for (let s = 0; s < count; s++) top = Math.max(top, Math.abs(wanted[s * 4 + k]!));
+    return top;
+  });
+  const limited = (v: number, k: number): number =>
+    // Nobody ends up bigger than on the detailed body, and still nobody grows backwards.
+    Math.min(most[k]!, Math.max(k > 1 ? 0 : -most[k]!, v));
+  // Points that share a place stay together, also where the cloth of an arm begins.
+  for (let i = 0; i < weld.length; i++) {
+    const from = weld[i]!;
+    if (weight[from])
+      for (let k = 0; k < 4; k++) moves[i * 4 + k] = limited(moves[from * 4 + k]!, k);
+  }
+};
+
+/** A shirt this close under a jacket, in metres, moves with it. */
+const UNDER = 0.06;
+/** Rows, 1 cm high, in which to look for what covers a point. */
+const ROW = 0.01;
+
+/**
+ * Between two points a jacket goes straight where the shirt under it bends, so the shirt would come
+ * out in front. What lies under cloth at the belt gets the very move of the cloth above it.
+ */
+const tuck = (
+  moves: Float32Array,
+  rest: Float32Array,
+  index: ArrayLike<number>,
+  body: readonly boolean[],
+  stature: number,
+): void => {
+  const [low, high] = [0.44 * stature, 0.78 * stature];
+  const inside = (i: number): boolean => body[i]! && rest[i * 3 + 1]! > low && rest[i * 3 + 1]! < high; // prettier-ignore
+  /** Triangles that face forward, nine numbers each: corners, one of them, and the way to weigh them. */
+  const covers: number[] = [];
+  const rows: number[][] = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const a = index[t]!;
+    const b = index[t + 1]!;
+    const c = index[t + 2]!;
+    if (!inside(a) && !inside(b) && !inside(c)) continue;
+    const ax = rest[a * 3]!;
+    const ay = rest[a * 3 + 1]!;
+    const by = rest[b * 3 + 1]!;
+    const cy = rest[c * 3 + 1]!;
+    const [bx, cx] = [rest[b * 3]! - ax, rest[c * 3]! - ax];
+    const area = bx * (cy - ay) - cx * (by - ay);
+    if (area < 1e-7) continue;
+    const last = Math.floor((Math.min(high, Math.max(ay, by, cy)) - low) / ROW);
+    for (let k = Math.max(0, Math.floor((Math.min(ay, by, cy) - low) / ROW)); k <= last; k++)
+      (rows[k] ??= []).push(covers.length);
+    covers.push(a, b, c, ax, ay, (cy - ay) / area, -cx / area, (ay - by) / area, bx / area);
+  }
+  const before = moves.slice();
+  for (let i = 0; i < body.length; i++) {
+    if (!inside(i)) continue;
+    const x = rest[i * 3]!;
+    const y = rest[i * 3 + 1]!;
+    const z = rest[i * 3 + 2]!;
+    let nearest = UNDER;
+    for (const at of rows[Math.floor((y - low) / ROW)] ?? []) {
+      const dx = x - covers[at + 3]!;
+      const dy = y - covers[at + 4]!;
+      const v = dx * covers[at + 5]! + dy * covers[at + 6]!;
+      if (v < 0) continue;
+      const w = dx * covers[at + 7]! + dy * covers[at + 8]!;
+      const u = 1 - v - w;
+      if (w < 0 || u < 0) continue;
+      const a = covers[at]!;
+      const b = covers[at + 1]!;
+      const c = covers[at + 2]!;
+      const above = u * rest[a * 3 + 2]! + v * rest[b * 3 + 2]! + w * rest[c * 3 + 2]! - z;
+      if (above < 0.001 || above > nearest) continue;
+      nearest = above;
+      for (let k = 0; k < 4; k++)
+        moves[i * 4 + k] = u * before[a * 4 + k]! + v * before[b * 4 + k]! + w * before[c * 4 + k]!;
+    }
+  }
+};
+
 /** Farthest a point can move, in metres: what the attribute's 1 stands for. */
 export const HEFT = 0.12;
 
@@ -232,8 +368,10 @@ const weldOf = (rest: { count: number; getX: At; getY: At; getZ: At }): Uint32Ar
   const first = new Map<number, number>();
   const weld = new Uint32Array(rest.count);
   for (let i = 0; i < rest.count; i++) {
-    // Three 16-bit numbers in one.
-    const key = ((rest.getX(i) + 32768) * 65536 + rest.getY(i) + 32768) * 65536 + rest.getZ(i);
+    // Three numbers in one, to the half millimetre.
+    const x = Math.round(rest.getX(i) / 4) + 8192;
+    const y = Math.round(rest.getY(i) / 4) + 8192;
+    const key = (x * 16385 + y) * 16385 + Math.round(rest.getZ(i) / 4) + 8192;
     const known = first.get(key);
     if (known === undefined) first.set(key, i);
     weld[i] = known ?? i;
@@ -263,33 +401,51 @@ export const addBuilds = (
     const rest = geometry.getAttribute("position");
     const skin = geometry.getAttribute("skin");
     const near = level < shaded;
-    const heft = new Int8Array(rest.count * 4);
-    const [thin, fat] = [new Float32Array(rest.count * 3), new Float32Array(rest.count * 3)];
+    const thin = new Float32Array(rest.count * 3);
+    /** Sideways, up, forward, and forward for a belly. */
+    const moves = new Float32Array(rest.count * 4);
+    const body: boolean[] = [];
     for (let i = 0; i < rest.count; i++) {
       const p: Vector = [rest.getX(i) / units, rest.getY(i) / units, rest.getZ(i) / units];
-      const own: Vector = [0, 0, 0];
-      let belly = 0;
+      thin.set(p, i * 3);
+      const part = rest.getW(i) % 32;
+      body.push(part === CLOTHES);
       // Caps, cups and phones are the same for everybody.
-      if (rest.getW(i) % 32 > 15.5) {
-        const [a, b] = [skin.getX(i), skin.getY(i)];
-        // From afar everything follows one bone.
-        const share = near ? skin.getZ(i) / 255 : 1;
-        addMove(own, figure, a, p, share);
-        if (share < 1) addMove(own, figure, b, p, 1 - share);
-        belly = bellyAt(figure, p) * ((isCore(a) ? share : 0) + (isCore(b) ? 1 - share : 0));
-      }
-      for (let k = 0; k < 3; k++) {
-        heft[i * 4 + k] = byte(own[k]! / HEFT);
-        thin[i * 3 + k] = p[k]!;
-        fat[i * 3 + k] = p[k]! + own[k]!;
-      }
-      heft[i * 4 + 3] = byte(belly / HEFT);
-      fat[i * 3 + 2]! += belly;
+      if (part < 15.5) continue;
+      const own: Vector = [0, 0, 0];
+      const [a, b] = [skin.getX(i), skin.getY(i)];
+      // From afar everything follows one bone.
+      const share = near ? skin.getZ(i) / 255 : 1;
+      addMove(own, figure, a, p, share);
+      if (share < 1) addMove(own, figure, b, p, 1 - share);
+      moves.set(own, i * 4);
+      moves[i * 4 + 3] =
+        bellyAt(figure, p) * ((isCore(a) ? share : 0) + (isCore(b) ? 1 - share : 0));
     }
+    const index = geometry.index!.array;
+    const weld = weldOf(rest);
+    if (level) {
+      const corners: number[] = [];
+      for (let t = 0; t < index.length; t += 3) {
+        const three = [index[t]!, index[t + 1]!, index[t + 2]!];
+        const trunk = three.every((i) => {
+          const height = rest.getY(i) / units / stature;
+          return body[i] && isCore(skin.getX(i)) && height > LEGS && height < SHOULDERS;
+        });
+        if (trunk) corners.push(...three);
+      }
+      stretch(moves, thin, corners, weld, figure);
+    }
+    if (near) tuck(moves, thin, index, body, stature);
+    const heft = new Int8Array(moves.length);
+    for (let i = 0; i < heft.length; i++) heft[i] = byte(moves[i]! / HEFT);
     geometry.setAttribute("heft", new BufferAttribute(heft, 4, true));
     if (!near) return;
-    const weld = weldOf(rest);
-    const index = geometry.index!.array;
+    const fat = thin.slice();
+    for (let i = 0; i < rest.count; i++) {
+      for (let k = 0; k < 3; k++) fat[i * 3 + k]! += moves[i * 4 + k]!;
+      fat[i * 3 + 2]! += moves[i * 4 + 3]!;
+    }
     const [before, after] = [facing(thin, index, weld), facing(fat, index, weld)];
     const bend = new Int8Array(rest.count * 4);
     for (let i = 0; i < rest.count; i++)

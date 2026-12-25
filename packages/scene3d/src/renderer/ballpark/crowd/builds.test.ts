@@ -95,6 +95,28 @@ describe("the builds in a crowd", () => {
   });
 });
 
+type Triangle = readonly [number, number, number];
+/** How far forward the cloth that faces forward reaches at this height and distance from the middle. */
+const foremost = (
+  at: readonly Point[],
+  cloth: readonly Triangle[],
+  [x, y]: readonly number[],
+  edge = 0.02,
+) => {
+  let most = -Infinity;
+  for (const [a, b, c] of cloth) {
+    const [p, q, r] = [at[a]!, at[b]!, at[c]!];
+    const area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
+    if (area < 1e-7) continue;
+    const v = ((x! - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (y! - p[1])) / area;
+    const w = ((q[0] - p[0]) * (y! - p[1]) - (x! - p[0]) * (q[1] - p[1])) / area;
+    // The triangles round a point itself, which touch it with an edge, don't count.
+    if (v < edge || w < edge || v + w > 1 - edge) continue;
+    most = Math.max(most, p[2] + v * (q[2] - p[2]) + w * (r[2] - p[2]));
+  }
+  return most;
+};
+
 describe("a heavier and a slimmer body", () => {
   /** Widest and farthest forward at these heights, as shares of how tall the person is. */
   const measure = (
@@ -133,6 +155,48 @@ describe("a heavier and a slimmer body", () => {
       if (level < 2) expect(heavy.front - plain.front, who).toBeGreaterThan(0.02);
       expect(heavy.front - plain.front, who).toBeLessThan(0.15);
       expect(heavy.back, who).toBeGreaterThan(plain.back - 0.02);
+    }
+  });
+
+  it("keeps a shirt under the jacket that covers it", () => {
+    let [covered, out] = [0, 0];
+    for (const { library, body, i } of everyone)
+      body.levels.slice(0, 2).forEach((g, level) => {
+        const slim = bodyAt(library, i, level).rest;
+        const heavy = bodyAt(library, i, level, BUILDS.heavy).built;
+        const index = g.index!.array;
+        const { part } = bodyAt(library, i, level);
+        const atBelt = ([x, y]: Point): boolean => y > 0.5 * body.stature && y < 0.72 * body.stature && Math.abs(x) < 0.15; // prettier-ignore
+        const cloth: Triangle[] = [];
+        for (let t = 0; t < index.length; t += 3) {
+          const corners = [index[t]!, index[t + 1]!, index[t + 2]!] as [number, number, number];
+          if (part[corners[0]] === PART.body && corners.some((k) => atBelt(slim[k]!))) cloth.push(corners); // prettier-ignore
+        }
+        slim.forEach((p, k) => {
+          if (part[k] !== PART.body || !atBelt(p)) return;
+          const gap = foremost(slim, cloth, p) - p[2];
+          if (gap < 0.002 || gap > 0.05) return;
+          covered++;
+          if (foremost(heavy, cloth, heavy[k]!) < heavy[k]![2]) out++;
+        });
+      });
+    expect(covered).toBeGreaterThan(500);
+    // A few at the very edge of a jacket look out from under it, as cloth does.
+    expect(out / covered).toBeLessThan(0.05);
+  });
+
+  it("keeps a belly on the simpler body that is drawn a little farther off", () => {
+    for (const { library, body, i } of everyone) {
+      if (body.levels.length < 2) continue;
+      const [near, far] = [0, 1].map((level) => {
+        const { rest, built, part } = bodyAt(library, i, level, BUILDS.heavy);
+        const index = body.levels[level]!.index!.array;
+        const cloth = Array.from({ length: index.length / 3 }, (_, t) => [index[t * 3]!, index[t * 3 + 1]!, index[t * 3 + 2]!] as const).filter(([a]) => part[a] === PART.body); // prettier-ignore
+        const spots = [-0.06, -0.01, 0.04].map((x) => [x, 0.61 * body.stature]);
+        return spots.reduce((sum, spot) => sum + foremost(built, cloth, spot, 0) - foremost(rest, cloth, spot, 0), 0) / 3; // prettier-ignore
+      }) as [number, number];
+      // Otherwise it pops out as somebody comes near.
+      expect(far / near, body.name).toBeGreaterThan(0.45);
     }
   });
 

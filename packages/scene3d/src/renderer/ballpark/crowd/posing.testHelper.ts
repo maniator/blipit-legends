@@ -22,8 +22,9 @@ export const readLibrary = (name = "crowd"): Promise<CrowdLibrary> => {
 };
 
 export interface Body {
-  /** Every point as it was modelled. */
+  /** Every point as it was modelled, and as it is on this build. */
   rest: Point[];
+  built: Point[];
   part: number[];
   /** The bone each point mostly follows. */
   bone: number[];
@@ -89,6 +90,7 @@ export const bodyAt = (
   };
   return {
     rest,
+    built,
     part: ids.map((i) => position.getW(i) % 32),
     bone: ids.map((i) => skin.getX(i)),
     along: ids.map((i) => skin.getW(i) / 255),
