@@ -1,13 +1,19 @@
 import {
+  AVERAGE_MANAGER,
   buntBrain,
   hookBrain,
   isBetterBat,
   isLightBat,
+  isPitchForStyle,
   isPitchToRunOn,
   isWorthABat,
+  pinchHitterBrain,
+  pinchRunnerBrain,
   rankBench,
   stealNeeds,
   strategyBrain,
+  styledHook,
+  styledStealNeeds,
   walkBrain,
   wantsBuntAsked,
   wantsPinchHitterAsked,
@@ -20,6 +26,7 @@ import type {
   AskMap,
   DecidedBy,
   Game,
+  ManagerStyle,
   PitchPlan,
   Player,
   PlayerId,
@@ -32,7 +39,7 @@ import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
-import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
+import { AFTER_WALK, FRESH_HALF, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
 import {
   batterId,
   batterNow,
@@ -49,6 +56,30 @@ type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
 
 const lineupOf = (game: Game): Player[] =>
   game.now.teams[batting(game)].batting.map((id) => hitterNow(game, id));
+
+const styleOf = (game: Game, side: Side): ManagerStyle | undefined =>
+  game.setup.teams[side].manager;
+
+/** Who would bat for the batter who is up, if this manager had to say. */
+const pinchHitterFor = (game: Game, style: ManagerStyle): PlayerId | null => {
+  const side = batting(game);
+  const pitcher = pitcherNow(game);
+  return pinchHitterBrain(game.now, hitterNow(game, batterId(game)), pitcher, {
+    bench: game.now.teams[side].bench.map((id) => hitterNow(game, id)),
+    innings: game.setup.rules.innings,
+    starter: pitcher.id === game.setup.teams[fielding(game)].startingPitcher,
+    style,
+  });
+};
+
+/** The base that a steal could be tried from now. */
+const stealFrom = (game: Game, person: boolean): 1 | 2 | null => {
+  const { now } = game;
+  if (!styleOf(game, batting(game)) || now.outs < 2) return wantsStealAsked(now)?.from ?? null;
+  // With two out a runner on second scores on most hits anyway, so a person isn't asked.
+  const from = wantsStealAsked({ ...now, outs: 0 })?.from ?? null;
+  return person && from === 2 ? null : from;
+};
 
 /** A kind of prompt, when it comes up, and what the computer says to it. */
 interface Prompt<K extends ManagerKind> {
@@ -113,22 +144,31 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     side: "batting",
     context: (game, person) => {
       const { settings } = game.now.teams[batting(game)];
-      const from = settings.steal ? wantsStealAsked(game.now)?.from : undefined;
+      const from = settings.steal ? stealFrom(game, person) : null;
       // The computer never runs on top of its own bunt sign.
       if (!from || (!person && game.now.order === "bunt")) return null;
       const runner = game.now.bases[from - 1]!.id;
       const { stealAt, computerStealAt } = settings;
       const lineup = lineupOf(game);
       const { speed } = playerOf(game.setup, batting(game), runner).ratings;
+      const lightBat = isLightBat(hitterNow(game, batterId(game)), lineup, pitcherNow(game));
+      const style = styleOf(game, batting(game));
+      const thinksOf = Math.min(stealAt, computerStealAt);
       const least = person
         ? stealAt
-        : stealNeeds(game.now, Math.min(stealAt, computerStealAt), {
-            lightBat: isLightBat(hitterNow(game, batterId(game)), lineup, pitcherNow(game)),
-            quickest: lineup.every((other) => other.ratings.speed <= speed),
-          });
+        : style
+          ? styledStealNeeds(game.now, thinksOf, {
+              ...{ from, lightBat, style },
+              quicker: lineup.filter((other) => other.ratings.speed > speed).length / 8,
+            })
+          : stealNeeds(game.now, thinksOf, {
+              lightBat,
+              quickest: lineup.every((other) => other.ratings.speed <= speed),
+            });
       if (least >= 1) return null;
       const chance = stealChance(game, runner);
-      if (person ? chance < least : !isPitchToRunOn(game.now, chance - least)) return null;
+      const isPitch = style ? isPitchForStyle : isPitchToRunOn;
+      if (person ? chance < least : !isPitch(game.now, chance - least)) return null;
       return { runner, to: from === 1 ? 2 : 3, chance };
     },
     ifSilent: "hold",
@@ -140,15 +180,27 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
   },
   pinchHitter: {
     side: "batting",
-    context: (game) => {
+    context: (game, person) => {
       const side = batting(game);
       const team = game.now.teams[side];
-      if (!team.settings.pinchHitter || !wantsPinchHitterAsked(game.now)) return null;
+      if (!team.settings.pinchHitter) return null;
+      // A person is asked when an average manager would send someone up, and in the old moments.
+      const isMoment =
+        styleOf(game, side) && !(person && wantsPinchHitterAsked(game.now))
+          ? game.now.balls + game.now.strikes === 0 &&
+            pinchHitterFor(game, person ? AVERAGE_MANAGER : styleOf(game, side)!) !== null
+          : wantsPinchHitterAsked(game.now);
+      if (!isMoment) return null;
       const bench = team.bench.map((id) => hitterNow(game, id));
       return { batter: batterId(game), bench: rankBench(bench, pitcherNow(game)) };
     },
     ifSilent: "stay",
     computer: (game, { batter, bench }) => {
+      const style = styleOf(game, batting(game));
+      if (style) {
+        const send = pinchHitterFor(game, style);
+        return send ? { send } : "stay";
+      }
       const best = bench[0];
       if (best === undefined) return "stay";
       const [on, off] = [best, batter].map((id) => hitterNow(game, id));
@@ -265,7 +317,7 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
   const context = prompt.context(game, person);
   if (!context) {
     // A person is asked before the first pitch or not at all. The computer waits for its pitch.
-    if (person && kind === "steal" && wantsStealAsked(game.now)) asked.push(NO_STEAL);
+    if (person && kind === "steal" && stealFrom(game, person)) asked.push(NO_STEAL);
     return false;
   }
   asked.push(markOf(kind));
@@ -289,6 +341,20 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
 /** Everything both managers can be asked before this pitch. True when the game stops here. */
 export const askManagers = (work: Work): boolean => ORDER.some((kind) => consider(work, kind));
 
+const relieverFor = (game: Game, side: Side): PlayerId | null => {
+  const { now, setup } = game;
+  const pitcher = pitcherNow(game);
+  const bullpen = now.teams[side].bullpen.map((id) => playerOf(setup, side, id));
+  const starter = pitcher.id === setup.teams[side].startingPitcher;
+  const { innings } = setup.rules;
+  const style = styleOf(game, side);
+  if (!style) return hookBrain(now, side, pitcher, bullpen, batterNow(game), { starter, innings });
+  const fresh = now.asked.includes(FRESH_HALF);
+  return styledHook(now, side, pitcher, bullpen, batterNow(game), {
+    ...{ starter, fresh, innings, style },
+  });
+};
+
 /** What the computer does for its own teams whenever a new batter comes up. */
 export const newBatter = (work: Work): void => {
   const { game } = work;
@@ -301,15 +367,22 @@ export const newBatter = (work: Work): void => {
     if (value !== now.teams[off].strategy) emit(work, { type: "strategy", side: off, value });
     now.teams[off].strategy = value;
   }
-  if (isHeld(game, manager(def))) return;
-  const team = now.teams[def];
-  const bullpen = team.bullpen.map((id) => playerOf(setup, def, id));
-  const on = hookBrain(now, def, pitcherNow(game), bullpen, batterNow(game), {
-    starter: pitcherNow(game).id === setup.teams[def].startingPitcher,
-    innings: setup.rules.innings,
-  });
-  if (!on) return;
-  changePitcher(work, def, on, "computer");
+  if (!isHeld(game, manager(def))) {
+    const on = relieverFor(game, def);
+    if (on) changePitcher(work, def, on, "computer");
+  }
+  const style = styleOf(game, off);
+  if (!style || isHeld(game, manager(off)) || !now.teams[off].settings.pinchHitter) return;
+  const swap = pinchRunnerBrain(
+    now,
+    now.bases.map((runner) => runner && hitterNow(game, runner.id)),
+    {
+      bench: now.teams[off].bench.map((id) => hitterNow(game, id)),
+      innings: setup.rules.innings,
+      style,
+    },
+  );
+  if (swap) bringIn(work, off, swap.out, swap.on, "computer");
 };
 
 const isNumber = (value: unknown): boolean => typeof value === "number" && Number.isFinite(value);

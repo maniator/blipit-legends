@@ -39,6 +39,19 @@ export interface Player {
   heightCm?: number;
 }
 
+/**
+ * What kind of manager the computer is for a team. Each trait runs from -1 to 1, and 0 is an
+ * average one of the major leagues.
+ */
+export interface ManagerStyle {
+  /** Changes pitchers late (-1) or early (1). */
+  hook: number;
+  /** Seldom steals (-1) or often (1). */
+  steals: number;
+  /** Keeps his regulars in (-1) or uses his bench (1), for pinch hitters and pinch runners. */
+  bench: number;
+}
+
 export interface TeamSheet {
   id: string;
   name: string;
@@ -48,4 +61,9 @@ export interface TeamSheet {
   startingPitcher: PlayerId;
   bench: readonly PlayerId[];
   bullpen: readonly PlayerId[];
+  /**
+   * Who manages while no person does. Absent in games from before managers had a style: their
+   * computer goes on by the rules it began with, in `brains/manager.ts`.
+   */
+  manager?: ManagerStyle;
 }

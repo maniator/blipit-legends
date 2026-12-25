@@ -1,4 +1,4 @@
-import { pickReliever } from "../brains";
+import { pickReliever, styledReliever } from "../brains";
 import type { Advance, Answer, Game, Order, PlayerId, Setup, StopAt } from "../contract";
 import { playerOf, sheetProblem, startingTeam } from "../people";
 import { isUmpire } from "../physics";
@@ -92,12 +92,9 @@ const fillMound = (work: Work): void => {
   const { fielders, bullpen } = game.now.teams[def];
   if (isPitcher(game, def, fielders.P) || bullpen.length === 0) return;
   const arms = bullpen.map((id) => playerOf(game.setup, def, id));
-  changePitcher(
-    work,
-    def,
-    pickReliever(game.now, def, arms, batterNow(game), game.setup.rules.innings),
-    "computer",
-  );
+  const pick = game.setup.teams[def].manager ? styledReliever : pickReliever;
+  const on = pick(game.now, def, arms, batterNow(game), game.setup.rules.innings);
+  changePitcher(work, def, on, "computer");
 };
 
 /** Writes the ruling on the scoreboard and works out what comes next. */
