@@ -64,21 +64,22 @@ jobs:
       matrix:
         # Complete games are split by pacing and the other files by name, since the tests differ too
         # much in length for even shards. Each group takes about as long as the longest game.
-        # broadcast.spec.ts, which draws the full picture, has its own job below. A game with a new
-        # pacing lands in "other games", and a new broadcast-*.spec.ts in "manager and the rest".
+        # broadcast.spec.ts, which draws the full picture, has its own job below. "Other games" takes
+        # the realistic one on the radio, which would make its own group too long, and any game with
+        # a new pacing. A new broadcast-*.spec.ts lands in "manager and the rest".
         include:
           - name: realistic games
             id: games-realistic
             files: 'broadcast-games\.spec'
-            grep: --grep ', realistic'
-          - name: brisk games
+            grep: --grep '(watched|managed), realistic'
+          - name: brisk and instant games
             id: games-brisk
             files: 'broadcast-games\.spec'
-            grep: --grep ', brisk'
+            grep: --grep ', (brisk|instant)'
           - name: other games
             id: games-other
             files: 'broadcast-games\.spec'
-            grep: --grep-invert ', (realistic|brisk)'
+            grep: --grep-invert '(watched|managed), realistic|, (brisk|instant)'
           - name: announcers
             id: voices
             files: '/broadcast-voices\.spec'
