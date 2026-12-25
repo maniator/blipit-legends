@@ -63,3 +63,10 @@ it("starts with the time of day of the last game that was set up", () => {
   expect(setup().result.current.timeOfDay).toBe("sunset");
   localStorage.clear();
 });
+
+it("goes by the 3D setting when the time of the last game can't be read", () => {
+  teamsAre("legends", "rockets");
+  localStorage.setItem("exhibitionTimeOfDay", JSON.stringify("noon"));
+  expect(setup().result.current.timeOfDay).toBe("day");
+  localStorage.clear();
+});

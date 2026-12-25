@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { scheduledTimeOfDay } from "@blipit/league";
 import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
@@ -254,6 +255,16 @@ describe("loadGameBreakdown", () => {
   it("shows only the score when nothing else was saved", async () => {
     await addOldGame("old");
     expect((await loadGameBreakdown(db, "old"))!.missing).toEqual(["line-score", "player-stats"]);
+  });
+
+  it("says when the game was played, by its schedule", async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `game-${i}`);
+    for (const id of ids) await addOldGame(id);
+    const times = await Promise.all(
+      ids.map(async (id) => (await loadGameBreakdown(db, id))!.timeOfDay),
+    );
+    expect(times).toEqual(ids.map(scheduledTimeOfDay));
+    expect(new Set(times).size).toBe(3);
   });
 
   it("recognizes a forfeit", async () => {

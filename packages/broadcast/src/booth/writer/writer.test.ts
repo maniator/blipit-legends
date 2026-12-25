@@ -14,6 +14,7 @@ import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
 import { CONTACT } from "./phrases/contact";
 import { GREAT_PLAY } from "./phrases/greatPlays";
+import { RADIO_SHOWS, TV_SHOWS } from "./phrases/promos";
 import * as RES from "./phrases/results";
 import { fill } from "./tokens";
 import { countWords, scoreWords } from "./tokens";
@@ -44,8 +45,11 @@ beforeAll(() => {
 });
 
 const allBeats = () => aired.flatMap((a) => [...a.tv, ...a.radio]);
-const TALK = new Set(BANTER.flatMap((e) => e.lines.map((l) => l.text)));
-/** What is said about tonight's game. Their own stories and arguments are checked separately. */
+const TALK = new Set([
+  ...BANTER.flatMap((e) => e.lines.map((l) => l.text)),
+  ...[...TV_SHOWS, ...RADIO_SHOWS].flatMap(({ lines }) => lines),
+]);
+/** What is said about tonight's game. Their stories, arguments and promos are checked separately. */
 const aboutTheGame = (beats: SpokenBeat[]): SpokenBeat[] =>
   beats.map((b) => ({ ...b, lines: b.lines.filter((l) => !TALK.has(l.text)) }));
 const textOf = (beat: SpokenBeat) => beat.lines.map((l) => l.text).join(" ");

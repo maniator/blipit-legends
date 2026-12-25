@@ -27,6 +27,8 @@ type Props = {
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
   onSubstituted?: () => void;
+  /** A league game stays with the team that was picked before it started. */
+  teamLocked?: boolean;
 };
 
 /** The strategy picker, told when a timed question is waiting. */
@@ -144,6 +146,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
   onManagedTeamChange,
   onRequestNotifPermission,
   onSubstituted,
+  teamLocked = false,
 }) => (
   <>
     <ToggleLabel>
@@ -157,13 +160,20 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
     </ToggleLabel>
     {managerMode && (
       <>
-        <ToggleLabel>
-          Team
-          <Select value={managedTeam} onChange={onManagedTeamChange}>
-            <option value={0}>{teams[0]}</option>
-            <option value={1}>{teams[1]}</option>
-          </Select>
-        </ToggleLabel>
+        {teamLocked ? (
+          <ToggleLabel>
+            Team
+            <span data-testid="managed-team-name">{teams[managedTeam]}</span>
+          </ToggleLabel>
+        ) : (
+          <ToggleLabel>
+            Team
+            <Select value={managedTeam} onChange={onManagedTeamChange}>
+              <option value={0}>{teams[0]}</option>
+              <option value={1}>{teams[1]}</option>
+            </Select>
+          </ToggleLabel>
+        )}
         <GameStrategyPicker strategy={strategy} onChange={onStrategyChange} />
         {gameStarted && !gameOver && (
           <SubstitutionButton

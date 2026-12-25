@@ -1,4 +1,4 @@
-import { Group, type Material, Mesh, OrthographicCamera } from "three";
+import { Group, type Material, Mesh, OrthographicCamera, type Texture } from "three";
 
 import type { Ballpark, CreateBallpark, QualityLevel } from "../types";
 import { buildBowl } from "./bowl";
@@ -8,6 +8,7 @@ import { designFor } from "./design";
 import { createDetailTexture } from "./detailTexture";
 import { buildDugouts } from "./dugouts";
 import { createFences } from "./fences";
+import { loadFieldLogos } from "./fieldLogos";
 import { createGround } from "./ground";
 import { createLighting } from "./lighting";
 import { createGlass, createSurfaces } from "./materials";
@@ -29,16 +30,17 @@ OVERHEAD.lookAt(0, 0, -40);
 export const createBallpark: CreateBallpark = async (options) => {
   const { baseUrl, quality, renderer } = options;
   const sharp = quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
-  const [library, photos] = await Promise.all([
+  const [library, photos, logos] = await Promise.all([
     loadCrowd(baseUrl, sharp),
     loadPhotos(baseUrl, sharp, options.timeOfDay),
+    loadFieldLogos(options.teams[1], { quality, anisotropy: sharp, draw: options.drawFieldLogo }),
   ]);
   const undo: (() => void)[] = [];
   const dispose = (): void => {
     while (undo.length) undo.pop()!();
   };
   try {
-    return assemble(options, library, photos, sharp, undo, dispose);
+    return assemble(options, { library, photos, logos }, sharp, undo, dispose);
   } catch (error) {
     // Half a park would leak GPU memory and leave the scene lit for a stadium that is not there.
     dispose();
@@ -48,8 +50,7 @@ export const createBallpark: CreateBallpark = async (options) => {
 
 const assemble = (
   options: Parameters<CreateBallpark>[0],
-  library: CrowdLibrary,
-  photos: Photos,
+  { library, photos, logos }: { library: CrowdLibrary; photos: Photos; logos: Texture },
   anisotropy: number,
   undo: (() => void)[],
   dispose: () => void,
@@ -61,6 +62,7 @@ const assemble = (
   };
   own(library);
   own(photos);
+  own(logos);
   const { scene, renderer, quality, timeOfDay, teams, identity } = options;
   const atmosphere = ATMOSPHERES[timeOfDay];
   const design = designFor(identity, teams[1]);
@@ -73,7 +75,7 @@ const assemble = (
   own(sky.geometry);
   own(sky.material as Material);
   const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky));
-  const ground = own(createGround(detail, photos, design, quality !== "low"));
+  const ground = own(createGround(detail, { ...photos, logos }, design, quality !== "low"));
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
 
