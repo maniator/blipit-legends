@@ -268,7 +268,9 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const [gameKey, setGameKey] = React.useState(0);
   const [gameActive, setGameActive] = React.useState(false);
-  const [managerModeAllowed, setManagerModeAllowed] = React.useState(true);
+  // The side the season gives the player in a league game, or null when it is only watched.
+  // Undefined in every other game, where the player picks the side and may change it.
+  const [leagueTeam, setLeagueTeam] = React.useState<0 | 1 | null | undefined>(undefined);
   const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
   const [detailsOpen, setDetailsOpen] = useLocalStorage("gameDetailsOpen", false);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
@@ -292,7 +294,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const management = {
     strategy,
     managerMode,
-    managedTeam: managerModeAllowed ? managedTeam : null,
+    managedTeam: leagueTeam === undefined ? managedTeam : leagueTeam,
     decisionValues: currentDecisionValues,
   };
   const { captureProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
@@ -476,7 +478,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       const turn = ++shownRef.current;
       const show = (game: ResumableGame, setup: GameSaveSetup, gameOver: boolean) => {
         setStrategy(setup.strategy);
-        setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
+        setLeagueTeam(setup.seasonGameId == null ? undefined : setup.managedTeam);
         setManagedTeam(setup.managedTeam ?? 0);
         setManagerMode(setup.managerMode && setup.managedTeam !== null);
         maybeShowStealClampToast(setup.decisionValues, setShowStealClampToast);
@@ -522,8 +524,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           actionBufferRef.current.length = 0;
           reinitSeed(opened.labels.seed);
           const { setup } = opened.labels;
-          // A league game goes on managed or watched as was chosen now.
-          const { managedTeam: chosenTeam, managerMode: chosenMode } = game.setup;
+          // A league game goes on managed or watched as was chosen now, whatever its record says.
+          const { managedTeam: chosenTeam, managerMode: chosenMode } = save.setup;
           const chosen = { managedTeam: chosenTeam, managerMode: chosenMode };
           show(
             game,
@@ -669,9 +671,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     setContinued(false);
-    // Exhibition games (no seasonGameId) always allow manager mode.
-    // League spectator games (seasonGameId set, managedTeam null) do not allow manager mode.
-    setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
+    // Exhibition games (no seasonGameId) always allow manager mode, for either team.
+    // League games allow it for the player's own team only, and not at all when just watched.
+    setLeagueTeam(seasonGameId == null ? undefined : managedTeam);
     setManagerMode(managedTeam !== null);
     if (managedTeam !== null) {
       setManagedTeam(managedTeam);
@@ -772,7 +774,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     dispatch({ type: "reset" });
     dispatchLog({ type: "reset" });
     setGameActive(false);
-    setManagerModeAllowed(true);
+    setLeagueTeam(undefined);
     setGameKey((k) => k + 1);
     // Navigate to /exhibition/new to start a fresh game.
     // onNewGame is optional only to support isolated unit tests; in production
@@ -992,7 +994,8 @@ const GameInner: React.FunctionComponent<Props> = ({
             onLoadSave={handleModalLoad}
             onBackToHome={onBackToHome}
             isCommitting={isCommitting}
-            managerModeAllowed={managerModeAllowed}
+            managerModeAllowed={leagueTeam !== null}
+            leagueTeam={leagueTeam ?? undefined}
             view={gameView}
             onViewChange={handleViewChange}
             broadcastProblem={broadcastProblem}

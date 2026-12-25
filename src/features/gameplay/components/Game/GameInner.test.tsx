@@ -1506,6 +1506,18 @@ describe("GameInner — continuing a season game", () => {
     expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(false);
   });
 
+  it("keeps the player's own team, whatever is stored while it is played", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    await renderGame({ pendingGameSetup: { ...seasonSetup, managedTeam: 1 } });
+    expect(screen.getByTestId("managed-team-name")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
+
+    localStorage.setItem("managedTeam", "0");
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managedTeam" })));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(progressModule.readSeasonGameProgress("sg_1")?.setup.managedTeam).toBe(1);
+  });
+
   it("starts a different season game from the beginning", async () => {
     progressModule.writeSeasonGameProgress(kept);
     const pendingGameSetup = { ...seasonSetup, seasonGameId: "sg_2" };

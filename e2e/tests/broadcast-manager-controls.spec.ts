@@ -194,6 +194,17 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("manager-mode-toggle")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Substitution", exact: true })).toHaveCount(0);
   });
+
+  test("a managed league game offers no other team", async ({ page }) => {
+    await openIn(page, "broadcast");
+    await createAutogenSeason(page, { manage: true });
+    await page.getByTestId("season-nav-schedule").click();
+    await page.locator("[data-testid^='play-game-']").first().click();
+    await waitForPicture(page);
+    const panel = await openManager(page);
+    await expect(panel.getByTestId("managed-team-name")).toHaveText(/\S/);
+    await expect(panel.getByRole("combobox", { name: "Team" })).toHaveCount(0);
+  });
 });
 
 test.describe("3D substitutions", { tag: "@desktop-only" }, () => {

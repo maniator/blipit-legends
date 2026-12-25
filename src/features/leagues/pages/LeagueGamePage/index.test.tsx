@@ -121,7 +121,7 @@ describe("LeagueGamePage", () => {
     vi.mocked(continueLeagueGame).mockReturnValue(true);
     openPage();
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "continued");
-    expect(continueLeagueGame).toHaveBeenCalledWith("sg_1");
+    expect(continueLeagueGame).toHaveBeenCalledWith("sg_1", 1);
     expect(setUpLeagueGame).not.toHaveBeenCalled();
   });
 
@@ -274,6 +274,14 @@ describe("LeagueGamePage", () => {
       openPage({ choice: "manage" });
       await screen.findByTestId("game");
       expect(loadStarterChoices).not.toHaveBeenCalled();
+    });
+
+    it("continues with the player's own team", async () => {
+      vi.mocked(keptLeagueGame).mockReturnValue({ inning: 3, score: [0, 1], choice: "manage" });
+      vi.mocked(continueLeagueGame).mockReturnValue(true);
+      openPage(null, "s_1:final:2");
+      await screen.findByTestId("game");
+      expect(continueLeagueGame).toHaveBeenCalledWith("s_1:final:2", 1);
     });
 
     it("doesn't ask when the player's team isn't in it", async () => {

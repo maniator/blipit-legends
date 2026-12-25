@@ -9,6 +9,7 @@ import {
   getDefaultDecisionValues,
   sanitizeManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useAway } from "@feat/gameplay/hooks/useAway";
@@ -39,11 +40,17 @@ const BROADCAST_PITCH_DELAY = 60;
 export const useGameControls = ({
   gameStarted = false,
   managerModeAllowed = true,
+  leagueTeam,
   playsUnseen = false,
 }: {
   gameStarted?: boolean;
   /** False when only watching. The stored setting may belong to a game in another tab. */
   managerModeAllowed?: boolean;
+  /**
+   * The player's own team in a league game. It wins over the stored setting, which another tab, an
+   * earlier game or the browser's tools can change.
+   */
+  leagueTeam?: 0 | 1;
   /** There is something to listen to, so the game goes on while nobody can see it. */
   playsUnseen?: boolean;
 } = {}) => {
@@ -72,7 +79,8 @@ export const useGameControls = ({
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
   // and immediately written back so the bad value is evicted on first render.
   const safeStrategy: Strategy = VALID_STRATEGIES.includes(strategy) ? strategy : "balanced";
-  const safeManagedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
+  const pickedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
+  const safeManagedTeam = leagueTeam ?? pickedTeam;
   const safeSpeed = VALID_SPEEDS.includes(speed) ? speed : SPEED_NORMAL;
   const safeManagerMode = managerModeAllowed && managerMode === true;
   const safeAnnouncementVolume =
@@ -168,9 +176,21 @@ export const useGameControls = ({
     (pendingDecision?.kind === "ibb" || pendingDecision?.kind === "ibb_or_steal") &&
     safeManagerMode &&
     atBat === safeManagedTeam;
+  // A league game left on an older version can hold a question to the other team. The new engine
+  // drops those itself, once it is told who manages.
+  const isNewEngineGame = useIsNewEngineGame();
+  const asksOtherTeam =
+    leagueTeam !== undefined &&
+    !isNewEngineGame &&
+    safeManagerMode &&
+    pendingDecision !== null &&
+    (pendingDecision.kind === "defensive_shift"
+      ? atBat === leagueTeam
+      : !["ibb", "ibb_or_steal"].includes(pendingDecision.kind) && atBat !== leagueTeam);
+  const dropsQuestion = asksToWalkOwnBatter || asksOtherTeam;
   React.useEffect(() => {
-    if (asksToWalkOwnBatter) dispatch({ type: "skip_decision" });
-  }, [asksToWalkOwnBatter, dispatch]);
+    if (dropsQuestion) dispatch({ type: "skip_decision" });
+  }, [dropsQuestion, dispatch]);
 
   useAutoPlayScheduler({
     gameStarted,
