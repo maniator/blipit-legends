@@ -150,13 +150,11 @@ test.describe(
       await page.goto("/teams");
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
 
-      // Upload JSON that is structurally valid but missing formatVersion.
+      // Paste JSON that is structurally valid but missing formatVersion.
       const badJson = JSON.stringify({ type: "customTeams", payload: { teams: [] } });
-      await page.getByTestId("import-teams-file-input").setInputFiles({
-        name: "missing-format-version.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(badJson),
-      });
+      await page.getByTestId("import-teams-paste-fold").locator("summary").click();
+      await page.getByTestId("import-teams-paste-textarea").fill(badJson);
+      await page.getByTestId("import-teams-paste-button").click();
 
       const errorEl = page.getByTestId("import-teams-error");
       await expect(errorEl).toBeVisible({ timeout: 5_000 });
@@ -173,11 +171,9 @@ test.describe(
       await page.goto("/teams");
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
 
-      await page.getByTestId("import-teams-file-input").setInputFiles({
-        name: "not-json.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("this is not json at all"),
-      });
+      await page.getByTestId("import-teams-paste-fold").locator("summary").click();
+      await page.getByTestId("import-teams-paste-textarea").fill("this is not json at all");
+      await page.getByTestId("import-teams-paste-button").click();
 
       const errorEl = page.getByTestId("import-teams-error");
       await expect(errorEl).toBeVisible({ timeout: 5_000 });

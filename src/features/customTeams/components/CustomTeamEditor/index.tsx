@@ -51,6 +51,7 @@ import { STEPS, useEditorPlace } from "./useEditorPlace";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
 import { useImportPlayerFile } from "./useImportPlayerFile";
 import { useKeptMascot } from "./useKeptMascot";
+import { usePlayerExport } from "./usePlayerExport";
 import { usePlayerLooks } from "./usePlayerLooks";
 import { useTeamDraft } from "./useTeamDraft";
 import {
@@ -290,6 +291,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     setPendingPlayerImport,
     onTeamSaved: handleTeamSaved,
   });
+  const exportPlayer = usePlayerExport();
+
   const existingPlayerIds = React.useMemo(
     () =>
       new Set(
@@ -488,6 +491,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               savedNumber={savedNumbers.get(open.player.id)}
               tried={tried}
               dispatch={dispatch}
+              onExport={exportPlayer}
               onSay={setSaid}
               onRemoved={() =>
                 goTo({ part: rosterPart }, sectionHeadingId(open.section), { replace: true })

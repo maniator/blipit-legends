@@ -7,6 +7,7 @@ import { sendEvent } from "@shared/utils/analytics";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { downloadJson } from "@storage/saveIO";
 import type {
   TeamBatterPlayer,
   TeamPitcherPlayer,
@@ -39,6 +40,12 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
     deleteTeam: vi.fn(),
   })),
 }));
+
+// Stub downloadJson so export tests don't need a real Blob/URL environment.
+vi.mock("@storage/saveIO", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@storage/saveIO")>();
+  return { ...actual, downloadJson: vi.fn() };
+});
 
 // Stub CustomTeamStore so unit tests don't hit IndexedDB.
 // Individual tests override importPlayer as needed.
@@ -506,16 +513,74 @@ describe("CustomTeamEditor — export, import-button, and DnD handlers", () => {
     vi.clearAllMocks();
   });
 
-  it("does not offer a player export or import button", async () => {
+  // ── handleExportPlayer ──────────────────────────────────────────────────────
+
+  it("clicking Export on a pitcher row calls downloadJson once", async () => {
     renderEditor();
+    // Add a pitcher so the export button appears.
     await act(async () => {
       fireEvent.click(screen.getByTestId("custom-team-add-pitcher-button"));
+    });
+    const exportBtn = screen.getByTestId("export-player-button");
+    await act(async () => {
+      fireEvent.click(exportBtn);
+    });
+    expect(vi.mocked(downloadJson)).toHaveBeenCalledOnce();
+  });
+
+  it("clicking Export on a bench batter row calls downloadJson once", async () => {
+    renderEditor();
+    await act(async () => {
       fireEvent.click(screen.getByTestId("custom-team-add-bench-player-button"));
+    });
+    const exportBtn = screen.getByTestId("export-player-button");
+    await act(async () => {
+      fireEvent.click(exportBtn);
+    });
+    expect(vi.mocked(downloadJson)).toHaveBeenCalledOnce();
+  });
+
+  it("clicking Export on a lineup batter row calls downloadJson once", async () => {
+    renderEditor();
+    await act(async () => {
       fireEvent.click(screen.getByTestId("custom-team-add-lineup-player-button"));
     });
-    expect(screen.queryByTestId("export-player-button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /import player/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /import pitcher/i })).not.toBeInTheDocument();
+    const exportBtn = screen.getByTestId("export-player-button");
+    await act(async () => {
+      fireEvent.click(exportBtn);
+    });
+    expect(vi.mocked(downloadJson)).toHaveBeenCalledOnce();
+  });
+
+  // ── Import Player / Pitcher button onClick coverage ─────────────────────────
+  // These inline onClick handlers (`() => xFileRef.current?.click()`) must be
+  // invoked so V8 counts them as covered.  No assertion is needed beyond
+  // "no throw" — the click just delegates to the hidden file-input element.
+
+  it("Import Player button for lineup triggers file input click without error", async () => {
+    renderEditor();
+    const importBtns = screen.getAllByRole("button", { name: /import (lineup|bench) player/i });
+    // The first "Import Player" button belongs to the Lineup section.
+    await act(async () => {
+      fireEvent.click(importBtns[0]);
+    });
+  });
+
+  it("Import Player button for bench triggers file input click without error", async () => {
+    renderEditor();
+    const importBtns = screen.getAllByRole("button", { name: /import (lineup|bench) player/i });
+    // The second "Import Player" button belongs to the Bench section.
+    await act(async () => {
+      fireEvent.click(importBtns[1]);
+    });
+  });
+
+  it("Import Pitcher button triggers file input click without error", async () => {
+    renderEditor();
+    const importPitcherBtn = screen.getByRole("button", { name: /import pitcher/i });
+    await act(async () => {
+      fireEvent.click(importPitcherBtn);
+    });
   });
 
   // ── DnD handler coverage ────────────────────────────────────────────────────

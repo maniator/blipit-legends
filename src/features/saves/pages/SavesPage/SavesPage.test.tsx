@@ -33,6 +33,7 @@ vi.mock("@storage/saveIO", async (importOriginal) => {
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { tellSavesMoved } from "@feat/saves/utils/savesMoved";
 
+import { downloadJson } from "@storage/saveIO";
 import { makeSaveDoc } from "@test/helpers/saves";
 
 import SavesPage from "./index";
@@ -144,13 +145,46 @@ describe("SavesPage", () => {
     expect(screen.getByTestId("import-save-file-input")).toBeInTheDocument();
   });
 
-  it("says import and export are turned off", async () => {
+  it("shows paste save textarea and import button", async () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("saves-page")).toBeInTheDocument());
-    expect(screen.getByText("Import and export are turned off for now.")).toBeInTheDocument();
-    expect(screen.queryByTestId("paste-save-textarea")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("paste-save-button")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("export-save-button")).not.toBeInTheDocument();
+    expect(screen.getByTestId("paste-save-textarea")).toBeInTheDocument();
+    expect(screen.getByTestId("paste-save-button")).toBeInTheDocument();
+  });
+
+  it("shows error when paste-save-button clicked with empty textarea", async () => {
+    const user = userEvent.setup();
+    renderSavesPage();
+    await waitFor(() => expect(screen.getByTestId("paste-save-button")).toBeInTheDocument());
+    await user.click(screen.getByTestId("paste-save-button"));
+    await waitFor(() => expect(screen.getByTestId("import-error")).toBeInTheDocument());
+    expect(screen.getByText(/paste save json before importing/i)).toBeInTheDocument();
+  });
+
+  it("calls onLoadSave after successful paste import", async () => {
+    const importedSave = makeSaveDoc({ ...pageDefaults, id: "pasted_save" });
+    vi.mocked(SaveStore.importRxdbSave).mockResolvedValue(importedSave);
+    const user = userEvent.setup();
+    renderSavesPage();
+    await waitFor(() => expect(screen.getByTestId("paste-save-textarea")).toBeInTheDocument());
+    fireEvent.change(screen.getByTestId("paste-save-textarea"), {
+      target: { value: '{"version":1}' },
+    });
+    await user.click(screen.getByTestId("paste-save-button"));
+    await waitFor(() => expect(mockOnLoadSave).toHaveBeenCalledWith(importedSave));
+  });
+
+  it("shows import error when paste import fails", async () => {
+    vi.mocked(SaveStore.importRxdbSave).mockRejectedValue(new Error("Invalid signature"));
+    const user = userEvent.setup();
+    renderSavesPage();
+    await waitFor(() => expect(screen.getByTestId("paste-save-textarea")).toBeInTheDocument());
+    fireEvent.change(screen.getByTestId("paste-save-textarea"), {
+      target: { value: '{"bad":"data"}' },
+    });
+    await user.click(screen.getByTestId("paste-save-button"));
+    await waitFor(() => expect(screen.getByTestId("import-error")).toBeInTheDocument());
+    expect(screen.getByText(/not a valid BlipIt Baseball Legends save file/i)).toBeInTheDocument();
   });
 
   it("Back to Home button navigates to /", async () => {
@@ -187,5 +221,22 @@ describe("SavesPage", () => {
     await user.upload(input, file);
 
     await waitFor(() => expect(mockOnLoadSave).toHaveBeenCalledWith(importedSave));
+  });
+
+  it("calls exportRxdbSave when Export button is clicked", async () => {
+    const save = makeSaveDoc({ ...pageDefaults });
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([save]);
+    vi.mocked(SaveStore.exportRxdbSave).mockResolvedValue(JSON.stringify({ test: "data" }));
+    const user = userEvent.setup();
+    renderSavesPage();
+    await waitFor(() => expect(screen.getByTestId("export-save-button")).toBeInTheDocument());
+    await user.click(screen.getByTestId("export-save-button"));
+    await waitFor(() => expect(SaveStore.exportRxdbSave).toHaveBeenCalledWith("save_1"));
+    await waitFor(() =>
+      expect(downloadJson).toHaveBeenCalledWith(
+        JSON.stringify({ test: "data" }),
+        expect.stringMatching(/^ballgame-team-a-vs-team-b-\d{8}T\d{6}\.json$/),
+      ),
+    );
   });
 });

@@ -40,6 +40,7 @@ type Props = {
   /** Marks an empty name as wrong once the user tried to save. */
   tried: boolean;
   dispatch: React.Dispatch<EditorAction>;
+  onExport: (player: EditorPlayer) => void;
   onRemoved: () => void;
   /** Tells people who can't see it what just changed. */
   onSay: (text: string) => void;
@@ -59,6 +60,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
   savedNumber,
   tried,
   dispatch,
+  onExport,
   onRemoved,
   onSay,
 }) => {
@@ -259,6 +261,13 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
                 : "Move to the lineup"}
           </GenerateBtn>
         )}
+        <GenerateBtn
+          type="button"
+          onClick={() => onExport(player)}
+          data-testid="export-player-button"
+        >
+          ↓ Export
+        </GenerateBtn>
         <RemoveBtn
           type="button"
           onClick={() => setIsRemoving(true)}

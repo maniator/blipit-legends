@@ -45,7 +45,7 @@ function resignTeamsBundle(bundle: TeamsExportBundle) {
   return bundle;
 }
 
-test.describe.skip("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => {
+test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
@@ -400,7 +400,7 @@ test.describe.skip("Custom Teams — Import/Export", { tag: "@desktop-only" }, (
 
 // ── Cross-team player import blocked with owning-team message ─────────────────
 
-test.describe.skip(
+test.describe(
   "Custom Team Editor — cross-team player import conflict",
   { tag: "@desktop-only" },
   () => {
