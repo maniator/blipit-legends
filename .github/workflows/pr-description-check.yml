@@ -2,7 +2,7 @@ name: PR Description Check
 
 on:
   pull_request:
-    types: [opened, edited, reopened, ready_for_review]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
     branches:
       # Repository default branch is master.
       - master
@@ -40,6 +40,14 @@ jobs:
           //
           // PR_BODY is defined in the env block at the end of this step.
           const body = (process.env.PR_BODY ?? '').replace(/\r\n/g, '\n').trim();
+          const headRef = process.env.HEAD_REF ?? '';
+          const author = process.env.PR_AUTHOR ?? '';
+
+          // Automated release and bot PRs write their own descriptions.
+          if (headRef.startsWith('release/') || author.endsWith('[bot]')) {
+            console.log(`PR description check skipped for ${headRef || author}.`);
+            process.exit(0);
+          }
 
           // Matches GitHub task list items with optional indentation, unordered markers
           // ("-", "*", "+"), or ordered markers (for example "1."), and checkbox states
@@ -134,3 +142,5 @@ jobs:
           EOF
         env:
           PR_BODY: ${{ github.event.pull_request.body || '' }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}

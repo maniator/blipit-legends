@@ -62,7 +62,7 @@ All design specs must address behavior at each of these viewports.
 | ------------------- | ------------------------------------------ | ---------------------------------------------- |
 | Agents overview     | `.github/agents/README.md`                 | Custom agent routing guide                     |
 | UX Design Lead spec | `.github/agents/ux-design-lead.md`         | This agent's system prompt + behavior contract |
-| PM agent spec       | `.github/agents/pm-agent.md`               | Cross-feature scope + risk review authority    |
+| PM agent skill      | `.agents/skills/bmad-agent-pm/SKILL.md`    | Cross-feature scope + risk review authority    |
 | User persona agents | `.github/agents/user-*.md`                 | Proxy-user interview agents (all 5)            |
 | Proxy realism agent | `.github/agents/baseball-manager.md`       | Baseball-realism enthusiast persona            |
 | Proxy power-user    | `.github/agents/simulation-correctness.md` | Deterministic power-user persona               |

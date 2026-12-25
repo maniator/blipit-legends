@@ -1,15 +1,16 @@
 import * as React from "react";
 
-import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
-import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
+import BroadcastGate from "@blipit/broadcast/components/BroadcastGate";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
+import { useBestPlays } from "@blipit/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import UpdateButton from "@shared/components/UpdateButton";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -250,6 +251,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onOpenChange={handleHelpOpenChange}
           />
         </React.Suspense>
+        <UpdateButton />
         {onViewChange && (
           <ViewSwitcher
             compact

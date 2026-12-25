@@ -30,11 +30,11 @@ describe("getNotificationBody", () => {
   });
 
   it("returns count30 message", () => {
-    expect(getNotificationBody({ kind: "count30" })).toBe("Count is 3-0 — Take or swing?");
+    expect(getNotificationBody({ kind: "count30" })).toBe("Count is 3-0. Take or swing?");
   });
 
   it("returns count02 message", () => {
-    expect(getNotificationBody({ kind: "count02" })).toBe("Count is 0-2 — Protect or swing?");
+    expect(getNotificationBody({ kind: "count02" })).toBe("Count is 0-2. Protect or swing?");
   });
 
   it("returns ibb message", () => {

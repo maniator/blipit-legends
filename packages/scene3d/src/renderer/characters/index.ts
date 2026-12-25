@@ -44,8 +44,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       Math.abs(toneOf(name) - wanted) + LENT_ALREADY * (lent.get(name) ?? 0);
     const face = (alike.length ? alike : arrived).reduce((a, b) => (poor(b) < poor(a) ? b : a));
     lent.set(face, (lent.get(face) ?? 0) + 1);
-    const bearded = people.find((p) => p.face === face)!.bearded;
-    return { ...look, face, tint: 1, beard: bearded ? [0, 0, 0] : look.beard };
+    return { ...look, face, tint: 1 };
   };
 
   return {
@@ -67,6 +66,12 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
         dispose();
       };
       return character;
+    },
+    welcome: async (people) => {
+      for (const { id, look } of people) if (look) casting.remember(id, look);
+      await assets.fetchFaces(facesOf(people.map(({ id }) => id)));
+      // Left while they were on their way: nobody will ever wear them.
+      if (!open) disposeAssets(assets);
     },
     dispose: () => {
       open = false;

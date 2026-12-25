@@ -19,7 +19,12 @@ export interface PlayerKit {
  * Everything about how a player looks. It is drawn once, saved with the player, and stays the same
  * whatever team they are on and however their ratings change.
  */
-export interface PlayerLook extends FaceLook, Body, PlayerKit {}
+export interface PlayerLook extends FaceLook, Body, PlayerKit {
+  /** Legacy field, retained when reading earlier customization drafts. */
+  heightForGame?: boolean;
+  /** Measured weight in kilograms, absent for players without a chosen weight. */
+  weightKg?: number;
+}
 
 /** Batting statistics for a custom team player. */
 export interface TeamPlayerBatting {
@@ -87,6 +92,8 @@ interface TeamPlayerBase {
 
 export interface TeamBatterPlayer extends TeamPlayerBase {
   role: "batter";
+  /** Throwing hand, independent of batting handedness. Absent means automatic. */
+  throwingHand?: "L" | "R";
   batting: TeamPlayerBatting;
   pitching?: never;
   pitchingRole?: never;
@@ -216,6 +223,7 @@ interface PlayerRecordBase {
 
 export interface BatterPlayerRecord extends PlayerRecordBase {
   role: "batter";
+  throwingHand?: "L" | "R";
   batting: TeamPlayerBatting;
   pitching?: never;
   pitchingRole?: never;
@@ -223,6 +231,7 @@ export interface BatterPlayerRecord extends PlayerRecordBase {
 
 export interface PitcherPlayerRecord extends PlayerRecordBase {
   role: "pitcher";
+  throwingHand?: never;
   batting?: never;
   pitching: TeamPlayerPitching;
   pitchingRole?: "SP" | "RP" | "SP/RP";

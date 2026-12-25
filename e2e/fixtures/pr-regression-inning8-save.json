@@ -28,23 +28,10 @@
     "stateSnapshot": {
       "state": {
         "inning": 8,
-        "score": [
-          3,
-          4
-        ],
-        "teams": [
-          "ct_yKNgI8ydSYiD",
-          "ct_xG1mk2Gd9hr_"
-        ],
-        "teamLabels": [
-          "Boston Pioneers",
-          "Portland Dynamo"
-        ],
-        "baseLayout": [
-          1,
-          1,
-          0
-        ],
+        "score": [3, 4],
+        "teams": ["ct_yKNgI8ydSYiD", "ct_xG1mk2Gd9hr_"],
+        "teamLabels": ["Boston Pioneers", "Portland Dynamo"],
+        "baseLayout": [1, 1, 0],
         "outs": 1,
         "strikes": 0,
         "balls": 0,
@@ -59,26 +46,10 @@
         "pinchHitterStrategy": null,
         "defensiveShift": true,
         "defensiveShiftOffered": false,
-        "batterIndex": [
-          6,
-          6
-        ],
+        "batterIndex": [6, 6],
         "inningRuns": [
-          [
-            1,
-            null,
-            2
-          ],
-          [
-            null,
-            null,
-            3,
-            null,
-            null,
-            null,
-            null,
-            1
-          ]
+          [1, null, 2],
+          [null, null, 3, null, null, null, null, 1]
         ],
         "playLog": [
           {
@@ -1024,18 +995,8 @@
           ]
         ],
         "rosterBench": [
-          [
-            "p_-1354600163_B0",
-            "p_-1354600163_B1",
-            "p_-1354600163_B2",
-            "p_-1354600163_B3"
-          ],
-          [
-            "p_-1354600173_B0",
-            "p_-1354600173_B1",
-            "p_-1354600173_B2",
-            "p_-1354600173_B3"
-          ]
+          ["p_-1354600163_B0", "p_-1354600163_B1", "p_-1354600163_B2", "p_-1354600163_B3"],
+          ["p_-1354600173_B0", "p_-1354600173_B1", "p_-1354600173_B2", "p_-1354600173_B3"]
         ],
         "rosterPitchers": [
           [
@@ -1053,47 +1014,14 @@
             "p_-1354600173_P4"
           ]
         ],
-        "activePitcherIdx": [
-          0,
-          0
-        ],
+        "activePitcherIdx": [0, 0],
         "lineupPositions": [
-          [
-            "SS",
-            "DH",
-            "CF",
-            "3B",
-            "LF",
-            "1B",
-            "2B",
-            "RF",
-            "C"
-          ],
-          [
-            "2B",
-            "3B",
-            "RF",
-            "SS",
-            "DH",
-            "1B",
-            "CF",
-            "C",
-            "LF"
-          ]
+          ["SS", "DH", "CF", "3B", "LF", "1B", "2B", "RF", "C"],
+          ["2B", "3B", "RF", "SS", "DH", "1B", "CF", "C", "LF"]
         ],
-        "pitcherBattersFaced": [
-          33,
-          33
-        ],
-        "substitutedOut": [
-          [],
-          []
-        ],
-        "baseRunnerIds": [
-          "p_-1354600173_L5",
-          "p_-1354600173_L4",
-          null
-        ],
+        "pitcherBattersFaced": [33, 33],
+        "substitutedOut": [[], []],
+        "baseRunnerIds": ["p_-1354600173_L5", "p_-1354600173_L4", null],
         "resolvedMods": [
           {
             "p_-1354600163_L0": {

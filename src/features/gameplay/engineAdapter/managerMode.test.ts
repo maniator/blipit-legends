@@ -306,7 +306,7 @@ describe("prompts", () => {
     expect(after.lineupOrder[0][4]).toBe("A-bench2");
     expect(game.log.slice(-2)).toEqual([
       "Visitors: A Bench 2 in for A SS.",
-      "Visitors manager: Pinch hitter in — playing contact strategy.",
+      "Visitors manager: Pinch hitter in, playing contact strategy.",
     ]);
     expect(after.decisionLog).toEqual([`${pitchKey}:pinch:contact`]);
     expect(game.events().at(-1)).toMatchObject({ kind: "pinch_hitter", inId: "A-bench2" });
@@ -706,7 +706,7 @@ describe("computer manager", () => {
       logged: "ibb",
       told: [
         "Hosts manager issues an intentional walk.",
-        "The manager: intentional walk — set up the force out.",
+        "The manager: intentional walk to set up the force out.",
       ],
     },
     {

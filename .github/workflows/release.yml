@@ -1,0 +1,125 @@
+name: Release
+
+# Puts releases on blipit.net. Vercel builds the `production` branch for it, and `master` for
+# staging.blipit.net. "Versioning" in CONTRIBUTING.md says how to make a release, release a single
+# fix and put an older release back.
+#
+# - A merge to master that raises the version is a release: it gets a tag and a GitHub release, and
+#   goes live. Every other merge only reaches staging.
+# - Run by hand on a `release/` branch, it releases that branch, for a fix that can't wait.
+# - Run by hand with a tag, it puts that release live again.
+#
+# Never commit to `production` by hand. Each step on it is a commit of its own with the files of
+# the one it puts live, for two reasons: Vercel does not build a commit it has built before on
+# another branch, and the branch can also go back to older files without a force-push.
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Only to put a release back: its tag, such as v1.2.0"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  # So that only the script's own words are shown.
+  NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+
+# No concurrency group: GitHub keeps one waiting run per group, so a merge right after a release
+# could replace the release's run. Each run acts on its own commit only.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          # All commits and tags, but only the files that are needed.
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: See whether this is a release
+        id: see
+        if: ${{ !inputs.tag }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != push ] && [[ "$GITHUB_REF_NAME" != release/* ]]; then
+            echo "::error::Run this on a release/ branch, or give the tag of a release."
+            exit 1
+          fi
+          if ! node scripts/release.ts decide $BEFORE >> "$GITHUB_OUTPUT" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(cat "$RUNNER_TEMP/why") blipit.net stays as it is."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/why" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag it
+        if: steps.see.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.see.outputs.version }}
+        run: |
+          set -euo pipefail
+          node scripts/release.ts notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          if ! git rev-parse --quiet --verify "refs/tags/v$VERSION" > /dev/null; then
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/v$VERSION" \
+              -f sha="$(git rev-parse HEAD)" > /dev/null
+          fi
+          if ! gh api "repos/$GH_REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then
+            gh api "repos/$GH_REPO/releases" -f tag_name="v$VERSION" -f name="$VERSION" \
+              -F body=@"$RUNNER_TEMP/notes.md" > /dev/null
+          fi
+
+      - name: Put it live
+        if: inputs.tag || steps.see.outputs.release == 'true'
+        id: live
+        env:
+          GIT: repos/${{ github.repository }}/git
+        run: |
+          set -euo pipefail
+          source="$(git rev-parse HEAD)"
+          live="$(gh api "$GIT/ref/heads/production" --jq .object.sha)"
+          # Without .github: this token may not bring back workflows that master has changed since.
+          tree="$(jq -n --arg base "$(git rev-parse 'HEAD^{tree}')" \
+            '{base_tree: $base, tree: [{path: ".github", mode: "040000", type: "tree", sha: null}]}' |
+            gh api "$GIT/trees" --input - --jq .sha)"
+          # Vercel can refuse commits by someone it doesn't know, such as this workflow.
+          # scripts/buildStamp.ts reads the commit from the message.
+          commit="$(gh api "$GIT/commits" -f message="Live: ${source:0:7}" -f tree="$tree" \
+            -f "author[name]=$(git log -1 --format=%an)" -f "author[email]=$(git log -1 --format=%ae)" \
+            -f "parents[]=$live" --jq .sha)"
+          gh api -X PATCH "$GIT/refs/heads/production" -f sha="$commit" > /dev/null
+          echo "sha=${source:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until blipit.net has it
+        if: inputs.tag || steps.see.outputs.release == 'true'
+        env:
+          SHA: ${{ steps.live.outputs.sha }}
+        run: |
+          for _ in $(seq 80); do
+            now="$(curl -fsS "https://blipit.net/version.json?$RANDOM" || true)"
+            if [ "$(jq -r '.sha // empty' <<< "$now" 2> /dev/null)" = "$SHA" ]; then
+              echo "$(jq -r .version <<< "$now") ($SHA) is live." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::blipit.net still says $now. Look at the production build in Vercel."
+          exit 1

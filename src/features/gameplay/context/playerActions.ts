@@ -28,12 +28,12 @@ export const playerStrike = (
   const newStrikes = stateWithPitch.strikes + 1;
   const pitchKey = (stateWithPitch.pitchKey ?? 0) + 1;
   const msg = (text: string) =>
-    pitchType ? `${pitchName(pitchType)} — ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
+    pitchType ? `${pitchName(pitchType)}, ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
 
   if (newStrikes === 3) {
     log(
       swung
-        ? msg("swing and a miss — strike three! He's out!")
+        ? msg("swing and a miss. Strike three! He's out!")
         : msg("called strike three! He's out!"),
     );
     // Track strikeout for the active pitcher before recording the out.
@@ -50,10 +50,10 @@ export const playerStrike = (
   }
 
   if (foul) {
-    log(msg(`foul ball — strike ${newStrikes}.`));
+    log(msg(`foul ball. Strike ${newStrikes}.`));
   } else {
     log(
-      swung ? msg(`swing and a miss — strike ${newStrikes}.`) : msg(`called strike ${newStrikes}.`),
+      swung ? msg(`swing and a miss. Strike ${newStrikes}.`) : msg(`called strike ${newStrikes}.`),
     );
   }
 
@@ -77,10 +77,10 @@ export const playerBall = (
   const newBalls = stateWithPitch.balls + 1;
   const pitchKey = (stateWithPitch.pitchKey ?? 0) + 1;
   const msg = (text: string) =>
-    pitchType ? `${pitchName(pitchType)} — ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
+    pitchType ? `${pitchName(pitchType)}, ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
 
   if (newBalls === 4) {
-    log(msg("ball four — take your base!"));
+    log(msg("ball four. Take your base!"));
     return hitBall(Hit.Walk, { ...stateWithPitch, pitchKey }, log);
   }
 

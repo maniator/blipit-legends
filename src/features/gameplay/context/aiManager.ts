@@ -112,7 +112,7 @@ export function makeAiTacticalDecision(
         kind: "tactical",
         actionType: "intentional_walk",
         payload: {},
-        reasonText: "intentional walk — set up the force out",
+        reasonText: "intentional walk to set up the force out",
       };
     }
 
@@ -137,10 +137,10 @@ export function makeAiTacticalDecision(
             : "";
         const reason =
           (bestCandidate.matchupDeltaPct ?? 0) > 0
-            ? "pinch hitter — platoon edge"
+            ? "pinch hitter with the platoon edge"
             : bestCandidate.contactMod > 0
-              ? "pinch hitter — strong contact bat"
-              : "pinch hitter — best available";
+              ? "pinch hitter with a strong contact bat"
+              : "best pinch hitter available";
         return {
           kind: "tactical",
           actionType: "make_substitution",

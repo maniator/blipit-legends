@@ -17,7 +17,7 @@ test.describe("Responsive Smoke", () => {
     await resetAppState(page);
   });
 
-  test("New Game dialog is visible and Play Ball button is reachable", async ({ page }) => {
+  test("Exhibition Setup is visible and Play Ball button is reachable", async ({ page }) => {
     await waitForNewGameDialog(page);
     const btn = page.getByTestId("play-ball-button");
     await expect(btn).toBeVisible();
@@ -39,7 +39,7 @@ test.describe("Responsive Smoke", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewportHeight);
   });
 
-  test("critical form fields are visible within viewport on New Game dialog", async ({ page }) => {
+  test("critical form fields are visible within viewport on Exhibition Setup", async ({ page }) => {
     await configureNewGame(page);
     // These controls must all be fully visible. play-ball-button viewport position is
     // checked separately in "Play Ball button is in viewport without scrolling".
@@ -65,7 +65,7 @@ test.describe("Responsive Smoke", () => {
     }
   });
 
-  test("no horizontal overflow on New Game dialog page", async ({ page }) => {
+  test("no horizontal overflow on Exhibition Setup page", async ({ page }) => {
     await waitForNewGameDialog(page);
     const overflowDiff = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

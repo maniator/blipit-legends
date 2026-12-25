@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
@@ -8,7 +8,7 @@ import {
 } from "../../utils/helpers";
 
 /** Shared snapshot diff tolerance for all visual snapshots in this file. */
-const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05 } as const;
+const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05, timeout: 20_000 } as const;
 
 /**
  * File-level beforeEach: mock Date.now() to a fixed timestamp so that
@@ -44,8 +44,8 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //
 // These snapshots cover new Stage 2B surfaces:
 //   1. Manage Teams screen (desktop baseline)
-//   2. Create Team editor — Team Info section, mobile portrait
-//   3. Create Team editor — Team Info section, narrow phone landscape
+//   2. Create Team editor — Name step, mobile portrait
+//   3. Create Team editor — Name step, narrow phone landscape
 //   4. Edit Team editor — mobile portrait
 //   5. Saves modal with a custom-team saved game row (human-readable names)
 //
@@ -56,6 +56,12 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //     landscape) inside a describe block with test.use() so it does not pollute
 //     the device-level viewports for other tests.
 //   • Saves modal: desktop + iphone-15 only (sufficient coverage of the row layout).
+
+/** The editor's picture has the players in 3D, which take a while without a graphics card. */
+const waitForPlayers = (page: Page) =>
+  expect(page.locator('[data-testid="uniform-model"][data-ready="true"]')).toBeVisible({
+    timeout: 60_000,
+  });
 
 /** Helper: navigate to Manage Teams, click Create, click Generate Defaults, and
  *  fill in a deterministic team name. Returns once the name input is stable. */
@@ -76,7 +82,9 @@ async function createAndSaveTeam(
 ): Promise<void> {
   await openCreateEditorWithName(page, name);
   await page.getByTestId("custom-team-save-button").click();
-  await expect(page.getByText(name)).toBeVisible({ timeout: TEAM_SAVE_NAVIGATION_TIMEOUT });
+  await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
+    timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
+  });
   await page.getByTestId("manage-teams-back-button").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
@@ -116,9 +124,11 @@ test.describe("Visual — Stage 2B: Manage Teams screen", () => {
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Snapshot City Sox");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Snapshot City Sox")).toBeVisible({
-        timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
-      });
+      await expect(page.getByTestId("custom-team-list").getByText("Snapshot City Sox")).toBeVisible(
+        {
+          timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
+        },
+      );
 
       await expect(page.getByTestId("manage-teams-screen")).toHaveScreenshot(
         "manage-teams-screen-with-team.png",
@@ -136,12 +146,12 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
   });
 
   /**
-   * Team Info section visible/usable on mobile portrait.
+   * Name step visible and usable on mobile portrait.
    * Restricted to iphone-15 (393×659) — one narrow-phone representative.
    * Confirms name, abbreviation, and city fields are present and non-overlapping.
    */
   test(
-    "create team — Team Info section visible on mobile portrait (iphone-15)",
+    "create team — Name step visible on mobile portrait (iphone-15)",
     { tag: "@iphone-15-only" },
     async ({ page }) => {
       await page.getByTestId("home-manage-teams-button").click();
@@ -159,11 +169,12 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
         timeout: 3_000,
       });
 
-      // Scroll to the top of the editor shell so Team Info section is in view.
+      // Scroll to the top of the editor shell so the Name step is in view.
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
       // Snapshot just the editor shell element to keep the screenshot stable
       // regardless of what is behind the semi-transparent overlay.
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -188,7 +199,7 @@ test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () =>
 
   /**
    * Narrow phone landscape (731×412 ≈ Pixel 8a landscape).
-   * At this width the TeamInfoSecondRow must stack Abbrev and City in a
+   * At this width the Name step must stack Abbrev and City in a
    * single column — NOT two columns which would overlap at narrow heights.
    */
   test(
@@ -213,6 +224,7 @@ test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () =>
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-editor-narrow-landscape.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -243,19 +255,17 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Visual Edit Team");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Visual Edit Team")).toBeVisible({
+      await expect(page.getByTestId("custom-team-list").getByText("Visual Edit Team")).toBeVisible({
         timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
       });
 
       // Open edit mode for the saved team.
       await page.getByTestId("custom-team-edit-button").first().click();
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-
-      // Name should be pre-filled.
-      await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Visual Edit Team");
+      await expect(page.getByTestId("team-card-name")).toContainText("Visual Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "edit-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -266,7 +276,7 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
 
 // ─── 5. Create Team editor — desktop (empty + filled states) ─────────────────
 //
-// Covers the Team Info two-column layout (Abbrev 150px + City) that was
+// Covers the Name step's two-column layout (Abbrev 150px + City) that was
 // previously broken on desktop due to an undersized first grid column.
 // Desktop-only: one stable baseline is sufficient to catch layout regressions;
 // mobile portrait is already covered in the section above.
@@ -277,38 +287,34 @@ test.describe("Visual — Create Team editor, desktop", () => {
   });
 
   /**
-   * Empty form state: editor is open but no defaults have been generated yet.
-   * Verifies Team Info row (Name / Abbrev + City) renders without overlap
+   * Empty Name step: the editor is open but no defaults have been generated yet.
+   * Verifies the Name row (Name / Abbrev + City) renders without overlap
    * before any user input.
    */
-  test(
-    "create team — empty form state, Team Info layout (desktop)",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await page.getByTestId("home-manage-teams-button").click();
-      await page.getByTestId("manage-teams-create-button").click();
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
+  test("create team — empty Name step (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
+    await page.getByTestId("home-manage-teams-button").click();
+    await page.getByTestId("manage-teams-create-button").click();
+    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
-      // Non-visual assertion: Abbrev and City inputs must not overlap.
-      const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
-      const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
-      expect(abbrevBox).not.toBeNull();
-      expect(cityBox).not.toBeNull();
-      // In two-column layout the City box left edge must be to the right of the Abbrev box.
-      expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
+    // Non-visual assertion: Abbrev and City inputs must not overlap.
+    const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
+    const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
+    expect(abbrevBox).not.toBeNull();
+    expect(cityBox).not.toBeNull();
+    // In two-column layout the City box left edge must be to the right of the Abbrev box.
+    expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
-      await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
-        "create-team-desktop-empty.png",
-        TEAM_EDITOR_SNAPSHOT_OPTIONS,
-      );
-    },
-  );
+    await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+    await waitForPlayers(page);
+    await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      "create-team-desktop-empty.png",
+      TEAM_EDITOR_SNAPSHOT_OPTIONS,
+    );
+  });
 
   /**
-   * Filled / generated state: Team Info populated + a generated roster.
-   * Verifies the Abbrev (150 px) + City side-by-side row and the generated
-   * player cards (lineup + bench + pitchers) render cleanly on desktop.
+   * Generated Name step: fields are populated before the user moves to Look and Players.
+   * Verifies the Abbrev (150 px) + City side-by-side row renders cleanly on desktop.
    */
   test(
     "create team — filled state after Generate Defaults (desktop)",
@@ -335,6 +341,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
       expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-desktop-filled.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -424,7 +431,7 @@ test.describe("Visual — Stage 2B: saves modal with custom-team game rows", () 
 
 // ─── 7. Starting pitcher selector in Exhibition Setup page ───────────────────
 //
-// Captures the pitcher-selection UI that appears in the New Game dialog when
+// Captures the pitcher-selection UI that appears on Exhibition Setup when
 // a user starts a managed custom-team game. Desktop-only since this UI element
 // renders identically across viewport sizes.
 test.describe("Visual — Starting pitcher selector in Exhibition Setup page", () => {
@@ -445,7 +452,7 @@ test.describe("Visual — Starting pitcher selector in Exhibition Setup page", (
       await createAndSaveTeam(page, "Pitcher Test Home");
       await createAndSaveTeam(page, "Pitcher Test Away");
 
-      // Open the New Game dialog.
+      // Open the Exhibition Setup page.
       await page.getByTestId("home-new-game-button").click();
       await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
@@ -462,7 +469,7 @@ test.describe("Visual — Starting pitcher selector in Exhibition Setup page", (
       // The starting pitcher selector should appear.
       await expect(page.getByTestId("starting-pitcher-select")).toBeVisible({ timeout: 3_000 });
 
-      // Snapshot the New Game dialog with the pitcher selector visible.
+      // Snapshot Exhibition Setup with the pitcher selector visible.
       // Mask the seed input since it shows a random value on every page load.
       await expect(page.getByTestId("exhibition-setup-page")).toHaveScreenshot(
         "new-game-dialog-with-pitcher-selector.png",
@@ -503,6 +510,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "teams-new-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -524,7 +532,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Route Edit Team");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Route Edit Team")).toBeVisible({
+      await expect(page.getByTestId("custom-team-list").getByText("Route Edit Team")).toBeVisible({
         timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
       });
 
@@ -532,9 +540,10 @@ test.describe("Visual — /teams/new URL route", () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page).toHaveURL(/\/teams\/.+\/edit/);
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-      await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Route Edit Team");
+      await expect(page.getByTestId("team-card-name")).toContainText("Route Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "teams-id-edit-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,

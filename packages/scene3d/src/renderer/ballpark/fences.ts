@@ -15,6 +15,7 @@ import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
+import type { HouseSign } from "./houseSigns";
 import {
   DUGOUT,
   dugoutCentre,
@@ -92,13 +93,14 @@ const sign = (
   y: number,
   height: number,
   out = -0.17,
+  tint = "#ffffff",
 ): void => {
   const [u0, v0, u1, v1] = sheet.rect(index);
   const us = stops(u - width / 2, u + width / 2, 2);
   for (let i = 1; i < us.length; i++) {
     const a = u0 + ((u1 - u0) * (i - 1)) / (us.length - 1);
     const c = u0 + ((u1 - u0) * i) / (us.length - 1);
-    b.quad(at(us[i - 1]!, out, y), at(us[i]!, out, y), at(us[i]!, out, y + height), at(us[i - 1]!, out, y + height), "#ffffff", [[a, v0], [c, v0], [c, v1], [a, v1]]); // prettier-ignore
+    b.quad(at(us[i - 1]!, out, y), at(us[i]!, out, y), at(us[i]!, out, y + height), at(us[i - 1]!, out, y + height), tint, [[a, v0], [c, v0], [c, v1], [a, v1]]); // prettier-ignore
   }
 };
 
@@ -125,6 +127,8 @@ export interface Fences {
   group: Group;
   /** Swings a bullpen's gate: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /** Turns the board behind the plate to its sign for this half inning, counted from 0. */
+  turnSign(half: number): void;
   dispose(): void;
 }
 
@@ -184,6 +188,60 @@ export const NET_HEIGHT = 9;
  */
 const OPEN_VIEW = 9;
 
+/** The board behind the plate that the pitching camera has most fully in its picture. It turns. */
+const PITCHING_VIEW = -2.4;
+
+/** The rest take turns in the places between Verticopolis's: this many half innings make a round. */
+const ROUND = 5;
+const VERTICOPOLIS_TURNS: readonly number[] = [0, 2];
+
+/** Which of `others` has the board in a half inning, or null for Verticopolis, the most frequent. */
+export const signTurn = (half: number, others: number): number | null => {
+  const [round, place] = [Math.floor(half / ROUND), half % ROUND];
+  if (VERTICOPOLIS_TURNS.includes(place)) return null;
+  const before = VERTICOPOLIS_TURNS.filter((turn) => turn < place).length;
+  return (round * (ROUND - VERTICOPOLIS_TURNS.length) + place - before) % others;
+};
+
+/** One board with a sign for each turn, all but one of them hidden. */
+const turningBoard = (
+  sheet: SignSheet,
+  beside: readonly number[],
+  seed: number,
+  material: Material,
+): { group: Group; turn(half: number): void; dispose(): void } => {
+  const hang = (index: number, tint: string): Mesh => {
+    const board = new MeshBuilder();
+    sign(board, sheet, index, HOME_PLATE_U + PITCHING_VIEW, 4.6, 0.12, 0.86, -0.17, tint);
+    const mesh = new Mesh(board.build(), material);
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  const main = hang(sheet.house("verticopolisPlate"), "#ffffff");
+  const own = (["gumlarkPlate", "yourAdPlate"] as const).map((name) =>
+    hang(sheet.house(name), "#ffffff"),
+  );
+  // The same name twice side by side would look like a mistake. Their light letters are dimmed.
+  const sponsors = sheet.calm
+    .filter((index) => !beside.includes(index))
+    .slice(0, 2)
+    .map((index) => hang(index, "#c4c4c4"));
+  const others = [...own, ...sponsors]
+    .map((mesh, i) => ({ mesh, order: pick(seed, i, 41) }))
+    .sort((a, b) => a.order - b.order)
+    .map(({ mesh }) => mesh);
+  const all = [main, ...others];
+  const turn = (half: number): void => {
+    const other = signTurn(half, others.length);
+    const shown = other === null ? main : others[other];
+    for (const mesh of all) mesh.visible = mesh === shown;
+  };
+  turn(0);
+  const group = new Group();
+  group.add(...all);
+  return { group, turn, dispose: () => all.forEach((mesh) => mesh.geometry.dispose()) };
+};
+
 /** Outfield wall, side walls, backstop, foul poles, netting and advertising. */
 export const createFences = (
   design: ParkDesign,
@@ -232,17 +290,31 @@ export const createFences = (
 
   const boards = new MeshBuilder();
   let n = 0;
-  const next = (): number => n++ % sheet.count;
-  for (const angle of [-0.71, -0.36, -0.26, 0.26, 0.36, 0.71]) {
-    sign(boards, sheet, next(), fenceAt(angle), 8.4, 0.35, 1.75);
+  /** The next sponsor in this park's order, except where the studio has its own sign. */
+  const next = (own?: HouseSign): number => (own ? sheet.house(own) : n++ % sheet.count);
+  // From the left-field corner to the right-field one.
+  const wall: readonly (readonly [angle: number, own?: HouseSign])[] = [
+    [-0.71, "yourAd"],
+    [-0.36, "verticopolis"],
+    [-0.26],
+    [0.26, "gumlark"],
+    [0.36],
+    [0.71, "verticopolis"],
+  ];
+  for (const [angle, own] of wall) {
+    sign(boards, sheet, next(own), fenceAt(angle), 8.4, 0.35, 1.75);
   }
-  // Two rotating boards behind the plate, right where the pitching camera looks.
+  const besidePlate: number[] = [];
   for (const offset of [-7.2, -2.4, 2.4, 7.2]) {
-    sign(boards, sheet, next(), HOME_PLATE_U + offset, 4.6, 0.12, 0.86);
+    if (offset === PITCHING_VIEW) continue;
+    besidePlate.push(next());
+    sign(boards, sheet, besidePlate.at(-1)!, HOME_PLATE_U + offset, 4.6, 0.12, 0.86);
   }
   for (const team of [0, 1] as const) {
     for (const k of [22, 34, 46]) {
-      sign(boards, sheet, next(), dugoutCentre(team) + (team === 1 ? -k : k), 5.6, 0.12, 0.84);
+      // Beside the home dugout, where the high camera sees it.
+      const own = team === 1 && k === 22 ? "gumlarkSide" : undefined;
+      sign(boards, sheet, next(own), dugoutCentre(team) + (team === 1 ? -k : k), 5.6, 0.12, 0.84);
     }
   }
 
@@ -275,6 +347,7 @@ export const createFences = (
   });
   const boardMesh = new Mesh(boards.build(), boardMaterial);
   boardMesh.receiveShadow = true;
+  const turning = turningBoard(sheet, besidePlate, design.seed, boardMaterial);
 
   const netting = new MeshBuilder();
   const { from, to } = NET;
@@ -309,11 +382,13 @@ export const createFences = (
       metal.beam([p[0], PEN_WALL - 0.05, p[2]], p, 0.06, design.steel);
   const gates = ([0, 1] as const).map((team) => createGate(team, design, fence.material));
   net.renderOrder = 5;
-  group.add(boardMesh, net, fence, ...gates.map((gate) => gate.group));
+  group.add(boardMesh, turning.group, net, fence, ...gates.map((gate) => gate.group));
   return {
     group,
     openGate: (team, share) => gates[team]!.open(share),
+    turnSign: turning.turn,
     dispose: () => {
+      turning.dispose();
       gates.forEach((gate) => gate.dispose());
       for (const mesh of [boardMesh, net, fence]) {
         mesh.geometry.dispose();

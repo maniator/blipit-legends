@@ -10,7 +10,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import type { TeamWithRoster } from "@storage/types";
+import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 import { addGame, addLongCareer, addSeason } from "@test/helpers/careers";
 import { createTestDb } from "@test/helpers/db";
 
@@ -114,6 +114,21 @@ describe("CareerStatsPage", () => {
     await router.navigate("/stats/us");
     fireEvent.click(await screen.findByRole("button", { name: /back/i }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("shows a renamed player's new name, and the last name of one who left", async () => {
+    const us = team("us", "Nibblers");
+    us.roster.lineup = [{ id: "stays", name: "Ann Stone" } as TeamPlayer];
+    haveTeams(us);
+    const line = { atBats: 4, hits: 2 };
+    await addGame(db, { id: "game_1", batting: { stays: line, left: line } });
+    open();
+    const table = await screen.findByRole("table", { name: "Batting by player" });
+    const shown = rowsOf(table).map(([name]) => name);
+    expect(shown).toHaveLength(2);
+    expect(shown).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Ann Stone$/), "Name left"]),
+    );
   });
 
   it("opens on a team that has played", async () => {

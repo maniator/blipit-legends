@@ -6,7 +6,11 @@
     "moduleResolution": "bundler",
     "strict": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@blipit/league": ["../league/src/index.ts"],
+      "@blipit/league/*": ["../league/src/*"]
+    }
   },
   "include": ["src/**/*.ts"]
 }

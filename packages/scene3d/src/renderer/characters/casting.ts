@@ -1,4 +1,4 @@
-import type { PlayerKit } from "@blipit/league";
+import type { PlayerKit, PlayerLook } from "@blipit/league";
 import { BULLPEN_USE, chooseFace, finishFace, PLAYER_FACES } from "@blipit/league";
 
 import type { CharacterSpec, TeamRoster } from "../types";
@@ -43,14 +43,21 @@ export class Casting {
   constructor(rosters: readonly TeamRoster[] = []) {
     this.farOff = new Set(rosters.flatMap(({ bullpen = [] }) => bullpen));
     for (const { looks = {} } of rosters) {
-      for (const [id, { face, tint, beard, ...kit }] of Object.entries(looks)) {
-        this.keep(id, { face, tint, beard: [beard.goatee, beard.full, beard.scruff], kit });
-      }
+      for (const [id, look] of Object.entries(looks)) this.remember(id, look);
     }
     for (const { everyone } of rosters) {
       const order = [...everyone].sort((a, b) => trait(a, "order") - trait(b, "order"));
       for (const id of order) this.lookOf({ id, kind: "player" });
     }
+  }
+
+  /** From now on this person looks as saved. */
+  remember(id: string, { face, tint, beard, ...kit }: PlayerLook): void {
+    const before = this.looks.get(id);
+    const used = this.usedOn(teamOf(id));
+    if (before)
+      used.set(before.face, used.get(before.face)! - (this.farOff.has(id) ? BULLPEN_USE : 1));
+    this.keep(id, { face, tint, beard: [beard.goatee, beard.full, beard.scruff], kit });
   }
 
   private usedOn(team: string): Map<string, number> {

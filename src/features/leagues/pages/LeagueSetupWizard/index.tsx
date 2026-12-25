@@ -585,7 +585,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
   );
 
   const stepLabel = STEP_LABELS[state.step] ?? `Step ${state.step}`;
-  const title = `New League — ${stepLabel}`;
+  const title = `New League: ${stepLabel}`;
 
   const stepContent = (() => {
     switch (state.step) {

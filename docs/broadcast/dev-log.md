@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — The studio's own signs
+
+- Asked for by the owner: Verticopolis behind the plate and twice on the outfield wall, Gumlark on the wall and beside the first-base dugout, and "Your ad could be here" with hello@gumlark.com in the left-field corner.
+- They hang in the same places in every park (`fences.ts`); the made-up sponsors share the other boards. The signs are drawn in code (`houseSigns.ts`) into free places of the sponsors' texture, which has ten rows now, so there is nothing to download.
+- The board behind the plate turns to another sign each half inning, also asked for by the owner: Verticopolis two times in five, and Gumlark, the ad offer and two quiet sponsors in between, in an order that comes from the park. It goes by the half inning of the play on screen (`Ballpark.turnSign`), so a replay or a highlight has the sign the play had, and it turns with the cut to a new half inning. Only someone who keeps a camera or a seat facing the plate sees it change, between innings, as at a real park.
+- Signs on that board have letters duller than the ball. An independent code and game review found that the first version's pale letters hid the ball in the slow replay from low center field, which the board nearly fills, and that upright phones cut off the first letter.
+- `houseSigns.test.ts` checks places, shapes, drawing and turns, and that the board is in the pitching camera's picture; `regressions/turningSign.test.ts` that no half inning starts with a picture of it. Real phones were not checked.
+
 ## 2026-12-22 — Plays as the new engine recorded them
 
 - Asked by the owner: "Should try to show as accurate as possible in the rendered game." With the new engine, 3D still made up its own version of a ball in play: 276 of 434 went to another third of the field, runners thrown out on a hit kept standing there, and nobody ran on a wild pitch.
