@@ -5,7 +5,6 @@ import { legBends, momentOf } from "@blipit/scene3d/motion/testProbe";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -23,6 +22,7 @@ import {
 import { buildPlayScript } from "./buildScript";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
+import type { PlayScript } from "./playScript";
 import { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";

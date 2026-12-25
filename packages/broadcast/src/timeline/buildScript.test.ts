@@ -6,7 +6,6 @@ import {
   sampleRoot,
   toWorld,
 } from "@blipit/scene3d/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +13,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
+import type { PlayScript } from "./playScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 

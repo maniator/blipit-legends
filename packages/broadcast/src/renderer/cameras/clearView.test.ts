@@ -6,7 +6,6 @@ import { MeshBuilder } from "@blipit/scene3d/renderer/ballpark/meshBuilder";
 import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import type { ShotKind } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2 } from "three";
 import { beforeAll, expect, it, vi } from "vitest";
@@ -15,6 +14,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../../timeline/buildScript";
+import type { PlayScript } from "../../timeline/playScript";
 import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
 

@@ -1,7 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
-export { SrOnly } from "@feat/broadcast/components/shared.styles";
+export { SrOnly } from "@blipit/broadcast/components/shared.styles";
 
 /** Which screen is open: a part of the editor, or one player. */
 export type Layout = "team" | "name" | "look" | "players" | "player";
@@ -403,6 +403,19 @@ export const PlayerFields = styled.div`
   select {
     width: 100%;
   }
+`;
+
+export const PlayerColorFields = styled(PlayerFields)`
+  ${mq.mobile} {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
+export const PlayerCheckbox = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 `;
 
 export const PlayerActions = styled.div`

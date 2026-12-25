@@ -1,11 +1,11 @@
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { battingSide, helmetOf } from "@feat/broadcast/timeline/cast";
 import type { State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { battingSide, helmetOf } from "../timeline/cast";
 import { filmGame } from "./games.testHelper";
 
 /** Naftali, 2026-12-22: "need to fix left helmet, no? The ear guard on the wrong side". */

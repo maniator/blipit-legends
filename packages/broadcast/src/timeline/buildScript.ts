@@ -1,6 +1,5 @@
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { addUmpires, assemble } from "./assemble";
@@ -21,6 +20,7 @@ import { keepApart } from "./keepApart";
 import type { SavedPlayerLooks } from "./physique";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
+import type { PlayScript } from "./playScript";
 import { recordedPitchOf } from "./recordedPitch";
 import { ScriptDraft } from "./scriptDraft";
 import { significanceOf } from "./significance";

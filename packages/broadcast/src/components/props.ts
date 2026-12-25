@@ -3,13 +3,13 @@ import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
 import type { Attention } from "@blipit/scene3d/renderer/seat/gaze";
 import type { QualityLevel } from "@blipit/scene3d/renderer/types";
 import type { PregameMoment } from "@blipit/scene3d/timeline/types";
-import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
-import type { ClipView } from "@feat/broadcast/director/Director";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type * as React from "react";
 
+import type { BoothLine, VoiceEngineKind } from "../booth/types";
+import type { ClipView } from "../director/Director";
 import type { IconName } from "./Icon";
 import type { BroadcastSettings } from "./settings";
 import type { TeamPair } from "./teamInk";

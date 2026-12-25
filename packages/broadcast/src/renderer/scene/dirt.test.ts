@@ -1,9 +1,9 @@
 import type { Dirt } from "@blipit/scene3d/renderer/types";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { filmGame } from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 import { Laundry } from "./dirt";
 
 /** Movements that bring someone down to the clay, or on a knee in it. */

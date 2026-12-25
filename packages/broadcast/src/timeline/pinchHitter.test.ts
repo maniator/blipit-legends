@@ -1,6 +1,5 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducerFactory from "@feat/gameplay/context/reducer";
@@ -10,6 +9,7 @@ import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
+import type { PlayScript } from "./playScript";
 import { routeLength } from "./route";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";

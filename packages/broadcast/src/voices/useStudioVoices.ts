@@ -1,10 +1,9 @@
 import * as React from "react";
 
-import { useRecordedBooth } from "@feat/broadcast/booth/recorded/useRecordedBooth";
-import type { PackState } from "@feat/broadcast/booth/voice/pack";
-import type { VoiceChoice } from "@feat/broadcast/components/settings";
-import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
-
+import { useRecordedBooth } from "../booth/recorded/useRecordedBooth";
+import type { PackState } from "../booth/voice/pack";
+import type { VoiceChoice } from "../components/settings";
+import { announcerChoice, useBroadcastSettings } from "../components/settings";
 import type { ConnectionKind } from "./connection";
 import { canTellWifi, connectionKind, watchConnection } from "./connection";
 import {

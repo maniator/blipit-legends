@@ -1,7 +1,7 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { ShiftEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 
+import type { BoothLine } from "../types";
 import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";

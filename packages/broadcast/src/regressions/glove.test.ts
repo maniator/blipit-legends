@@ -4,13 +4,13 @@ import { publicFile } from "@blipit/scene3d/publicFiles";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import { loadCharacterAssets } from "@blipit/scene3d/renderer/characters/assets";
 import { sampleActor, sampleBall, toLocal } from "@blipit/scene3d/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { SkinnedMesh } from "three";
 import { Texture, TextureLoader, Triangle, Vector3 } from "three";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+import type { PlayScript } from "../timeline/playScript";
 import { filmGame, label } from "./games.testHelper";
 
 const FILES = publicFile("broadcast/characters");

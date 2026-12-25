@@ -2,12 +2,12 @@ import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { benchSpot, bullpenSpot } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
-import type { Clip } from "@feat/broadcast/director/Director";
-import { replaysFor } from "@feat/broadcast/director/replays";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { Clip } from "../director/Director";
+import { replaysFor } from "../director/replays";
+import type { PlayScript } from "../timeline/playScript";
 import { filmGame, isShown, label } from "./games.testHelper";
 
 /**

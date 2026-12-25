@@ -1,11 +1,11 @@
 import * as React from "react";
 
-import { track } from "@feat/broadcast/analytics/events";
-import BetaNote from "@feat/broadcast/components/BetaNote";
-import { useBroadcastSettings } from "@feat/broadcast/components/settings";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
-import { broadcastSupport } from "@feat/broadcast/support";
+import { track } from "@blipit/broadcast/analytics/events";
+import BetaNote from "@blipit/broadcast/components/BetaNote";
+import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
+import { broadcastSupport } from "@blipit/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";

@@ -1,10 +1,11 @@
 import * as React from "react";
 
-import type { PackState, VoicePack } from "@feat/broadcast/booth/voice/pack";
 import { theme } from "@shared/theme";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { PackState, VoicePack } from "../../booth/voice/pack";
 
 const pack = vi.hoisted(() => {
   const listeners = new Set<(state: PackState) => void>();
@@ -36,11 +37,11 @@ const pack = vi.hoisted(() => {
     },
   };
 });
-vi.mock("@feat/broadcast/booth/voice/pack", () => ({
+vi.mock("../../booth/voice/pack", () => ({
   createVoicePack: () => ({ ...pack.api, download: pack.download }) as unknown as VoicePack,
 }));
 const booth = vi.hoisted(() => ({ recorded: false }));
-vi.mock("@feat/broadcast/booth/recorded/index", () => ({
+vi.mock("../../booth/recorded/index", () => ({
   recordings: () => ({
     ready: async () => undefined,
     all: () => ["a.mp3"],
@@ -48,8 +49,7 @@ vi.mock("@feat/broadcast/booth/recorded/index", () => ({
   }),
 }));
 
-import { stopStudioVoices } from "@feat/broadcast/voices/studioVoices";
-
+import { stopStudioVoices } from "../../voices/studioVoices";
 import VoiceQuestion from ".";
 
 const connect = (connection?: { type?: string; saveData?: boolean }) => {

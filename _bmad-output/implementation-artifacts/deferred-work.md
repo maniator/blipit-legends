@@ -16,7 +16,7 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 
 ## 3D Broadcast
 
-File names are relative to `src/features/broadcast/`.
+File names are relative to `packages/broadcast/src/`.
 
 ### Fix first
 

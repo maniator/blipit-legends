@@ -3,7 +3,6 @@ import { getMotionInfo, REST_SKELETON, solvePose } from "@blipit/scene3d/motion"
 import { jointPositions } from "@blipit/scene3d/motion/solver";
 import { handPoint, sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +11,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide } from "../baserunning";
 import { buildPlayScript } from "../buildScript";
+import type { PlayScript } from "../playScript";
 import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
 

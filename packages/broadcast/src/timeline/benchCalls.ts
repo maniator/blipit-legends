@@ -1,8 +1,8 @@
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { BenchLine } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
+import type { PlayScript } from "./playScript";
 import { recordedPitchOf } from "./recordedPitch";
 
 /**

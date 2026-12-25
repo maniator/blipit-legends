@@ -1,13 +1,13 @@
 import { FIRST } from "@blipit/scene3d/field/geometry";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { PlayScript } from "../timeline/playScript";
 import { distance, ending, filmGame, filmUntil, isShown, label } from "./games.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */

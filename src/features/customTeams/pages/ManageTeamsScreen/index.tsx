@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { SrOnly } from "@feat/broadcast/components/shared.styles";
+import { SrOnly } from "@blipit/broadcast/components/shared.styles";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { problemText } from "@feat/space/problemText";

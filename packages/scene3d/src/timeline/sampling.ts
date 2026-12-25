@@ -439,6 +439,7 @@ interface Change {
     turn: number;
     travel: Ground2;
     stopping: boolean;
+    running: boolean;
   } | null;
   /** The first two steps of a run, instead. */
   off?: { from: Root; before: BodyPose; feet: Record<Side, FirstStep> };
@@ -646,7 +647,8 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     const turn = turnedSince(track, t0, t1);
     // Into a crouch the heel stays up, and into another run the foot swings on.
     const stopping = stops && !isLocomotion(seg.motion) && after.pelvis[1] > UPRIGHT;
-    return { from, before, after, turn, travel: [x, z] as const, stopping };
+    const running = RUNS.has(seg.motion);
+    return { from, before, after, turn, travel: [x, z] as const, stopping, running };
   };
   const goesOn =
     start.segment > 0 &&
@@ -763,7 +765,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     });
   }
   if (!change.steps) return pose;
-  const { from, before, after, turn, travel, stopping } = change.steps;
+  const { from, before, after, turn, travel, stopping, running } = change.steps;
   const [x, , z] = toLocal(from, scale, [root.at[0], groundHeight(...from.at), root.at[1]]);
   return applyFootwork(pose, {
     before,
@@ -774,6 +776,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     travelled: [x, z],
     watching: seg.watch !== undefined,
     stopping,
+    running,
     progress: (t - change.t0) / (change.t1 - change.t0),
     seconds: change.t1 - change.t0,
   });

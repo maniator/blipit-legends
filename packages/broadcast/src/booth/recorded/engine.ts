@@ -1,5 +1,4 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
-
+import type { BoothLine } from "../types";
 import { createClipPlayer } from "../voice/playback";
 import { PRIORITY } from "../writer/context";
 import type { ClipLibrary } from "./library";

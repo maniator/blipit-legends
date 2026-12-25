@@ -1,5 +1,4 @@
-import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "@feat/broadcast/booth/types";
-
+import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "../types";
 import type { BanterDirector } from "./banter/director";
 import type { Deck } from "./deck";
 import type { BoothMemory } from "./memory";
