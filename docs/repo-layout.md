@@ -222,9 +222,11 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── hooks/
     │   │   │   └── useImportCustomTeams.ts  # Shared import logic: file upload, paste JSON, clipboard paste,
     │   │   │                                #   duplicate-player confirmation flow
+    │   │   ├── generation/             # The two demo teams, with everything about them written down
     │   │   ├── shortRoster.ts          # How many of its 26 players a team is missing, and whether it can play
     │   │   └── storage/
     │   │       ├── fillTeam.ts             # Brings in only the players a saved team is missing
+    │   │       ├── updateDemoTeams.ts      # Gives untouched demo teams of older versions today's players
     │   │       ├── customTeamStore.ts      # CustomTeamStore singleton + makeCustomTeamStore() factory
     │   │       ├── customTeamExportImport.ts  # Barrel re-export: export, import and fingerprint helpers
     │   │       ├── schemaV1.ts             # teams (v6) + players (v1) schemas
