@@ -1,9 +1,9 @@
 import * as React from "react";
 
-import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
-import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
+import BroadcastGate from "@blipit/broadcast/components/BroadcastGate";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
+import { useBestPlays } from "@blipit/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { useGameContext } from "@feat/gameplay/context/index";

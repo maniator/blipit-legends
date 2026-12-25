@@ -265,8 +265,7 @@ describe("importCustomTeams", () => {
     const json = exportFn([withNL(teamWithIdentity) as TeamWithRoster]);
 
     // Import into a fresh in-memory DB (simulates a different install).
-    // Close the primary `db` first to stay within the RxDB OSS 16-collection limit
-    // (11 collections × 2 open DBs = 22 > 16 → COL23).
+    // Close the primary `db` first: each database uses all 13 free collection slots.
     await db.close();
     const freshDb = await createTestDb(getRxStorageMemory());
     const freshStore = makeCustomTeamStore(() => Promise.resolve(freshDb));

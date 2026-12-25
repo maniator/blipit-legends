@@ -1,7 +1,6 @@
 import * as React from "react";
 
-import type { CommentaryStyle } from "@feat/broadcast/booth/types";
-
+import type { CommentaryStyle } from "../types";
 import { recordings } from "./index";
 
 /**

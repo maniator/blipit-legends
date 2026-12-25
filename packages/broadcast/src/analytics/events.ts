@@ -1,9 +1,10 @@
 import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
-import type { AnnouncerChoice, CameraChoice, QualityChoice } from "@feat/broadcast/components/settings"; // prettier-ignore
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
+
+import type { AnnouncerChoice, CameraChoice, QualityChoice } from "../components/settings"; // prettier-ignore
+import type { GameView } from "../components/ViewSwitcher/index";
 
 export type FailureReason = "download" | "graphics_lost" | "crash";
 export type DownloadStep = "started" | "finished" | "failed" | "stopped";

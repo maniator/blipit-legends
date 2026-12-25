@@ -2,9 +2,6 @@
 import { generateLeagueTeams, type PlayerLook, playerLooks } from "@blipit/league";
 import { Casting } from "@blipit/scene3d/renderer/characters/casting";
 import { createIdentity } from "@blipit/scene3d/renderer/characters/identity";
-import { personId, rostersOf } from "@feat/broadcast/renderer/scene/rosters";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { physiqueOf, type SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import {
   customTeamToBenchRoster,
   customTeamToLineupOrder,
@@ -17,6 +14,10 @@ import { describe, expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/testHelpers";
+
+import { personId, rostersOf } from "../renderer/scene/rosters";
+import { buildPlayScript } from "../timeline/buildScript";
+import { physiqueOf, type SavedPlayerLooks } from "../timeline/physique";
 
 const [first, second] = generateLeagueTeams({
   count: 4,

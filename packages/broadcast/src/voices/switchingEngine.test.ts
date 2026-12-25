@@ -1,6 +1,6 @@
-import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { describe, expect, it, vi } from "vitest";
 
+import type { BoothLine, VoiceEngine } from "../booth/types";
 import { createSwitchingEngine } from "./switchingEngine";
 
 const line = {} as BoothLine;

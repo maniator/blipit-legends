@@ -1,15 +1,15 @@
-import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
-import type { CloseLook, Impression } from "@feat/broadcast/closePitch/closeLook";
-import { boothRequests } from "@feat/broadcast/hooks/boothRequests";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
 
+import { breakdownClip } from "../../closePitch/breakdown";
+import type { CloseLook, Impression } from "../../closePitch/closeLook";
+import { boothRequests } from "../../hooks/boothRequests";
+import { buildPlayScript } from "../../timeline/buildScript";
+import type { Stage } from "../../timeline/stage";
+import { stageAfter } from "../../timeline/stage";
 import type { ClipLibrary } from "../recorded/library";
 import type { Announcer, BoothLine, BoothRequest } from "../types";
 import { createCommentaryWriter } from "./index";

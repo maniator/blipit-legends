@@ -1,6 +1,7 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
-import type { CloseLook } from "@feat/broadcast/closePitch/closeLook";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+
+import type { CloseLook } from "../closePitch/closeLook";
 
 export type Announcer = "play_by_play" | "color";
 export type CommentaryStyle = "television" | "radio";

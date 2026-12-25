@@ -1,13 +1,13 @@
-import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { DEFAULT_BROADCAST_SETTINGS } from "@feat/broadcast/components/settings";
-import type { DirectorSnapshot } from "@feat/broadcast/director/Director";
-import { failureReason, GraphicsLost } from "@feat/broadcast/downloadProblem";
-import type { SceneStatus } from "@feat/broadcast/hooks/useBroadcastScene";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BroadcastSettings } from "../components/settings";
+import { DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
+import type { DirectorSnapshot } from "../director/Director";
+import { failureReason, GraphicsLost } from "../downloadProblem";
+import type { SceneStatus } from "../hooks/useBroadcastScene";
 import { downloadStep, playName } from "./events";
 import { useBroadcastAnalytics } from "./useBroadcastAnalytics";
 import { useStuckReport } from "./useStuckReport";

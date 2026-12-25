@@ -78,6 +78,7 @@ export class UniformScene {
   /** Counts what was asked for, so that a face that arrives late can't bring back somebody else. */
   private asked = 0;
   private turned = 0;
+  private faceZoom = false;
   private frame = 0;
 
   private constructor(
@@ -169,6 +170,13 @@ export class UniformScene {
     this.draw();
   }
 
+  /** Switches between the normal framing and a close-up of one player's face. */
+  zoomFace(enabled: boolean): void {
+    this.faceZoom = enabled;
+    this.aim();
+    this.draw();
+  }
+
   resize(width: number, height: number): void {
     if (!width || !height) return;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -182,7 +190,12 @@ export class UniformScene {
   private aim(): void {
     const { camera } = this;
     const { aspect } = camera;
-    if (this.places.length > 1) {
+    if (this.faceZoom && this.places.length === 1) {
+      const scale = this.cast[0]?.scale ?? 1;
+      const height = 1.73 * scale;
+      camera.position.set(0, height, (Math.max(0.58, 0.4 / aspect) * scale) / VIEW);
+      camera.lookAt(0, height, 0);
+    } else if (this.places.length > 1) {
       camera.position.set(0, 1.35, Math.max(5.9, 6.6 / aspect));
       camera.lookAt(0, 0.98, 0);
     } else if (aspect < 0.95) {

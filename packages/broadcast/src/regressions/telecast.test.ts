@@ -3,9 +3,6 @@ import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
-import { isSlide } from "@feat/broadcast/timeline/baserunning";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { Quaternion } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
@@ -14,6 +11,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { isSlide } from "../timeline/baserunning";
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
 import { ending, filmGame } from "./games.testHelper";
 
 /**

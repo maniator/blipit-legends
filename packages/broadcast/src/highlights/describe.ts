@@ -1,8 +1,7 @@
-import { ordinal, playerName } from "@feat/broadcast/components/gameFacts";
-import { homeRunTitle, resultText } from "@feat/broadcast/components/graphics/playText";
-import type { ScorebugView } from "@feat/broadcast/components/scorebugView";
-import { scorebugView, thirdOutView } from "@feat/broadcast/components/scorebugView";
-
+import { ordinal, playerName } from "../components/gameFacts";
+import { homeRunTitle, resultText } from "../components/graphics/playText";
+import type { ScorebugView } from "../components/scorebugView";
+import { scorebugView, thirdOutView } from "../components/scorebugView";
 import type { Highlight } from "./bestPlays";
 
 export interface HighlightText {

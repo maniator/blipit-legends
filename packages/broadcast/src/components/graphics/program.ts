@@ -1,7 +1,7 @@
-import { isUntouched } from "@feat/broadcast/timeline/pregame";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
+import { isUntouched } from "../../timeline/pregame";
 import type { AtBatHistory } from "./atBatHistory";
 import { dueUpGraphic, inningGraphic } from "./breakGraphics";
 import { buildGraphics, careerGraphic } from "./buildGraphics";

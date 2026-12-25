@@ -6,11 +6,11 @@ import type { EyesChoice, EyesRole } from "@blipit/scene3d/renderer/eyes/roles";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { filmGame, jointsOf } from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 
 const role = (name: EyesRole): EyesChoice => ({ kind: "role", role: name });
 const STEP = 1 / 30;

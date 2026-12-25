@@ -1,8 +1,9 @@
 import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
-import { filmGame } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { describe, expect, it } from "vitest";
+
+import { filmGame } from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 
 const flight = { t0: 1, t1: 4, kind: "flight", from: [0, 1, 0], to: [40, 3, -12], accel: [0, -9.8, 0] } as unknown as BallSegment; // prettier-ignore
 const dead: BallSegment = { t0: 4, t1: 4.1, kind: "dead", at: [40, 3, -12] };

@@ -120,7 +120,9 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       # Browser binaries are pre-installed in the container at /ms-playwright.
       - name: Build app

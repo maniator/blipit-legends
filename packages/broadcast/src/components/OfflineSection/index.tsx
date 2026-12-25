@@ -1,12 +1,6 @@
 import * as React from "react";
 
-import {
-  checkOffline,
-  offlineState,
-  saveOffline,
-  watchOffline,
-} from "@feat/broadcast/offline/offlineCopy";
-
+import { checkOffline, offlineState, saveOffline, watchOffline } from "../../offline/offlineCopy";
 import { QuietButton } from "../shared.styles";
 import { Note, Progress } from "../VoicePackSection/styles";
 

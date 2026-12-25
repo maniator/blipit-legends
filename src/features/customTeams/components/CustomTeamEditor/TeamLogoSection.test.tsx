@@ -10,8 +10,8 @@ import { click, openLook, openPart, renderEditor, save } from "@test/helpers/tea
 import { generateDefaultCustomTeamDraft } from "../../generation/generateDefaultTeam";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 
-vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
-vi.mock("@feat/broadcast/components/UniformModel", () => ({
+vi.mock("@blipit/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
   default: ({ children: _, ...props }: { children: React.ReactNode }) => (
     <output data-testid="uniform-model">{JSON.stringify(props)}</output>
   ),

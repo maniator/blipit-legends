@@ -1,8 +1,8 @@
-import type { BoothLine, BoothRequest, Energy } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { BattedResult, PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
+import type { BoothLine, BoothRequest, Energy } from "../types";
 import {
   ADVANCE_SECONDS,
   advanceLine,

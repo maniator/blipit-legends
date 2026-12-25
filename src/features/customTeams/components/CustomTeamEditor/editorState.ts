@@ -43,9 +43,10 @@ export interface EditorBatterPlayer {
   /** Position code (e.g. "C", "1B", "SS"). Empty string while unset. */
   position: string;
   handedness: "R" | "L" | "S";
+  throwingHand?: "L" | "R";
   /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
-  /** Not edited here, only kept. Saving gives one to a player without. */
+  /** Saving gives a look to a player without one. */
   look?: PlayerLook;
   contact: number;
   power: number;
@@ -68,7 +69,7 @@ export interface EditorPitcherPlayer {
   handedness: "R" | "L" | "S";
   /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
-  /** Not edited here, only kept. Saving gives one to a player without. */
+  /** Saving gives a look to a player without one. */
   look?: PlayerLook;
   velocity: number;
   control: number;
@@ -515,6 +516,7 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   role: "batter",
   position: p.position ?? "",
   handedness: p.handedness ?? "R",
+  ...(p.throwingHand !== undefined && { throwingHand: p.throwingHand }),
   ...savedNumber(p),
   ...(p.look && { look: p.look }),
   contact: p.batting.contact,
@@ -801,6 +803,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
     role: "batter",
     position: trimmedPosition || "DH",
     handedness: p.handedness,
+    ...(p.throwingHand !== undefined && { throwingHand: p.throwingHand }),
     jerseyNumber: p.jerseyNumber,
     ...(p.look && { look: p.look }),
     batting: {

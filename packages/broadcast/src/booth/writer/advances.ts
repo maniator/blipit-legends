@@ -1,6 +1,6 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
+import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { pbp, PRIORITY } from "./context";
 import { spokenPlayer } from "./names";

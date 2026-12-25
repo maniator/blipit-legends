@@ -1,7 +1,7 @@
-import { downloadStep, track } from "@feat/broadcast/analytics/events";
-import type { VoicePack } from "@feat/broadcast/booth/voice/pack";
-import { createVoicePack } from "@feat/broadcast/booth/voice/pack";
-import { VOICE_NAMES, voiceFile } from "@feat/broadcast/booth/voice/voiceNames";
+import { downloadStep, track } from "../analytics/events";
+import type { VoicePack } from "../booth/voice/pack";
+import { createVoicePack } from "../booth/voice/pack";
+import { VOICE_NAMES, voiceFile } from "../booth/voice/voiceNames";
 
 /**
  * The one studio voice download of this app. Pages and the broadcast share it, so a download

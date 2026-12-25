@@ -1,8 +1,7 @@
-import { track } from "@feat/broadcast/analytics/events";
-import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
-
+import { track } from "../../analytics/events";
 import { createRecordedVoice } from "../recorded/engine";
 import type { GameRecordings } from "../recorded/oneVoice";
+import type { BoothLine, VoiceEngine, VoiceEngineKind } from "../types";
 import { createDeviceEngine, hasDeviceVoice } from "./deviceEngine";
 import { createNeuralEngine, TOO_SLOW } from "./neuralEngine";
 import type { VoicePack } from "./pack";

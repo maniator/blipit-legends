@@ -37,16 +37,16 @@ import {
   sampleSpareBall,
 } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
-import type { CrowdMusic } from "@feat/broadcast/audio/types";
-import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
-import { GraphicsLost } from "@feat/broadcast/downloadProblem";
-import { gateOpen } from "@feat/broadcast/timeline/bullpen";
-import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
+import type { CrowdMusic } from "../../audio/types";
+import { closeLookOf } from "../../closePitch/closeLook";
+import { GraphicsLost } from "../../downloadProblem";
+import { gateOpen } from "../../timeline/bullpen";
+import type { SavedPlayerLooks } from "../../timeline/physique";
+import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import type { Laundry } from "./dirt";
 import { LooseBat } from "./LooseBat";

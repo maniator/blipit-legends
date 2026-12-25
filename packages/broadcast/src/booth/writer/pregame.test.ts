@@ -1,10 +1,10 @@
 import type { BoothBeat } from "@blipit/scene3d/timeline/types";
-import { buildPregame, RUNDOWN } from "@feat/broadcast/timeline/pregame";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
 
+import { buildPregame, RUNDOWN } from "../../timeline/pregame";
 import type { ClipLibrary } from "../recorded/library";
 import { keyOf, sentencesOf } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";

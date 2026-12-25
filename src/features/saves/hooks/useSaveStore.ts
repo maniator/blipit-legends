@@ -22,12 +22,6 @@ export interface SaveStoreHook {
 const SAVES_QUERY = { selector: {}, sort: [{ updatedAt: "desc" as const }] };
 const ENGINE_GAMES_QUERY = { selector: { seasonGameId: "" } };
 
-/** RxDB's `loading` is always false, but the results are another list from the first answer on. */
-const useHasAnswered = ({ results, error }: { results: unknown; error: unknown }): boolean => {
-  const [initial] = React.useState(results);
-  return results !== initial || Boolean(error);
-};
-
 /**
  * React hook for accessing RxDB saves.
  *
@@ -48,9 +42,7 @@ export const useSaveStore = (): SaveStoreHook => {
   const { results: engineGames } = onNew;
 
   // Half a list would name the wrong save as the last one played.
-  const hasClassic = useHasAnswered(classic);
-  const hasNew = useHasAnswered(onNew);
-  const isLoading = !hasClassic || !hasNew;
+  const isLoading = classic.loading || onNew.loading;
   const saves = React.useMemo(
     () =>
       isLoading

@@ -1,7 +1,7 @@
-import type { PackState } from "@feat/broadcast/booth/voice/pack";
 import { sendEvent } from "@shared/utils/analytics";
 import { expect, it, vi } from "vitest";
 
+import type { PackState } from "../booth/voice/pack";
 import { downloadStudioVoices, stopStudioVoices, studioVoicePack } from "./studioVoices";
 
 const fake = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const fake = vi.hoisted(() => ({
 }));
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
-vi.mock("@feat/broadcast/booth/voice/pack", () => ({
+vi.mock("../booth/voice/pack", () => ({
   createVoicePack: () => ({
     getState: () => ({ status: "available", bytes: 1 }),
     subscribe: (listener: (state: unknown) => void) => (fake.tell = listener),

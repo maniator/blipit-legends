@@ -486,6 +486,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               index={open.index}
               isExistingPlayer={existingPlayerIds.has(open.player.id)}
               savedNumber={savedNumbers.get(open.player.id)}
+              look={looks.get(open.player.id)}
               tried={tried}
               dispatch={dispatch}
               onSay={setSaid}

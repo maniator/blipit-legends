@@ -1,11 +1,11 @@
 import * as React from "react";
 
-import type { ClipView } from "@feat/broadcast/director/Director";
 import { theme } from "@shared/theme";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { expect, it } from "vitest";
 
+import type { ClipView } from "../../director/Director";
 import ReplayWipe from ".";
 
 const clip = (patch: Partial<ClipView>): ClipView => ({

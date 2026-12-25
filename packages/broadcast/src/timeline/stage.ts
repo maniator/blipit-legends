@@ -13,12 +13,13 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
+import type { PlayScript } from "./playScript";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
 export interface StagePlayer {
@@ -150,7 +151,12 @@ export const castFor = (state: State): CastMember[] => {
     const at = fieldSpot(position, state);
     const id = defense[position];
     const throws =
-      position === "P" ? pitchingHand(state, fielding, id) : throwingHand(id, position);
+      position === "P"
+        ? pitchingHand(state, fielding, id)
+        : throwingHand(
+            id ? resolvePlayerHandedness(state.handednessByTeam?.[fielding]?.[id], id) : undefined,
+            id ? state.playerOverrides?.[fielding]?.[id]?.throwingHand : undefined,
+          );
     return {
       role: position,
       team: fielding,

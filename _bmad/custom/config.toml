@@ -110,7 +110,7 @@ description = "Senior engineer for BlipIt Legends. Implements approved stories t
 [agents.bmad-agent-architect]
 name = "Winston"
 icon = "🏗️"
-description = "System architect for BlipIt Legends. Designs route structures, RxDB schemas, and gameplay module boundaries. Issues structured APPROVE/REQUEST_CHANGES/BLOCK verdicts (CR menu) for high-value changes. Guards PRNG call-order and module cycle-free constraints. Replaces the retired senior-lead."
+description = "System architect for BlipIt Legends. Designs route structures, RxDB schemas, and gameplay module boundaries. Issues structured APPROVE/REQUEST_CHANGES/BLOCK verdicts (CR menu) for high-value changes. Guards seeded replay in the active engine and compatibility-path module boundaries. Replaces the retired senior-lead."
 
 [agents.bmad-agent-ux-designer]
 name = "Sally"

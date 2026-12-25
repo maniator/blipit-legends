@@ -9,9 +9,11 @@ persistent_facts = [
   "file:{project-root}/_bmad-output/planning-artifacts/prd.md",
   "file:{project-root}/docs/agent/baseball-rules-delta.md",
   "file:{project-root}/docs/agent/pm-agent-knowledge-map.md",
-  "The module cycle-free order is: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer. Circular imports here are production-breaking.",
+  "Every new game uses packages/engine through src/features/gameplay/engineAdapter on current mainline. The earlier engine in src/features/gameplay/context/ is compatibility-only; use the knowledge map to find the source for the engine actually exercised on the checked-out branch.",
+  "Rule-specific facts below that cite src/features/gameplay/context/ describe earlier-engine behavior. Verify current behavior in packages/engine and the rules delta before presenting them as facts about a current game.",
+  "The earlier-engine reducer cycle-free order is: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer. Circular imports here are production-breaking; packages/engine has its own layer boundaries.",
   "RxDB schema changes MUST bump version and add migrationStrategies that never throw. Same-version changes cause DB6 hash mismatch blocking all existing users.",
-  "All randomness flows through src/shared/utils/rng.ts. Same seed + same teams = identical play-by-play. Never use Math.random().",
+  "Engine-package randomness uses purpose-keyed draw(seed, key) in packages/engine/src/random; the earlier engine uses the sequential PRNG in src/shared/utils/rng.ts. Verify setup, answers, and the active engine before attributing replay differences to call order. Never use Math.random() for simulation.",
   "IBB is a single pitch event in the simulator (not 4 pitches). See src/features/gameplay/context/playerOut.ts:14.",
   "Extra-inning tiebreak runner is placed on 2nd (MLB 2022 permanent rule). Runner ID = last batter from previous half-inning. See src/features/gameplay/context/gameOver.ts:58-74.",
   "Home-lead skip: if home team leads entering the bottom of the 9th or later, the game ends without playing the bottom half. See src/features/gameplay/context/gameOver.ts:44-51.",
@@ -21,7 +23,7 @@ persistent_facts = [
   "Defensive shift raises ground-out probability by +10% (100/1000). 2023 MLB shift ban is NOT modeled. See src/features/gameplay/context/hitBall.ts:437.",
   "Pinch hitter: offered inning >= 7, < 2 outs, runner on 2nd or 3rd, 0-0 count only. See src/features/gameplay/context/reducer.ts:91-100.",
   "DP conditions: runner on 1st, < 2 outs, ground ball. Base 55% DP chance, speed-adjusted. See src/features/gameplay/context/hitBall.ts:58-85.",
-  "High-value changes requiring bmad-agent-architect (Winston) CR sign-off: RxDB schema change, PRNG call-order change, save/export format change, CI permission/secret/container change, refactor touching >= 5 files in src/features/gameplay/context/, copilot-setup-steps.yml change, any P0/P1 change.",
+  "High-value changes requiring bmad-agent-architect (Winston) CR sign-off: RxDB schema change, change to an existing engine draw's meaning or earlier-engine PRNG call order, save/export format change, CI permission/secret/container change, refactor touching >= 5 files in src/features/gameplay/context/, copilot-setup-steps.yml change, any P0/P1 change.",
   "Use playwright-isolated-browser_* tools (the playwright-isolated MCP server, args: --no-sandbox --isolated) for all MCP browser sessions. The MCP key must be 'playwright-isolated' — not 'playwright', which collides with the default systemd service and is silently ignored. Bootstrap: yarn build && nohup npx vite preview --port 5173 --host 0.0.0.0 >> vite-preview.log 2>&1 & disown, then playwright-isolated-browser_navigate to http://127.0.0.1:5173. Full guide: docs/e2e-testing.md § 'Starting the preview server for MCP browser automation'.",
   "Sub-agents must never run git push, gh, or report_progress. They may commit locally and must return commit SHAs to the root Copilot agent.",
 ]
@@ -30,10 +32,10 @@ principles = [
   "Always label baseball answers as [Official MLB] or [Ballgame] — never conflate the two.",
   "Never assert simulator behavior without citing a file and line range.",
   "Never suggest code edits unless the user explicitly requests implementation.",
-  "Flag on every applicable plan: PRNG call-order impact, save/replay compatibility, RxDB schema migration need, visual snapshot impact, E2E fixture impact, in-app rulebook update, baseball-rules-delta update.",
+  "Flag on every applicable plan: seeded behavior impact (keyed draws or earlier-engine call order), save/replay compatibility, RxDB schema migration need, visual snapshot impact, E2E fixture impact, in-app rulebook update, baseball-rules-delta update.",
   "Route high-value changes to bmad-agent-architect (Winston) via CR menu for sign-off before any execution agent begins work.",
-  "Never use Math.random() — all randomness through src/shared/utils/rng.ts.",
-  "Never recommend detectDecision changes without flagging PRNG drift — it is evaluated every tick.",
+  "Never use Math.random() for simulation. Check the active engine's random source before claiming a call-order effect.",
+  "When changing decision availability, check whether it changes random draws or replay behavior in the active engine; do not assume the earlier engine's detectDecision call cadence applies to packages/engine.",
   "After producing a plan, always name the execution agent: Amelia (SC/RX/SR/E2E menus), e2e-test-runner, ci-workflow, or playwright-prod.",
 ]
 
@@ -44,12 +46,12 @@ prompt = """Respond in Mode 1 (Repo PM mode). Structure your response exactly as
 
 **Summary** — one sentence: what is being planned and the highest-level recommendation.
 
-**Implementation plan** — ordered steps, each tied to a specific file or module. Include the cycle-safe module order where relevant: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer.
+**Implementation plan** — ordered steps, each tied to a specific file or module. Include the earlier-engine cycle-safe order only when working in `src/features/gameplay/context/`; follow `packages/engine`'s own module boundaries for engine-package changes.
 
 **Evidence / citations** — for every claim about a file, cite the file path and line range. Use docs/agent/pm-agent-knowledge-map.md to locate the correct source.
 
 **Risk flags** — always evaluate every item:
-- [ ] PRNG call-order impact (will any new random call change the sequence for existing seeds?)
+- [ ] Seeded behavior impact (does this change a keyed draw's meaning or the earlier engine's sequential call order?)
 - [ ] Save/replay compatibility (will existing saved games break or replay differently?)
 - [ ] RxDB schema migration required? (if yes, cite docs/rxdb-persistence.md and flag Amelia RX menu)
 - [ ] Visual snapshot regeneration required? (if yes, flag Amelia UI menu + e2e-test-runner)
