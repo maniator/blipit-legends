@@ -944,6 +944,9 @@ describe("the card for a show the announcers promote", () => {
     }
     update({}, { settings: { ...props.settings, watching: "radio" }, picture: null });
     expect(card()).toBeNull();
+    // Television that has only its sound so far.
+    update({}, { picture: null });
+    expect(card()).toBeNull();
   });
 
   it("makes way for an open panel, a decision, a replay and the final card", () => {
@@ -954,11 +957,32 @@ describe("the card for a show the announcers promote", () => {
     expect(card()).toBeInTheDocument();
     update({}, { autoReplay: true });
     expect(card()).toBeNull();
+    const byHand = { position: 0, rate: 0.5, onSeek: vi.fn(), onRateChange: vi.fn() };
+    update({}, { replay: { ...byHand, onExit: vi.fn() } });
+    expect(card()).toBeNull();
     update({ pendingDecision: { kind: "defensive_shift" } });
     expect(card()).toBeNull();
     update({ gameOver: true });
     expect(card()).toBeNull();
     update({});
     expect(card()).toBeInTheDocument();
+  });
+
+  it("stands still while the game is paused", () => {
+    const { props, update } = setup({}, { caption });
+    const moves = () => getComputedStyle(card()!).animation;
+    expect(moves()).toMatch(/running/);
+    update({}, { playback: { ...props.playback, paused: true } });
+    expect(moves()).toMatch(/paused/);
+  });
+
+  it("moves down into the place of the controls while they are away, unless captions are there", () => {
+    const { props, update } = setup({}, { caption });
+    const row = () => getComputedStyle(card()!.parentElement!).gridRow;
+    expect(row()).not.toMatch(/transport/);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(row()).toMatch(/lower.*transport/);
+    update({}, { settings: { ...props.settings, captions: true } });
+    expect(row()).not.toMatch(/transport/);
   });
 });

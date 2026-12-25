@@ -238,6 +238,8 @@ describe("SeasonGamePage", () => {
     expect(screen.getByTestId("final-score")).toHaveTextContent("AWY 2, HOM 6");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pitcher-results")).not.toBeInTheDocument();
+    // Nobody played a forfeit, at any time of day.
+    expect(screen.queryAllByText(/Sunset game/)).toHaveLength(part === "forfeit" ? 0 : 1);
   });
 
   it("credits no pitcher when the runs by inning weren't saved", () => {

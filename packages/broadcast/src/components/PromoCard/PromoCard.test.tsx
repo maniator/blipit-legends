@@ -35,6 +35,7 @@ it.each(TV_SHOWS)("shows $title from its name to the end of the joke", ({ title,
   for (const line of lines) {
     hear(line);
     expect(card()).toHaveTextContent(`${title}${airs}`);
+    expect(card()!.querySelectorAll("svg *").length).toBeGreaterThan(5);
     fireEvent.animationStart(card()!);
   }
   // On its way out, and then gone.
@@ -59,6 +60,21 @@ it("says on the card what Walt says, and waits until he gets to the name", () =>
   expect(wait).toBeCloseTo(estimateSeconds(lines[0].split(title)[0]), 3);
   expect(wait).toBeGreaterThan(2);
   expect(wait).toBeLessThan(4);
+});
+
+it("has a picture of its own for each show", () => {
+  const hear = follow();
+  const pictures = TV_SHOWS.map(({ lines }) => {
+    hear(lines[1]);
+    return card()!.querySelector("svg")!.innerHTML;
+  });
+  expect(new Set(pictures).size).toBe(TV_SHOWS.length);
+});
+
+it("comes in at once when the viewer joins after the name", () => {
+  const hear = follow();
+  hear(TV_SHOWS[0].lines[1]);
+  expect(getComputedStyle(card()!).animation).toMatch(/ease-out\s+0s/);
 });
 
 it("goes at once when it is cut off before it came", () => {
