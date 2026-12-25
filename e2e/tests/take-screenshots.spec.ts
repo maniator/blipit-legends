@@ -112,7 +112,7 @@ test.describe("Documentation Screenshots", () => {
   }
 
   // Navigate to "/" without suppressing demo-team seeding so screenshots
-  // that need demo teams (New Game dialog, Manage Teams) see them populated.
+  // that need demo teams (Exhibition Setup, Manage Teams) see them populated.
   // Audio is already muted by the context-level init script in beforeEach.
   async function goHomeForDocs(page: Page): Promise<void> {
     await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -134,8 +134,8 @@ test.describe("Documentation Screenshots", () => {
     });
   });
 
-  // ── 2. New Game Dialog ──────────────────────────────────────────────────────
-  test("2. New Game dialog", async () => {
+  // ── 2. Exhibition Setup page ────────────────────────────────────────────────
+  test("2. Exhibition Setup page", async () => {
     await forBothViewports(async (page, viewport) => {
       // Use goHomeForDocs (no demo-seed suppression) so the team selects show
       // the seeded Riverside Rockets / Lakewood Legends demo teams.
@@ -239,8 +239,8 @@ test.describe("Documentation Screenshots", () => {
     });
   });
 
-  // ── 7b. Team Editor (new team) ──────────────────────────────────────────────
-  test("7b. Team Editor (new team form)", async () => {
+  // ── 7b. Team Editor (Name step) ─────────────────────────────────────────────
+  test("7b. Team Editor (Name step)", async () => {
     await forBothViewports(async (page, viewport) => {
       await resetAppState(page);
       await page.goto("/teams/new", { waitUntil: "domcontentloaded" });
@@ -266,20 +266,14 @@ test.describe("Documentation Screenshots", () => {
 
   // ── 9. League Schedule page ──────────────────────────────────────────────────
   // Creates a season via the wizard (all-autogen, accept all defaults) then
-  // navigates to its schedule page.  This uses only the desktop page so the
-  // wizard interaction is simpler; the mobile screenshot navigates directly.
+  // navigates to its schedule page.
   test("9. League Schedule page", async () => {
     await forBothViewports(async (page, viewport) => {
       await resetAppState(page);
 
-      // Navigate to the setup wizard using the hub's "Start a league with
-      // generated teams" CTA — this creates a season with no custom teams.
-      await page.goto("/leagues", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector("[data-testid='leagues-hub']", {
-        state: "visible",
-        timeout: 15_000,
-      });
-      await page.getByTestId("hub-start-autogen").click();
+      // Open the all-generated wizard directly. The hub's empty state changes
+      // when demo custom teams have already been seeded.
+      await page.goto("/leagues/new?mode=allAutogen", { waitUntil: "domcontentloaded" });
       await page.waitForSelector("[data-testid='league-setup-wizard']", {
         state: "visible",
         timeout: 15_000,

@@ -15,6 +15,8 @@ You are a Playwright end-to-end testing expert for `gumlark/blipit-legends`. You
 ## Core rules
 
 - **Always run E2E tests inside the Playwright Docker container** using `docker run` — never invoke `npx playwright test` or `yarn test:e2e` directly on the host. Local OS fonts, system libraries, and browser binaries differ from CI, causing false visual diffs and unreproducible failures.
+- Before authoring or running tests, read `docs/e2e-testing.md` and the README for each affected workspace package. Follow the checked-out branch's root workspace/Turborepo task graph (`turbo.json` when present) and package scripts; package moves can change source, test, and setup paths.
+- This agent owns Playwright E2E authoring, fixtures, execution, and visual snapshots in this repository. Use the root coding agent for unit/component tests and non-Playwright changes.
 - **Sub-agent push constraint:** Never run `git push`, `gh`, or `report_progress` from this agent. If you make commits, report the commit SHA to the root Copilot agent and instruct it to push via `report_progress`.
 - **You CAN regenerate visual snapshot baselines and create local commits for them.** Because you run inside the same container as CI, the PNGs you generate are pixel-identical to what CI expects. No need to wait for the `update-visual-snapshots` workflow.
 - Do not regenerate snapshots unless you are intentionally changing a visual. Only update the snapshots actually affected by your change.

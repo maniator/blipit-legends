@@ -116,6 +116,8 @@ describe("how an out is told", () => {
           expect(text).not.toMatch(/grounder/i);
         if (event.result === "homerun") expect(text).toMatch(/Home run!|home run!/);
       });
+      // Pitches, outs and changes too.
+      expect(game.log.join(" / ")).not.toContain("—");
     }
     // Plays of the same kind don't all read alike.
     for (const wording of ["puts it away", "caught by", "out at first.", "that ball is gone"])

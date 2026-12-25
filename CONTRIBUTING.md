@@ -47,7 +47,10 @@ node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
 yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
+yarn packages:typecheck # Turborepo package type-checks only (packages/*)
+yarn packages:test      # Turborepo package tests only (packages/*)
 yarn packages:check # Type-check and test packages/ (the new engine, the league rules, 3D)
+yarn packages:test:coverage # Optional package coverage pass when package-level coverage output is needed
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
@@ -68,9 +71,11 @@ src/
   shared/            ← utilities used by 2+ unrelated features
   storage/           ← DB wiring, shared types, file I/O utilities
 packages/
+  broadcast/         ← broadcast presentation: timeline, director, booth, audio, overlays
   engine/            ← the game engine; plays every new game
   league/            ← the rules between games: teams, stats and seasons
   scene3d/           ← draws 3D: players, movements, ballpark and cameras
+  testing/           ← shared test setup modules used by Vitest configs
 ```
 
 See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and path aliases.
@@ -106,6 +111,8 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 The game has one version, `major.minor.patch`, in `package.json`. Everything else reads it from there: `/version.json`, analytics events, exported saves. The packages in `packages/` are private and keep their own.
 
 **Where a change goes.** A merge to `master` shows up on `staging.blipit.net`, which has its own saves. Players on `blipit.net` get only releases.
+
+**To try a branch before it is merged**, add the `preview` label to its pull request. The Preview workflow then has Vercel build it, and builds it again on every push while the label stays; the link is the "Preview" status on the pull request. Without the label, Vercel builds only `master` and `production` (`git.deploymentEnabled` in `vercel.json`), because every build costs money. A pull request from a fork gets no preview.
 
 **Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
 

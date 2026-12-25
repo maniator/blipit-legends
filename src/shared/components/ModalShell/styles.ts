@@ -49,8 +49,8 @@ export const ModalCloseButton = styled.button`
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.md};
-  width: ${({ theme }) => theme.spacing.s28};
-  height: ${({ theme }) => theme.spacing.s28};
+  width: ${({ theme }) => theme.sizes.btnLg};
+  height: ${({ theme }) => theme.sizes.btnLg};
   font-size: ${({ theme }) => theme.fontSizes.display};
   font-family: inherit;
   cursor: pointer;

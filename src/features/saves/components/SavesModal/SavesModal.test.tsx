@@ -24,7 +24,7 @@ HTMLDialogElement.prototype.close = vi.fn().mockImplementation(function (this: H
   this.removeAttribute("open");
 });
 
-// jsdom doesn't implement window.confirm; stub it to return true so delete actions work.
+// jsdom doesn't implement window.confirm; stub it for the question about the oldest save.
 const confirmMock = vi.fn(() => true);
 vi.stubGlobal("confirm", confirmMock);
 afterAll(() => vi.unstubAllGlobals());
@@ -290,6 +290,9 @@ describe("SavesModal", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /delete save/i }));
     });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
+    });
     expect(mockDeleteSave).toHaveBeenCalledWith("save_1");
   });
 
@@ -359,6 +362,9 @@ describe("SavesModal", () => {
     await openPanel();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /delete save/i }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     });
     expect(onSaveIdChange).toHaveBeenCalledWith(null);
   });

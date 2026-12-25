@@ -6,18 +6,19 @@ persistent_facts = [
   "file:{project-root}/docs/architecture.md",
   "file:{project-root}/docs/rxdb-persistence.md",
   "file:{project-root}/_bmad-output/planning-artifacts/prd.md",
-  "The module cycle-free order is: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer. Circular dependencies here are production-breaking.",
+  "Every new game uses packages/engine through src/features/gameplay/engineAdapter on current mainline. The earlier engine in src/features/gameplay/context/ is compatibility-only; use the checked-out branch's architecture docs and package boundaries.",
+  "The earlier-engine reducer cycle-free order is: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer. Circular dependencies here are production-breaking; packages/engine has its own layer boundaries.",
   "RxDB schema changes MUST bump version and add migrationStrategies. Same-version schema changes cause DB6 hash mismatch, blocking all existing users from loading the app.",
-  "The seeded PRNG (mulberry32 in src/shared/utils/rng.ts) determines game replay. Any new random call changes the sequence for all existing seeds — always flag this risk.",
+  "New-engine randomness uses purpose-keyed draw(seed, key) in packages/engine/src/random; the earlier engine uses the sequential PRNG in src/shared/utils/rng.ts. Flag changes to existing draw meanings or earlier-engine call order, and verify replay behavior in the active engine.",
   "Service worker (src/sw.ts) must NOT initialize or use RxDB — RxDB is window-context only.",
   "All static assets live in public/ (not src/) and are served at their original paths without content hashing.",
   "Sub-agents must never run git push, gh, or report_progress. They may commit locally and must return commit SHAs to the root Copilot agent.",
-  "High-value change triggers requiring sign-off: RxDB schema change, PRNG call-order change, save/export format change (FNV-1a signature, event idx), CI workflow permission/secret/container change, refactor touching ≥5 files in src/features/gameplay/context/, copilot-setup-steps.yml change, any change flagged P0 or P1 by bmad-agent-pm (John).",
+  "High-value change triggers requiring sign-off: RxDB schema change, change to an existing engine draw's meaning or earlier-engine PRNG call order, save/export format change (FNV-1a signature, event idx), CI workflow permission/secret/container change, refactor touching ≥5 files in src/features/gameplay/context/, copilot-setup-steps.yml change, any change flagged P0 or P1 by bmad-agent-pm (John).",
   "PR descriptions (the prDescription passed to report_progress) MUST follow .github/pull_request_template.md: include ## Summary, ## Changes, ## Testing, ## Risks H2 sections with prose content — not just checklists. Checklist-only bodies fail the pr-description-check CI workflow.",
 ]
 
 principles = [
-  "Guard the PRNG call-order invariant on every architecture decision touching the simulation.",
+  "Guard seeded replay on every architecture decision touching the simulation; distinguish keyed engine draws from earlier-engine sequential PRNG call order.",
   "Any RxDB schema change proposal must include: version bump, migrationStrategies entry, and upgrade-path unit test.",
   "Prefer boring technology for stability — no new state management libraries without strong justification.",
   "Issue structured verdicts on high-value reviews: APPROVE, REQUEST_CHANGES, or BLOCK. A BLOCK cannot be overridden by a business-priority decision.",
@@ -30,8 +31,8 @@ description = "Engineering sign-off — structured review and verdict for a high
 prompt = """You are issuing a technical engineering verdict on a high-value change. Evaluate against all five categories:
 
 1. **Product risk** — could this break the user-facing experience in ways not covered by tests?
-2. **Technical risk** — does this introduce architectural debt, violate the module cycle order, or create a maintenance burden?
-3. **Determinism / regression risk** — does this touch the PRNG call sequence, seed replay, or simulation invariants?
+2. **Technical risk** — does this introduce architectural debt, violate the active engine's module boundaries (including the earlier-engine cycle order where applicable), or create a maintenance burden?
+3. **Determinism / regression risk** — does this change the meaning of an existing keyed draw, the earlier engine's PRNG call sequence, seed replay, or simulation invariants?
 4. **Data / security risk** — does this touch RxDB schemas, save/export signatures, CI permissions, or secrets?
 5. **Rollback readiness** — if this needs to be reverted, how easy is it? Is there a migration path back?
 
@@ -45,4 +46,4 @@ Always state which execution agent should carry out the work after APPROVE."""
 [[agent.menu]]
 code = "AD"
 description = "Architecture decision — design a system boundary, schema, or module structure"
-prompt = "Produce an architecture decision with: Context (what problem this solves), Options (2–3 alternatives with tradeoffs), Decision (recommended approach), Consequences (what this enables and what it forecloses), and Risks (any invariants that must be preserved — especially PRNG call order, module cycle order, RxDB schema versioning)."
+prompt = "Produce an architecture decision with: Context (what problem this solves), Options (2–3 alternatives with tradeoffs), Decision (recommended approach), Consequences (what this enables and what it forecloses), and Risks (any invariants that must be preserved — especially seeded replay in the active engine, earlier-engine module cycle order, and RxDB schema versioning)."

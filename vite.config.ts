@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import { chunkFileName } from "./scripts/broadcast/chunkFileName";
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
 import { LongestFirst } from "./scripts/longestFirst";
@@ -63,22 +64,7 @@ export default defineConfig(({ mode }) => ({
     sourcemap: true,
     rollupOptions: {
       output: {
-        // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds, facadeModuleId }) => {
-          const has = (part: RegExp) =>
-            moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
-          if (
-            has(
-              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/features\/broadcast\/(renderer|components\/BroadcastStage|booth\/(writer|classic))\//,
-            )
-          )
-            return "assets/broadcast/[name]-[hash].js";
-          // A name of its own, so a browser test can play without the new engine.
-          if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
-            return "assets/engineAdapter-[hash].js";
-          if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
-          return "assets/[name]-[hash].js";
-        },
+        chunkFileNames: chunkFileName,
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -175,7 +161,11 @@ export default defineConfig(({ mode }) => ({
     // tests take 15 to 20 seconds and a slow machine twice that.
     testTimeout: 60_000,
     sequence: { sequencer: LongestFirst },
-    setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
+    setupFiles: [
+      "@blipit/testing/setup/react-global",
+      "@blipit/testing/setup/crypto-subtle",
+      "./test/setup.ts",
+    ],
     coverage: {
       provider: "v8",
       // Patterns are relative to the vitest root, which is "src/" (set by

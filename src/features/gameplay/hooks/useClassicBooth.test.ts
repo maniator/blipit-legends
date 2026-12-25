@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   talking: vi.fn(),
   events: [] as PlayEvent[],
 }));
-vi.mock("@feat/broadcast/booth/classic", () => ({ openClassicBooth: mocks.open }));
+vi.mock("@blipit/broadcast/booth/classic", () => ({ openClassicBooth: mocks.open }));
 vi.mock("@feat/gameplay/utils/announce", () => ({
   setAnnouncementsSuppressed: mocks.suppress,
   setBoothTalking: mocks.talking,

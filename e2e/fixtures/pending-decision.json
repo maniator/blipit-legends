@@ -29,53 +29,18 @@
         "playLog": [],
         "strikeoutLog": [],
         "outLog": [],
-        "rosterBench": [
-          [],
-          []
-        ],
-        "rosterPitchers": [
-          [],
-          []
-        ],
-        "activePitcherIdx": [
-          0,
-          0
-        ],
-        "lineupPositions": [
-          [],
-          []
-        ],
-        "pitcherBattersFaced": [
-          12,
-          3
-        ],
-        "substitutedOut": [
-          [],
-          []
-        ],
-        "baseRunnerIds": [
-          null,
-          null,
-          null
-        ],
-        "resolvedMods": [
-          {},
-          {}
-        ],
+        "rosterBench": [[], []],
+        "rosterPitchers": [[], []],
+        "activePitcherIdx": [0, 0],
+        "lineupPositions": [[], []],
+        "pitcherBattersFaced": [12, 3],
+        "substitutedOut": [[], []],
+        "baseRunnerIds": [null, null, null],
+        "resolvedMods": [{}, {}],
         "inning": 4,
-        "score": [
-          2,
-          1
-        ],
-        "teams": [
-          "ct_fixture_away_00",
-          "ct_fixture_home_00"
-        ],
-        "baseLayout": [
-          0,
-          0,
-          0
-        ],
+        "score": [2, 1],
+        "teams": ["ct_fixture_away_00", "ct_fixture_home_00"],
+        "baseLayout": [0, 0, 0],
         "outs": 0,
         "strikes": 0,
         "balls": 0,
@@ -84,31 +49,13 @@
           "kind": "defensive_shift"
         },
         "pitchKey": 28,
-        "batterIndex": [
-          0,
-          0
-        ],
+        "batterIndex": [0, 0],
         "inningRuns": [
-          [
-            1,
-            1,
-            0,
-            0
-          ],
-          [
-            0,
-            1,
-            0
-          ]
+          [1, 1, 0, 0],
+          [0, 1, 0]
         ],
-        "playerOverrides": [
-          {},
-          {}
-        ],
-        "lineupOrder": [
-          [],
-          []
-        ]
+        "playerOverrides": [{}, {}],
+        "lineupOrder": [[], []]
       },
       "rngState": 1122334455
     }

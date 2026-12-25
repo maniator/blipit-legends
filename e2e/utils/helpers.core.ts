@@ -266,3 +266,13 @@ export function playerRow(page: Page, name: string) {
 export function playerRowButton(page: Page, name: string) {
   return playerRow(page, name).getByRole("button", { name, exact: true });
 }
+
+/** Answers the window that asks before something is deleted. It ignores a tap right after it opens. */
+export async function goAhead(page: Page): Promise<void> {
+  const button = page.getByTestId("confirm-window-go-ahead");
+  await expect(button).toBeVisible();
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 1_000 });
+    await expect(button).toHaveCount(0, { timeout: 200 });
+  }).toPass({ timeout: 10_000 });
+}

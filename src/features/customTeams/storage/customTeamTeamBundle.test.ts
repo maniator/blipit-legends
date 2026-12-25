@@ -71,6 +71,37 @@ describe("exportCustomTeams", () => {
 // ── parseExportedCustomTeams ─────────────────────────────────────────────────
 
 describe("parseExportedCustomTeams", () => {
+  it("retains a specified throwing hand and leaves an automatic hand absent", () => {
+    const team = makeTeam({
+      roster: {
+        schemaVersion: 1,
+        lineup: [makePlayer({ throwingHand: "L" }), makePlayer({ id: "automatic" })],
+        pitchers: [makePlayer({ role: "pitcher" })],
+      },
+    });
+    const lineup = parseExportedCustomTeams(exportCustomTeams([team])).payload.teams[0].roster
+      .lineup;
+    expect(lineup[0]).toMatchObject({ throwingHand: "L" });
+    expect(lineup[1]).not.toHaveProperty("throwingHand");
+  });
+
+  it.each([
+    ["an invalid batter hand", "lineup", "S"],
+    ["a separate pitcher hand", "pitchers", "L"],
+  ])("rejects %s in a validly signed bundle", (_, slot, hand) => {
+    const team = makeTeam({
+      roster: {
+        schemaVersion: 1,
+        lineup: [makePlayer()],
+        pitchers: [makePlayer({ role: "pitcher" })],
+      },
+    });
+    const bundle = JSON.parse(exportCustomTeams([team]));
+    bundle.payload.teams[0].roster[slot][0].throwingHand = hand;
+    bundle.sig = fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(bundle.payload));
+    expect(() => parseExportedCustomTeams(JSON.stringify(bundle))).toThrow("throwingHand");
+  });
+
   it("throws on invalid JSON", () => {
     expect(() => parseExportedCustomTeams("not json")).toThrow("Invalid JSON");
   });

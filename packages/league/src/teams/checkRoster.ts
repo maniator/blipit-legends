@@ -206,6 +206,13 @@ export function sanitizePlayer(
   if (player.role !== "batter" && player.role !== "pitcher") {
     throw new Error(`roster ${section}[${index}].role must be "batter" or "pitcher"`);
   }
+  const throwingHand = "throwingHand" in player ? player.throwingHand : undefined;
+  if (
+    throwingHand !== undefined &&
+    (player.role !== "batter" || (throwingHand !== "L" && throwingHand !== "R"))
+  ) {
+    throw new Error(`roster ${section}[${index}].throwingHand must be "L" or "R" for a batter`);
+  }
   if (player.role === "batter" && (!player.batting || typeof player.batting !== "object")) {
     throw new Error(`roster ${section}[${index}].batting is required`);
   }
@@ -275,7 +282,7 @@ export function sanitizePlayer(
     pitchingRole !== "SP/RP"
   ) {
     throw new Error(
-      `roster ${section}[${index}].pitchingRole must be "SP", "RP", "SP/RP", or undefined — got "${String(pitchingRole)}"`,
+      `roster ${section}[${index}].pitchingRole must be "SP", "RP", "SP/RP", or undefined. Got "${String(pitchingRole)}"`,
     );
   }
 
@@ -290,6 +297,7 @@ export function sanitizePlayer(
       : {
           ...sanitizedBase,
           role: "batter",
+          ...(throwingHand !== undefined && { throwingHand }),
           batting: sanitizeBatting(player.batting),
         };
   // Enforce stat caps AFTER clamping so individual-stat clamping always runs first.

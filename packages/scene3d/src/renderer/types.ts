@@ -120,6 +120,8 @@ export interface Character {
 
 export interface CharacterLibrary {
   create(spec: CharacterSpec): Character;
+  /** Gets people ready who weren't in the rosters: their saved looks, if any, and their faces. */
+  welcome(people: readonly { id: string; look?: PlayerLook }[]): Promise<void>;
   /** Change caps, gloves and gear without rebuilding the body. */
   dispose(): void;
 }

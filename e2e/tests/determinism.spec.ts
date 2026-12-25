@@ -10,7 +10,7 @@ const FIXED_SEED = "deadbeef";
  *
  * A fresh context guarantees IndexedDB isolation so the PRNG always starts
  * fresh without being influenced by a prior run's auto-save.
- * The seed is typed into the seed-input field in the New Game dialog —
+ * The seed is typed into the seed-input field on the Exhibition Setup page —
  * `reinitSeed()` fires on submit and sets the PRNG before the game starts.
  *
  * @param baseURL  The app's base URL (from the `baseURL` test fixture) —

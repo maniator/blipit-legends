@@ -33,7 +33,7 @@ afterEach(async () => {
 });
 
 describe("db collections", () => {
-  it("creates saves, events, teams, players, completedGames, batterGameStats, and pitcherGameStats collections", () => {
+  it("opens all 13 collections within the RxDB free limit", () => {
     expect(db.saves).toBeDefined();
     expect(db.events).toBeDefined();
     expect(db.teams).toBeDefined();
@@ -41,6 +41,12 @@ describe("db collections", () => {
     expect(db.completedGames).toBeDefined();
     expect(db.batterGameStats).toBeDefined();
     expect(db.pitcherGameStats).toBeDefined();
+    expect(db.seasons).toBeDefined();
+    expect(db.seasonTeams).toBeDefined();
+    expect(db.seasonGames).toBeDefined();
+    expect(db.seasonPlayerState).toBeDefined();
+    expect(db.engineGames).toBeDefined();
+    expect(db.engineEvents).toBeDefined();
   });
 
   it("inserts and retrieves a saves document", async () => {
@@ -108,8 +114,8 @@ describe("db collections", () => {
 });
 
 describe("savesCollection / eventsCollection helpers (singleton)", () => {
-  // RxDB's OSS build limits concurrent collections to 16. With 11 collections per
-  // DB (createTestDb) + 11 for the getDb() singleton = 22, we'd exceed the limit.
+  // RxDB's OSS build limits concurrent collections to 13. Both createTestDb and
+  // the getDb() singleton open all 13, so they cannot be open together.
   // Close the per-test DB before the singleton is opened, then reset the singleton
   // after each test so the next test's beforeEach starts with OPEN_COLLECTIONS empty.
   beforeEach(async () => {
@@ -338,8 +344,8 @@ describe("schema versions", () => {
     expect(db.teams.schema.version).toBe(6);
   });
 
-  it("players collection has schema version 1", () => {
-    expect(db.players.schema.version).toBe(1);
+  it("players collection has schema version 2", () => {
+    expect(db.players.schema.version).toBe(2);
   });
 
   it("completedGames collection has schema version 0", () => {

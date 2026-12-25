@@ -209,7 +209,7 @@ export const useSavesModal = ({
         .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.stateSnapshot;
 
     if (!snap) {
-      log(`Unable to load save "${slot.name}" — no state snapshot available yet.`);
+      log(`Unable to load save "${slot.name}". No state snapshot available yet.`);
       return;
     }
 
@@ -309,7 +309,7 @@ export const useSavesModal = ({
         const msg =
           `Imported ${result.gamesCreated} game(s), ${result.statsCreated} stat row(s). ` +
           (result.gamesSkipped + result.statsSkipped > 0
-            ? `(${result.gamesSkipped} game(s), ${result.statsSkipped} stat row(s) already existed — skipped)`
+            ? `(${result.gamesSkipped} game(s), ${result.statsSkipped} stat row(s) already existed and were skipped)`
             : "");
         setHistoryImportSuccess(msg.trim());
       } catch (err) {

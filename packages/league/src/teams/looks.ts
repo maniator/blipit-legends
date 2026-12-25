@@ -47,12 +47,16 @@ const isShade = (value: unknown): value is KitShade =>
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
+export const MIN_PLAYER_WEIGHT_KG = 45;
+export const MAX_PLAYER_WEIGHT_KG = 180;
+
 /** Limits that leave room to edit a look beyond what is ever drawn. */
 const LIMITS = {
   tint: [0.3, 1.6],
   height: [SHORTEST - 13, TALLEST + 14],
   bulk: [-1, 1],
   softness: [0, SOFTEST],
+  weightKg: [MIN_PLAYER_WEIGHT_KG, MAX_PLAYER_WEIGHT_KG],
 } as const;
 
 /**
@@ -64,13 +68,15 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
   const { face, highSocks, longSleeves, battingGloves, gloveColor, batColor } = value;
   const { battingGloveShade, shoeShade } = value;
   const { goatee, full, scruff } = value.beard;
-  const { tint, height, bulk, softness } = value;
+  const { tint, height, bulk, softness, weightKg, heightForGame } = value;
   const numbers = [tint, height, bulk, softness, goatee, full, scruff];
   const choices = [highSocks, longSleeves, battingGloves];
   if (
     !PLAYER_FACES.some((one) => one.face === face) ||
     !numbers.every(Number.isFinite) ||
     !choices.every((choice) => typeof choice === "boolean") ||
+    (weightKg !== undefined && (typeof weightKg !== "number" || !Number.isFinite(weightKg))) ||
+    (heightForGame !== undefined && typeof heightForGame !== "boolean") ||
     !isShade(battingGloveShade) ||
     !isShade(shoeShade) ||
     !isColor(gloveColor) ||
@@ -89,6 +95,8 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
     height: within("height"),
     bulk: within("bulk"),
     softness: within("softness"),
+    ...(heightForGame !== undefined && { heightForGame }),
+    ...(weightKg !== undefined && { weightKg: within("weightKg") }),
     highSocks: highSocks as boolean,
     longSleeves: longSleeves as boolean,
     battingGloves: battingGloves as boolean,

@@ -40,6 +40,13 @@ it("names the first page too, without the id in its address", () => {
   expect(document.title).toBe("Edit a Team | BlipIt Baseball Legends");
 });
 
+it("says which part of the team editor is open", () => {
+  titlePages(open("/teams/ct_abc123/edit?part=look"));
+  expect(document.title).toBe("Look: Edit a Team | BlipIt Baseball Legends");
+  titlePages(open("/teams/ct_abc123/edit?part=players&player=p_1"));
+  expect(document.title).toBe("Player: Edit a Team | BlipIt Baseball Legends");
+});
+
 it("doesn't keep the last page's title on a page without one", async () => {
   const router = open("/teams");
   titlePages(router);

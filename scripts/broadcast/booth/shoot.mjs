@@ -76,7 +76,7 @@ const shootAll = async (browser, folder, label) => {
         "@blipit/league": path.join(folder, "packages/league/src"),
         "@blipit/scene3d": path.join(
           folder,
-          moved ? "packages/scene3d/src" : "src/features/broadcast",
+          moved ? "packages/scene3d/src" : "packages/broadcast/src",
         ),
         "@storage": path.join(folder, "src/storage"),
         "@feat": path.join(folder, "src/features"),

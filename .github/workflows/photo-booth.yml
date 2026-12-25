@@ -12,10 +12,9 @@ on:
     branches:
       - master
     paths:
-      - "src/features/broadcast/field/**"
-      - "src/features/broadcast/motion/**"
-      - "src/features/broadcast/renderer/**"
-      - "src/features/broadcast/timeline/**"
+      - "packages/scene3d/src/field/**"
+      - "packages/scene3d/src/motion/**"
+      - "packages/scene3d/src/renderer/**"
       - "packages/league/src/base/**"
       - "packages/scene3d/**"
       - "!packages/scene3d/**/*.test.ts"
@@ -62,7 +61,10 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          # Native modules must not come from the host runner's install.
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       # The app's own type check doesn't cover this folder.
       - name: Check types

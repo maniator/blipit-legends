@@ -126,7 +126,7 @@ export const readEngineGameFile = (bundle: Record<string, unknown>): EngineGameF
   const game = bundle["header"] as EngineGameRecord;
   const events = bundle["events"] as EngineEventsRecord[];
   if (sig !== signatureOf(game, events))
-    throw new Error("Save signature mismatch — file may be corrupted or from a different app");
+    throw new Error("Save signature mismatch. The file may be corrupted or from a different app");
   const isWhole =
     isObject(game) &&
     typeof game.id === "string" &&

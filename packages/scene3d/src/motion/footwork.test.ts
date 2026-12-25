@@ -61,4 +61,40 @@ describe("turning on the spot", () => {
     expect(applyFootwork(pose, work)).toBe(pose);
     expect(needsSteps(pose, pose)).toBe(false);
   });
+
+  describe("into a pose with the first foot off the ground", () => {
+    const before = sampleMotion("stand", 0, { side: "R" });
+    const after = {
+      ...before,
+      footL: [before.footL[0] + 0.4, before.footL[1] + 0.08, before.footL[2]] as const,
+      footR: [before.footR[0], before.footR[1] + 0.16, before.footR[2]] as const,
+    };
+    const footAt = (progress: number, running: boolean) =>
+      solePoint(
+        applyFootwork(blendPoses(before, after, progress), {
+          before,
+          after,
+          turn: 0,
+          turned: 0,
+          running,
+          progress,
+          seconds: 0.46,
+        }),
+        "l",
+      );
+
+    it("swings on to the end when a run follows, instead of parking in the air", () => {
+      const [early, later, near, almost, end] = [0.7, 0.9, 0.95, 0.99, 1].map((progress) =>
+        footAt(progress, true),
+      );
+      expect(later[0]).toBeGreaterThan(early[0] + 0.01);
+      expect(almost[0]).toBeGreaterThan(near[0] + 0.0003);
+      expect(Math.abs(end[0] - later[0])).toBeLessThan(0.06);
+    });
+
+    it("is there in good time otherwise, like on a bag", () => {
+      const [there, end] = [0.7, 1].map((progress) => footAt(progress, false));
+      for (const axis of [0, 1, 2]) expect(there[axis]).toBeCloseTo(end[axis], 3);
+    });
+  });
 });

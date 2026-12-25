@@ -16,7 +16,7 @@ The PM Agent must consult this document for every baseball-rule question. Respon
 
 ## Which engine
 
-Every new game is played by `packages/engine`, which this document describes. Paths are under `packages/engine/src` unless they start with `src/`. The old engine in `src/features/gameplay/context/` only finishes games that were begun on it, until it is removed.
+On current `master`, every new game is played by the engine package (`packages/engine`), which this document describes. Paths are under `packages/engine/src` unless they start with `src/`. The earlier engine in `src/features/gameplay/context/` remains for older saves and as a fallback. The engine-cutover work in #537 removes that runtime path; check the current branch's architecture and persistence docs before relying on compatibility behavior.
 
 ## Core game flow
 

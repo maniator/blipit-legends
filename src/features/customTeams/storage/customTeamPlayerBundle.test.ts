@@ -10,6 +10,16 @@ import { buildPlayerSig, PLAYER_EXPORT_KEY } from "./customTeamSignatures";
 // ── exportCustomPlayer ────────────────────────────────────────────────────────
 
 describe("exportCustomPlayer", () => {
+  it("round-trips an independent throwing hand and leaves legacy players automatic", () => {
+    const player = makePlayer({ role: "batter", handedness: "R", throwingHand: "L" });
+    expect(parseExportedCustomPlayer(exportCustomPlayer(player))).toMatchObject({
+      handedness: "R",
+      throwingHand: "L",
+    });
+    expect(parseExportedCustomPlayer(exportCustomPlayer(makePlayer()))).not.toHaveProperty(
+      "throwingHand",
+    );
+  });
   it("produces valid parseable JSON", () => {
     const p = makePlayer();
     expect(() => JSON.parse(exportCustomPlayer(p))).not.toThrow();
@@ -41,6 +51,13 @@ describe("exportCustomPlayer", () => {
 // ── parseExportedCustomPlayer ─────────────────────────────────────────────────
 
 describe("parseExportedCustomPlayer", () => {
+  it("rejects an invalid throwing hand in an imported player", () => {
+    const data = JSON.parse(exportCustomPlayer(makePlayer({ throwingHand: "L" })));
+    data.payload.player.throwingHand = "S";
+    data.sig = fnv1a(PLAYER_EXPORT_KEY + JSON.stringify(data.payload));
+    expect(() => parseExportedCustomPlayer(JSON.stringify(data))).toThrow("throwingHand");
+  });
+
   it("throws on invalid JSON", () => {
     expect(() => parseExportedCustomPlayer("not json")).toThrow("Invalid JSON");
   });

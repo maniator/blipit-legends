@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,6 +48,7 @@ vi.mock("@feat/careerStats/storage/careerGames", () => ({
   loadTeamLines: async () => ({ batting: [], pitching: [] }),
 }));
 
+import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import { getDb } from "@storage/db";
