@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
-import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
-import { neverAPage } from "@feat/broadcast/offline/isPage";
+import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@blipit/broadcast/offline/cacheNames";
+import { neverAPage } from "@blipit/broadcast/offline/isPage";
 import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";

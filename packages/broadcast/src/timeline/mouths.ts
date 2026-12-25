@@ -5,8 +5,8 @@ import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor, personOf } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack, ShotKind } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
+import type { PlayScript } from "./playScript";
 import { weariness } from "./weariness";
 
 /**

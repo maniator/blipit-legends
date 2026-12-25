@@ -1,4 +1,4 @@
-import type { Announcer, Energy } from "@feat/broadcast/booth/types";
+import type { Announcer, Energy } from "../../types";
 
 /** What has to be true for an exchange to make sense. Each name promises exactly one fact. */
 export const MOMENTS = [

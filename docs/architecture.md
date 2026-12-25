@@ -9,7 +9,7 @@ flowchart TB
   subgraph app["The app (src/)"]
     sim["The earlier engine<br/>features/gameplay/context"]
     classic["Classic view"]
-    three["3D Broadcast (beta)<br/>features/broadcast"]
+    three["3D Broadcast (beta)<br/>packages/broadcast"]
     teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]

@@ -1599,7 +1599,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@blipit/broadcast@workspace:packages/broadcast":
+"@blipit/broadcast@workspace:*, @blipit/broadcast@workspace:packages/broadcast":
   version: 0.0.0-use.local
   resolution: "@blipit/broadcast@workspace:packages/broadcast"
   dependencies:
@@ -1642,6 +1642,12 @@ __metadata:
 "@blipit/testing@workspace:*, @blipit/testing@workspace:packages/testing":
   version: 0.0.0-use.local
   resolution: "@blipit/testing@workspace:packages/testing"
+  dependencies:
+    "@testing-library/jest-dom": "npm:6.6.3"
+    fake-indexeddb: "npm:^6.2.5"
+    react: "npm:^19.2.4"
+    rxdb: "npm:17.7.2"
+    rxjs: "npm:^7.8.2"
   languageName: unknown
   linkType: soft
 
@@ -5551,6 +5557,7 @@ __metadata:
     "@astrojs/check": "npm:^0.9.12"
     "@astrojs/markdown-satteri": "npm:^0.5.1"
     "@astrojs/starlight": "npm:^0.43.4"
+    "@blipit/broadcast": "workspace:*"
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
     "@blipit/scene3d": "workspace:*"

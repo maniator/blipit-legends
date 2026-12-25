@@ -1,15 +1,16 @@
 import { Casting } from "@blipit/scene3d/renderer/characters/casting";
 import people from "@blipit/scene3d/renderer/characters/people.json";
-import { personId, rostersOf } from "@feat/broadcast/renderer/scene/rosters";
-import { PLAYER_FACES } from "@feat/broadcast/timeline/bench";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { isPenCatcher } from "@feat/broadcast/timeline/bullpen";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import { expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
+
+import { personId, rostersOf } from "../renderer/scene/rosters";
+import { PLAYER_FACES } from "../timeline/bench";
+import { buildPlayScript } from "../timeline/buildScript";
+import { isPenCatcher } from "../timeline/bullpen";
+import type { Stage } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 
 it("counts on as many faces as there are", () => {
   expect(people.filter(({ veteran }) => !veteran)).toHaveLength(PLAYER_FACES);

@@ -1,7 +1,7 @@
-import type { Announcer, BoothLine, BoothRequest } from "@feat/broadcast/booth/types";
-import type { CloseLook, Impression } from "@feat/broadcast/closePitch/closeLook";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
+import type { CloseLook, Impression } from "../../closePitch/closeLook";
+import type { Announcer, BoothLine, BoothRequest } from "../types";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { CLOSE_PITCH, CLOSE_PITCH_SENTENCES, wordsOf } from "./phrases/closePitches";

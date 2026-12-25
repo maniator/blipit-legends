@@ -1,7 +1,7 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
-export { SrOnly } from "@feat/broadcast/components/shared.styles";
+export { SrOnly } from "@blipit/broadcast/components/shared.styles";
 
 /** Which screen is open: a part of the editor, or one player. */
 export type Layout = "team" | "name" | "look" | "players" | "player";

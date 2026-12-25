@@ -1,8 +1,8 @@
 import * as React from "react";
 
-import type { DirectorSnapshot } from "@feat/broadcast/director/Director";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
+import type { DirectorSnapshot } from "../director/Director";
 import { track } from "./events";
 
 const CHECK_SECONDS = 5;

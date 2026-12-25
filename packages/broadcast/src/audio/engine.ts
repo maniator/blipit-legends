@@ -1,8 +1,8 @@
 import { UMPIRE_SPOTS } from "@blipit/scene3d/field/geometry";
 import type { OrganPiece, UmpireCall } from "@blipit/scene3d/timeline/types";
-import type { PlayerVoice } from "@feat/broadcast/timeline/fieldCalls";
-import { voiceOf } from "@feat/broadcast/timeline/fieldCalls";
 
+import type { PlayerVoice } from "../timeline/fieldCalls";
+import { voiceOf } from "../timeline/fieldCalls";
 import { createAnnouncements } from "./announcements";
 import type { ClipName, FetchClip } from "./clips";
 import { CLIP_NAMES, createClipLibrary } from "./clips";

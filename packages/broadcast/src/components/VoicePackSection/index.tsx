@@ -1,9 +1,8 @@
 import * as React from "react";
 
-import type { VoiceEngineKind } from "@feat/broadcast/booth/types";
-import type { PackState } from "@feat/broadcast/booth/voice/pack";
-import { useStudioVoices } from "@feat/broadcast/voices/useStudioVoices";
-
+import type { VoiceEngineKind } from "../../booth/types";
+import type { PackState } from "../../booth/voice/pack";
+import { useStudioVoices } from "../../voices/useStudioVoices";
 import type { VoiceControls } from "../props";
 import { QuietButton } from "../shared.styles";
 import { Buttons, Note, Progress, Status } from "./styles";

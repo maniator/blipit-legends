@@ -175,7 +175,7 @@ const beside = (importer, file) => {
 
 /** Only the app's own scripts know the whole play, so app files take that type from the app. */
 const TYPES = `${APP}/timeline/types.ts`;
-const WHOLE_PLAY = "@feat/broadcast/timeline/playScript";
+const WHOLE_PLAY = "@blipit/broadcast/timeline/playScript";
 const splitPlayScript = (file, text) =>
   text.replace(
     /import (type )?\{([^}]*)\} from "([^"]+)";\n/g,

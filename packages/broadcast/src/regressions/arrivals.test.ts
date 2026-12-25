@@ -1,7 +1,7 @@
 import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
+import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, isShown, jointsOf, label } from "./games.testHelper";
 
 let game: PlayScript[] = [];

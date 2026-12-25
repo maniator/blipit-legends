@@ -1,11 +1,4 @@
 import type { BoothBeat, Pacing } from "@blipit/scene3d/timeline/types";
-import type { BoothLine, BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
-import { RATE } from "@feat/broadcast/director/Director";
-import { boothRequests } from "@feat/broadcast/hooks/boothRequests";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { significanceOf } from "@feat/broadcast/timeline/significance";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
@@ -14,8 +7,15 @@ import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
 
+import { RATE } from "../../director/Director";
+import { boothRequests } from "../../hooks/boothRequests";
+import { buildPlayScript } from "../../timeline/buildScript";
+import { significanceOf } from "../../timeline/significance";
+import type { Stage } from "../../timeline/stage";
+import { stageAfter } from "../../timeline/stage";
 import { finishMs } from "../conductor";
 import type { ClipLibrary } from "../recorded/library";
+import type { BoothLine, BoothRequest, CommentaryStyle } from "../types";
 import type { BanterHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 import { estimateSeconds } from "../writer/words";

@@ -9,7 +9,6 @@
     "skipLibCheck": true,
     "types": ["node", "vitest/globals", "@testing-library/jest-dom"],
     "paths": {
-      "@feat/broadcast/*": ["./src/*"],
       "@feat/*": ["../../src/features/*"],
       "@shared/*": ["../../src/shared/*"],
       "@storage/*": ["../../src/storage/*"],

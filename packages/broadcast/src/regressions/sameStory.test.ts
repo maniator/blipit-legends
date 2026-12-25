@@ -2,12 +2,6 @@ import type { DefensivePosition, GroundPoint } from "@blipit/scene3d/field/geome
 import { DEFENSIVE_POSITIONS } from "@blipit/scene3d/field/geometry";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, ActorTrack } from "@blipit/scene3d/timeline/types";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { Bag } from "@feat/broadcast/timeline/fielding";
-import { bagSpot } from "@feat/broadcast/timeline/fielding";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type {
   PitchEvent,
   PlayEvent,
@@ -19,6 +13,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { startNewEngineGame } from "@test/helpers/newEngine";
 import { takeTurn } from "@test/helpers/takeTurn";
+
+import { buildPlayScript } from "../timeline/buildScript";
+import type { Bag } from "../timeline/fielding";
+import { bagSpot } from "../timeline/fielding";
+import type { PlayScript } from "../timeline/playScript";
+import type { Stage } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 
 /*
  * The 3D picture used to make up its own version of a play: a ball hit to left was shown going to

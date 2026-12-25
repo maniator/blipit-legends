@@ -9,7 +9,7 @@ vi.mock("usehooks-ts", async (original) => ({
   ...(await original<object>()),
   useMediaQuery: () => app.installed,
 }));
-vi.mock("@feat/broadcast/support", () => ({ broadcastSupport: () => null }));
+vi.mock("../../support", () => ({ broadcastSupport: () => null }));
 vi.mock("../VoiceQuestion", () => ({
   default: ({ title }: React.PropsWithChildren<{ title: string }>) => <p>{title}</p>,
 }));

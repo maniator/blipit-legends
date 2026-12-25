@@ -1,11 +1,11 @@
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 const STEP = 1 / 60;

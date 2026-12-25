@@ -1,5 +1,6 @@
-import { significanceOf } from "@feat/broadcast/timeline/significance";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+
+import { significanceOf } from "../timeline/significance";
 
 export type Highlight = PitchEvent | StealEvent;
 

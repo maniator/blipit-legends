@@ -2,13 +2,13 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handPoint, sampleActor, toLocal, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { isSlide, slidesWith } from "@feat/broadcast/timeline/baserunning";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { isSlide, slidesWith } from "../timeline/baserunning";
+import type { PlayScript } from "../timeline/playScript";
 import { distance, filmUntil, label } from "./games.testHelper";
 
 interface Tag {

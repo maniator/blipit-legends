@@ -1,13 +1,13 @@
 import * as React from "react";
 
-import { track } from "@feat/broadcast/analytics/events";
-import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
-import OfflineSection from "@feat/broadcast/components/OfflineSection";
-import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
-import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
-import { broadcastSupport } from "@feat/broadcast/support";
+import { track } from "@blipit/broadcast/analytics/events";
+import AnnouncerField from "@blipit/broadcast/components/AnnouncerField";
+import OfflineSection from "@blipit/broadcast/components/OfflineSection";
+import { announcerChoice, useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
+import VoicePackSection from "@blipit/broadcast/components/VoicePackSection";
+import { broadcastSupport } from "@blipit/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import Icon from "@shared/components/Icon";

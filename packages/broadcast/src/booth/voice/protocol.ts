@@ -1,4 +1,4 @@
-import type { Announcer, Energy } from "@feat/broadcast/booth/types";
+import type { Announcer, Energy } from "../types";
 
 export interface SpeechJob {
   text: string;

@@ -1,11 +1,11 @@
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import { expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
 
 import { filmGame } from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 import { squadOf } from "./rosters";
 import { Shirts } from "./shirts";
 
