@@ -11,9 +11,11 @@ export const TIMES_OF_DAY = Object.keys(TIME_OF_DAY_LABELS) as TimeOfDay[];
 export const isTimeOfDay = (value: unknown): value is TimeOfDay =>
   TIMES_OF_DAY.some((time) => time === value);
 
-/** A league game that was begun before the schedule had times is played at its time all the same. */
+/**
+ * A league game is played at the time on its schedule, whatever its save says: the save may be from
+ * before games had a time, or have been changed.
+ */
 export const withTimeOfDay = <Game extends { timeOfDay?: TimeOfDay }>(
   game: Game,
   { seed, setup }: { seed: string; setup: { seasonGameId?: string } },
-): Game =>
-  game.timeOfDay || !setup.seasonGameId ? game : { ...game, timeOfDay: scheduledTimeOfDay(seed) };
+): Game => (setup.seasonGameId ? { ...game, timeOfDay: scheduledTimeOfDay(seed) } : game);

@@ -43,7 +43,7 @@ import type { AlertControls, HighlightControls, ManagerControls, ReplayControls 
 import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
-import { isInPark, playsAsRadio, useBroadcastSettings } from "../settings";
+import { isInPark, playsAsRadio, timeOfDayOf, useBroadcastSettings } from "../settings";
 import { useDocumentHidden } from "../useDocumentHidden";
 import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
@@ -164,7 +164,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [introducing]);
 
   const looks = teamLooks(live, savedLooks);
-  const timeOfDay = live.timeOfDay ?? settings.timeOfDay;
+  const timeOfDay = timeOfDayOf(live, settings);
   const status = useBroadcastScene({
     canvas: canvasRef,
     settings,

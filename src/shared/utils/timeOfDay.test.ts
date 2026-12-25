@@ -13,8 +13,16 @@ describe("withTimeOfDay", () => {
     });
   });
 
-  it("leaves a game with a time, and an exhibition game, as they are", () => {
-    expect(withTimeOfDay({ timeOfDay: "sunset" }, league)).toEqual({ timeOfDay: "sunset" });
-    expect(withTimeOfDay({}, { seed: "8", setup: {} })).toEqual({});
+  it.each(["day", "sunset", "night"] as const)(
+    "never plays a league game at another time, also when its save says %s",
+    (timeOfDay) => {
+      expect(withTimeOfDay({ timeOfDay }, league)).toEqual({ timeOfDay: scheduledTimeOfDay("8") });
+    },
+  );
+
+  it("leaves an exhibition game as it is", () => {
+    const exhibition = { seed: "8", setup: {} };
+    expect(withTimeOfDay({ timeOfDay: "sunset" }, exhibition)).toEqual({ timeOfDay: "sunset" });
+    expect(withTimeOfDay({}, exhibition)).toEqual({});
   });
 });

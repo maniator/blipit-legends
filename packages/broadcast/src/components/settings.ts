@@ -185,6 +185,12 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
 export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChannel): number =>
   settings.muted[channel] ? 0 : settings.volumes[channel];
 
+/** The game says when it is played. The setting is left for games saved before they had a time. */
+export const timeOfDayOf = (
+  game: { timeOfDay?: TimeOfDay },
+  settings: Pick<BroadcastSettings, "timeOfDay">,
+): TimeOfDay => game.timeOfDay ?? settings.timeOfDay;
+
 /** "Off" is the commentary channel muted, so this and the volume control always agree. */
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
   effectiveVolume(settings, "booth") === 0 ? "off" : settings.commentary;
