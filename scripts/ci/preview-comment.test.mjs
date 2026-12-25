@@ -124,3 +124,12 @@ test("the comment goes with the preview, and only that one", (t) => {
   run(comment, { VERCEL: "success", SOURCE: "commit-1" });
   assert.deepEqual(run(cleanUp), []);
 });
+
+// GitHub skips push and pull_request when the last commit says [skip ci], and no other event.
+test("the clean-up runs also after a commit that skips the checks", () => {
+  const events = workflow.split("\non:\n")[1].split("\npermissions:")[0];
+  assert.match(events, /pull_request_target:\n {4}types: \[unlabeled, closed\]/);
+  const [, remove] = workflow.split("\n  remove:\n");
+  assert.match(remove, /^ {4}if: >-\n(?: {6}.+\n)* {6}github\.event_name == 'pull_request_target'/);
+  assert.doesNotMatch(workflow, /actions\/checkout/, "runs no code from the pull request");
+});

@@ -396,7 +396,7 @@ The owner on 2026-12-22: "watching the big screen from a seat makes everything c
 
 The owner on 2026-12-22: "any way to have per player view and a per umpire view?" A third way to be inside the park, beside the seat: the picture from the head of anybody on the field.
 
-- **Done when:** The viewer picks a position, a base runner, an umpire or one player by name under "Watch from". The view follows the play without giving away what comes next, never shows the inside of a head or cap, and stays steady enough to watch (measured in `renderer/eyes/eyes.test.ts`), with a still picture for people who asked for less motion. A player who is replaced hands over to the new one, and somebody on the bench is seen from the dugout. Every manager decision works. The owner confirms on their phone that it is smooth and comfortable, because neither can be measured in the cloud.
+- **Done when:** The viewer picks a position, a base runner, an umpire or one player by name under "Watch from". The view follows the play without giving away what comes next, never shows the inside of a head or cap, and stays steady enough to watch (measured in `renderer/eyes/eyes.test.ts`), with a still picture for people who asked for less motion. The viewer can't turn or zoom it, and is told why and offered a seat (the owner on 2026-12-24: "They don't have four eyes, so they should always be looking where they need to"). A player who is replaced hands over to the new one, and somebody on the bench is seen from the dugout. Every manager decision works. The owner confirms on their phone that it is smooth and comfortable, because neither can be measured in the cloud.
 - **Pull request:** [#422](https://github.com/maniator/blipit-legends/pull/422)
 
 ### Story 13.15: Railings wherever a fan could fall
@@ -551,7 +551,7 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 
 ### Story 14.14: A pregame with starters, lineups and warm-ups
 
-The owner asked on 2026-12-22 for the starting pitchers and lineups to be introduced on television and radio, by the announcers and on the screen, "prior to playing ball", and for "starting pitcher warmups and team warmups". The running order is in, with the cards, the pictures and the announcers' words. To follow in their own pull requests: the recordings of those words, both teams loosening up, and the starters in the bullpens.
+The owner asked on 2026-12-22 for the starting pitchers and lineups to be introduced on television and radio, by the announcers and on the screen, "prior to playing ball", and for "starting pitcher warmups and team warmups". The running order is in, with the cards, the pictures and the announcers' words. Both teams loosen up in it first, with [#432](https://github.com/gumlark/blipit-legends/pull/432). To follow in their own pull requests: the recordings of those words, and the starters in the bullpens.
 
 - **Done when:** Before the first pitch of a new game, both starters and both batting orders with positions are introduced on the screen and aloud, on television and on radio. The warm-ups are the picture behind it. One tap skips it all and never the first pitch. Manager moves still work during it, and a game that was already introduced, or has had a pitch, never replays it. Brisk shows the orders without reading them, Fast shows only the starters, and a stadium seat gets a short version.
 - **Pull request:** [#426](https://github.com/maniator/blipit-legends/pull/426)

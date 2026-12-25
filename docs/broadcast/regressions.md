@@ -101,6 +101,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Nobody in the bullpen; new pitcher out of nowhere       | `regressions/bullpen`                                            |
 | Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                                         |
 | View through somebody's eyes shakes or whirls round     | `renderer/eyes/eyes`                                             |
+| A player's view can be dragged, or looks the wrong way  | `renderer/eyes/eyes`                                             |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                             |
 | 3D shows another play than the text tells               | `regressions/sameStory`                                          |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`                 |
@@ -108,6 +109,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Fans' legs and backs go through seats                   | `renderer/ballpark/crowd/seated`                                 |
 | Fans' hands hover, claps miss, phones held oddly        | `renderer/ballpark/crowd/seated`, `crowd/joined`                 |
 | A viewer sits inside a fan                              | `renderer/ballpark/crowd/clearance`                              |
+| Fans all built alike, or a belly through a chair        | `ballpark/crowd/builds`, `crowd/seated`                          |
 | The same face three times near a seat                   | `renderer/ballpark/crowd/neighbours`                             |
 | Eyes in a seat zoom like a telescope                    | `renderer/seat/SeatView`                                         |
 | A dropped bat after a walk is followed as a hit         | `renderer/seat/SeatView`                                         |
@@ -115,6 +117,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | "Here comes the runner!" after the slide                | `booth/writer/writer`, `booth/conductor`, `timeline/buildScript` |
 | A diving catch is called like a routine out             | `timeline/greatPlay`                                             |
 | A runner tags up and Walt only calls the catch          | `booth/writer/advances`                                          |
+| "Double play!" two seconds after the first out          | `timeline/outCalls`, `booth/writer/outs`                         |
 | Runner who rounds a bag settles back on it              | `regressions/backOnBag` (earlier and new engines)                |
 
 ## Only a person can judge

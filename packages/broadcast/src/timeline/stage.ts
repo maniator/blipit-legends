@@ -142,6 +142,13 @@ export const fieldSpot = (position: DefensivePosition, state: State): GroundPoin
 
 type CastMember = Omit<ActorOptions, "idle">;
 
+/** The hand somebody throws with in the field. */
+export const fieldingHand = (state: State, team: 0 | 1, id: string | null): "L" | "R" =>
+  throwingHand(
+    id ? resolvePlayerHandedness(state.handednessByTeam?.[team]?.[id], id) : undefined,
+    id ? state.playerOverrides?.[team]?.[id]?.throwingHand : undefined,
+  );
+
 /** Everyone the state says is on the field, at their ready spots. */
 export const castFor = (state: State): CastMember[] => {
   const batting = state.atBat;
@@ -151,12 +158,7 @@ export const castFor = (state: State): CastMember[] => {
     const at = fieldSpot(position, state);
     const id = defense[position];
     const throws =
-      position === "P"
-        ? pitchingHand(state, fielding, id)
-        : throwingHand(
-            id ? resolvePlayerHandedness(state.handednessByTeam?.[fielding]?.[id], id) : undefined,
-            id ? state.playerOverrides?.[fielding]?.[id]?.throwingHand : undefined,
-          );
+      position === "P" ? pitchingHand(state, fielding, id) : fieldingHand(state, fielding, id);
     return {
       role: position,
       team: fielding,

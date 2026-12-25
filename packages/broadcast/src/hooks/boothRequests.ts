@@ -1,3 +1,5 @@
+import type { BoothBeat } from "@blipit/scene3d/timeline/types";
+
 import type { BoothRequest, CommentaryStyle } from "../booth/types";
 import { discussionTime } from "../closePitch/breakdown";
 import { closeLookOf } from "../closePitch/closeLook";
@@ -11,6 +13,8 @@ interface Broadcast {
   breakdown?: Clip | null;
 }
 
+const OUTS = new Set<BoothBeat>(["first_out", "second_out"]);
+
 /** The booth's run-down for one play: what to talk about, when, and how long there is. */
 export const boothRequests = (
   script: PlayScript,
@@ -21,7 +25,9 @@ export const boothRequests = (
   const close = closeLookOf(event);
   const known = { event, style, significance, ...(close ? { close } : {}) };
   const live = beats.map(({ t, beat }, i): BoothRequest => {
-    const until = beats[i + 1]?.t ?? script.duration + 2;
+    // How long he talks as the ball is hit must not tell that somebody will be out.
+    const next = beats.slice(i + 1).find((later) => beat !== "contact" || !OUTS.has(later.beat));
+    const until = next?.t ?? script.duration + 2;
     const isPublic = t >= revealAt;
     return {
       ...(isPublic ? known : { event, style, significance }),

@@ -15,9 +15,14 @@ name: Preview
 # them out too). No code from the pull request runs here.
 #
 # A pull request from a fork gets no preview.
+#
+# The clean-up runs on pull_request_target, because GitHub skips pull_request when the last commit
+# says [skip ci], and the preview would then stay. That event runs this file as it is on master.
 on:
   pull_request:
-    types: [labeled, unlabeled, synchronize, reopened, closed]
+    types: [labeled, synchronize, reopened]
+  pull_request_target:
+    types: [unlabeled, closed]
 
 permissions:
   contents: read
@@ -37,8 +42,8 @@ jobs:
   preview:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event_name == 'pull_request' &&
       github.event.pull_request.state == 'open' &&
-      github.event.action != 'unlabeled' &&
       (github.event.action != 'labeled' || github.event.label.name == 'preview') &&
       contains(github.event.pull_request.labels.*.name, 'preview')
     runs-on: ubuntu-latest
@@ -116,6 +121,7 @@ jobs:
   remove:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event_name == 'pull_request_target' &&
       (github.event.action == 'closed' ||
       (github.event.action == 'unlabeled' && github.event.label.name == 'preview'))
     runs-on: ubuntu-latest

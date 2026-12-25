@@ -188,8 +188,14 @@ export const NET_HEIGHT = 9;
  */
 const OPEN_VIEW = 9;
 
-/** The board behind the plate that the pitching camera has most fully in its picture. It turns. */
-const PITCHING_VIEW = -2.4;
+/**
+ * The board behind the plate that the pitching camera has in the middle of its picture. It turns.
+ * It is narrower than the ones beside it, so that an upright phone shows it whole too: its words
+ * can sit in its middle and still be read there.
+ */
+const PITCHING_VIEW = { offset: -1.95, width: 3.7 };
+/** The boards beside it, with about the same gap everywhere. */
+const BESIDE_PLATE = { offsets: [-6.3, 2.4, 7.2], width: 4.6 };
 
 /** The rest take turns in the places between Verticopolis's: this many half innings make a round. */
 const ROUND = 5;
@@ -212,7 +218,17 @@ const turningBoard = (
 ): { group: Group; turn(half: number): void; dispose(): void } => {
   const hang = (index: number, tint: string): Mesh => {
     const board = new MeshBuilder();
-    sign(board, sheet, index, HOME_PLATE_U + PITCHING_VIEW, 4.6, 0.12, 0.86, -0.17, tint);
+    sign(
+      board,
+      sheet,
+      index,
+      HOME_PLATE_U + PITCHING_VIEW.offset,
+      PITCHING_VIEW.width,
+      0.12,
+      0.86,
+      -0.17,
+      tint,
+    );
     const mesh = new Mesh(board.build(), material);
     mesh.receiveShadow = true;
     return mesh;
@@ -292,23 +308,23 @@ export const createFences = (
   let n = 0;
   /** The next sponsor in this park's order, except where the studio has its own sign. */
   const next = (own?: HouseSign): number => (own ? sheet.house(own) : n++ % sheet.count);
-  // From the left-field corner to the right-field one.
+  // From the left-field corner to the right-field one. The corners are rarely in the picture, and
+  // the score bug covers the left one, so the studio's offer hangs in the power alley.
   const wall: readonly (readonly [angle: number, own?: HouseSign])[] = [
-    [-0.71, "yourAd"],
+    [-0.71],
     [-0.36, "verticopolis"],
     [-0.26],
     [0.26, "gumlark"],
-    [0.36],
+    [0.36, "yourAd"],
     [0.71, "verticopolis"],
   ];
   for (const [angle, own] of wall) {
     sign(boards, sheet, next(own), fenceAt(angle), 8.4, 0.35, 1.75);
   }
   const besidePlate: number[] = [];
-  for (const offset of [-7.2, -2.4, 2.4, 7.2]) {
-    if (offset === PITCHING_VIEW) continue;
+  for (const offset of BESIDE_PLATE.offsets) {
     besidePlate.push(next());
-    sign(boards, sheet, besidePlate.at(-1)!, HOME_PLATE_U + offset, 4.6, 0.12, 0.86);
+    sign(boards, sheet, besidePlate.at(-1)!, HOME_PLATE_U + offset, BESIDE_PLATE.width, 0.12, 0.86);
   }
   for (const team of [0, 1] as const) {
     for (const k of [22, 34, 46]) {

@@ -61,6 +61,8 @@ const TIME: Record<BoothBeat, number> = {
   windup: 2.2,
   contact: 2.2,
   caught: 3,
+  first_out: 1.4,
+  second_out: 0.8,
   result: 6,
   aftermath: 7,
   breakdown: 3,

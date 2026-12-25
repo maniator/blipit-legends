@@ -17,6 +17,7 @@ import { REACT } from "./handling";
 import type { LiveBall, Shown } from "./inPlay";
 import {
   CALLS_APART,
+  callsCatch,
   edgeOf,
   LOFT,
   MOVES_IN,
@@ -25,6 +26,7 @@ import {
   roundTheBases,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { cueOuts } from "./outCalls";
 import type { Delivery } from "./pitchSequence";
 import type { BallKey } from "./recordedBall";
 import {
@@ -582,8 +584,9 @@ export const playAsRecorded = (
   draft.revealAt = Math.max(settledAt, first?.caught ? first.t + 0.15 : 0);
   if (event.outs === 0 && wonAt !== null) draft.revealAt = Math.min(draft.revealAt, wonAt + 0.1);
   // The catch is called when it is made, and the runner when he gets there.
-  if (first?.caught && event.outs === 1 && draft.revealAt - first.t > CALLS_APART)
+  if (first?.caught && callsCatch(event) && draft.revealAt - first.t > CALLS_APART)
     draft.cue({ t: first.t + 0.15, kind: "booth", beat: "caught" });
+  cueOuts(draft, event, { outsAt: defense.outs.map(({ t }) => t), pacing });
   draft.highlight = [start, draft.revealAt + 1.2];
   const lastCatch = Math.max(
     ...draft.ball.map((b, i) => (b.kind === "held" && i ? b.t0 : 0)),

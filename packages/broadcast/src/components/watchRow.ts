@@ -5,8 +5,8 @@ import { chooseWatching, WATCH_OPTIONS } from "./settings";
 const NOTES: Record<Watching, string> = {
   tv: "The broadcast cameras and announcers",
   radio: "Only the sound, easy on battery and data",
-  seat: "Your own view, with the sounds of the park",
-  eyes: "The game through their eyes",
+  seat: "Look around as you like, with the sounds of the park",
+  eyes: "What they see, always on the play",
 };
 
 interface Options {

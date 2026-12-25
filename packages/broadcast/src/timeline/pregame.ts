@@ -1,6 +1,7 @@
 import type {
   ActorRole,
   BoothBeat,
+  Cue,
   Pacing,
   PregameMoment,
   Shot,
@@ -13,18 +14,24 @@ import { fillBench } from "./bench";
 import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { postCoaches } from "./coaches";
+import { buildLoosening } from "./loosenUp";
 import type { SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
 import { ScriptDraft } from "./scriptDraft";
-import { castFor } from "./stage";
+import type { Stage, StagePlayer } from "./stage";
+import { castFor, stageAfter } from "./stage";
 
 /**
- * What a broadcast shows before the first pitch: the park, the starting pitchers, both batting
- * orders. The warm-ups are the picture behind the introductions, so they add no waiting.
+ * What a broadcast shows before the first pitch, in two acts. In the first both teams loosen up on
+ * the grass during the welcome; nobody is on the infield. In the second the home side takes the
+ * field and gets loose there, behind the starting pitchers and both batting orders. On television
+ * and radio the warm-ups are the picture behind the introductions, so they add no waiting.
  */
 
 /** Seconds at which each part begins. The announcers' words are written to fit in between. */
 interface Rundown {
+  /** The teams are done loosening up. Null where there is no time for it. */
+  loose: number | null;
   welcome: number;
   /** The matchup and its starting pitchers go up on the screen. */
   title: number;
@@ -45,6 +52,7 @@ type RundownName = Exclude<Pacing, "instant"> | "unread" | "seat";
 export const RUNDOWN: Record<RundownName, Rundown> = {
   // The stadium's own welcome comes first, and the announcers let it finish.
   realistic: {
+    loose: 23,
     welcome: 8,
     title: 5,
     starters: 23,
@@ -55,6 +63,7 @@ export const RUNDOWN: Record<RundownName, Rundown> = {
     ready: 92,
   },
   brisk: {
+    loose: 11,
     welcome: 0.4,
     title: 1,
     starters: 11,
@@ -66,6 +75,7 @@ export const RUNDOWN: Record<RundownName, Rundown> = {
   },
   // At the realistic pace too, nobody waits through a reading that is not there to be heard.
   unread: {
+    loose: 23,
     welcome: 8,
     title: 5,
     starters: 23,
@@ -75,18 +85,21 @@ export const RUNDOWN: Record<RundownName, Rundown> = {
     clear: 49,
     ready: 52,
   },
-  // The stands have no graphics to look at. They watch the home side take the field.
+  // The stands have no graphics to look at. They watch the teams loosen up and the home side take
+  // the field.
   seat: {
+    loose: 12,
     welcome: 8,
     title: 5,
     starters: null,
     away: null,
     home: null,
     read: false,
-    clear: 21,
-    ready: 24,
+    clear: 34,
+    ready: 37,
   },
   fast: {
+    loose: null,
     welcome: 0.2,
     title: 0.2,
     starters: null,
@@ -166,12 +179,13 @@ const fielderIn = (state: State, page: number): ActorRole | null => {
   return found?.role ?? null;
 };
 
+/** What the cameras show once the home side is on the field. */
 const shotsOf = (state: State, plan: Rundown): Shot[] => {
   const look = (kind: Shot["kind"], subject: Shot["subject"] = null) => ({ kind, subject });
   const pitcher = { ...look("pitcher_close", "P"), opens: true };
   const live = { ...look("center_field"), t: plan.clear };
   if (plan.starters === null || plan.away === null || plan.home === null)
-    return [...spread([look("overview"), pitcher], 0, plan.clear), live];
+    return [...spread([look("overview"), pitcher], plan.loose ?? 0, plan.clear), live];
   const { away, home, starters } = plan;
   const thirds = [0, 1, 2].map((page) => {
     const role = fielderIn(state, page);
@@ -180,7 +194,6 @@ const shotsOf = (state: State, plan: Rundown): Shot[] => {
   // The first hitter keeps to the dugout rail this early, behind a post. The next one is outside.
   const hitters = [look("player_close", "on_deck"), look("dugout"), look("wide")];
   return [
-    ...spread([look("overview"), look("wide"), look("crowd")], 0, starters),
     ...spread([look("pitcher_profile", "P"), pitcher], starters, away),
     ...spread(plan.read ? hitters : hitters.slice(0, 2), away, home),
     ...spread(plan.read ? thirds : thirds.slice(1), home, plan.clear),
@@ -188,36 +201,89 @@ const shotsOf = (state: State, plan: Rundown): Shot[] => {
   ];
 };
 
-/** Everything before the first pitch, from the two teams taking the field. Reveals nothing. */
+/**
+ * Where everybody is as the home side takes the field. On the air it opens on the pitcher, so
+ * the battery is at its posts already. Somebody in the stands sees them come out.
+ */
+const takingTheField = (state: State, loosening: PlayScript, fromStands: boolean): Stage => {
+  const { players } = stageAfter(loosening);
+  if (fromStands) return { players, holder: null };
+  const battery = castFor(state).flatMap(
+    ({ role, team, playerId, at, yaw, throws, side, equipment }): StagePlayer[] =>
+      role === "P" || role === "C"
+        ? [
+            {
+              role,
+              team: team!,
+              playerId,
+              at,
+              yaw,
+              throws: throws ?? side,
+              equipment,
+              hasBat: false,
+            },
+          ]
+        : [],
+  );
+  // The catcher sat on the bench until the cut.
+  const elsewhere = players.filter(
+    ({ playerId }) => !playerId || !battery.some((one) => one.playerId === playerId),
+  );
+  return { players: [...elsewhere, ...battery], holder: null };
+};
+
+/** Everything before the first pitch, from the two teams loosening up. Reveals nothing. */
 export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScript => {
   const state = event.before;
-  const { pacing, fromStands = false, plans } = options;
+  const { pacing, fromStands = false, plans, saved } = options;
   const plan = planFor(options);
-  const draft = new ScriptDraft(state, options.saved);
-  const assembly = assemble(draft, state, { stage: null, pacing, wait: plan.ready });
-  const duration = Math.max(plan.ready, assembly.ready);
-  draft.quiet.push([0, duration]);
+  const from = plan.loose ?? 0;
+  const loosening =
+    plan.loose === null
+      ? null
+      : buildLoosening(event, { seconds: plan.loose, fromStands, plans, saved });
+  const stage = loosening && takingTheField(state, loosening, fromStands);
+
+  const draft = new ScriptDraft(state, saved);
+  const wait = plan.ready - from;
+  const assembly = assemble(draft, state, { stage, pacing, wait, begins: true });
+  const seconds = Math.max(wait, assembly.ready);
+  draft.quiet.push([0, seconds]);
   draft.hold(0, "P", "glove");
   draft.shots.length = 0;
-  shotsOf(state, plan).forEach((shot) => draft.shot(shot));
+  shotsOf(state, plan).forEach((shot) => draft.shot({ ...shot, t: shot.t - from }));
+  postCoaches(draft, event, { ...assembly, contactAt: null, over: seconds });
+  fillPens(draft, event, { stage, plans, seconds, fromStands });
+  fillBench(draft, event, { stage, seconds });
+  const field = draft.finish(event, seconds);
 
-  const booth = (t: number | null, beat: BoothBeat) =>
-    t !== null && draft.cue({ t, kind: "booth", beat });
-  booth(plan.welcome, "welcome");
-  booth(plan.starters, "starters");
-  if (plan.read) {
-    booth(plan.away, "lineup_away");
-    booth(plan.home, "lineup_home");
-  }
-  draft.cue({ t: 0.4, kind: "organ", piece: "pregame", maxDuration: Math.max(2, plan.clear - 3) });
-  draft.cue({
-    t: Math.min(duration, plan.clear + 0.5),
-    kind: "umpire",
-    call: "play_ball",
-  });
-
-  postCoaches(draft, event, { ...assembly, contactAt: null, over: duration });
-  fillPens(draft, event, { stage: null, plans, seconds: duration, fromStands });
-  fillBench(draft, event, { stage: null, seconds: duration });
-  return { ...draft.finish(event, duration), boards: boardsOf(state, plan) };
+  const duration = from + seconds;
+  const booth = (t: number | null, beat: BoothBeat): Cue[] =>
+    t === null ? [] : [{ t, kind: "booth", beat }];
+  const later = <T extends { t: number }>(list: readonly T[]): T[] =>
+    list.map((one) => ({ ...one, t: one.t + from }));
+  const cues: Cue[] = [
+    ...(loosening?.cues ?? []),
+    ...later(field.cues),
+    ...booth(plan.welcome, "welcome"),
+    ...booth(plan.starters, "starters"),
+    ...(plan.read ? [...booth(plan.away, "lineup_away"), ...booth(plan.home, "lineup_home")] : []),
+    { t: 0.4, kind: "organ", piece: "pregame", maxDuration: Math.max(2, plan.clear - 3) },
+    { t: Math.min(duration, plan.clear + 0.5), kind: "umpire", call: "play_ball" },
+  ];
+  const whole = {
+    ...field,
+    duration,
+    cues: cues.sort((a, b) => a.t - b.t),
+    shots: [...(loosening?.shots ?? []), ...later(field.shots)],
+    boards: boardsOf(state, plan),
+  };
+  if (!loosening) return whole;
+  return {
+    ...whole,
+    acts: [
+      { from: 0, script: loosening },
+      { from, script: field },
+    ],
+  };
 };

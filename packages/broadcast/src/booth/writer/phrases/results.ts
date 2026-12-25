@@ -16,6 +16,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{batter} finds some grass. Base hit.",
     "Clean single {toward}.",
     "Base hit {toward}!",
+    "That's a base hit {toward}!",
+    "{ifCenter}Into center field for a base hit!",
     "{batter} singles {toward}.",
     "{ifAir}{ifRecorded}That one drops for a hit.",
     "{ifRecorded}A single.",

@@ -1,6 +1,7 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
 
 import { pick } from "../variety";
+import { packBuild } from "./builds";
 import type { Person } from "./people";
 
 const PER_ROW = 256;
@@ -15,7 +16,7 @@ export const createPeopleTexture = (people: readonly Person[], seed: number): Da
     data.set(
       [
         seat.x, seat.y, seat.z, seat.yaw,
-        colors.shirt.getHex(), colors.trim.getHex(), colors.cap.getHex(), (p.cap ? 1 : 0) + (p.shades ? 2 : 0),
+        colors.shirt.getHex(), colors.trim.getHex(), colors.cap.getHex(), (p.cap ? 1 : 0) + (p.shades ? 2 : 0) + 4 * packBuild(p.build),
         p.pattern + (p.loyal ? 10 * ((p.supports ?? 0) + 1) : 0), pick(seed, i, 90), p.scale, p.headWidth,
       ],
       i * TEXELS * 4,

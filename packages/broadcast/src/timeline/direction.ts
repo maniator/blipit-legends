@@ -14,6 +14,7 @@ import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
 import type { ScriptDraft } from "./scriptDraft";
+import { isTagUp, leadOnCatch } from "./tagUps";
 
 /** How long the booth leaves to the stadium announcer, or to the music that opens a break. */
 const BOOTH_WAITS: Partial<Record<Assembly["kind"], number>> = {
@@ -191,9 +192,20 @@ export const directContact = (
       draft.shot({ t: Math.max(draft.revealAt, back + SHORTEST), kind: cover, subject: "ball" });
   }
   // A runner who tags up goes the moment the ball is caught: that is where the play is now.
-  const tagging = leadDoing(draft, "runner_tag_break");
-  if (tagging && gathered === down)
+  const lead = leadOnCatch(event);
+  const tagging: ActorRole | null =
+    lead === null ? leadDoing(draft, "runner_tag_break") : `runner_${(lead + 1) as 1 | 2 | 3}`;
+  if (tagging && gathered === down) {
     draft.shot({ t: gathered + CATCH_SEEN, kind: "runner", subject: tagging });
+    // Everybody is on their feet for the race, however it ends.
+    draft.cue({
+      t: gathered + CATCH_SEEN,
+      kind: "crowd",
+      reaction: "anticipate",
+      intensity: 0.8,
+      favors: event.battingTeam,
+    });
+  }
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
   // is about whether he keeps going, so it stays with him from second base on.
   if (event.result === "double" || event.result === "triple") {
@@ -282,7 +294,9 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
         : big > 0.2
           ? "cheer"
           : "applause";
-  const favors = good ? offense : defense;
+  // The side that gives up an out for a run, or for the next base, is the one that cheers.
+  const gained = event.kind === "pitch" && event.outs === 1 && (event.runs > 0 || isTagUp(event));
+  const favors = good || gained ? offense : defense;
   if (reaction)
     draft.cue({ t: t + 0.1, kind: "crowd", reaction, intensity: Math.max(0.3, big), favors });
   else if (event.kind === "pitch" && event.outcome !== "foul")
@@ -300,9 +314,14 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   const last = event.endsHalf || event.endsGame;
   const great = draft.hit?.great && pacing === "realistic";
   const greatCall = GREAT_CALL_SECONDS[last ? "lastOut" : "out"];
-  const isSplit = draft.cues.some((cue) => cue.kind === "booth" && cue.beat === "caught");
+  const isSplit = draft.cues.some(
+    (cue) => cue.kind === "booth" && (cue.beat === "caught" || cue.beat === "second_out"),
+  );
   const movedUp = pacing === "realistic" && isMovedUp(event);
-  const outOnly = (great && !isSplit ? greatCall : 3) + (movedUp ? MOVED_UP_SECONDS : 0);
+  // The rest of a double play, and then that the inning is over.
+  const splitCall = last && event.outs === 2 ? GREAT_CALL_SECONDS.out : 3;
+  const call = isSplit ? splitCall : great ? greatCall : 3;
+  const outOnly = call + (movedUp ? MOVED_UP_SECONDS : 0);
   const talkAt = runs && pacing !== "fast" ? 7 : outOnly;
   if (big >= 0.25 && (!runs || homer))
     draft.cue({ t: t + talkAt, kind: "booth", beat: "aftermath" });

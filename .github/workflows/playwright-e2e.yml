@@ -8,15 +8,17 @@ on:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
     # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # Closing or merging stops it too: that run replaces the older one and skips every job.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
   workflow_dispatch:
 
 # Cancel any in-progress or queued run for the same ref when a new push lands,
 # so that stale runs don't consume unnecessary workflow compute time.
+# By the pull request's number, because github.ref is the base branch once it has merged.
 concurrency:
-  group: playwright-e2e-${{ github.ref }}
+  group: playwright-e2e-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: true
 
 # Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
@@ -26,7 +28,7 @@ env:
 jobs:
   e2e:
     name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

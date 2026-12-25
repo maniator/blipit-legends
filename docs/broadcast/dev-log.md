@@ -2,6 +2,16 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — Both teams loosen up before the game
+
+- The pregame has two acts now. In the first, `timeline/loosenUp.ts` has both teams play catch, stretch and run on their own side of the outfield during the welcome. In the second, the home side takes the field from there and the introductions go on as before.
+- On the air it takes no longer: 92 s, 52 s when nobody can be heard reading the orders, and 37 s at Brisk. From a stadium seat it is 37 s instead of 24 s, because a fan sees everybody walk over. Fast has no time for it.
+- `PlayScript.acts` holds scripts that are shown one after another, each with a clock of its own. The Director keeps one clock, one set of cues and one Skip for the whole.
+- On the air the cut to the pitcher hides that the battery is on the mound already. In the stands both come out of the dugout.
+- Nobody is on the infield in the first act, so a grounds crew has room to work there.
+- Tested with the scripts: nobody jumps between the acts, runs into somebody or outruns a person, and every camera has something to show. Watched on the pull request's preview, in Chrome on a Windows PC, on the air at Realistic. Not from a seat, nor on a phone.
+- To come: the starters in the bullpens.
+
 ## 2026-12-24 — Logos on the grass
 
 - Asked for by the owner: the Blipit logo and the home team's logo on the field, one on each side of home plate, as in a real stadium.
@@ -10,6 +20,35 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The ground's shader paints them, so they take the park's light at every time of day, and the mowing shows through. One texture for both, 512 to 2048 pixels wide by picture quality, drawn at run time (`fieldLogos.ts`); nothing is downloaded. A team that isn't saved any more gets its letters on a disc.
 - The pitching camera's picture is too narrow to show them, as on television. They show from behind the plate, from the seats, on plays and in the wide views.
 - Checked by drawing the ground's real shader alone in software, and then in a game on the pull request's preview, in Chrome on a Windows PC: right by day, at sunset and at night, with the stands and players. Not tried on real phones.
+
+## 2026-12-24 — Tag-ups worth getting up for
+
+- Reported by the owner: a tag-up after a fly out didn't sound as exciting as it should, "base hit to center field" sounded like a robot, and "and the side is retired" sounded cut off.
+- **Crowd.** It cheered for the side that got the out, so a home run scored on a fly ball was groaned at, and the organ played for the visitors'. Now it cheers for the side that gained the run or the base, and gets on its feet as the runner leaves.
+- **Picture.** With the new engine it never cut to the runner who tags up: that hung on a motion which only the old engine's plays have. It goes to the lead runner 0.3 seconds after the catch now.
+- **Booth.** Walt calls the race in two steps, the runner leaving at the catch and what came of it. Today that is "Caught, and here comes the runner!" and the calls that steals already had; the new lines written for it join in by themselves once they are recorded.
+- A runner thrown out at the next base was said to have been doubled off, as the engine names no base for a tag short of it. The throw tells now.
+- The two bad takes are out of the game until they are recorded again. The other calls for those plays stand in.
+- `regressions/tagUps.test.ts` holds all of it on whole games. Not yet seen or heard in a running game.
+
+## 2026-12-24 — Ballpark signs that read whole
+
+- Reported by the owner: an ad looked off center, some of the "Your ad could be here" signs were covered in the TV report, and the ribbon should cheer for the team by name.
+- The off-center one was the board that turns behind the plate. Its words sat in the right four fifths, since an upright phone cut off the left fifth. The board is now only as wide as such a phone shows (3.7 m instead of 4.6 m, with the same right end), its words are in its middle, and its left neighbor moved up so that the gaps stay even.
+- "Your ad could be here" hung in the left-field corner, which the score bug covers and few hits show. It is on the wall in right-center now, and a sponsor took the corner. By projection on the outfield cameras, a sign there takes about 7.5% of a desktop picture instead of 4%, and 3% of an upright phone's instead of 1.4%.
+- The ribbon boards say "Let's go" with the team's name in place of its letters.
+- Marigold Dairy is Teasel Dairy, also asked for by the owner. No recorded line says the old name.
+- Checked by projection and unit tests, not yet by eye in a running game.
+
+## 2026-12-24 — Fans of every build
+
+- Asked by the owner: "Vary the fans' builds". The seventeen photographed bodies, and the seventeen near a seat, are nearly all slim, so the stands looked like one family.
+- `ballpark/crowd/builds.ts` gives every point of a body a move towards somebody heavier. Each person takes a share of it in the shader: about a quarter are slimmer than the model, a third close to it and the rest heavier, some with a belly. Children only differ a little and never have one. It follows from the park's identity like everything else about the crowd, and the rest of each person's look is as it was.
+- Backs, hands, eyes and caps don't move, so chairs, claps, cups and sunglasses fit as before. Hands beside a wider waist go a little farther out.
+- Nothing is downloaded. Reading the crowd takes about 70 ms longer on a desktop, and it holds 0.5 MB more. On an RTX 3060 in Chrome at 1280 × 720 the graphics card needs 6.13 ms instead of 5.91 ms a frame for the pitching camera at high quality, and the same as before, 1.3 ms, at low. Not measured on a phone.
+- Seen in Chrome before and after, by day and at night: pitching camera, close by and from a seat. `seated`, `clearance` and `joined` now measure the slimmest and the heaviest of all 34 people, and `builds.test.ts` fails if everybody is built alike, children get bellies or anybody grows into their chair.
+- A shirt under a jacket gets the move of the cloth above it. Before that it came out at the hem of some heavy people, because a jacket has fewer points and goes straight where the shirt bends.
+- The simpler bodies drawn farther off may have no point between hips and chest, so bellies were gone there and popped out as somebody came near. Their clothes are now moved to where they are on the detailed body.
 
 ## 2026-12-23 — Joke commercials on the big screen
 
@@ -263,7 +302,7 @@ The six commercials that the announcers read between innings now have a picture 
 - The words are ready and not recorded yet. An order is read whole or not at all; `canReadLineups` decides beforehand, so the long version starts by itself once the recordings are in.
 - Lineup cards go three hitters at a time, at the speed an order is usually read. Wide stages show all nine and light up those three; every other stage shows the three, so there is room for positions.
 - Reviewed with the BMAD code review and an independent game review. From them came substitutions during it, the guard against a double tap, the shorter versions, positions on every screen and more varied replies from Josie. Left for later: lineups on the stadium's big screen, and a score box that waits for the first hitter.
-- To come: both teams loosening up (`timeline/loosenUp.ts`) and the starters in the bullpens.
+- Followed later by both teams loosening up, above. To come: the starters in the bullpens.
 
 ## 2026-12-22 — More TV graphics
 

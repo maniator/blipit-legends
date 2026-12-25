@@ -19,7 +19,7 @@ The command and pinned versions are at the top of `build.py`. The source files a
 | `skeleton.py`  | Skeleton of twenty-six bones, fingers included, and the inverse-kinematics solver  |
 | `poses.py`     | Key poses as goals, solved separately for each body                                |
 
-Shirt colour, pattern, lettering, caps and accessories are chosen in the browser, so they cost no download. `joined.test.ts` checks that seams stay shut, that clapping hands meet and that people in the aisles stand on the steps. `seated.test.ts` measures every person in every pose against the chairs, the row in front and the railing. `clearance.test.ts` checks that nobody reaches a viewer, in any seat.
+Shirt colour, pattern, lettering, caps and accessories are chosen in the browser, so they cost no download. So are builds: the photographed people are nearly all slim, and `crowd/builds.ts` works out, when the file is read, how each point moves on somebody slimmer or heavier. It finds joints by the bone numbers in `skeleton.py`, so change both together. Backs never move, because that is where the chair is, and hands, eyes and caps stay as they are. `joined.test.ts` checks that seams stay shut, that clapping hands meet and that people in the aisles stand on the steps. `seated.test.ts` measures every person in every pose against the chairs, the row in front and the railing. `clearance.test.ts` checks that nobody reaches a viewer, in any seat. All three measure the slimmest and the heaviest; `builds.test.ts` checks who gets which build.
 
 ## Licence
 

@@ -159,6 +159,10 @@ export type BoothBeat =
   | "contact"
   /** The ball is caught, and a runner is still on his way. */
   | "caught"
+  /** A runner is out on a ball on the ground, and the play goes on. */
+  | "first_out"
+  /** The second out of a double play is made. */
+  | "second_out"
   | "result"
   | "aftermath"
   /** A close pitch is about to be shown again: what did it look like? */
@@ -218,7 +222,9 @@ export type ShotKind =
   | "gathering"
   | "greeting"
   /** Pitcher and the runner on first in one picture. */
-  | "holding_runner";
+  | "holding_runner"
+  /** Pairs playing catch around `focus`, along their throws from beside the dugout near them. */
+  | "throwing_line";
 
 /** How much of a person fills the picture: head to toe, from the waist up, or the face. */
 export type FigureSize = "full" | "waist" | "face";
@@ -281,6 +287,12 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   hit: BattedDirection | null;
   /** Only before the first pitch: what is up on the screen from when on. */
   boards?: readonly PregameMoment[];
+  /**
+   * Only before the first pitch: scripts shown one after another, each from `from` seconds into
+   * this one and on a clock of its own. Cues, shots and boards of the whole are in this script;
+   * its people and balls are those of the last act.
+   */
+  acts?: readonly { from: number; script: PlayScript<Event> }[];
 }
 
 /** The matchup with its starting pitchers, or a batting order. `page` is the three hitters whose turn it is. */
