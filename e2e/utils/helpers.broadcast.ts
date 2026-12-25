@@ -86,7 +86,7 @@ export const skipIntroductions = async (page: Page): Promise<void> => {
 export interface LoadDecisionOptions {
   /** Who the user manages; the saved game has the away team, at bat. */
   managedTeam?: 0 | 1;
-  /** Changes the saved game before it is signed, for example the bases or the count. */
+  /** Changes the saved game before it is stored, for example the bases or the count. */
   editState?: (state: SavedState) => void;
   /** Runs on the home screen once both teams exist, before the game is loaded. */
   prepareTeams?: () => Promise<void>;
@@ -112,8 +112,7 @@ export const importDecision = async (
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
   await prepareTeams?.();
-  await seedSaveData(page, save);
-  await loadLocalSaveByName(page, String(save.header.name));
+  await loadLocalSaveByName(page, await seedSaveData(page, save));
 };
 
 /**

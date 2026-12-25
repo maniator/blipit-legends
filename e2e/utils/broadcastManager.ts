@@ -10,7 +10,6 @@ import {
   seedSaveData,
   showEveryPitch,
   skipDrawing,
-  stage,
 } from "./helpers";
 
 /** Starting points and gestures shared by the Manager Mode in 3D tests. */
@@ -100,9 +99,13 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
   setup.managerMode = scenario.managerMode ?? true;
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
-  await seedSaveData(page, save);
-  await loadLocalSaveByName(page, String(save.header.name));
-  await expect(page.getByTestId("scoreboard").or(stage(page))).toBeVisible({ timeout: 120_000 });
+  await loadLocalSaveByName(page, await seedSaveData(page, save));
+  // In 3D nothing is asked before the picture is there.
+  await expect(
+    page
+      .getByTestId("scoreboard")
+      .or(page.locator('[data-testid="broadcast-stage"][data-ready="true"]')),
+  ).toBeVisible({ timeout: 120_000 });
 };
 
 export const decisionPanel = (page: Page): Locator => page.getByTestId("manager-decision-panel");

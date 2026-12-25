@@ -113,10 +113,12 @@ export interface SaveFixtureData {
   events: Record<string, unknown>[];
 }
 
+let savesSeeded = 0;
+
 /**
- * Places a save fixture in the browser's local RxDB collections for E2E setup.
- * The test then loads it through the normal local Saves UI; this deliberately
- * avoids exercising a removed user-facing JSON import flow.
+ * Places a save fixture in the browser's local RxDB collections for E2E setup, and returns the
+ * name it is listed under. The test then loads it through the normal local Saves UI; this
+ * deliberately avoids exercising a removed user-facing JSON import flow.
  */
 export async function seedSaveFixture(
   page: Page,
@@ -126,15 +128,28 @@ export async function seedSaveFixture(
   const fixturePath = path.resolve(__dirname, "../fixtures", fixtureName);
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as SaveFixtureData;
   modify?.(fixture);
-
-  await seedSaveData(page, fixture);
-  return String(fixture.header["name"] ?? "");
+  return seedSaveData(page, fixture);
 }
 
-/** Seeds an edited in-memory save fixture into local IndexedDB for a test. */
-export async function seedSaveData(page: Page, fixture: SaveFixtureData): Promise<void> {
-  await seedRxdbDocuments(page, "saves", [fixture.header]);
-  await seedRxdbDocuments(page, "events", fixture.events);
+/**
+ * Seeds an edited in-memory save fixture into local IndexedDB for a test, and returns the name it
+ * is listed under. Every call makes a save of its own, with a name that no other save has: the
+ * game on screen has a save too, often of the same teams, and a test can seed one file twice.
+ */
+export async function seedSaveData(
+  page: Page,
+  { header, events }: SaveFixtureData,
+): Promise<string> {
+  const mark = `fixture ${++savesSeeded}`;
+  const id = `${String(header["id"])}_${savesSeeded}`;
+  const name = `${String(header["name"])} (${mark})`;
+  await seedRxdbDocuments(page, "saves", [{ ...header, id, name }]);
+  await seedRxdbDocuments(
+    page,
+    "events",
+    events.map((event) => ({ ...event, id: `${id}:${String(event["idx"])}`, saveId: id })),
+  );
+  return name;
 }
 
 /** Opens a locally persisted save through the normal Saves page and Load button. */
