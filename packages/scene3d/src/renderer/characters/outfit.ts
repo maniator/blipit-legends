@@ -45,8 +45,6 @@ export const trimmingOf = (look: TeamLook): Trimming =>
 
 const HOME_WHITE = 0xe9e8e4;
 const ROAD_GRAY = 0x5a5f64;
-/** Team colors lighter than this would pass for the home whites on a sunny day. */
-const TOO_PALE = 0.3;
 const UMPIRE_SHIRT = 0x1c2230;
 const UMPIRE_SLACKS = 0x4b4e54;
 const BLACK = 0x17181b;
@@ -112,9 +110,8 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const umpire = spec.kind === "umpire" || !spec.look;
   const primary = umpire ? BLACK : parseColor(spec.look!.primary, 0x1f3a68);
   const secondary = umpire ? BLACK : parseColor(spec.look!.secondary, 0xb3202c);
-  // Home wears white; the visitors wear their color over gray, so nobody has to look twice.
-  const road = luminance(primary) < TOO_PALE ? primary : ROAD_GRAY;
-  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : road;
+  // Home wears white; the visitors wear gray (MLB-style), with team colors for trim and lettering.
+  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
   const slacks = umpire ? UMPIRE_SLACKS : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
   const accent = contrasting(primary, secondary, 0xf5f5f2);
   const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);
