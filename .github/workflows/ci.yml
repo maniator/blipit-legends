@@ -178,22 +178,30 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      # Eighteen parts is as far as the recorded times go. One file is slower than
+      # a nineteenth would be, so the pull request would still wait for that file.
       matrix:
         part:
           [
             counted,
-            long 1/12,
-            long 2/12,
-            long 3/12,
-            long 4/12,
-            long 5/12,
-            long 6/12,
-            long 7/12,
-            long 8/12,
-            long 9/12,
-            long 10/12,
-            long 11/12,
-            long 12/12,
+            long 1/18,
+            long 2/18,
+            long 3/18,
+            long 4/18,
+            long 5/18,
+            long 6/18,
+            long 7/18,
+            long 8/18,
+            long 9/18,
+            long 10/18,
+            long 11/18,
+            long 12/18,
+            long 13/18,
+            long 14/18,
+            long 15/18,
+            long 16/18,
+            long 17/18,
+            long 18/18,
           ]
 
     steps:
