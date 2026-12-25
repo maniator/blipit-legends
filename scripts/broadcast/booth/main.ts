@@ -171,6 +171,16 @@ const PICTURES: Record<string, Picture> = {
     camera: { from: [0, 21.5, 44], to: [0, 0, -52] },
     fov: 44,
   },
+  logos: {
+    title: "Logos beside home plate",
+    camera: { from: [0, 17.5, 35.4], to: [0, 0, -5] },
+    fov: 32,
+  },
+  logoFromSeat: {
+    title: "The home team's logo from the first-base seats",
+    camera: { from: [21, 4.4, 9], to: [9, 0, -3] },
+    fov: 40,
+  },
   scoreboard: {
     title: "Scoreboard",
     camera: { from: [10, 4, 0], to: [-40, 12, -125] },

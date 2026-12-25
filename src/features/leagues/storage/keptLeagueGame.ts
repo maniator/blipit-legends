@@ -50,14 +50,17 @@ export const lastLeagueGameId = (): string | null => {
 
 /**
  * Makes this league game the one that `Game` continues when it gets no setup, exactly as it was
- * left: also who was managed, and whether Manager Mode was on.
+ * left: also whether it was managed, and whether Manager Mode was on.
  *
+ * @param playersSide - The side of the player's own team, or null when it isn't in this game. Games
+ * left on an older version may name the other team, which could be picked then.
  * @returns False when the game was never begun, or is no longer kept.
  */
-export const continueLeagueGame = (seasonGameId: string): boolean => {
+export const continueLeagueGame = (seasonGameId: string, playersSide: 0 | 1 | null): boolean => {
   const kept = readSeasonGameProgress(seasonGameId);
   if (!kept) return false;
-  writeSeasonGameProgress(kept);
+  const managedTeam = kept.setup.managedTeam === null ? null : playersSide;
+  writeSeasonGameProgress({ ...kept, setup: { ...kept.setup, managedTeam } });
   // `Game` would prefer another game that this tab was playing.
   forgetStartedGame();
   forgetLeftGame();

@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — Logos on the grass
+
+- Asked for by the owner: the Blipit logo and the home team's logo on the field, one on each side of home plate, as in a real stadium.
+- Real parks paint a pair in the strips of foul grass, along the base lines, from just past the dirt around the plate to about a third of the way to the base ([Citi Field before a 2022 Wild Card game](https://commons.wikimedia.org/wiki/File:Citi_Field_before_the_start_of_Game_3_of_the_2022_National_League_Wild_Card_Series.jpg)), sprayed on the blades with a white edge and green showing through ([Progressive Field, 2016](https://www.flickr.com/photos/apardavila/30540506705)). Ours follow both. No real logo was copied.
+- The home team's is on the first-base side, in front of its dugout, and Blipit's on the third-base side. They are 7.2 m wide, stand upright toward the infield, and keep off the plate's dirt, the on-deck circles, the coaches' boxes, the runner's lane and the warning track (`field/logos.test.ts`).
+- The ground's shader paints them, so they take the park's light at every time of day, and the mowing shows through. One texture for both, 512 to 2048 pixels wide by picture quality, drawn at run time (`fieldLogos.ts`); nothing is downloaded. A team that isn't saved any more gets its letters on a disc.
+- The pitching camera's picture is too narrow to show them, as on television. They show from behind the plate, from the seats, on plays and in the wide views.
+- Checked by drawing the ground's real shader alone in software, and then in a game on the pull request's preview, in Chrome on a Windows PC: right by day, at sunset and at night, with the stands and players. Not tried on real phones.
+
 ## 2026-12-23 — Joke commercials on the big screen
 
 The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.

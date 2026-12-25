@@ -24,6 +24,9 @@ import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
 
+/** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
+export type GroundPictures = Pick<Photos, "grass" | "clay"> & { logos: Texture };
+
 const RINGS = 14;
 const SPOKES = 56;
 
@@ -122,7 +125,7 @@ const penGeometry = (team: 0 | 1): BufferGeometry => {
 
 const groundMaterial = (
   detail: Texture,
-  photos: Pick<Photos, "grass" | "clay">,
+  pictures: GroundPictures,
   wall: ReturnType<typeof createWallMap>,
   design: ParkDesign,
   { bumps, bullpen }: { bumps: boolean; bullpen: boolean },
@@ -131,8 +134,9 @@ const groundMaterial = (
   if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
-    shader.uniforms.grassPhoto = { value: photos.grass };
-    shader.uniforms.clayPhoto = { value: photos.clay };
+    shader.uniforms.grassPhoto = { value: pictures.grass };
+    shader.uniforms.clayPhoto = { value: pictures.clay };
+    if (!bullpen) shader.uniforms.logoMap = { value: pictures.logos };
     shader.uniforms.wallMap = { value: wall.texture };
     shader.uniforms.wallMapFrame = { value: wall.frame };
     shader.uniforms.mowing = { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) };
@@ -213,13 +217,13 @@ export interface Ground {
 
 export const createGround = (
   detail: Texture,
-  photos: Pick<Photos, "grass" | "clay">,
+  pictures: GroundPictures,
   design: ParkDesign,
   bumps: boolean,
 ): Ground => {
   const wall = createWallMap();
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, photos, wall, design, { bumps, bullpen }),
+    groundMaterial(detail, pictures, wall, design, { bumps, bullpen }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();

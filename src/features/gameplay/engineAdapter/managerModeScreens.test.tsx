@@ -311,6 +311,14 @@ describe("Manager Mode's screens on the new engine", () => {
     expect(screens.game().pitchKey).toBeGreaterThan(pitchKey);
   });
 
+  it("a question to the other team goes away once the player manages their own", () => {
+    const screens = startScreens(1, { managedTeam: 0 });
+    // Only the team at bat is asked this.
+    expect(playUntil(screens, ({ kind }) => kind === "steal" || kind === "bunt")).toBe(true);
+    screens.change({ managedTeam: 1 });
+    expect(["steal", "bunt"]).not.toContain(screens.game().pendingDecision?.kind);
+  });
+
   it("320#9: an occupied base is colored and an empty one is not", () => {
     const screens = startScreens(3, { managerMode: false });
     const colors = () => {

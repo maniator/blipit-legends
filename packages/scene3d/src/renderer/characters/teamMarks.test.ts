@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DrawLogos, TeamLook } from "../types";
 import { CHEST_LOGOS } from "./decals";
-import { bleedEdges, type TeamMark, TeamMarks } from "./teamMarks";
+import { type TeamMark, TeamMarks } from "./teamMarks";
 
 const look: TeamLook = {
   primary: "#14305e",
@@ -186,19 +186,5 @@ describe("a team's logo on its uniforms", () => {
     expect(marks.of(other("ct_6"))).toBe(marks.of(other("ct_6")));
     expect(marks.of(other("ct_0"))).not.toBe(first);
     marks.dispose();
-  });
-});
-
-describe("bleedEdges", () => {
-  it("gives see-through pixels the color of the edge of their own drawing", () => {
-    const edge = [200, 100, 50, 128];
-    const other = [10, 20, 30, 128];
-    const solid = [9, 9, 9, 255];
-    const hole = [0, 0, 0, 0];
-    // Three drawings of two pixels.
-    const data = new Uint8ClampedArray([edge, hole, solid, hole, hole, other].flat());
-    bleedEdges({ data, width: 6, height: 1 } as ImageData);
-    const filled = [edge, [200, 100, 50, 0], solid, hole, [10, 20, 30, 0], other];
-    expect([...data]).toEqual(filled.flat());
   });
 });

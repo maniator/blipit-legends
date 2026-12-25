@@ -8,6 +8,7 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
+import { promo } from "./promos";
 import type { Tokens } from "./tokens";
 import { flag, viewTokens } from "./tokens";
 import { buildView } from "./view";
@@ -56,7 +57,7 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
     deck.draw(BREAK.POINT_AT_BREAK, tokens);
   const score = pbp(where, "engaged", PRIORITY.score);
   const upNext = () => pbp(deck.draw(BREAK.DUE_UP, ahead), "calm", PRIORITY.insight);
-  const sponsored = commercial(booth, presented);
+  const sponsored = [...commercial(booth, presented), ...promo(booth, presented)];
   const hasRoom = secondsFor([...score, ...sponsored]) <= booth.available;
   // On TV the score is on the screen, so it makes way when there isn't time for both.
   if (sponsored.length && (hasRoom || booth.style === "television")) {

@@ -6,6 +6,9 @@ name: Preview
 # its files. Every push moves it, so Vercel builds each one. Taking the label off or closing the
 # pull request deletes the branch.
 #
+# One comment on the pull request holds the link. It is written once Vercel says how the build
+# ended, kept up to date by every later push, and deleted with the branch.
+#
 # The branch holds one commit of its own, because Vercel does not build a commit it has seen on
 # another branch. That commit leaves out .github, because this token may not write workflow files,
 # and it has no parent, so that no workflow file comes along with the history (release.yml leaves
@@ -23,9 +26,15 @@ env:
   GH_TOKEN: ${{ github.token }}
   GIT: repos/${{ github.repository }}/git
   NAME: preview/pr-${{ github.event.pull_request.number }}
+  ISSUES: repos/${{ github.repository }}/issues
+  PULL_REQUEST: ${{ github.event.pull_request.number }}
+  # The first line of the comment, by which later runs find it again.
+  MARKER: "<!-- preview-link -->"
 
 jobs:
-  build:
+  # Not "build": ci.yml's required check has that name, and GitHub would take this job for it, also
+  # when it is skipped.
+  preview:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.state == 'open' &&
@@ -40,14 +49,17 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: write
+      pull-requests: write
       statuses: write
+    env:
+      SOURCE: ${{ github.event.pull_request.head.sha }}
+      # Vercel makes this address from the project, the branch and the team.
+      ADDRESS: https://blipit-legends-git-preview-pr-${{ github.event.pull_request.number }}-maniator.vercel.app
     steps:
       - name: Point the preview branch at the pull request
+        id: branch
         env:
-          SOURCE: ${{ github.event.pull_request.head.sha }}
           STATUSES: repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}
-          # Vercel makes this address from the project, the branch and the team.
-          ADDRESS: https://blipit-legends-git-preview-pr-${{ github.event.pull_request.number }}-maniator.vercel.app
         run: |
           set -euo pipefail
           head="$(gh api "$GIT/commits/$SOURCE")"
@@ -65,6 +77,41 @@ jobs:
           gh api "$STATUSES" -f state=success -f context=Preview -f target_url="$ADDRESS" \
             -f description="Opens once Vercel has built it" > /dev/null
           echo "Vercel builds $SOURCE. It opens at $ADDRESS once it is ready." >> "$GITHUB_STEP_SUMMARY"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      # Vercel puts a status called "Vercel" on the commit it builds. A build takes about half a
+      # minute, so this waits three minutes at most, and then says that it isn't done.
+      - name: Comment with the link
+        # Trouble with a comment says nothing about the preview.
+        continue-on-error: true
+        env:
+          BUILDS: repos/${{ github.repository }}/commits/${{ steps.branch.outputs.commit }}/status
+        run: |
+          set -euo pipefail
+          state=pending
+          log=""
+          for _ in {1..18}; do
+            sleep 10
+            build="$(gh api "$BUILDS" --jq '.statuses[] | select(.context == "Vercel") | "\(.state) \(.target_url)"' || true)"
+            read -r state log <<< "$build" || true
+            case "$state" in success | failure | error) break ;; esac
+          done
+          case "$state" in
+            success) text="**[Open the preview]($ADDRESS)** of $SOURCE." ;;
+            failure | error) text="Vercel couldn't build a preview of $SOURCE. [See why on Vercel]($log)." ;;
+            *) text="**[Open the preview]($ADDRESS)** of $SOURCE. Vercel hasn't finished building it, so the link may not show this commit yet." ;;
+          esac
+          body="$MARKER
+          $text
+
+          Every push updates it while the \`preview\` label is on."
+          comment="$(gh api --paginate "$ISSUES/$PULL_REQUEST/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id' | sed -n 1p)"
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "$ISSUES/comments/$comment" -f body="$body" > /dev/null
+          else
+            gh api "$ISSUES/$PULL_REQUEST/comments" -f body="$body" > /dev/null
+          fi
 
   remove:
     if: >-
@@ -78,6 +125,7 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - name: Delete the preview branch
         run: |
@@ -85,3 +133,12 @@ jobs:
           if gh api "$GIT/ref/heads/$NAME" > /dev/null 2>&1; then
             gh api -X DELETE "$GIT/refs/heads/$NAME"
           fi
+
+      - name: Delete the comment with the link
+        run: |
+          set -euo pipefail
+          comments="$(gh api --paginate "$ISSUES/$PULL_REQUEST/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id')"
+          for comment in $comments; do
+            gh api -X DELETE "$ISSUES/comments/$comment"
+          done

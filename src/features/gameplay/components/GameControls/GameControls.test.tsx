@@ -219,8 +219,7 @@ describe("GameControls", () => {
     expect((slider as HTMLInputElement).value).toBe("0.3");
   });
 
-  it("renders team and strategy selectors in manager mode", () => {
-    localStorage.setItem("managerMode", "true");
+  const nameTeams = () =>
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [
         {
@@ -252,6 +251,10 @@ describe("GameControls", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+
+  it("renders team and strategy selectors in manager mode", () => {
+    localStorage.setItem("managerMode", "true");
+    nameTeams();
     renderWithContext(
       <GameControls gameStarted />,
       makeContextValue({ teams: ["ct_yankees", "ct_redsox"] }),
@@ -323,6 +326,73 @@ describe("GameControls", () => {
       renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />);
       expect(screen.getByTestId("back-to-home-button")).toHaveTextContent("← Schedule");
     });
+
+    const renderManaged = () => {
+      nameTeams();
+      renderWithContext(
+        <GamePlaceProvider value={{ leadsTo: "schedule", openSave }}>
+          <GameControls gameStarted leagueTeam={1} />
+        </GamePlaceProvider>,
+        makeContextValue({ teams: ["ct_yankees", "ct_redsox"] }),
+      );
+    };
+
+    it("manages the player's own team, whatever the stored setting names", async () => {
+      localStorage.setItem("managerMode", "true");
+      localStorage.setItem("managedTeam", "0");
+      renderManaged();
+      expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
+      expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
+      // What a save made now would say.
+      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", "1");
+      await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
+      expect(screen.getByRole("heading", { name: "Red Sox Substitutions" })).toBeInTheDocument();
+    });
+
+    it("names the team before the teams are read, and when it was deleted", () => {
+      localStorage.setItem("managerMode", "true");
+      renderWithContext(
+        <GameControls gameStarted leagueTeam={1} />,
+        makeContextValue({
+          teams: ["ct_yankees", "ct_redsox"],
+          teamLabels: ["Yankees", "Red Sox"],
+        }),
+      );
+      expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
+    });
+
+    it("keeps the team when Manager Mode is turned off and on, or another tab picks a team", () => {
+      localStorage.setItem("managerMode", "true");
+      localStorage.setItem("managedTeam", "1");
+      renderManaged();
+      const toggle = screen.getByTestId("manager-mode-toggle");
+      fireEvent.click(toggle);
+      fireEvent.click(toggle);
+      expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
+
+      localStorage.setItem("managedTeam", "0");
+      act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managedTeam" })));
+      expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
+    });
+
+    it.each([
+      { asked: { kind: "bunt" as const }, atBat: 0 as const, dropped: true },
+      { asked: { kind: "bunt" as const }, atBat: 1 as const, dropped: false },
+      { asked: { kind: "defensive_shift" as const }, atBat: 1 as const, dropped: true },
+      { asked: { kind: "defensive_shift" as const }, atBat: 0 as const, dropped: false },
+    ])(
+      "drops a question to the other team ($asked.kind, team $atBat at bat: $dropped)",
+      ({ asked, atBat, dropped }) => {
+        localStorage.setItem("managerMode", "true");
+        const dispatch = vi.fn();
+        renderWithContext(
+          <GameControls gameStarted leagueTeam={1} />,
+          makeContextValue({ atBat, pendingDecision: asked, dispatch }),
+        );
+        const skips = dispatch.mock.calls.filter(([action]) => action.type === "skip_decision");
+        expect(skips).toHaveLength(dropped ? 1 : 0);
+      },
+    );
 
     it("has a single way to the schedule once the game is over", () => {
       renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />, true);
