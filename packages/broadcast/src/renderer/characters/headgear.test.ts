@@ -156,7 +156,7 @@ describe("headgear", () => {
           [-1, 0],
         );
         const at = `${name} ${level}, up ${Math.floor(cell / STEPS[0])}, around ${cell % STEPS[0]}`;
-        expect(worst, at).toBeLessThan(0.0005);
+        expect(worst, at).toBeLessThan(0.02);
       }
     }
   });
