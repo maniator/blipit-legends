@@ -62,6 +62,14 @@ describe("the unit tests in parts", () => {
           .flatMap((args) => args?.slice(1) ?? [])
           .sort(),
       ).toEqual(Object.keys(listed).sort());
+      const totals = parts
+        .filter(Boolean)
+        .map((args) => (args ?? []).slice(1).reduce((sum, file) => sum + listed[file], 0));
+      const slowest = Math.max(...totals);
+      const fastest = Math.min(...totals);
+      // One file can force a part longer than the others. Past a fifth, split that file
+      // or add a part: the pull request waits for the slowest one.
+      expect(slowest).toBeLessThanOrEqual(fastest * 1.2);
     });
 
     it("refuses an invalid package test part", () => {
