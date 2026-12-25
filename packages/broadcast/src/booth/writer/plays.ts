@@ -158,13 +158,13 @@ const runnerWord = (event: PitchEvent | StealEvent, id: string | null | undefine
 };
 
 /** Names the out at home. A recording is used when one exists. Otherwise one sentence is said. */
-const homeOutCall = (booth: Booth, tokens: Tokens): BoothLine[] => {
+const homeOutCall = (booth: Booth, tokens: Tokens, maxSeconds = booth.available): BoothLine[] => {
   // A generic "caught stealing" never says it was at the plate.
   const bank = RES.STEAL.out.filter((line) => line.includes("{base}") || line.includes("{ifHome}"));
   const said = booth.deck.draw(
     bank,
     { ...tokens, base: "home", ifHome: flag(true), runner: tokens.runner ?? "the runner" },
-    { maxSeconds: booth.available },
+    { maxSeconds },
   );
   if (said) return pbp(said, "excited", PRIORITY.call);
   return [
@@ -440,6 +440,12 @@ export const pitchResult = (
     PRIORITY.call,
   );
   if (!lines.length && event.recorded?.call === "hitBatter") lines = sayHitByPitch(energy);
+  // A third strike or a fourth ball that got away can also cost a runner at the plate.
+  const cutDown = event.outcome === "in_play" ? undefined : outAtHome(event);
+  if (cutDown) {
+    const runner = runnerWord(event, cutDown.playerId);
+    lines.push(...homeOutCall(booth, { ...tokens, runner }, available - secondsFor(lines)));
+  }
   const play = event.result && RES.RUN_IN_ONE[event.result as keyof typeof RES.RUN_IN_ONE];
   if (
     scoring &&
