@@ -4,7 +4,7 @@ import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamA
 import { engineGamesAsSaves } from "@feat/engineGames/storage/engineSaves";
 import type { EngineGameRecord } from "@feat/engineGames/storage/types";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
-import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
+import { MAX_SAVES, savesToDelete, saveToReplace } from "@feat/saves/storage/saveLimit";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { combineLatest } from "rxjs";
@@ -24,7 +24,7 @@ interface Props {
  * Renders nothing while there is room for another save.
  */
 const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
-  const [oldest, setOldest] = React.useState<SaveRecord | null>(null);
+  const [saves, setSaves] = React.useState<SaveRecord[]>([]);
   const { teams } = useCustomTeams();
 
   React.useEffect(() => {
@@ -35,15 +35,13 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
       .then((db) => {
         if (cancelled) return;
         subscription = combineLatest([db.saves.find().$, db.engineGames.find().$]).subscribe(
-          ([saves, engineGames]) =>
-            setOldest(
-              saveToReplace([
-                ...saves.map((d) => d.toJSON() as unknown as SaveRecord),
-                ...engineGamesAsSaves(
-                  engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord),
-                ),
-              ]),
-            ),
+          ([classic, engineGames]) =>
+            setSaves([
+              ...classic.map((d) => d.toJSON() as unknown as SaveRecord),
+              ...engineGamesAsSaves(
+                engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord),
+              ),
+            ]),
         );
       })
       .catch((err: unknown) => appLog.warn("[SaveLimitNotice] could not read saves:", err));
@@ -53,7 +51,9 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
     };
   }, []);
 
+  const oldest = saveToReplace(saves);
   if (!oldest) return null;
+  const toDelete = savesToDelete(saves);
 
   const openSaves = (
     <ActionBtn type="button" onClick={onOpenSaves} data-testid="save-limit-open-saves">
@@ -66,7 +66,8 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
       <Notice variant="warn" title="This game will replace your oldest save" action={openSaves}>
         Only {MAX_SAVES} saves are kept. Starting this game deletes{" "}
         <strong>{resolveCustomIdsInString(oldest.name, teams)}</strong>, last played{" "}
-        {formatSaveDate(oldest.updatedAt)}. To keep it, delete a different save first.
+        {formatSaveDate(oldest.updatedAt)}. To keep it, delete{" "}
+        {toDelete === 1 ? "a different save" : `${toDelete} other saves`} first.
       </Notice>
     </div>
   );
