@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dismissUnsaved, watchOpening } from "@storage/deviceSpace";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
+import type { BoothLine } from "../../booth/types";
+import { TV_SHOWS } from "../../booth/writer/phrases/promos";
 import type { ClipView } from "../../director/Director";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
@@ -128,6 +130,43 @@ describe("on a full device", () => {
     fireEvent.click(tag()!);
     expect(isFreeSpaceOpen()).toBe(true);
     setFreeSpaceOpen(false);
+  });
+});
+
+describe("the card for a show the announcers promote", () => {
+  const caption: BoothLine = {
+    speaker: "color",
+    text: TV_SHOWS[0].lines[1],
+    energy: "engaged",
+    priority: 8,
+  };
+  const card = () => screen.queryByTestId("promo-card");
+
+  it("is on television only", () => {
+    const { props, update } = setup({}, { caption });
+    expect(card()).toHaveTextContent("Infield Fly");
+    for (const watching of ["seat", "eyes"] as const) {
+      update({}, { settings: { ...props.settings, watching } });
+      expect(card()).toBeNull();
+    }
+    update({}, { settings: { ...props.settings, watching: "radio" }, picture: null });
+    expect(card()).toBeNull();
+  });
+
+  it("makes way for an open panel, a decision, a replay and the final card", () => {
+    const { update } = setup({}, { caption });
+    press("Broadcast settings");
+    expect(card()).toBeNull();
+    press("Close broadcast settings");
+    expect(card()).toBeInTheDocument();
+    update({}, { autoReplay: true });
+    expect(card()).toBeNull();
+    update({ pendingDecision: { kind: "defensive_shift" } });
+    expect(card()).toBeNull();
+    update({ gameOver: true });
+    expect(card()).toBeNull();
+    update({});
+    expect(card()).toBeInTheDocument();
   });
 });
 
