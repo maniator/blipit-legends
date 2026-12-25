@@ -178,6 +178,8 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      # No max-parallel. The parts take the same time, so holding one back holds the pull request.
+      # One pull request's required jobs fit in the shared machines. The 3D tests are capped instead.
       matrix:
         part:
           [

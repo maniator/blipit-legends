@@ -63,6 +63,10 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     strategy:
       fail-fast: false
+      # The organization shares 60 machines. A pull request's required checks already use about
+      # half of them, so two at once leave no room for all six of these. Three run at a time.
+      # The long groups are first, so a pull request does not wait on a short one for a long one.
+      max-parallel: 3
       matrix:
         # Complete games are split by pacing and the other files by name, since the tests differ too
         # much in length for even shards. Each group takes about as long as the longest game.
@@ -74,23 +78,23 @@ jobs:
             id: games-realistic
             files: 'broadcast-games\.spec'
             grep: --grep '(watched|managed), realistic'
-          - name: brisk and instant games
-            id: games-brisk
-            files: 'broadcast-games\.spec'
-            grep: --grep ', (brisk|instant)'
           - name: other games
             id: games-other
             files: 'broadcast-games\.spec'
             grep: --grep-invert '(watched|managed), realistic|, (brisk|instant)'
-          - name: announcers
-            id: voices
-            files: '/broadcast-voices\.spec'
-          - name: offline, watching and decisions
-            id: offline
-            files: '/broadcast-(offline|watch|manager-decisions)\.spec'
           - name: manager and the rest
             id: rest
             files: '/broadcast-(?!(games|voices|offline|watch|manager-decisions)\.spec)'
+          - name: offline, watching and decisions
+            id: offline
+            files: '/broadcast-(offline|watch|manager-decisions)\.spec'
+          - name: brisk and instant games
+            id: games-brisk
+            files: 'broadcast-games\.spec'
+            grep: --grep ', (brisk|instant)'
+          - name: announcers
+            id: voices
+            files: '/broadcast-voices\.spec'
 
     steps:
       - name: Checkout
