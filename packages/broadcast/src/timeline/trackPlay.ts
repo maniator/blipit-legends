@@ -37,6 +37,7 @@ import {
   untilPicked,
 } from "./recordedBall";
 import type { ScriptDraft } from "./scriptDraft";
+import { isThrownOutTagging } from "./tagUps";
 import { directionOf } from "./toward";
 import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
 
@@ -582,7 +583,8 @@ export const playAsRecorded = (
   draft.revealAt = Math.max(settledAt, first?.caught ? first.t + 0.15 : 0);
   if (event.outs === 0 && wonAt !== null) draft.revealAt = Math.min(draft.revealAt, wonAt + 0.1);
   // The catch is called when it is made, and the runner when he gets there.
-  if (first?.caught && event.outs === 1 && draft.revealAt - first.t > CALLS_APART)
+  const oneOut = event.outs === 1 || isThrownOutTagging(event);
+  if (first?.caught && oneOut && draft.revealAt - first.t > CALLS_APART)
     draft.cue({ t: first.t + 0.15, kind: "booth", beat: "caught" });
   draft.highlight = [start, draft.revealAt + 1.2];
   const lastCatch = Math.max(

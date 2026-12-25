@@ -17,6 +17,8 @@ export interface Booth {
   available: number;
   /** The play whose catch has been called, while a runner was still on his way. */
   caught: number | null;
+  /** The play whose runner was called as he left the bag, so that his arrival can be brief. */
+  going: number | null;
   /** The last play was called with the number of outs in it. */
   outsTold: boolean;
   /** The outs are told by what follows, so the play leaves them out. */

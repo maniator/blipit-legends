@@ -1,6 +1,8 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf, isSubstitution } from "@feat/gameplay/context/playEvents";
 
+import { isTagUp, isThrownOutTagging } from "./tagUps";
+
 const BY_RESULT: Record<string, number> = {
   homerun: 0.72,
   triple: 0.6,
@@ -28,6 +30,7 @@ export const significanceOf = (event: PlayEvent): number => {
   const ball = battedBallOf(event);
   const robbed =
     event.outs > 0 && ball?.caught && (ball.effort === "dive" || ball.effort === "leap");
-  const base = Math.max(BY_RESULT[event.result] ?? 0.1, robbed ? 0.5 : 0);
+  const race = isThrownOutTagging(event) ? 0.5 : isTagUp(event) ? 0.3 : 0;
+  const base = Math.max(BY_RESULT[event.result] ?? 0.1, robbed ? 0.5 : 0, race);
   return Math.min(1, base + Math.min(0.24, event.runs * 0.07) + swing + late + threat);
 };

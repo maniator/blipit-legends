@@ -1,5 +1,13 @@
-import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
+import {
+  isCaught,
+  isRunOnCatch,
+  isTagUp,
+  isThrownOutTagging,
+  lostOnFly,
+  tookABase,
+} from "../../timeline/tagUps";
 import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { pbp, PRIORITY } from "./context";
@@ -12,32 +20,26 @@ import type { BoothView } from "./view";
 /** Time kept free for saying what the runners did. */
 export const ADVANCE_SECONDS = 2.4;
 
-const CAUGHT: ReadonlySet<PitchEvent["result"]> = new Set([
-  "fly_out",
-  "line_out",
-  "pop_out",
-  "sacrifice_fly",
-]);
-
-const tookABase = ({ from, to }: RunnerMove): boolean =>
-  typeof from === "number" && typeof to === "number" && to > from;
-
-const isInTheAir = ({ contact }: PitchEvent): boolean =>
-  contact !== null && !["weak_grounder", "hard_grounder", "bunt"].includes(contact);
-
-/** Did a runner tag up and take a base on a catch? */
-export const isTagUp = (event: PitchEvent): boolean =>
-  CAUGHT.has(event.result) && event.moves.some(tookABase);
+/** How the engine numbers the plate, counting on from first base. */
+const HOME_BAG = 4;
 
 const bankFor = (event: PitchEvent): Record<"third" | "second" | "both", string[]> | null => {
   if (event.result === "ground_out") return event.runs > 0 ? null : MOVED.MOVED_OVER;
-  if (!CAUGHT.has(event.result)) return null;
+  if (!isCaught(event)) return null;
   return event.runs > 0 ? MOVED.BEHIND_THE_RUN : MOVED.TAGGED_UP;
+};
+
+/** The catch, called with the runner who leaves on it. Nothing when everybody stays. */
+export const runnerGoes = ({ deck }: Booth, event: PitchEvent, maxSeconds: number): BoothLine[] => {
+  if (!isRunOnCatch(event)) return [];
+  const { home, any } = MOVED.RUNNER_GOES;
+  const bank = event.runs > 0 ? [...home, ...any] : any;
+  return pbp(deck.draw(bank, {}, { maxSeconds, strict: true }), "electric", PRIORITY.call);
 };
 
 /** One runner scored on a caught ball, and another was out on it. */
 export const isRunAndOut = (event: PitchEvent): boolean =>
-  CAUGHT.has(event.result) &&
+  isCaught(event) &&
   event.runs > 0 &&
   event.outs === 2 &&
   event.moves.some(({ from, to }) => typeof from === "number" && to === "out");
@@ -54,7 +56,7 @@ export const outBehindTheRun = ({ deck }: Booth, tokens: Tokens): BoothLine[] =>
 
 /** The runner who moved up while somebody else was out. */
 export const advanceLine = (
-  { deck }: Booth,
+  { deck, going }: Booth,
   view: BoothView,
   event: PitchEvent,
   tokens: Tokens,
@@ -65,21 +67,46 @@ export const advanceLine = (
   const moved = event.moves.filter(tookABase);
   const [{ playerId, from, to }] = moved;
   const runner = playerId ? spokenPlayer(view.state, view.batting, playerId) : null;
+  const goes = moved.length > 1 ? "both" : to === 2 ? "third" : "second";
+  // Whoever was seen leaving only has to arrive.
+  const arrives =
+    going === event.seq && !event.runs && goes !== "both" && MOVED.RUNNER_ARRIVES[goes];
+  const short = arrives ? deck.draw(arrives, {}, { maxSeconds, strict: true }) : null;
+  if (short) return pbp(short, "excited", PRIORITY.run);
   const text = deck.draw(
-    bank[moved.length > 1 ? "both" : to === 2 ? "third" : "second"],
+    bank[goes],
     { ...tokens, runner: runner?.named ? runner.short : undefined, ifFromSecond: flag(from === 1) },
     { maxSeconds, strict: true },
   );
-  return pbp(text, "engaged", PRIORITY.run);
+  return pbp(text, isTagUp(event) ? "excited" : "engaged", PRIORITY.run);
 };
 
 /** A caught ball that cost a runner too, or null when nobody was caught off the bag. */
 export const outOnFly = (event: PitchEvent): readonly string[] | null => {
-  // A run comes first, and nobody has words here for three at once.
-  if (!isInTheAir(event) || event.outs !== 2 || event.runs > 0) return null;
-  const out = event.moves.find(({ from, to }) => typeof from === "number" && to === "out");
-  if (!out) return null;
-  return out.outAt === undefined || out.outAt === out.from
-    ? MOVED.RUNNER_OUT_ON_FLY.offTheBag
-    : MOVED.RUNNER_OUT_ON_FLY.tagging;
+  if (!lostOnFly(event)) return null;
+  return isThrownOutTagging(event)
+    ? MOVED.RUNNER_OUT_ON_FLY.tagging
+    : MOVED.RUNNER_OUT_ON_FLY.offTheBag;
+};
+
+/** The throw that beats a runner who tagged up, once the catch has been called. */
+export const outAfterCatch = (
+  { deck }: Booth,
+  event: PitchEvent,
+  maxSeconds: number,
+): string | null =>
+  isThrownOutTagging(event) ? deck.draw(MOVED.RUNNER_ARRIVES.out, {}, { maxSeconds }) : null;
+
+/** The run on a fly ball whose runner was called as he left, or null for the usual words. */
+export const scoresOnFly = (
+  { deck, going }: Booth,
+  event: PitchEvent,
+  maxSeconds: number,
+): string | null => {
+  if (going !== event.seq) return null;
+  const challenged = event.recorded?.steps.some(
+    (step) => step.type === "threw" && step.to === HOME_BAG,
+  );
+  const { home, challenged: close } = MOVED.RUNNER_ARRIVES;
+  return deck.draw(challenged ? [...close, ...home] : home, {}, { maxSeconds, strict: true });
 };

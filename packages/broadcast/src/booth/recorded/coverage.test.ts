@@ -21,6 +21,7 @@ import {
 } from "../writer/phrases/advances";
 import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
 import { CLOSE_PITCH_SENTENCES } from "../writer/phrases/closePitches";
+import { LAST_OUT, RESULT } from "../writer/phrases/results";
 import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
 
@@ -89,6 +90,21 @@ it("can tell what every runner did with an out, whoever he is", () => {
   const silent = Object.entries(banks).filter(([, bank]) => !bank.some(isRecorded));
   expect(silent.map(([play]) => play)).toEqual([]);
   expect(TAG_UP_REACTION.some((line) => library.find("color", line) !== null)).toBe(true);
+});
+
+/** Naftali, 2026-12-23: "sounds cut off", and "Sounded like a bad robot". */
+it("leaves out two bad takes until they are recorded again, and still calls those plays", () => {
+  const files = readdirSync(FOLDER);
+  for (const take of ["d9fc8efaa4f8.mp3", "12b17b3274ac.mp3"]) {
+    expect(files).not.toContain(take);
+    expect(library.all()).not.toContain(`/${take}`);
+  }
+  const isRecorded = (line: string) => library.find("play_by_play", line) !== null;
+  expect(LAST_OUT.retired.filter(isRecorded).length).toBeGreaterThan(2);
+  const single = RESULT.single
+    .map((line) => line.replace(/\{if\w+\}/g, "").replace("{toward}", "to center field"))
+    .filter((line) => !line.includes("{"));
+  expect(single.filter(isRecorded).length).toBeGreaterThan(2);
 });
 
 it("has all that either of them says about a close pitch", () => {

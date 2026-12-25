@@ -183,6 +183,7 @@ export const createCommentaryWriter = (
     recorded: repertoire.active,
     available: 0,
     caught: null,
+    going: null,
     outsTold: false,
     outsFollow: false,
     sinceReset: 0,
