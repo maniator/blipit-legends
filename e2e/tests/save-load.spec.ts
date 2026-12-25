@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   loadFirstSave,
@@ -9,6 +9,14 @@ import {
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
+
+/** Pitches thrown in the exhibition game on screen, as the page keeps it when it goes away. */
+const pitchNow = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    const left = JSON.parse(sessionStorage.getItem("gameLeft") ?? "null");
+    return Number(left?.stateSnapshot.state.pitchKey ?? -1);
+  });
 
 test.describe("Save / Load", () => {
   test.beforeEach(async ({ page }) => {
@@ -87,6 +95,23 @@ test.describe("Save / Load", () => {
     await expect(page.getByTestId("saves-modal")).toBeVisible();
     await page.getByRole("button", { name: /close/i }).click();
     await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 5_000 });
+  });
+
+  test("a game that nobody saved by hand is kept, and goes on from the list", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "autosave" });
+    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+    await page.goto("/saves");
+    // As after closing the browser: only the database still knows the game.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+
+    const saves = page.getByTestId("saves-list-item");
+    await expect(saves).toHaveCount(1);
+    await expect(saves).toContainText("· Inning 1");
+    await saves.getByTestId("load-save-button").click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    // The database may be a pitch or two behind what the page had noted.
+    await expect.poll(() => pitchNow(page)).toBeGreaterThan(5);
   });
 
   test("saved games remain local after reload and can still be loaded", async ({ page }) => {
