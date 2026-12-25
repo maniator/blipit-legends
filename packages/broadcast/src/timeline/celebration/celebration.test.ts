@@ -11,6 +11,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide } from "../baserunning";
 import { buildPlayScript } from "../buildScript";
+import { isBelow } from "../dugoutWay";
 import type { PlayScript } from "../playScript";
 import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
@@ -124,6 +125,8 @@ describe("celebrations", () => {
       for (const mate of mates(script)) {
         // Still in the dugout when the news comes, and never on the grass before it.
         const { at: seat } = sampleRoot(mate, script.revealAt);
+        // Or in the clubhouse, where nobody sees them.
+        if (isBelow(seat, mate.team!)) continue;
         expect(distance(seat, dugoutSpot(mate.team!)), label(script)).toBeLessThan(7);
       }
     const dropped = all.flatMap(({ actors, revealAt }) =>
@@ -397,6 +400,8 @@ describe("celebrations", () => {
       ).toBe(false);
       for (const track of losing) {
         const end = Math.min(track.visible[1], 200) - 0.01;
+        // Or already on the way to the clubhouse.
+        if (isBelow(at(track, end), track.team!)) continue;
         // To their seats, or just inside either opening when somebody was out before the last one.
         const [spot, his] = [at(track, end), track.team!];
         const metres = Math.min(

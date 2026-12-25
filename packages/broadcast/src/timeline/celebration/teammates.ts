@@ -1,12 +1,14 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { distance, dugoutSpot, yawToward } from "@blipit/scene3d/field/geometry";
+import { distance, dugoutSpot, dugoutTunnel, yawToward } from "@blipit/scene3d/field/geometry";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorDraft } from "../actorDraft";
-import { seatIdle, seatsFor, seatSpot } from "../bench";
+import { elsewhere, seatIdle, seatsFor, seatSpot } from "../bench";
+import { isBelow } from "../dugoutWay";
+import { routeLength } from "../route";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 
@@ -15,15 +17,23 @@ export const sideOf = (team: 0 | 1): 1 | -1 => (team === 1 ? 1 : -1);
 /** Jogging pace out of the dugout, m/s. */
 const RUSH = 4.8;
 
-/** The two gaps in the dugout rail, each as a point behind it and one in front of it. */
-export const DOORS: readonly { inside: GroundPoint; outside: GroundPoint }[] = [
-  { inside: [18.3, 7.1], outside: [16.7, 5.5] },
-  { inside: [28.1, -3.1], outside: [26.5, -4.6] },
+/**
+ * The two gaps in the dugout rail, each as a point behind it and one in front of it, and the way
+ * from there through the doorway at the back.
+ */
+export const DOORS: readonly {
+  inside: GroundPoint;
+  outside: GroundPoint;
+  tunnel: "plate" | "outfield";
+}[] = [
+  { inside: [18.3, 7.1], outside: [16.7, 5.5], tunnel: "plate" },
+  { inside: [28.1, -3.1], outside: [26.5, -4.6], tunnel: "outfield" },
 ];
 
 /** The way through the rail between a place in the dugout and one on the field. */
 const doorBetween = (team: 0 | 1, seat: GroundPoint, field: GroundPoint) => {
-  const doors = DOORS.map(({ inside, outside }) => ({
+  const doors = DOORS.map(({ inside, outside, tunnel }) => ({
+    ...dugoutTunnel(team, tunnel),
     inside: [sideOf(team) * inside[0], inside[1]] as GroundPoint,
     outside: [sideOf(team) * outside[0], outside[1]] as GroundPoint,
   }));
@@ -41,7 +51,7 @@ const reserves = ({ before }: PlayEvent, team: 0 | 1): (string | null)[] => [
 
 /**
  * Up to `count` teammates who will leave the dugout. Whoever the bench has on a seat gets up from
- * that seat, so nobody is in two places.
+ * that seat, so nobody is in two places. The others come out of the clubhouse.
  */
 export const callOut = (
   draft: ScriptDraft,
@@ -57,16 +67,19 @@ export const callOut = (
   );
   return free.slice(0, count).map((playerId, i) => {
     const seat = seats.indexOf(playerId);
-    const door = dugoutSpot(team);
-    const place = seat >= 0 ? seatSpot(team, seat) : { at: door, yaw: yawToward(door, [0, 0]) };
+    const was = seat >= 0 ? elsewhere(draft, stage, { team, seat, playerId }) : "below";
+    const { before, hidden } = dugoutTunnel(team, "plate");
+    const below = { at: hidden, yaw: yawToward(hidden, before) };
+    const place = was === "below" ? below : (was ?? seatSpot(team, seat));
     const mate = draft.add({
       role: `mate_${i}` as ActorRole,
       team,
       playerId,
-      ...place,
+      at: place.at,
+      yaw: place.yaw,
       side: "R",
       equipment: { glove: "none", head: "cap" },
-      idle: seat >= 0 ? seatIdle(seat) : "stand",
+      idle: was ? "stand" : seatIdle(seat),
     });
     // Unseen until he runs out, unless he has a seat on the bench.
     mate.track.visible = [Infinity, mate.track.visible[1]];
@@ -82,10 +95,10 @@ export const runOut = (
   const { team, visible } = mate.track;
   mate.track.visible = [Math.min(visible[0], t), visible[1]];
   const here = mate.where(t).at;
-  const { inside, outside } = doorBetween(team!, here, to);
-  const metres = distance(here, inside) + distance(inside, outside) + distance(outside, to);
-  const t1 = t + metres / pace + 0.6;
-  mate.go({ t0: t, t1, via: [inside, outside, to], yaw });
+  const { before, inside, outside } = doorBetween(team!, here, to);
+  const via = [...(isBelow(here, team!) ? [before] : []), inside, outside, to];
+  const t1 = t + routeLength([here, ...via]) / pace + 0.6;
+  mate.go({ t0: t, t1, via, yaw });
   return t1;
 };
 
@@ -106,18 +119,15 @@ const roundThe = ({ at, radius }: Crowd, from: GroundPoint, to: GroundPoint): Gr
   return [[from[0] + dx * along + dz * step, from[1] + dz * along - dx * step]];
 };
 
-/** Through the gap in the dugout rail and out of sight. */
+/** Through the gap in the dugout rail and the doorway behind it, out of sight. */
 export const goIn = (actor: ActorDraft, t: number, pace = 1.7, crowd?: Crowd): number => {
   const { track } = actor;
   const here = actor.where(t).at;
   const seat = dugoutSpot(track.team!);
-  const { inside, outside } = doorBetween(track.team!, seat, here);
-  const via = [...(crowd ? roundThe(crowd, here, outside) : []), outside, inside, seat];
-  const metres = [here, ...via].reduce(
-    (sum, p, i, all) => sum + (i ? distance(all[i - 1], p) : 0),
-    0,
-  );
-  const t1 = t + metres / pace + 0.4;
+  const { inside, outside, before, hidden } = doorBetween(track.team!, seat, here);
+  const way = [outside, inside, before, hidden];
+  const via = [...(crowd ? roundThe(crowd, here, outside) : []), ...way];
+  const t1 = t + routeLength([here, ...via]) / pace + 0.4;
   actor.go({ t0: t, t1, via });
   track.visible = [track.visible[0], t1];
   return t1;

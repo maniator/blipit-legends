@@ -1,4 +1,4 @@
-import { coachSpot, distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
+import { coachSpot, distance } from "@blipit/scene3d/field/geometry";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
+import { behindRail } from "./dugoutWay";
 import type { Stage } from "./stage";
 import { castFor, stageAfter } from "./stage";
 import { CLOSE_ENOUGH } from "./warmups";
@@ -38,7 +39,7 @@ it.each(["realistic", "brisk", "fast"] as const)(
         for (const track of script.actors) {
           if (track.team === null || track.visible[0] > t || track.visible[1] <= t) continue;
           const post = posts.get(track.role);
-          if (track.role.startsWith("coach_")) {
+          if (/^coach_(first|third)$/.test(track.role)) {
             const box = coachSpot(track.role === "coach_first" ? "first" : "third");
             if (distance(sampleRoot(track, t).at, box) > 0.6)
               note(`${track.role} is out of the box`);
@@ -47,8 +48,7 @@ it.each(["realistic", "brisk", "fast"] as const)(
           // Relievers and teammates watching from the dugout are not on the field.
           if (track.role.startsWith("pen_")) continue;
           if (!post) {
-            const seated = distance(sampleRoot(track, t).at, dugoutSpot(track.team)) < 7;
-            if (!/^(bench|mate)_/.test(track.role) || !seated)
+            if (!behindRail(sampleRoot(track, t).at, track.team))
               note(`${track.role} is still on the field`);
             continue;
           }

@@ -216,7 +216,13 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
     call: "play_ball",
   });
 
-  postCoaches(draft, event, { ...assembly, contactAt: null, over: duration });
+  postCoaches(draft, event, {
+    ...assembly,
+    stage: null,
+    edits: pacing !== "realistic",
+    contactAt: null,
+    over: duration,
+  });
   fillPens(draft, event, { stage: null, plans, seconds: duration, fromStands });
   fillBench(draft, event, { stage: null, seconds: duration });
   return { ...draft.finish(event, duration), boards: boardsOf(state, plan) };

@@ -36,6 +36,9 @@ export type ActorRole =
   /** Base coaches of the side at bat. */
   | "coach_first"
   | "coach_third"
+  /** On the way in after the last out, when the other side's coaches come out. */
+  | "coach_off_first"
+  | "coach_off_third"
   | "ump_plate"
   | "ump_first"
   | "ump_second"
@@ -279,6 +282,8 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
+  /** From a seat: somebody is not where the last play left them, so time has passed in between. */
+  skips?: boolean;
   /** Only before the first pitch: what is up on the screen from when on. */
   boards?: readonly PregameMoment[];
 }

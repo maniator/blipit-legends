@@ -1,4 +1,4 @@
-import { BASES, distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
+import { BASES, distance } from "@blipit/scene3d/field/geometry";
 import {
   bodyAt,
   sampleActor,
@@ -13,6 +13,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
+import { isBelow } from "./dugoutWay";
 import type { PlayScript } from "./playScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
@@ -136,7 +137,7 @@ describe("buildPlayScript over complete games", () => {
         // Went down the steps unseen and has sat down since.
         if (now.role.startsWith("bench_") && now.visible[0] > 0.3) continue;
         // Was only kept in the dugout, unseen, until the sides changed over.
-        if (distance(was.at, dugoutSpot(was.team)) < 0.01) continue;
+        if (isBelow(was.at, was.team)) continue;
         const gap = distance(sampleActor(now, 0).root.at, was.at);
         if (gap > 0.05)
           problems.push(`${label(script)} ${was.role}→${now.role} ${gap.toFixed(1)} m`);
@@ -223,5 +224,13 @@ describe("pacing", () => {
     expect(brisk).toBeGreaterThan(fast);
     // Seconds for each play, walks and changes of side included: a game takes about 80 minutes.
     expect(realistic).toBeLessThan(22);
+  });
+});
+
+describe("seat continuity", () => {
+  it("does not mark the first shown play as a skip when there is no prior stage", () => {
+    const first = playGame(11).events.find((event) => event.kind !== "session")!;
+    const script = buildPlayScript(first, { stage: null, pacing: "realistic", fromStands: true });
+    expect(script.skips).toBeFalsy();
   });
 });

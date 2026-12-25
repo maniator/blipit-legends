@@ -14,6 +14,7 @@ import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
 import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
 import { createSketchLibrary } from "@blipit/scene3d/renderer/scene/sketchCharacters";
 import { warmUp } from "@blipit/scene3d/renderer/scene/warmUp";
+import { Blink } from "@blipit/scene3d/renderer/seat/blink";
 import { LiveFeed } from "@blipit/scene3d/renderer/seat/LiveFeed";
 import { SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
 import type {
@@ -130,6 +131,7 @@ export class BroadcastScene {
   /** Someone watching through the eyes of a player or an umpire. */
   readonly eyes: EyesView;
   private feed: LiveFeed | null = null;
+  private readonly blink = new Blink();
   /** Seconds at the start of a play during which nobody should be missing. */
   readonly settingUp = SETTING_UP;
   private calm: boolean;
@@ -412,7 +414,11 @@ export class BroadcastScene {
     const own = this.free !== null || seated || inside;
     // Shadows one frame late go unnoticed, and make room for the picture on the big screen.
     this.renderer.shadowMap.autoUpdate = !filmed;
+    const awake =
+      seated || inside ? this.blink.light(frame?.script ?? null, performance.now() / 1000) : 1;
+    this.renderer.toneMappingExposure = awake;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
+    this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.autoUpdate = true;
     const watching = { mode: seated || inside ? null : shot, calm: this.calm };
     const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);

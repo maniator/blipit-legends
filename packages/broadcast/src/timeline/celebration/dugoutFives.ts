@@ -3,6 +3,8 @@ import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
+import { isBelow, wayOut } from "../dugoutWay";
+import { routeLength } from "../route";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import { lineSpot, slap } from "./greeting";
@@ -101,10 +103,18 @@ export const dugoutFives = (
   let done = walkers[0].enters;
   mates.forEach((mate, n) => {
     const spot = lineSpot(way, n, SPACING);
-    const t0 = walkers[0].enters - GETS_UP + vary.range(0, 1.2);
-    const arrives = t0 + distance(mate.where(t0).at, spot.at) / 1.5 + 0.5;
+    const from = mate.where(0).at;
+    // Whoever comes from the clubhouse walks down the middle, past those who are there already.
+    const below = isBelow(from, team);
+    const via = below
+      ? [wayOut(team, mate.track.role)[1], way[0], inAisle(side, FIRST + n * SPACING), spot.at]
+      : [spot.at];
+    const seconds = routeLength([from, ...via]) / STROLL + 0.5;
+    const early = Math.max(GETS_UP, below ? seconds + 1.4 : 0);
+    const t0 = Math.max(draft.revealAt + 1, walkers[0].enters - early + vary.range(0, 1.2));
+    const arrives = t0 + seconds;
     mate.track.visible = [t0, mate.track.visible[1]];
-    mate.go({ t0, t1: arrives, via: [spot.at], yaw: spot.yaw });
+    mate.go({ t0, t1: arrives, via, yaw: spot.yaw });
     mate.loop(vary.chance(0.75) ? "clap" : "celebrate", arrives + 0.3);
     let last = arrives;
     for (const walker of walkers) {

@@ -11,11 +11,12 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 import type { ActorDraft, Placement } from "./actorDraft";
 import { chatter } from "./chatter";
 import { deliveryOf } from "./delivery";
+import { alongBench, isBelow, wayOut } from "./dugoutWay";
 import { keepApart } from "./keepApart";
 import { fortune } from "./moods";
-import { offsetBy } from "./route";
+import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
-import type { Stage } from "./stage";
+import type { Stage, StagePlayer } from "./stage";
 
 type Posture = "sit_bench" | "stand" | "rail_lean";
 /** Along the dugout in metres. Never evenly spaced: some sit together, some keep to themselves. */
@@ -175,6 +176,41 @@ export const seatsFor = (
 
 /** Metres from the first seat within which somebody is still in the dugout. */
 const NEAR = 9;
+/** Seconds between two people who come back from the clubhouse. */
+const SITS_DOWN = 0.9;
+/** Metres from their place at which somebody has not sat down yet. */
+const NOT_THERE = 0.6;
+
+/** Whether the bench is in sight as the play begins, with no cut behind which people sit down. */
+const isWatched = ({ fromStands, shots }: ScriptDraft, { shot }: Stage): boolean =>
+  fromStands || shots.some(({ t, kind }) => t <= 0 && kind === shot);
+
+/** Where somebody who has a place on the bench still is, or null if that is in it. */
+export const elsewhere = (
+  draft: ScriptDraft,
+  stage: Stage | null,
+  { team, seat, playerId }: { team: 0 | 1; seat: number; playerId: string | null },
+): StagePlayer | "below" | null => {
+  if (!stage || !isWatched(draft, stage)) return null;
+  const role = `bench_${team * SEATS + seat}`;
+  const was = stage.players.find((one) => one.role === role && one.playerId === playerId);
+  if (!was) return "below";
+  return distance(was.at, seatSpot(team, seat).at) > NOT_THERE ? was : null;
+};
+
+/** In through the doorway at the back and along the dugout to their place. */
+const takeSeat = (actor: ActorDraft, { seat, t }: { seat: number; t: number }): void => {
+  const team = actor.track.team!;
+  const { at, yaw } = seatSpot(team, seat);
+  const from = actor.where(0).at;
+  const via = [
+    ...(isBelow(from, team) ? [wayOut(team, actor.track.role)[1]] : []),
+    alongBench(at, team),
+    at,
+  ];
+  const t1 = t + routeLength([from, ...via]) / 1.5;
+  actor.go({ t0: t, t1, via, yaw, then: seatIdle(seat) });
+};
 
 /**
  * Fills the dugouts with teammates who are not on the field, for the whole play of `seconds`,
@@ -195,25 +231,48 @@ export const fillBench = (
   const pitcher = draft.actors.get("P");
   for (const team of [AWAY, HOME] as const) {
     const happy = team === event.battingTeam && event.kind === "pitch" && event.runs > 0;
+    let comers = 0;
+    // Nobody comes out by the doorway while the others are still going in by it.
+    const free = Math.max(
+      0,
+      ...[...draft.actors.values()]
+        .filter(({ track }) => track.team === team && /^(exit|coach_off)_/.test(track.role))
+        .map(({ track }) => track.visible[1])
+        .filter(Number.isFinite),
+    );
     const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
       if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
       if (mate) {
-        // Sits here until it is time to run out and celebrate.
-        mate.track.visible = [0, mate.track.visible[1]];
+        // Sits here until it is time to run out and celebrate. Whoever was still in the clubhouse
+        // is not here all at once: that would show, and tell what is about to happen.
+        const inside = elsewhere(draft, stage, { team, seat: i, playerId }) === "below";
+        if (!inside) mate.track.visible = [0, mate.track.visible[1]];
         return null;
       }
       const role = `bench_${team * SEATS + i}` as ActorRole;
+      const seat = seatSpot(team, i);
+      const was = elsewhere(draft, stage, { team, seat: i, playerId });
+      const start = was === "below" ? { at: wayOut(team, role)[0], yaw: seat.yaw } : was;
       const actor = draft.add({
         role,
         team,
         playerId,
-        ...seatSpot(team, i),
+        at: start?.at ?? seat.at,
+        yaw: start?.yaw ?? seat.yaw,
         side: seatSide(playerId, team, i),
         equipment: { glove: "none", head: "cap" },
-        idle: seatIdle(i),
+        idle: start ? "stand" : seatIdle(i),
       });
       actor.track.visible = [0, Infinity];
+      if (start) {
+        takeSeat(actor, {
+          seat: i,
+          t: isBelow(start.at, team) ? free + SITS_DOWN * (1 + comers) : 0,
+        });
+        comers += 1;
+        return null;
+      }
       return actor;
     });
     const sets = pitcher ? (deliveryOf(pitcher.track)?.set ?? draft.revealAt) : draft.revealAt;

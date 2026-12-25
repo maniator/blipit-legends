@@ -3,7 +3,7 @@ import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
-import { wayIn } from "./dugoutWay";
+import { wayIn, wayOff } from "./dugoutWay";
 import { keepApart } from "./keepApart";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -32,13 +32,15 @@ export const retireSide = (
     const actor = draft.get(position);
     // Nobody leaves in the middle of a throw.
     const t0 = Math.max(over - 0.6 + vary.range(0, 0.9), actor.idleFrom);
-    const via = wayIn(team, position);
-    const metres = routeLength([actor.where(t0).at, ...via]);
-    let t1 = t0 + metres / vary.range(3.2, 4.4);
-    while (arrivals.some((t) => Math.abs(t - t1) < IN_TURN)) t1 += 0.1;
-    arrivals.push(t1);
+    const from = actor.where(t0).at;
+    const via = wayOff(team, position);
+    const toDoor = routeLength([from, ...wayIn(team, position)]);
+    let atDoor = t0 + toDoor / vary.range(3.2, 4.4);
+    while (arrivals.some((t) => Math.abs(t - atDoor) < IN_TURN)) atDoor += 0.1;
+    arrivals.push(atDoor);
+    const t1 = t0 + ((atDoor - t0) * routeLength([from, ...via])) / toDoor;
     actor.go({ t0, t1, via });
-    // Down the steps, and not in the way of the next one through the door.
+    // Whoever has the ball keeps it, behind the wall.
     if (position !== holder) actor.hide(t1);
   }
   keepApart(draft.actors.values(), { since: over, until: over + seconds });

@@ -82,6 +82,8 @@ export class ScriptDraft {
   revealAt = 0;
   thrownAt: number | undefined;
   significance = 0;
+  /** Somebody watches from the stands, and can see any part of the ballpark at any time. */
+  fromStands = false;
   /** When a home run hitter touches the plate; the greeting starts here. Zero otherwise. */
   plateAt = 0;
   highlight: readonly [number, number] = [0, 0];

@@ -9,7 +9,7 @@ import type { Assembly } from "./assemble";
 import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
-import { coverContact, coverTrot, coverWait } from "./coverage";
+import { coverContact, coverTrot, coverWait, crowdLook } from "./coverage";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
@@ -46,7 +46,10 @@ export const directBuildUp = (
         : "break";
   // The crew's own choices, so that cutting differently never changes what the players do.
   const cuts = cosmeticFor(`cuts:${vary.next()}`);
-  const looks = coverWait(before, { occasion, seconds: live, vary: cuts });
+  const { edited, after } = assembly;
+  const looks = coverWait(before, { occasion, seconds: live, vary: cuts, away: edited });
+  // From one picture to the same one, a jump would show.
+  if (edited && looks[0].kind === after) looks[0] = crowdLook(cuts);
   // Nobody cuts to a metronome.
   const shares = looks.map(() => cuts.range(0.75, 1.25));
   const whole = shares.reduce((sum, share) => sum + share, 0);
@@ -61,9 +64,11 @@ export const directBuildUp = (
   // The same picture before a steal as before any pitch, or it would give the runner away.
   draft.shot({ t: live, kind: "center_field", subject: null, opens });
 
+  const tells = assembly.announced && occasion === "break";
   const wait = live > 16 ? (BOOTH_WAITS[kind] ?? 0) : 0;
   draft.cue({
-    t: wait || Math.min(0.4, ready / 4),
+    // The news of a change is told before the talk about the half inning.
+    t: wait || (tells ? Math.min(1.6, ready / 2) : Math.min(0.4, ready / 4)),
     kind: "booth",
     // Straight from the introductions to the first hitter.
     beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),

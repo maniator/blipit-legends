@@ -182,15 +182,20 @@ export const verdict = (booth: Booth, request: BoothRequest): BoothLine[] => {
     if (bothWrong && shows.bothWrong.length) return shows.bothWrong;
     return right ? shows.right : shows.missed;
   };
+  const isFresh = (who: Announcer): boolean =>
+    pictureFor(who).some(([, template]) => !deck.hasTold(toldAs(who, wordsOf(template))));
+  // Rather the other voice than the same words again.
+  const repeats = !isFresh(opener) && isFresh(answerer);
+  const picture = repeats ? [] : pictureFor(opener);
   const room = available - TURN - ANSWER[answerer];
   // The end of an at-bat gets a word of its own, from whoever has nothing to answer for.
   const flavour =
     right && !chase && wrong(answerer) ? speak(opener, unheard(booth, opener, "ending"), room) : [];
-  const first = flavour.length ? flavour : speak(opener, pictureFor(opener), room);
+  const first = flavour.length ? flavour : speak(opener, picture, room);
   // On quicker broadcasts there may be time for one line only.
-  const lines = first.length ? first : speak(opener, pictureFor(opener), available);
+  const lines = first.length ? first : speak(opener, picture, available);
   if (!lines.length) {
-    // Nothing fits, or was recorded, in that voice: the other one takes it, mistakes included.
+    // Nothing fits, is new or was recorded in that voice: the other one takes it, mistakes included.
     const alone = speak(answerer, pictureFor(answerer), available);
     if (!alone.length || !wrong(answerer)) return alone;
     const ownUp = CLOSE_PITCH[answerer].ownUp.filter(([, words]) => !words.includes("ifOther"));

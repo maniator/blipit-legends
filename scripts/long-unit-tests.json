@@ -20,6 +20,7 @@
   "packages/broadcast/src/regressions/bullpen.test.ts": 15,
   "packages/broadcast/src/regressions/cameras.test.ts": 144,
   "packages/broadcast/src/regressions/clipping.test.ts": 49,
+  "packages/broadcast/src/regressions/comingAndGoing.test.ts": 220,
   "packages/broadcast/src/regressions/fieldwork.test.ts": 191,
   "packages/broadcast/src/regressions/fullDugouts.test.ts": 18,
   "packages/broadcast/src/regressions/glove.test.ts": 26,
