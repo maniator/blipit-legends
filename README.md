@@ -101,9 +101,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
   - Fill the rest of a roster without replacing players you created yourself.
   - Rename the team, its city or any player. Main player ratings stay fixed after a team is saved.
   - Player screens show the player in 3D when available, or a drawn uniform on devices that cannot render 3D.
-  - Export any team or individual player to a portable signed JSON file; import files back on any device.
-  - Duplicate player detection on import — shows a confirmation prompt before overwriting.
-  - FNV-1a content fingerprints on every player and team for identity tracking across imports.
+  - FNV-1a content fingerprints on every player and team for identity tracking.
 - **Seeded randomness** — every autoplay game is fully deterministic from its seed and team/roster configuration. In Manager Mode, manager decisions are also required to reproduce the same outcome exactly.
 - **Manager Mode** — pick a team and a strategy (Balanced / Aggressive / Patient / Contact / Power) and make real decisions at key moments:
   - Steal attempt
@@ -118,7 +116,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
 - **RxDB persistence** — game saves and events, custom teams, career stats, league seasons and engine games are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
-- **Save management** — a dedicated saves page for naming and managing game slots, loading previous games, exporting saves as JSON for backup/sharing, and importing from a file.
+- **Save management** — a dedicated saves page for managing game slots and loading previous games. Saves stay in the browser; they can't be exported to or imported from files.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
 
 ### 3D Broadcast (beta)
@@ -218,14 +216,12 @@ yarn test:e2e:update-snapshots      # regenerate visual regression baselines
 | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `smoke.spec.ts`                             | App loads, Exhibition Setup page opens, Play Ball starts autoplay                            |
 | `determinism.spec.ts`                       | Same seed (via seed input field) → identical play-by-play (uses isolated IndexedDB contexts) |
-| `save-load.spec.ts`                         | Save game, load game, autoplay resumes after load                                            |
-| `import.spec.ts`                            | Import fixture JSON, save appears in list with Load button                                   |
+| `save-load.spec.ts`                         | Save game, load game, autosave, autoplay resumes after load                                  |
 | `responsive-smoke.spec.ts`                  | Scoreboard + field + log visible & non-zero sized on all viewports                           |
 | `visual/*.visual.spec.ts`                   | Pixel-diff snapshots: Exhibition Setup, in-game UI, saves, team editor, decision panel       |
 | `manager-mode.spec.ts`                      | Manager Mode toggle + strategy selector visible after game starts                            |
 | `custom-team-editor.spec.ts`                | Three-step create flow, card-based edit flow, drag-and-drop, player screens and validation   |
 | `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                                             |
-| `import-export-teams.spec.ts`               | Export/import round-trip, legacy file import, tamper detection, dedup skip                   |
 | `substitution.spec.ts`                      | Pinch hitter substitution flow                                                               |
 | `league.spec.ts`                            | League setup and season flow                                                                 |
 | `broadcast*.spec.ts`                        | 3D Broadcast: full games, Manager Mode, offline use, announcers (`broadcast` project only)   |
