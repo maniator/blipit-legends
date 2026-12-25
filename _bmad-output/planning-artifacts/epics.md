@@ -551,7 +551,7 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 
 ### Story 14.14: A pregame with starters, lineups and warm-ups
 
-The owner asked on 2026-12-22 for the starting pitchers and lineups to be introduced on television and radio, by the announcers and on the screen, "prior to playing ball", and for "starting pitcher warmups and team warmups". The running order is in, with the cards, the pictures and the announcers' words. To follow in their own pull requests: the recordings of those words, both teams loosening up, and the starters in the bullpens.
+The owner asked on 2026-12-22 for the starting pitchers and lineups to be introduced on television and radio, by the announcers and on the screen, "prior to playing ball", and for "starting pitcher warmups and team warmups". The running order is in, with the cards, the pictures and the announcers' words. Both teams loosen up in it first, with [#432](https://github.com/gumlark/blipit-legends/pull/432). To follow in their own pull requests: the recordings of those words, and the starters in the bullpens.
 
 - **Done when:** Before the first pitch of a new game, both starters and both batting orders with positions are introduced on the screen and aloud, on television and on radio. The warm-ups are the picture behind it. One tap skips it all and never the first pitch. Manager moves still work during it, and a game that was already introduced, or has had a pitch, never replays it. Brisk shows the orders without reading them, Fast shows only the starters, and a stadium seat gets a short version.
 - **Pull request:** [#426](https://github.com/maniator/blipit-legends/pull/426)

@@ -284,6 +284,14 @@ const FRAMES: Record<ShotKind, Frame> = {
     span: [7.4, 3.6],
     whole: true,
   }),
+  throwing_line: ({ focus, upright }) => {
+    const [x, z] = focus ?? [MOUND[0], MOUND[2]];
+    return {
+      position: STATIONS[x < 0 ? "low_third" : "low_first"],
+      target: [x, upright ? 1.7 : 1.35, z],
+      span: upright ? [6, 5] : [8.6, 4.5],
+    };
+  },
 };
 
 export const frameShot = (kind: ShotKind, context: ShotContext): Framing => FRAMES[kind](context);

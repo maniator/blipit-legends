@@ -57,4 +57,5 @@ export const CAMERAS: Partial<Record<ShotKind, readonly Station[]>> = {
   greeting: SIDES,
   crowd: [...SIDES, "tight_center", "high_home"],
   holding_runner: ["low_third"],
+  throwing_line: SIDES,
 };

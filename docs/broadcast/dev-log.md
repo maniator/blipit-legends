@@ -2,6 +2,16 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — Both teams loosen up before the game
+
+- The pregame has two acts now. In the first, `timeline/loosenUp.ts` has both teams play catch, stretch and run on their own side of the outfield during the welcome. In the second, the home side takes the field from there and the introductions go on as before.
+- On the air it takes no longer: 92 s, 52 s when nobody can be heard reading the orders, and 37 s at Brisk. From a stadium seat it is 37 s instead of 24 s, because a fan sees everybody walk over. Fast has no time for it.
+- `PlayScript.acts` holds scripts that are shown one after another, each with a clock of its own. The Director keeps one clock, one set of cues and one Skip for the whole.
+- On the air the cut to the pitcher hides that the battery is on the mound already. In the stands both come out of the dugout.
+- Nobody is on the infield in the first act, so a grounds crew has room to work there.
+- Tested with the scripts: nobody jumps between the acts, runs into somebody or outruns a person, and every camera has something to show. Watched on the pull request's preview, in Chrome on a Windows PC, on the air at Realistic. Not from a seat, nor on a phone.
+- To come: the starters in the bullpens.
+
 ## 2026-12-24 — Logos on the grass
 
 - Asked for by the owner: the Blipit logo and the home team's logo on the field, one on each side of home plate, as in a real stadium.
@@ -292,7 +302,7 @@ The six commercials that the announcers read between innings now have a picture 
 - The words are ready and not recorded yet. An order is read whole or not at all; `canReadLineups` decides beforehand, so the long version starts by itself once the recordings are in.
 - Lineup cards go three hitters at a time, at the speed an order is usually read. Wide stages show all nine and light up those three; every other stage shows the three, so there is room for positions.
 - Reviewed with the BMAD code review and an independent game review. From them came substitutions during it, the guard against a double tap, the shorter versions, positions on every screen and more varied replies from Josie. Left for later: lineups on the stadium's big screen, and a score box that waits for the first hitter.
-- To come: both teams loosening up (`timeline/loosenUp.ts`) and the starters in the bullpens.
+- Followed later by both teams loosening up, above. To come: the starters in the bullpens.
 
 ## 2026-12-22 — More TV graphics
 

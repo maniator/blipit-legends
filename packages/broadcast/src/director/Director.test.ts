@@ -1,3 +1,5 @@
+import { distance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Cue, Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -252,6 +254,39 @@ describe("Director", () => {
       expect(director.snapshot().revealed).toBeNull();
     });
 
+    it("shows both teams loosening up, then the home side on the field, and goes on from there", () => {
+      const { director, listener } = introduced();
+      const roles = () => director.frame()!.script.actors.map(({ role }) => role);
+      run(director, 22);
+      expect(director.frame()!.time).toBeCloseTo(22);
+      expect(roles()).toContain("exit_0");
+      expect(roles()).not.toContain("P");
+      run(director, 2);
+      // The second part has a clock of its own, and nobody writes the announcers' words again.
+      expect(director.frame()).toMatchObject({ time: 1, elapsed: 1 });
+      expect(roles()).toContain("P");
+      expect(listener.onScript).toHaveBeenCalledOnce();
+      run(director, 99);
+      const pitcher = () =>
+        sampleRoot(
+          director.frame()!.script.actors.find(({ role }) => role === "P")!,
+          director.frame()!.time,
+        ).at;
+      const was = pitcher();
+      director.enqueue([events[0]]);
+      expect(distance(pitcher(), was)).toBeLessThan(0.3);
+    });
+
+    it("go on with a player who comes in while the teams loosen up", () => {
+      const { director, listener } = introduced();
+      run(director, 10);
+      director.enqueue([substitution("pinch_hitter")]);
+      expect(director.snapshot()).toMatchObject({ revealedSeq: 1, settled: false });
+      expect(director.frame()!.time).toBeCloseTo(10);
+      run(director, 99);
+      expect(listener.onScript).toHaveBeenCalledOnce();
+    });
+
     it("skips all of it at once, and nothing of the first pitch", () => {
       const { director, listener } = introduced();
       run(director, 10);
@@ -358,9 +393,9 @@ describe("Director", () => {
       const { director, listener } = introduced();
       run(director, 5);
       director.setPacing("brisk");
-      expect(director.frame()!.script.duration).toBeCloseTo(37, 0);
       expect(listener.onRevised).toHaveBeenCalledOnce();
-      run(director, 20);
+      expect(listener.onRevised.mock.calls[0][0].duration).toBeCloseTo(37, 0);
+      run(director, 30);
       director.setPacing("realistic");
       director.setFromStands(true);
       expect(director.snapshot()).toMatchObject({ settled: true, pregame: null });

@@ -8,6 +8,7 @@ import { buildPlayScript } from "../timeline/buildScript";
 import type { PitchingPlans } from "../timeline/bullpen";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import type { PlayScript } from "../timeline/playScript";
+import { actAt } from "../timeline/playScript";
 import { buildPregame, isUntouched } from "../timeline/pregame";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
@@ -242,7 +243,8 @@ export class Director {
     const { script, time } = this;
     if (!script) return null;
     const { shownAgain } = this;
-    return { script, time, elapsed: time, replaying: false, rate: RATE[this.pacing], shownAgain };
+    const act = actAt(script, time);
+    return { ...act, elapsed: act.time, replaying: false, rate: RATE[this.pacing], shownAgain };
   }
 
   replay(): Replay | null {
@@ -496,8 +498,9 @@ export class Director {
     const { script: last, time, pacing, fromStands, plans, saved } = this;
     const script = attempt("building a play", () => {
       const joining = !last || (last.event.kind === "session" && !last.boards);
+      const act = last && actAt(last, time);
       return buildPlayScript(event, {
-        stage: joining ? this.stage : stageAfter(last, time),
+        stage: joining || !act ? this.stage : stageAfter(act.script, act.time),
         pacing,
         fromStands,
         plans,

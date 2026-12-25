@@ -454,6 +454,8 @@ interface AssembleOptions {
   pacing: Exclude<Pacing, "instant">;
   /** Seconds until everyone is ready, where something else decides how long that takes. */
   wait?: number;
+  /** The first time the home side takes the field, wherever its players come from. */
+  begins?: boolean;
 }
 
 /** Seconds between two fielders getting up from the bench. */
@@ -472,11 +474,11 @@ const comeTogether = ({ track, arrival }: ActorDraft, first: ActorDraft): boolea
 export const assemble = (
   draft: ScriptDraft,
   state: State,
-  { stage, pacing, wait }: AssembleOptions,
+  { stage, pacing, wait, begins }: AssembleOptions,
 ): Assembly => {
   const cast = castFor(state);
   const batterId = cast.find((m) => m.role === "batter")?.playerId ?? null;
-  const kind = kindOf(state, stage, batterId);
+  const kind = begins ? "first_pitch" : kindOf(state, stage, batterId);
   const vary = cosmeticFor(`pre:${state.pitchKey ?? 0}:${state.inning}:${batterId}`);
   // Joining a game already under way: everyone is simply at their posts.
   const inPlace = kind === "opening";
