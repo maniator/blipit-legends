@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { scheduledTimeOfDay } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -62,6 +63,7 @@ const openSchedule = (
     status: "scheduled",
     homeSeasonTeamId: "home",
     awaySeasonTeamId: "away",
+    derivedSeed: "1",
     ...gameOverrides,
   };
   vi.mocked(useLiveRxQuery).mockReturnValue({
@@ -110,6 +112,17 @@ describe("SeasonSchedulePage", () => {
     expect(screen.queryByRole("link", { name: /Go to day/ })).not.toBeInTheDocument();
   });
 
+  it("says when each game is played, before and after it", () => {
+    const time = { day: "Day", sunset: "Sunset", night: "Night" }[scheduledTimeOfDay("1")];
+    const finish = openSchedule("active");
+    expect(screen.getByTestId("game-row-sg_1")).toHaveTextContent(time);
+    finish({ status: "completed", boxscore: { awayScore: 2, homeScore: 5 } });
+    expect(screen.getByTestId("game-row-sg_1")).toHaveTextContent(time);
+    expect(
+      screen.getByRole("link", { name: new RegExp(`5, ${time} game`, "i") }),
+    ).toBeInTheDocument();
+  });
+
   it("opens a game at its own address", () => {
     openSchedule("active");
     fireEvent.click(screen.getByTestId("watch-game-sg_1"));
@@ -141,7 +154,9 @@ describe("SeasonSchedulePage", () => {
 
   it("opens the box score of a finished game", () => {
     openSchedule("complete", { status: "completed", boxscore: { awayScore: 2, homeScore: 5 } });
-    const row = screen.getByRole("link", { name: "Foxes 2, Boise Owls 5. Open the box score" });
+    const row = screen.getByRole("link", {
+      name: "Foxes 2, Boise Owls 5, night game. Open the box score",
+    });
     expect(row).toHaveTextContent("2–5");
     fireEvent.click(row);
     expect(

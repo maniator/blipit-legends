@@ -11,6 +11,7 @@ import { broadcastSupport } from "@blipit/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import Icon from "@shared/components/Icon";
+import { TIME_OF_DAY_LABELS, TIMES_OF_DAY } from "@shared/utils/timeOfDay";
 import { useNavigate, useOutletContext } from "react-router";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -27,7 +28,7 @@ import {
   SeedHint,
   TeamValidationError,
 } from "../../styles";
-import { BackBtn, PageContainer, PageHeader, PageTitle } from "./styles";
+import { BackBtn, PageContainer, PageHeader, PageTitle, TimeChoices } from "./styles";
 import { useExhibitionSetup } from "./useExhibitionSetup";
 
 /**
@@ -43,6 +44,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     setManaged,
     seedInput,
     setSeedInput,
+    timeOfDay,
+    setTimeOfDay,
     teamValidationError,
     isSameTeam,
     customTeams,
@@ -142,6 +145,24 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             onSelect={managedSetStarterIdx}
           />
         )}
+
+        <FieldGroup role="radiogroup" aria-labelledby="time-of-day-label">
+          <SectionLabel id="time-of-day-label">Time of day</SectionLabel>
+          <TimeChoices>
+            {TIMES_OF_DAY.map((time) => (
+              <RadioLabel key={time}>
+                <input
+                  type="radio"
+                  name="time-of-day"
+                  value={time}
+                  checked={timeOfDay === time}
+                  onChange={() => setTimeOfDay(time)}
+                />
+                {TIME_OF_DAY_LABELS[time]}
+              </RadioLabel>
+            ))}
+          </TimeChoices>
+        </FieldGroup>
 
         <FieldGroup>
           <SectionLabel>How do you want to watch?</SectionLabel>

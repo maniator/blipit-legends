@@ -13,6 +13,7 @@ import type {
 } from "@feat/gameplay/context/newEngine";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
+import { withTimeOfDay } from "@shared/utils/timeOfDay";
 
 import type { Session } from "./sessionType";
 import { restoreThrowingSetup, restoreThrows, show, withThrowingHands } from "./view";
@@ -143,13 +144,15 @@ export const beginKeeping: NewEngine["begin"] = (game, labels, onSaving) => {
 };
 
 type Stored = { game: SavedGame; app: Partial<EngineGameApp> };
+
 type Playable = { running: Running | null; view: EngineGameApp["view"]; labels: GameLabels };
 
 const read = ({ game, app }: Stored): Playable | "newer" | "damaged" => {
-  const { view, name = "", seed, createdAt = 0, setup } = app;
+  const { view: stored, name = "", seed, createdAt = 0, setup } = app;
   if (game.format > SAVE_FORMAT) return "newer";
-  if (!view?.lineupOrder || !setup || seed === undefined) return "damaged";
+  if (!stored?.lineupOrder || !setup || seed === undefined) return "damaged";
   const labels = { name, seed, createdAt, setup };
+  const view = withTimeOfDay(stored, labels);
   const opened = openSaved(game);
   if (opened.ok) {
     const running = restoreThrows(view, opened.running);
