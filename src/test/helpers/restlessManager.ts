@@ -16,7 +16,8 @@ const dice = (seed: number) => {
 const pick = <T>(roll: (sides: number) => number, from: readonly T[]): T => from[roll(from.length)];
 
 type Pending = NonNullable<State["pendingDecision"]>;
-const answersTo = (decision: Pending): GameAction[] => {
+/** Every answer that a manager can give, but for letting it pass. */
+export const answersTo = (decision: Pending): GameAction[] => {
   const pitch = (payload: string) => ({ type: "set_one_pitch_modifier", payload });
   switch (decision.kind) {
     case "steal":

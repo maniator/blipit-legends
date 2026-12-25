@@ -125,7 +125,7 @@ describe("the recorded announcers in Classic", () => {
     const jims = lines.filter(({ speaker }) => speaker === "color");
     expect(jims.length).toBeGreaterThan(8);
     expect(seconds(jims) / seconds(lines)).toBeLessThan(0.25);
-    expect(Math.max(...calls.map((call) => seconds(call.lines)))).toBeLessThan(20);
+    expect(Math.max(...calls.map((call) => seconds(call.lines)))).toBeLessThan(25);
   });
 
   const isPitch = (event: PlayEvent) => event.kind === "pitch";

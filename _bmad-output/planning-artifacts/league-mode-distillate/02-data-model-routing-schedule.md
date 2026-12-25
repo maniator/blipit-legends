@@ -47,7 +47,8 @@
 
 ## Per-Game Seed Derivation (non-negotiable)
 
-- deriveScheduledGameSeed({ seasonId, seasonRoundIdx, gameInSeriesIdx, homeCustomTeamId, awayCustomTeamId }): fnv1a(`${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`) → parseInt(hex,16)>>>0 → .toString(36)
+- Since ruleset 6: one random masterSeed per season; every game's seed is a hash of its place + masterSeed, playoffs included (packages/league/docs/seasons.md, "One seed for the whole season"); no counters, no teams, no random IDs
+- Before ruleset 6, and still for seasons started then: deriveScheduledGameSeed({ seasonId, seasonRoundIdx, gameInSeriesIdx, homeCustomTeamId, awayCustomTeamId }): fnv1a(`${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`) → parseInt(hex,16)>>>0 → .toString(36)
 - reinitSeed: parseInt(cachedDerivedSeed, 36)>>>0 → mulberry32 state
 - NEVER pass raw colon-joined string to reinitSeed (colon not base-36-safe)
 - Cached on seasonGames.derivedSeed at schedule generation; sim reads cache

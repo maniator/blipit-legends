@@ -5,6 +5,7 @@ import { openPlayer, openWholeNewTeam, pressSave, resetAppState, saveTeam } from
 
 /** Spends far more points on the player who is open than the limit allows. */
 const maxOut = async (page: Page) => {
+  await page.getByTestId("player-tab-ratings").click();
   for (const stat of ["Contact", "Power", "Speed"])
     await page.getByRole("slider", { name: stat }).fill("100");
 };
@@ -22,6 +23,7 @@ test("a generated team is inside the limit and can be saved", async ({ page }) =
 test("hitters and pitchers show their own stats and what they add up to", async ({ page }) => {
   await openWholeNewTeam(page);
   const hitter = await openPlayer(page);
+  await page.getByTestId("player-tab-ratings").click();
   await expect(hitter.getByText(/Total:/)).toBeVisible();
   await expect(hitter.getByText("Contact")).toBeVisible();
   await expect(hitter.getByText("Velocity")).toBeHidden();
@@ -32,6 +34,7 @@ test("hitters and pitchers show their own stats and what they add up to", async 
 
   await page.getByTestId("team-editor-back").click();
   const pitcher = await openPlayer(page, { section: "pitchers" });
+  await page.getByTestId("player-tab-ratings").click();
   await expect(pitcher.getByText(/Total:/)).toBeVisible();
   await expect(pitcher.getByText("Velocity")).toBeVisible();
   await expect(pitcher.getByText("Contact")).toBeHidden();
@@ -51,5 +54,6 @@ test("a player over the limit blocks the save, by name, and the message opens th
   await expect(problems).toContainText(/over the stat cap/i);
   await expect(problems).toContainText(/\d+ \/ 180/);
   await problems.getByRole("button", { name: /Homer Simpson/ }).click();
-  await expect(page.getByTestId("custom-team-player-name-input")).toHaveValue("Homer Simpson");
+  await expect(page.getByRole("heading", { name: "Homer Simpson" })).toBeVisible();
+  await expect(page.getByTestId("player-tab-ratings")).toHaveAttribute("aria-selected", "true");
 });

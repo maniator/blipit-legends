@@ -15,6 +15,7 @@ import {
   openPlayer,
   openRoster,
   openWholeNewTeam,
+  pressSave,
   resetAppState,
   startGameViaPlayBall,
   waitForNewGameDialog,
@@ -39,7 +40,7 @@ async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name:
   await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 5_000 });
   await page.getByTestId("custom-team-regenerate-defaults-button").click();
   await page.getByTestId("custom-team-name-input").fill(name);
-  await page.getByTestId("custom-team-save-button").click();
+  await pressSave(page);
   await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
     timeout: 5_000,
   });
@@ -100,14 +101,11 @@ test.describe("Custom Team Editor — mobile stat row layout", () => {
   }) => {
     await openWholeNewTeam(page);
     await openPlayer(page);
+    await page.getByTestId("player-tab-ratings").click();
 
-    // Find the first Contact label and value — they should each be visible
-    const contactLabel = page
-      .locator("label")
-      .filter({ hasText: /^Contact$/i })
-      .first();
-    await contactLabel.scrollIntoViewIfNeeded();
-    await expect(contactLabel).toBeVisible();
+    const contact = page.getByRole("slider", { name: "Contact" });
+    await contact.scrollIntoViewIfNeeded();
+    await expect(contact).toBeVisible();
 
     // Verify there are no horizontal overflow issues
     const hasHorizontalOverflow = await page.evaluate(

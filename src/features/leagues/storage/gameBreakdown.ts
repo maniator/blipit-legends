@@ -9,6 +9,7 @@
  * Nothing is filled in: what was not saved comes back as null or an empty list.
  */
 import {
+  isLeagueGameId,
   type PlayoffGame,
   playoffGameOf,
   scheduledTimeOfDay,
@@ -149,7 +150,11 @@ async function findCompletedGame(
     .exec();
   const olderRun = sameTeams.find(
     (run) =>
-      run.seed === game.derivedSeed && run.homeScore === homeScore && run.awayScore === awayScore,
+      // Not one of another season from the same seed, which has the same games.
+      !isLeagueGameId(run.id) &&
+      run.seed === game.derivedSeed &&
+      run.homeScore === homeScore &&
+      run.awayScore === awayScore,
   );
   return olderRun ? (olderRun.toJSON() as CompletedGameRecord) : null;
 }

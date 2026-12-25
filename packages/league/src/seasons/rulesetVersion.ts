@@ -19,5 +19,8 @@ export const MEASUREMENT_EFFECTS_RULESET = 4;
 /** From this version on, body shape contributes to estimated weight. */
 export const BODY_WEIGHT_RULESET = 5;
 
+/** From this version on, one seed decides everything random about a season. See seasonSeed.ts. */
+export const REPEATABLE_SEASON_RULESET = 6;
+
 /** The ruleset version that will be used for all newly created seasons. */
-export const CURRENT_RULESET_VERSION = BODY_WEIGHT_RULESET;
+export const CURRENT_RULESET_VERSION = REPEATABLE_SEASON_RULESET;

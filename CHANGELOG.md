@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 2.0.1
+
+- One seed now decides a whole league season, playoffs included: start again with the same seed and the same teams, and you get the same season. Your own decisions as a manager can still change it, and leagues that are already running go on as they began.
+
 ## 2.0.0
 
 - The game can no longer import or export games, teams, players or career history as files or text; existing data remains on this device.

@@ -271,8 +271,12 @@ export function playerRowButton(page: Page, name: string) {
 export async function goAhead(page: Page): Promise<void> {
   const button = page.getByTestId("confirm-window-go-ahead");
   await expect(button).toBeVisible();
+  // The picture behind the window keeps moving, so an ordinary click waits until it gives up.
+  // The window also ignores the tap that opened it. Either way, try until the window is gone.
   await expect(async () => {
-    if (await button.isVisible()) await button.click({ timeout: 1_000 });
-    await expect(button).toHaveCount(0, { timeout: 200 });
-  }).toPass({ timeout: 10_000 });
+    if (await button.isVisible()) {
+      await button.click({ force: true, timeout: 1_000 }).catch(() => undefined);
+    }
+    await expect(button).toHaveCount(0, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
