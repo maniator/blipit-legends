@@ -1,5 +1,7 @@
 /**
- * Derives a deterministic per-game seed from deterministic schedule coordinates.
+ * Derives a deterministic per-game seed from deterministic schedule coordinates, in seasons from
+ * before REPEATABLE_SEASON_RULESET. The season ID in it is random, so no other season had the same
+ * games, even from the same master seed. Later ones: seasonSeed.ts.
  *
  * Contract (binding — do not change without bumping _bmad-output/planning-artifacts/league-mode-distillate/02-data-model-routing-schedule.md):
  *   1. input  = `${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`

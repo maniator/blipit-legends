@@ -12,7 +12,7 @@ const COLLECTIONS: (keyof DbCollections)[] = [
   "completedGames",
 ];
 const DAYS_IN_SEASON = 14;
-/** The first one is drawn, which only made-up games can be. */
+/** Nobody wins two in a row here. In the older season the first one is drawn, as made-up games can be. */
 const GAMES_IN_FINAL = 3;
 const TIMES = new Set(["createdAt", "updatedAt", "completedAt", "playedAt"]);
 
@@ -30,20 +30,11 @@ async function savedRows(): Promise<string[]> {
   return collections.flat();
 }
 
-/**
- * Creates a league with the app's own code, plays it to the end, and returns every row that was
- * saved on the way as text.
- */
-export async function playRecordedSeason(): Promise<string> {
-  const { id } = await LeagueStore.quickStart({
-    seasonName: "Quick Start Season",
-    masterSeed: "recorded-season",
-    dhEnabled: true,
-    autogenOptions: { count: 8, theme: "classic", parity: "mixed" },
-  });
+/** Plays a season to the end, and lists its saved rows before and after. */
+export async function playAndDescribe(seasonId: string): Promise<string> {
   const created = await savedRows();
-  for (let day = 0; day < DAYS_IN_SEASON; day++) await LeagueStore.simulateNextDay(id);
-  const final = await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
+  for (let day = 0; day < DAYS_IN_SEASON; day++) await LeagueStore.simulateNextDay(seasonId);
+  const final = await LeagueStore.playAhead({ seasonId, withPlayoffs: true });
   expect(final.gamesSimulated).toBe(GAMES_IN_FINAL);
   const finished = await savedRows();
 

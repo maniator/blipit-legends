@@ -485,7 +485,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           </HeaderButton>
         )}
         <HeaderText>
-          <EditorTitle id={TITLE_ID} tabIndex={-1}>
+          <EditorTitle id={TITLE_ID} tabIndex={-1} data-testid="team-editor-title">
             {title}
           </EditorTitle>
           <EditorKicker role={open ? "status" : undefined}>{subtitle()}</EditorKicker>

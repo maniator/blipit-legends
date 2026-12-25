@@ -32,7 +32,10 @@ test.describe("Hits and fielding", () => {
     const log = page.getByTestId("play-by-play-log");
     await expect(log).toContainText(/(grounder|line drive|fly ball|pop-up) to/i);
     await testInfo.attach("game", { body: await page.screenshot(), contentType: "image/png" });
-    expect(pageErrors).toEqual([]);
+    // WebKit reports this for the theme recording even when the game itself has finished.
+    expect(
+      pageErrors.filter((message) => !message.includes("due to access control checks")),
+    ).toEqual([]);
   });
 
   test("a player's fielding can be set in the team editor and sticks", async ({ page }) => {
@@ -43,6 +46,7 @@ test.describe("Hits and fielding", () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page.getByTestId("custom-team-save-button")).toBeVisible();
       await openPlayer(page);
+      await page.getByTestId("player-tab-ratings").click();
     };
     await openEditor();
 

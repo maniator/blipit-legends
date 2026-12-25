@@ -39,12 +39,30 @@ test.describe("The guide for a new team", () => {
     await expect(page.getByTestId("team-step-look")).toHaveAttribute("aria-current", "step", {
       timeout: 15_000,
     });
-    await expect(page.getByRole("heading", { name: "Colors, jersey and mascot" })).toBeFocused();
+    await expect(page.getByTestId("team-editor-title")).toBeFocused();
+    await expect(page.getByTestId("look-tab-colors")).toBeVisible();
     await page.getByTestId("custom-team-next-step").click();
-    await expect(page.getByTestId("custom-team-lock-warning")).toBeVisible();
+    await expect(page.getByText("26 spots still open.")).toBeVisible();
 
     await page.getByTestId("custom-team-fill-roster-button").click();
-    await expect(page.getByTestId("custom-team-open-player")).toHaveCount(26);
+    // A phone shows one list at a time. The three switches still say how many are on each.
+    const switches = page.getByTestId(/^roster-switch-/);
+    const shown = page.getByTestId("custom-team-open-player");
+    await expect
+      .poll(
+        async () => {
+          if (await switches.first().isVisible()) {
+            const labels = await switches.allTextContents();
+            return labels.reduce(
+              (sum, label) => sum + Number(label.match(/(\d+)\s*$/)?.[1] ?? 0),
+              0,
+            );
+          }
+          return shown.count();
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(26);
     await saveTeam(page);
     await expect(page.getByTestId("team-saved-message")).toContainText("Otters");
     await expect(page.getByTestId("custom-team-list")).toContainText("Otters");
@@ -113,18 +131,17 @@ test.describe("A saved team's page", () => {
     await saveTeam(page);
 
     await editTeam(page, "Page Team");
-    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("team-step-name").click();
     await expect(page.getByTestId("custom-team-abbreviation-input")).toHaveValue(short);
     // A saved roster is never replaced by a random one.
     await expect(page.getByTestId("custom-team-regenerate-defaults-button")).toBeHidden();
-    await page.getByTestId("team-editor-back").click();
-    await page.getByTestId("team-card-look").click();
+    await page.getByTestId("team-step-look").click();
     await expect(page.getByTestId("look-tab-colors")).toBeVisible();
-    await page.getByTestId("team-editor-back").click();
 
     const saved = await openPlayer(page);
     await expect(saved.getByTestId("custom-team-player-position-select")).toHaveValue(position);
     await expect(saved.getByTestId("custom-team-player-handedness-select")).toHaveValue(hand);
+    await page.getByTestId("player-tab-ratings").click();
     await expect(saved.getByTestId("locked-contact")).toBeVisible();
   });
 
@@ -132,7 +149,7 @@ test.describe("A saved team's page", () => {
     await openWholeNewTeam(page, "Keep Asking");
     await saveTeam(page);
     await editTeam(page, "Keep Asking");
-    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("team-step-name").click();
     await page.getByTestId("custom-team-name-input").fill("Other Name");
     await page.getByTestId("custom-team-cancel-button").click();
     const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
@@ -148,52 +165,28 @@ test.describe("A player's screen", () => {
   test("appearance controls fit and do not offer beard sliders", async ({ page }) => {
     await openWholeNewTeam(page);
     const player = await openPlayer(page);
-    const appearance = player.getByRole("region", { name: "Appearance and body" });
-    const face = appearance.getByRole("group", { name: "Face", exact: true });
 
     for (const name of ["Goatee", "Full beard", "Scruff"]) {
-      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
-    }
-    await face.getByRole("button", { name: "Next face" }).click();
-    for (const name of ["Goatee", "Full beard", "Scruff"]) {
-      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
+      await expect(player.getByLabel(name, { exact: true })).toHaveCount(0);
     }
 
-    const controls = [
-      face.getByRole("button", { name: "Previous face" }),
-      face.getByRole("button", { name: "Next face" }),
-      ...[
-        "Complexion adjustment",
-        "Height (feet)",
-        "Height (inches)",
-        "Build",
-        "Muscle definition",
-        "High socks",
-        "Long sleeves",
-        "Batting gloves",
-        "Batting gloves color",
-        "Shoes",
-        "Fielding glove color",
-        "Bat color",
-      ].map((name) => appearance.getByLabel(name, { exact: true })),
-    ];
-    for (const control of controls) {
-      await expect(control).toBeVisible();
-      await expect(control).toBeEnabled();
-      const bounds = await control.evaluate((element) => {
-        const { left, right, width } = element.getBoundingClientRect();
-        return { left, right, width, viewportWidth: window.innerWidth };
-      });
-      expect(bounds.width).toBeGreaterThan(0);
-      expect(bounds.left).toBeGreaterThanOrEqual(0);
-      expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth);
+    await page.getByTestId("player-tab-face").click();
+    const faces = player.getByTestId("face-grid");
+    const chosen = faces.getByRole("radio").nth(2);
+    await chosen.check();
+    await expect(chosen).toBeChecked();
+
+    await page.getByTestId("player-tab-body").click();
+    await expect(player.getByTestId("player-height")).toBeVisible();
+    await expect(player.getByLabel("Build")).toBeVisible();
+    await expect(player.getByRole("button", { name: "Taller" })).toBeEnabled();
+
+    await page.getByTestId("player-tab-gear").click();
+    for (const name of ["High socks", "Long sleeves"]) {
+      await expect(player.getByLabel(name, { exact: true })).toBeVisible();
     }
+    await expect(player.getByRole("radiogroup", { name: "Batting gloves" })).toBeVisible();
     await expectNoSidewaysScroll(page);
-
-    const battingGloves = appearance.getByLabel("Batting gloves", { exact: true });
-    const wasChecked = await battingGloves.isChecked();
-    await battingGloves.setChecked(!wasChecked);
-    await expect(battingGloves).toBeChecked({ checked: !wasChecked });
   });
 
   test("saves a player's appearance and body after a reload", async ({ page }) => {
@@ -203,26 +196,35 @@ test.describe("A player's screen", () => {
 
     const player = await openPlayer(page);
     const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
-    await expect(player.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
 
-    const face = player.getByRole("group", { name: "Face", exact: true });
-    const counter = face.getByRole("status");
-    const originalFace = await counter.innerText();
-    await face.getByRole("button", { name: "Next face" }).click();
-    await expect(counter).not.toHaveText(originalFace);
-    const chosenFace = await counter.innerText();
+    await page.getByTestId("player-tab-face").click();
+    const faces = player.getByTestId("face-grid");
+    const originalFace = await faces.locator("input:checked").getAttribute("data-testid");
+    // The locator is live, so read the id before checking or it points at a different face.
+    const chosenFace = await faces
+      .locator("input:not(:checked)")
+      .first()
+      .getAttribute("data-testid");
+    expect(chosenFace).toBeTruthy();
+    expect(chosenFace).not.toBe(originalFace);
+    await faces.getByTestId(chosenFace!).check();
+    await expect(faces.locator("input:checked")).toHaveAttribute("data-testid", chosenFace!);
 
+    await page.getByTestId("player-tab-body").click();
     const build = player.getByLabel("Build");
     const originalBuild = await build.inputValue();
-    const chosenBuild = originalBuild === "1" ? "-1" : "1";
-    await build.focus();
-    await build.press(chosenBuild === "-1" ? "Home" : "End");
+    const chosenBuild = Number(originalBuild) < 0 ? "1" : "-1";
+    await build.fill(chosenBuild);
     await expect(build).toHaveValue(chosenBuild);
 
-    await player.getByLabel("Height (feet)").fill("6");
-    const heightInches = player.getByLabel("Height (inches)");
-    await heightInches.fill("4");
-    await heightInches.fill("3");
+    const height = player.getByTestId("player-height");
+    const originalHeight = await height.innerText();
+    const taller = player.getByRole("button", { name: "Taller" });
+    await (
+      (await taller.isEnabled()) ? taller : player.getByRole("button", { name: "Shorter" })
+    ).click();
+    await expect(height).not.toHaveText(originalHeight);
+    const chosenHeight = await height.innerText();
     await saveTeam(page);
 
     await page.reload();
@@ -230,13 +232,14 @@ test.describe("A player's screen", () => {
     await editTeam(page, "Appearance Team");
     const savedPlayer = await openPlayer(page);
     await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
-    await expect(savedPlayer.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
-    await expect(
-      savedPlayer.getByRole("group", { name: "Face", exact: true }).getByRole("status"),
-    ).toHaveText(chosenFace);
+    await page.getByTestId("player-tab-face").click();
+    await expect(savedPlayer.getByTestId("face-grid").locator("input:checked")).toHaveAttribute(
+      "data-testid",
+      chosenFace ?? "",
+    );
+    await page.getByTestId("player-tab-body").click();
     await expect(savedPlayer.getByLabel("Build")).toHaveValue(chosenBuild);
-    await expect(savedPlayer.getByLabel("Height (feet)")).toHaveValue("6");
-    await expect(savedPlayer.getByLabel("Height (inches)")).toHaveValue("3");
+    await expect(savedPlayer.getByTestId("player-height")).toHaveText(chosenHeight);
   });
 
   test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
@@ -276,7 +279,7 @@ test.describe("A player's screen", () => {
     await openPlayer(page);
     const name = page.getByTestId("custom-team-player-name-input");
     const first = await name.inputValue();
-    await expect(page.getByTestId("previous-player")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByTestId("previous-player")).toBeDisabled();
     await page.getByTestId("next-player").click();
     await expect(name).not.toHaveValue(first);
     await page.getByTestId("previous-player").click();
@@ -344,19 +347,15 @@ test.describe("The team editor on a phone", () => {
     }
   });
 
-  test("mobile preview actions sit below the picture, clear of the face", async ({
+  test("turn buttons sit at the edges of the picture, clear of the face", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
     await openWholeNewTeam(page);
-    let player = await openPlayer(page);
-    if ((await player.getByLabel("Position").inputValue()) === "DH") {
-      await page.getByTestId("team-editor-back").click();
-      player = await openPlayer(page, { at: 1 });
-    }
+    const player = await openPlayer(page);
     const model = page.getByTestId("uniform-model");
     if (!(await model.isVisible())) test.skip(true, "This browser has no 3D preview.");
-    await expect(model).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
 
     const picture = model.getByRole("img");
     const pictureBox = await picture.boundingBox();
@@ -364,69 +363,46 @@ test.describe("The team editor on a phone", () => {
     expect(pictureBox!.height).toBeGreaterThan(50);
     const viewport = page.viewportSize()!;
 
-    const faceZoom = model.getByRole("button", { name: "Zoom in on face" });
-    const equipment = model.getByRole("button", { name: /^Show (fielding glove|bat)$/ });
-    await expect(faceZoom).toBeVisible();
-    await expect(equipment).toBeVisible();
-    for (const action of [faceZoom, equipment]) {
-      const actionBox = await action.boundingBox();
-      expect(actionBox).not.toBeNull();
-      // The preview controls are below the picture, so they cannot cover the player's face.
-      expect(actionBox!.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height);
-      expect(actionBox!.x).toBeGreaterThanOrEqual(0);
-      expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(viewport.width);
-      expect(actionBox!.y).toBeGreaterThanOrEqual(0);
-      expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(viewport.height);
+    const turnLeft = model.getByRole("button", { name: "Turn left" });
+    const turnRight = model.getByRole("button", { name: "Turn right" });
+    await expect(turnLeft).toBeVisible();
+    await expect(turnRight).toBeVisible();
+    const leftBox = await turnLeft.boundingBox();
+    const rightBox = await turnRight.boundingBox();
+    expect(leftBox).not.toBeNull();
+    expect(rightBox).not.toBeNull();
+    const center = pictureBox!.x + pictureBox!.width / 2;
+    // The buttons stand at the two edges, so the face in the middle stays clear.
+    expect(leftBox!.x + leftBox!.width).toBeLessThan(center);
+    expect(rightBox!.x).toBeGreaterThan(center);
+    for (const actionBox of [leftBox!, rightBox!]) {
+      expect(actionBox.y).toBeGreaterThanOrEqual(pictureBox!.y - 1);
+      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(
+        pictureBox!.y + pictureBox!.height + 1,
+      );
+      expect(actionBox.x).toBeGreaterThanOrEqual(0);
+      expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(viewport.width);
+      expect(actionBox.y).toBeGreaterThanOrEqual(0);
+      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(viewport.height);
     }
 
-    await faceZoom.click();
-    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
-    const initialEquipmentAction = await equipment.innerText();
-    const nextEquipmentAction =
-      initialEquipmentAction === "Show bat" ? "Show fielding glove" : "Show bat";
-    await equipment.click();
-    await expect(
-      model.getByRole("button", { name: nextEquipmentAction, exact: true }),
-    ).toBeVisible();
-    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
-    await equipment.click();
-    await expect(
-      model.getByRole("button", { name: initialEquipmentAction, exact: true }),
-    ).toBeVisible();
-    await expect(model.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    await turnLeft.click();
+    await expect(turnLeft).toBeVisible();
+    await expect(turnRight).toBeVisible();
 
+    await page.getByTestId("player-tab-gear").click();
     const highSocks = player.getByLabel("High socks");
     const longSleeves = player.getByLabel("Long sleeves");
-    const battingGloves = player.getByLabel("Batting gloves", { exact: true });
     await expect(highSocks).toBeVisible();
     await expect(longSleeves).toBeVisible();
-    await expect(battingGloves).toBeVisible();
+    await expect(player.getByRole("radiogroup", { name: "Batting gloves" })).toBeVisible();
     const highSocksBox = await highSocks.boundingBox();
     const longSleevesBox = await longSleeves.boundingBox();
-    const battingGlovesBox = await battingGloves.boundingBox();
     expect(highSocksBox).not.toBeNull();
     expect(longSleevesBox).not.toBeNull();
-    expect(battingGlovesBox).not.toBeNull();
     expect(Math.abs(highSocksBox!.y - longSleevesBox!.y)).toBeLessThan(2);
-    expect(Math.abs(highSocksBox!.x - battingGlovesBox!.x)).toBeLessThan(2);
     expect(longSleevesBox!.x).toBeGreaterThan(highSocksBox!.x);
-
-    // Measure the groups, since wrapped labels can shift the controls within a row.
-    const gloveSelect = await player.getByLabel("Batting gloves color").locator("..").boundingBox();
-    const shoesSelect = await player.getByLabel("Shoes").locator("..").boundingBox();
-    const gloveColor = await player.getByLabel("Fielding glove color").locator("..").boundingBox();
-    const batColor = await player.getByLabel("Bat color").locator("..").boundingBox();
-    expect(gloveSelect).not.toBeNull();
-    expect(shoesSelect).not.toBeNull();
-    expect(gloveColor).not.toBeNull();
-    expect(batColor).not.toBeNull();
-    expect(Math.abs(gloveSelect!.y - shoesSelect!.y)).toBeLessThan(2);
-    expect(Math.abs(gloveColor!.y - batColor!.y)).toBeLessThan(2);
-    expect(gloveColor!.y).toBeGreaterThanOrEqual(gloveSelect!.y + gloveSelect!.height);
-    expect(batColor!.y).toBeGreaterThanOrEqual(shoesSelect!.y + shoesSelect!.height);
-    expect(Math.abs(gloveSelect!.x - gloveColor!.x)).toBeLessThan(2);
-    expect(Math.abs(shoesSelect!.x - batColor!.x)).toBeLessThan(2);
-    expect(shoesSelect!.x).toBeGreaterThan(gloveSelect!.x);
+    await expectNoSidewaysScroll(page);
   });
 
   test("fits the width on every step and on a player's screen", async ({ page }) => {

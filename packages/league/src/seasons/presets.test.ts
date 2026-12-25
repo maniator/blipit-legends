@@ -15,6 +15,7 @@ describe("season formats", () => {
       let made = 0;
       const { games } = generateSchedule({
         masterSeed: "formats",
+        leagueIndex: 0,
         rulesetVersion: CURRENT_RULESET_VERSION,
         seasonId: "s_1",
         teamIds,
@@ -61,6 +62,7 @@ describe("season formats", () => {
     const schedule = (divisions: string[][], gamesPerTeam = 60) =>
       generateSchedule({
         masterSeed: "s",
+        leagueIndex: 0,
         rulesetVersion: CURRENT_RULESET_VERSION,
         seasonId: "s_1",
         teamIds: [..."abcdefgh"],

@@ -12,7 +12,7 @@ const pick = (page: Page, group: "main" | "accent", name: string) =>
 const saveColors = async (page: Page, team: string, main: string, accent: string) => {
   const row = page.getByTestId("custom-team-list-item").filter({ hasText: team });
   await row.getByTestId("custom-team-edit-button").click();
-  await page.getByTestId("team-card-look").click();
+  await page.getByTestId("team-step-look").click();
   await pick(page, "main", main);
   await pick(page, "accent", accent);
   await page.getByTestId("custom-team-save-button").click();

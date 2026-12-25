@@ -7,6 +7,7 @@ describe("generateSchedule", () => {
   it("gives every game its own permanent ID", () => {
     const { games } = generateSchedule({
       masterSeed: "seed",
+      leagueIndex: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       teamIds: ["ct_a", "ct_b"],
       gamesPerTeam: 4,

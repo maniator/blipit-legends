@@ -277,6 +277,11 @@ export function describeOldDatabase(name: string): void {
         const season = await (await getDb()).seasons.findOne(id).exec();
         const finished = await LeagueStore.getSeasonGames(id, "completed");
         const teams = await LeagueStore.getSeasonTeams(id);
+        const seedById = new Map(finished.map((game) => [game.id, game.derivedSeed]));
+        expect(
+          planned.filter((game) => seedById.get(game.id) !== game.derivedSeed),
+          "games that lost the seed they were scheduled with",
+        ).toEqual([]);
         const finals = finished.filter((game) => finalGameNumber(game) !== null);
         const decider = finals.sort((a, b) => a.gameDay - b.gameDay).at(-1);
         // The winner of the final's last game, or first place in seasons without a final.

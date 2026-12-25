@@ -8,7 +8,9 @@
 import { deriveDivisionStandings } from "./divisions";
 import { finalScoreOf } from "./finalScore";
 import { isPlayoffGame, playoffGameId, playoffGameOf, type PlayoffRound } from "./playoffGames";
+import { REPEATABLE_SEASON_RULESET } from "./rulesetVersion";
 import { deriveScheduledGameSeed } from "./scheduledGameSeed";
+import { playoffGameSeed } from "./seasonSeed";
 import { countRecords, deriveStandings, rankTeams } from "./standings";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord, TeamStandingRow } from "./types";
 
@@ -206,7 +208,8 @@ export const finalSeriesOf = (
   playoffSeriesOf(seasonGames, rules).find(({ round }) => round === "final") ?? null;
 
 type Teams = Pick<SeasonTeamRecord, "id" | "customTeamId">[];
-type SeasonOfPlayoffs = SeasonRules & Pick<SeasonRecord, "id" | "leagues" | "featureFlags">;
+type SeasonOfPlayoffs = SeasonRules &
+  Pick<SeasonRecord, "id" | "masterSeed" | "leagues" | "featureFlags">;
 
 interface PlayoffInput {
   season: SeasonOfPlayoffs;
@@ -313,15 +316,18 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
         seriesId: `${season.id}:${round}`,
         status: "scheduled",
         boxscore: null,
-        // The day is past every round of the regular season, and no two games that day have the
-        // same teams, so no other game has this seed.
-        derivedSeed: deriveScheduledGameSeed({
-          seasonId: season.id,
-          seasonRoundIdx: gameDay,
-          gameInSeriesIdx: number - 1,
-          homeCustomTeamId: customTeamIdOf(home),
-          awayCustomTeamId: customTeamIdOf(away),
-        }),
+        derivedSeed:
+          season.rulesetVersion >= REPEATABLE_SEASON_RULESET
+            ? playoffGameSeed({ round, number }, season.masterSeed)
+            : // The day is past every round of the regular season, and no two games that day have
+              // the same teams, so no other game has this seed.
+              deriveScheduledGameSeed({
+                seasonId: season.id,
+                seasonRoundIdx: gameDay,
+                gameInSeriesIdx: number - 1,
+                homeCustomTeamId: customTeamIdOf(home),
+                awayCustomTeamId: customTeamIdOf(away),
+              }),
         completedAt: null,
         claimedBy: null,
       };

@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   disableAnimations,
+  pressSave,
   resetAppState,
   waitForLogLines,
   waitForNewGameDialog,
@@ -30,7 +31,7 @@ async function createAndSaveTeam(
     timeout: 3_000,
   });
   await page.getByTestId("custom-team-name-input").fill(name);
-  await page.getByTestId("custom-team-save-button").click();
+  await pressSave(page);
   await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
     timeout: 5_000,
   });

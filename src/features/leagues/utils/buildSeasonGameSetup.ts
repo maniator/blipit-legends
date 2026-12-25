@@ -13,6 +13,7 @@ import {
   MEASUREMENT_EFFECTS_RULESET,
   resolveRole,
   scheduledTimeOfDay,
+  seasonKeyOf,
 } from "@blipit/league";
 import {
   customTeamToBenchRoster,
@@ -133,7 +134,11 @@ export async function buildSeasonGameSetup(
     // seasonGames collection and advance currentGameDay when the game ends.
     seasonGameId: game.id,
     timeOfDay: scheduledTimeOfDay(game.derivedSeed),
-    umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
+    umpires: umpiresForSeasonGame({
+      seasonKey: seasonDoc ? seasonKeyOf(seasonDoc) : game.seasonId,
+      game,
+      schedule,
+    }),
     playerOverrides: {
       away: awayPlayers,
       home: homePlayers,

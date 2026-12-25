@@ -21,6 +21,7 @@ const generateSchedule = (input: Omit<GenerateScheduleInput, "newGameId">) =>
 
 const BASE_INPUT = {
   masterSeed: "testseed_abc123",
+  leagueIndex: 0,
   rulesetVersion: 2,
   seasonId: "s_testseason01",
 };

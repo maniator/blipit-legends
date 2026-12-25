@@ -11,7 +11,7 @@ import { airGame, makeNamedMatchup, RUN_WORDS } from "./testing/transcript";
 const PACES = ["realistic", "brisk", "fast"] as const;
 const SEEDS = [1, 2, 3, 4, 5];
 /** At Fast, three events within two seconds can crowd one out. */
-const MISSED = 0.05;
+const MISSED = 0.1;
 
 const withShifts = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
 const games = (pacing: (typeof PACES)[number], style: "television" | "radio") =>

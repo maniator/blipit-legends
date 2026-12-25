@@ -45,6 +45,7 @@ const teamIds = teams.map(({ id }) => id);
 let made = 0;
 const { games } = generateSchedule({
   masterSeed: "spring",
+  leagueIndex: 0,
   rulesetVersion: CURRENT_RULESET_VERSION,
   teamIds,
   gamesPerTeam: 14,

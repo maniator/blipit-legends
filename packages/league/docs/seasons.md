@@ -16,7 +16,20 @@ A season has teams, a list of scheduled games, and the rest of each pitcher. Wha
 - **Home games are even.** `meetOnce` seats the teams in a circle where one keeps its seat and the others move on by one each round. A team is home and away in turn, and pairs that meet again swap. Nobody hosts more than one series more or less than they visit.
 - **With two divisions of four** (`divisionRounds.ts`) a team meets each rival of its division four times and each other team of the league twice, half of them at home. The order is shuffled until nobody has more than two series in a row at home or away, or meets the same team twice running. The second half repeats the first with homes swapped.
 
-Each game gets a `derivedSeed` from the season, its round, its place in the series, and the two teams. It is stored with the game and never worked out again. `scheduledTimeOfDay` works out from it whether the game is played by day, at sunset or at night. That isn't stored, so changing the rule changes the games of every league.
+### One seed for the whole season
+
+Only a season's `masterSeed` is drawn at random. Everything else that is left to chance follows from it, so the same seed with the same teams gives the same season, playoffs included, on any device and in any order of play (`seasonSeed.ts`):
+
+- **Each game's `derivedSeed`** is a hash of the master seed and the game's place: league, round, series and game for the regular season, round and game number for the playoffs. Nothing is counted and nothing is drawn later, so adding, leaving out or reordering games changes no other game. The two teams aren't part of it: a playoff game has its seed before anyone knows who will play it.
+- **Umpires** go by `seasonKeyOf`.
+- **The last tie-break** goes by the random IDs of the season's teams. `dealSeasonTeamIds` hands those out in an order that the seed draws.
+- **IDs never decide anything.** They are random, so the schedule takes the teams in the order it is given and doesn't sort them.
+
+What a manager decides in a game changes that game and what follows from it: the rest of both teams' pitchers, the standings, and who meets whom in the playoffs. No other game gets another seed. `src/test/seasons` in the app plays whole seasons to check all of this.
+
+Seasons from before version 6 go by their random season ID and the teams instead (`scheduledGameSeed.ts`), and finish that way.
+
+A game's seed is stored with it and never worked out again. `scheduledTimeOfDay` works out from it whether the game is played by day, at sunset or at night. That isn't stored, so changing the rule changes the games of every league.
 
 ## Standings and ties
 
@@ -24,7 +37,7 @@ Each game gets a `derivedSeed` from the season, its round, its place in the seri
 
 1. **Head to head:** the share of games won against the other tied teams.
 2. **Run differential** over the season.
-3. **A coin flip** that always lands the same way: the order of the teams' random IDs.
+3. **A coin flip** that always lands the same way: the order of the season teams' IDs, which the season's seed deals out.
 
 All tied teams are compared together. When a step leaves only some of them, those start again from step 1. Once first place is settled, the rest start over too. `wonTieBy` says which step decided, and `titleRace` explains how the champion got there.
 
@@ -77,7 +90,7 @@ Several seasons can be active at once, but a team plays in only one of them. `se
 `teamGames` lists every game of one team across all seasons, each once, and says what it was for: a season, its playoffs, or an exhibition. League games come from the schedule, so forfeits count, though they have no stat lines. Three things need care:
 
 - Before 2026-12-22 a watched league game was saved under an ID of its own. It is matched to the schedule by its seed and score.
-- A season that was imported twice is there twice. Its copy only adds games that the original doesn't have.
+- A season that was imported twice is there twice. Its copy only adds games that the original doesn't have. Two seasons from the same seed have the same games too, but both count.
 - A league game whose season isn't stored any more keeps its kind, without a season. One that was watched before 2026-12-22 can't be told from an exhibition then.
 
 ## Looking back
@@ -98,5 +111,6 @@ height-based estimate or stored weight; earlier versions do not apply measuremen
 | 3       | Ties go to the games between the teams first                                          |
 | 4       | Player height and weight affect gameplay                                              |
 | 5       | Height and body shape determine estimated weight                                      |
+| 6       | One seed decides the whole season, playoffs included, and random IDs decide nothing   |
 
 To change a rule that affects results: raise `CURRENT_RULESET_VERSION`, give the change a named constant next to the others in `rulesetVersion.ts`, and choose the old or new way by the version passed in. A season must play on by the rules it began with.

@@ -74,7 +74,7 @@ export interface SeasonGameRecord {
   status: "scheduled" | "in_progress" | "completed";
   /** Full boxscore once complete; null while pending. */
   boxscore?: Record<string, unknown> | null;
-  /** Seed derived from the season masterSeed + game slot for deterministic RNG. */
+  /** Decides the luck of the game. Stored when the game is added, and never worked out again. */
   derivedSeed: string;
   completedAt?: number | null;
   /** Token identifying the session currently simulating this game. */

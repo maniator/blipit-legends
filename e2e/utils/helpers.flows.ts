@@ -156,8 +156,14 @@ export async function seedSaveData(
 export async function loadLocalSaveByName(page: Page, saveName: string): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId("home-load-saves-button").click();
-  await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 15_000 });
+  const saves = page.getByTestId("saves-page");
+  // A busy phone can miss the first tap, so keep trying until the list is there.
+  await expect(async () => {
+    if (!(await saves.isVisible())) {
+      await page.getByTestId("home-load-saves-button").click({ timeout: 2_000 });
+    }
+    await expect(saves).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   const saveRow = page.getByTestId("saves-list-item").filter({ hasText: saveName });
   await expect(saveRow).toBeVisible({ timeout: 15_000 });
   await saveRow.getByTestId("load-save-button").click();

@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 import { setFull, useDeviceThatCanFill } from "../utils/deviceSpace";
-import { goAhead, importTeamsFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  goAhead,
+  importTeamsFixture,
+  pressSave,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 test("a game on a full device says it isn't saved, until it is again", async ({ page }) => {
   await useDeviceThatCanFill(page);
@@ -86,7 +92,7 @@ test("the notice below a page leaves its buttons within reach on a small phone",
   await resetAppState(page);
   await page.goto("/teams/new");
   await page.getByTestId("custom-team-regenerate-defaults-button").click();
-  await page.getByTestId("custom-team-save-button").click();
+  await pressSave(page);
   const remove = page.getByTestId("custom-team-delete-button").first();
   await expect(remove).toBeVisible({ timeout: 10_000 });
   await setFull(page, true);

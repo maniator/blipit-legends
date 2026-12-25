@@ -67,6 +67,7 @@ describe("umpiresForSeasonGame", () => {
   const makeSchedule = (seasonId: string, seriesLength = 2) =>
     generateSchedule({
       masterSeed: "abc",
+      leagueIndex: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       teamIds,
       gamesPerTeam: 7 * seriesLength,
@@ -77,7 +78,7 @@ describe("umpiresForSeasonGame", () => {
 
   const games = makeSchedule("season-1");
   const assign = (game: (typeof games)[number]) =>
-    umpiresForSeasonGame({ seasonId: "season-1", game: game, schedule: games });
+    umpiresForSeasonGame({ seasonKey: "season-1", game: game, schedule: games });
 
   it("never books an umpire twice on one day", () => {
     const days = new Set(games.map((g) => g.gameDay));
@@ -91,9 +92,10 @@ describe("umpiresForSeasonGame", () => {
   it("has enough umpires for the eight games a day of two leagues", () => {
     const leagues = ["e", "w"].map((name) => teamIds.map((id) => `${name}_${id}`));
     const all = leagues.flatMap(
-      (ids) =>
+      (ids, leagueIndex) =>
         generateSchedule({
-          masterSeed: ids[0],
+          masterSeed: "abc",
+          leagueIndex,
           rulesetVersion: CURRENT_RULESET_VERSION,
           teamIds: ids,
           divisions: [ids.slice(0, 4), ids.slice(4)],
@@ -107,7 +109,7 @@ describe("umpiresForSeasonGame", () => {
       const ids = all
         .filter((game) => game.gameDay === day)
         .flatMap((game) =>
-          idsOf(umpiresForSeasonGame({ seasonId: "season-1", game, schedule: all })),
+          idsOf(umpiresForSeasonGame({ seasonKey: "season-1", game, schedule: all })),
         );
       expect(ids).toHaveLength(32);
       expect(new Set(ids).size).toBe(32);
@@ -120,7 +122,7 @@ describe("umpiresForSeasonGame", () => {
       const series = long
         .filter((g) => g.seriesId === seriesId)
         .sort((a, b) => a.gameDay - b.gameDay)
-        .map((g) => umpiresForSeasonGame({ seasonId: "season-1", game: g, schedule: long }));
+        .map((g) => umpiresForSeasonGame({ seasonKey: "season-1", game: g, schedule: long }));
       expect(new Set(series.map(crewKey)).size).toBe(1);
       for (let i = 1; i < series.length; i++) {
         expect(series[i].plate).toEqual(series[i - 1].first);
@@ -144,7 +146,7 @@ describe("umpiresForSeasonGame", () => {
     const reversed = [...games].reverse();
     for (const game of games) {
       expect(
-        umpiresForSeasonGame({ seasonId: "season-1", game: game, schedule: reversed }),
+        umpiresForSeasonGame({ seasonKey: "season-1", game: game, schedule: reversed }),
       ).toEqual(assign(game));
     }
   });
@@ -165,7 +167,7 @@ describe("umpiresForSeasonGame", () => {
     for (let i = 0; i < seasons; i++) {
       const seasonId = `se_${(i * 7919 + 100000).toString(36)}`;
       for (const game of games) {
-        const { id } = umpiresForSeasonGame({ seasonId, game, schedule: games }).plate;
+        const { id } = umpiresForSeasonGame({ seasonKey: seasonId, game, schedule: games }).plate;
         counts.set(id, counts.get(id)! + 1);
       }
     }
@@ -189,7 +191,7 @@ describe("umpiresForSeasonGame", () => {
     const game = { seriesId: "s", gameDay: 0 };
     for (let i = 0; i < seasons; i++) {
       const seasonId = `se_${(i * 7919 + 100000).toString(36)}`;
-      const key = crewKey(umpiresForSeasonGame({ seasonId, game, schedule: [game] }));
+      const key = crewKey(umpiresForSeasonGame({ seasonKey: seasonId, game, schedule: [game] }));
       openers.set(key, (openers.get(key) ?? 0) + 1);
     }
     expect(openers.size).toBe(10);

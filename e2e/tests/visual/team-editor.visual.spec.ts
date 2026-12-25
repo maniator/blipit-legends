@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
+  pressSave,
   resetAppState,
   saveCurrentGame,
   waitForLogLines,
@@ -57,11 +58,13 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //     the device-level viewports for other tests.
 //   • Saves modal: desktop + iphone-15 only (sufficient coverage of the row layout).
 
-/** The editor's picture has the players in 3D, which take a while without a graphics card. */
-const waitForPlayers = (page: Page) =>
-  expect(page.locator('[data-testid="uniform-model"][data-ready="true"]')).toBeVisible({
-    timeout: 60_000,
-  });
+/** The editor's picture has the players in 3D, which take a while without a graphics card.
+ *  On a phone the players step hides that picture, so it can be ready without being on screen. */
+const waitForPlayers = async (page: Page) => {
+  const model = page.getByTestId("uniform-model");
+  await expect(model).toBeAttached({ timeout: 15_000 });
+  await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+};
 
 /** Helper: navigate to Manage Teams, click Create, click Generate Defaults, and
  *  fill in a deterministic team name. Returns once the name input is stable. */
@@ -81,7 +84,7 @@ async function createAndSaveTeam(
   name: string,
 ): Promise<void> {
   await openCreateEditorWithName(page, name);
-  await page.getByTestId("custom-team-save-button").click();
+  await pressSave(page);
   await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
     timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
   });
@@ -123,7 +126,7 @@ test.describe("Visual — Stage 2B: Manage Teams screen", () => {
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Snapshot City Sox");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("custom-team-list").getByText("Snapshot City Sox")).toBeVisible(
         {
           timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
@@ -254,14 +257,14 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Visual Edit Team");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("custom-team-list").getByText("Visual Edit Team")).toBeVisible({
         timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
       });
 
       // Open edit mode for the saved team.
       await page.getByTestId("custom-team-edit-button").first().click();
-      await expect(page.getByTestId("team-card-name")).toContainText("Visual Edit Team");
+      await expect(page.getByTestId("team-editor-title")).toContainText("Visual Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
@@ -531,7 +534,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Route Edit Team");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("custom-team-list").getByText("Route Edit Team")).toBeVisible({
         timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
       });
@@ -540,7 +543,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page).toHaveURL(/\/teams\/.+\/edit/);
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-      await expect(page.getByTestId("team-card-name")).toContainText("Route Edit Team");
+      await expect(page.getByTestId("team-editor-title")).toContainText("Route Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
       await waitForPlayers(page);

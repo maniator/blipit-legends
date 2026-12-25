@@ -48,15 +48,16 @@ interface SeasonCrew {
  * The crew number leads the key because FNV-1a barely mixes the last characters: at the end,
  * two crews would open half of all seasons.
  */
-const crewsForSeason = (seasonId: string): SeasonCrew[] =>
+const crewsForSeason = (seasonKey: string): SeasonCrew[] =>
   UMPIRE_CREWS.map((crew, i) => ({
     crew,
-    firstTurn: hashToIndex(`${i}:umpire-turn:${seasonId}`, 4),
-    key: fnv1a(`${i}:umpire-crew:${seasonId}`),
+    firstTurn: hashToIndex(`${i}:umpire-turn:${seasonKey}`, 4),
+    key: fnv1a(`${i}:umpire-crew:${seasonKey}`),
   })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
 interface SeasonGameUmpiresOptions {
-  seasonId: string;
+  /** What decides the crews of the season: `seasonKeyOf` in packages/league. */
+  seasonKey: string;
   /** The game to staff; must be part of `schedule`. */
   game: ScheduledSeriesGame;
   /** Every game of the season, in any order. */
@@ -71,7 +72,7 @@ interface SeasonGameUmpiresOptions {
  * crews, and never work back-to-back rounds while it has at most half as many.
  */
 export const umpiresForSeasonGame = ({
-  seasonId,
+  seasonKey,
   game,
   schedule,
 }: SeasonGameUmpiresOptions): GameUmpires => {
@@ -83,7 +84,7 @@ export const umpiresForSeasonGame = ({
     .map(([seriesId, days]) => ({ seriesId, days, firstDay: Math.min(...days) }))
     .sort((a, b) => a.firstDay - b.firstDay || (a.seriesId < b.seriesId ? -1 : 1));
 
-  const crews = crewsForSeason(seasonId);
+  const crews = crewsForSeason(seasonKey);
   const seriesIndex = Math.max(
     series.findIndex(({ seriesId }) => seriesId === game.seriesId),
     0,

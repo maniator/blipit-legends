@@ -1,6 +1,8 @@
 /** Ways through the team editor: its guide, a team's page and its players' screens. */
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { goAhead } from "./helpers.core";
+
 type RosterSection = "lineup" | "bench" | "pitchers";
 
 /** Opens the guide for a new team from the home screen. */
@@ -25,6 +27,13 @@ export const pressSave = async (page: Page): Promise<void> => {
   await expect(done.or(save).first()).toBeVisible();
   if (await done.isVisible()) await done.click();
   await save.click();
+  // A new team asks before its ratings are locked. An edit, or a save that
+  // still has problems, does not.
+  const lock = page.getByRole("alertdialog", { name: "Save and lock the ratings?" });
+  const landed = page.getByTestId("team-saved-message");
+  const problems = page.getByTestId("custom-team-editor-error-summary");
+  await expect(lock.or(landed).or(problems).first()).toBeVisible({ timeout: 15_000 });
+  if (await lock.isVisible()) await goAhead(page);
 };
 
 /** Saves the team and waits until the list says so. */
@@ -37,7 +46,7 @@ export const saveTeam = async (page: Page): Promise<void> => {
 export const editTeam = async (page: Page, name: string): Promise<void> => {
   const row = page.getByTestId("custom-team-list-item").filter({ hasText: name });
   await row.getByTestId("custom-team-edit-button").click();
-  await expect(page.getByTestId("team-card-name")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("team-step-name")).toBeVisible({ timeout: 15_000 });
 };
 
 /** Shows the lineup, bench and pitchers. A saved team has them on its page where they fit. */
@@ -105,10 +114,13 @@ export const openPlayer = async (
   await openRoster(page);
   const screen = page.getByTestId("custom-team-player-screen");
   for (let tries = 0; tries < 3; tries++) {
-    const row = page
-      .getByTestId(`custom-team-${section}-section`)
-      .getByTestId("custom-team-open-player")
-      .nth(at);
+    const sectionRoot = page.getByTestId(`custom-team-${section}-section`);
+    // A phone shows one part of the roster at a time.
+    if (!(await sectionRoot.isVisible())) {
+      const rosterSwitch = page.getByTestId(`roster-switch-${section}`);
+      if (await rosterSwitch.isVisible()) await rosterSwitch.click();
+    }
+    const row = sectionRoot.getByTestId("custom-team-open-player").nth(at);
     await expect(row).toBeVisible({ timeout: 15_000 });
     await row.scrollIntoViewIfNeeded();
     const playerId = (await row.getAttribute("id"))?.replace("open-player-", "");

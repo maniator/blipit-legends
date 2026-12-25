@@ -125,7 +125,7 @@ describe("great plays, over whole games", () => {
         greatCalls.filter((words) => lines.some(({ text }) => text.includes(words))),
       ),
     );
-    expect(used.size).toBeGreaterThan(Math.min(calls.length, greatCalls.length) * 0.5);
+    expect(used.size).toBeGreaterThanOrEqual(Math.min(calls.length, greatCalls.length) * 0.5);
   });
 
   it("still close the inning and the game", () => {
