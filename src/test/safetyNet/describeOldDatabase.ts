@@ -21,6 +21,7 @@ import {
 } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { SaveStore } from "@feat/saves/storage/saveStore";
@@ -29,6 +30,8 @@ import path from "path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
+import { BallgameDexieDb } from "@storage/dexieDb";
+import { copyRxCollectionsForTesting } from "@storage/isolatedRxCopy";
 
 vi.mock("@feat/gameplay/sim/headless", async (importActual) => ({
   ...(await importActual<typeof import("@feat/gameplay/sim/headless")>()),
@@ -67,7 +70,7 @@ const TIMEOUT_MS = 60_000;
 /** Every game left in the season is played pitch by pitch, over a minute on a slow GitHub machine. */
 const SEASON_TIMEOUT_MS = 240_000;
 
-/** The app has a place for these, but nothing in it writes them yet. */
+/** Older recordings predate the new engine. */
 const MAY_BE_EMPTY = ["engineGames", "engineEvents"];
 
 /** Deleted rows stay in the store, marked "1". */
@@ -129,7 +132,7 @@ function expectRecorded(file: string, value: unknown): void {
  */
 type OldLook = Omit<Partial<PlayerLook>, "height" | "beard"> & { height: number; beard: number[] };
 
-export function describeOldDatabase(name: string): void {
+export function describeOldDatabase(name: string, options: { newEngine?: boolean } = {}): void {
   describe(`the database recorded on ${name}`, () => {
     const file = path.join(RECORDINGS, `${name}.json`);
     const recording = JSON.parse(readFileSync(file, "utf8")) as Recording;
@@ -146,7 +149,10 @@ export function describeOldDatabase(name: string): void {
       async () => {
         const db = await getDb();
         for (const [collection, recorded] of recordedRows(recording)) {
-          if (!MAY_BE_EMPTY.includes(collection))
+          // New-engine saves and their events live in engineGames and engineEvents instead.
+          const legacyOnly =
+            options.newEngine && (collection === "events" || collection === "saves");
+          if (!MAY_BE_EMPTY.includes(collection) && !legacyOnly)
             expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
           const docs = await db[collection].find().exec();
           const rows = docs.map((doc) => doc.toJSON() as unknown as Row);
@@ -157,6 +163,52 @@ export function describeOldDatabase(name: string): void {
       },
       TIMEOUT_MS,
     );
+
+    if (options.newEngine)
+      it(
+        "opens a recorded live engine game with its recorded half innings",
+        async () => {
+          const recorded = recordedRows(recording);
+          const halves = recorded.get("engineEvents") ?? [];
+          const game = (recorded.get("engineGames") ?? []).find(
+            (row) => row.status === "live" && halves.some((half) => half.gameId === row.id),
+          );
+          expect(game, "a live game with recorded events").toBeDefined();
+          const expected = halves.filter((half) => half.gameId === game!.id).sort(byId);
+          expect(expected.length).toBeGreaterThan(0);
+          expect(
+            expected.every((half) => Array.isArray(half.events) && half.events.length > 0),
+          ).toBe(true);
+
+          const opened = await EngineGameStore.open(game!.id);
+          expect(opened.ok).toBe(true);
+          const actual = await EngineGameStore.readHalves(game!.id);
+          expect(actual.sort(byId)).toMatchObject(expected);
+        },
+        TIMEOUT_MS,
+      );
+
+    if (options.newEngine)
+      it(
+        "copies every recorded collection into the isolated destination",
+        async () => {
+          const source = await getDb();
+          const destination = new BallgameDexieDb(`isolated-copy-${name}`);
+          try {
+            await destination.open();
+            await copyRxCollectionsForTesting(source, destination, { sourceQuiesced: true });
+            for (const [collection] of recordedRows(recording)) {
+              const documents = await source[collection].find().exec();
+              const expected = documents.map((document) => document.toJSON() as unknown as Row);
+              const actual = (await destination.table(collection).toArray()) as Row[];
+              expect(actual.sort(byId), collection).toEqual(expected.sort(byId));
+            }
+          } finally {
+            await destination.delete();
+          }
+        },
+        TIMEOUT_MS,
+      );
 
     it(
       "shows the same teams, saves, standings and career stats",
