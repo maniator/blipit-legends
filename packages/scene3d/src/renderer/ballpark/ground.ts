@@ -12,13 +12,14 @@ import {
   Shape,
   ShapeGeometry,
   type Texture,
+  Vector3,
   Vector4,
 } from "three";
 import { DataUtils } from "three";
 
 import { penDirt, penEnds, penSpotAt } from "../../field/bullpen";
 import { BASES, RUBBER } from "../../field/geometry";
-import type { ParkDesign } from "./design";
+import { MOWINGS, type ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
@@ -139,7 +140,8 @@ const groundMaterial = (
     if (!bullpen) shader.uniforms.logoMap = { value: pictures.logos };
     shader.uniforms.wallMap = { value: wall.texture };
     shader.uniforms.wallMapFrame = { value: wall.frame };
-    shader.uniforms.mowing = { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) };
+    shader.uniforms.mowing = { value: MOWINGS.indexOf(design.mowing) };
+    shader.uniforms.clayMix = { value: new Vector3(...design.clay) };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",

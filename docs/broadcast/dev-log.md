@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — A park for every team
+
+- Asked for by the owner: each team's park with a look of its own, and the same fences, so that no score changes.
+- There are ten kinds of places, and each now has something of its own beyond right-center that the park is named for (`landmarks.ts`): a lighthouse, a foundry's chimneys, a wind pump, a lantern tower, a mill with its wheel, a copper water tower, an orchard's barn, mountains, a bridge and a cannery. How much city and how many trees stand around it follows from the place too.
+- Seats are in the club's color, as dark as painted plastic. The padding on the fence has six colors, all dark enough for a white ball. The outfield is mown in one of five patterns (rings and a fan are new) and the dirt has one of four tints.
+- All of it follows from the team's id and colors, so a park is the same on every device. The two demo teams' parks are written down in `parks.test.ts`, which also checks that fences and stands are the same in all ten.
+- Existing teams get a different park than they had, once.
+
 ## 2026-12-24 — Logos on the grass
 
 - Asked for by the owner: the Blipit logo and the home team's logo on the field, one on each side of home plate, as in a real stadium.

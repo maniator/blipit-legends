@@ -21,6 +21,7 @@ import {
 } from "three";
 
 import type { ParkDesign } from "./design";
+import { createLandmark, LANDMARK_AT, LANDMARK_CLEARING } from "./landmarks";
 import { BATTERS_EYE, fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { FACADES, type Photos } from "./photos";
@@ -257,6 +258,15 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   return new Mesh(geometry, material);
 };
 
+/** Nothing grows in front of what the park is named for: a tree there stands to one side of it. */
+const besideLandmark = (angle: number, metres: number): number => {
+  const free = LANDMARK_CLEARING / Math.min(metres, LANDMARK_AT.metres);
+  const off = angle - LANDMARK_AT.angle;
+  return Math.abs(off) < free
+    ? LANDMARK_AT.angle + (off < 0 ? -1 : 1) * (free + Math.abs(off))
+    : angle;
+};
+
 /** A crown made of several overlapping boughs, with a trunk's worth of gap beneath. */
 const crown = (seed: number): BufferGeometry => {
   const at: number[] = [];
@@ -323,8 +333,8 @@ const trees = (
   const matrix = new Matrix4();
   const color = new Color();
   for (let i = 0; i < count; i++) {
-    const angle = leaning(pick(design.seed, i, 71));
     const r = between(172, 330, pick(design.seed, i, 72) ** 1.4);
+    const angle = besideLandmark(leaning(pick(design.seed, i, 71)), r);
     const s = between(3.6, 7.5, pick(design.seed, i, 73));
     const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), i * 2.4);
     matrix.compose(
@@ -358,8 +368,9 @@ export const createSurroundings = (
   const night = a.floodlights > 0.8;
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal, a.floodlights);
-  const skyline = city(design, a, photos.facades, Math.round(130 * amount));
-  const wood = trees(design, detail, Math.round(230 * amount), night);
+  const skyline = city(design, a, photos.facades, Math.round(130 * amount * design.city));
+  const wood = trees(design, detail, Math.round(230 * amount * design.trees), night);
+  const landmark = createLandmark(design, a);
   const land = new Mesh(
     // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
     // from some angles they came out in front of the field.
@@ -375,7 +386,7 @@ export const createSurroundings = (
   land.name = "land";
   land.renderOrder = -9;
   const group = new Group();
-  group.add(land, skyline, wood, lamps);
+  group.add(land, skyline, wood, lamps, landmark.group);
   const halo = a.floodlights > 0 ? halos(banks, a.floodlights) : null;
   if (halo) group.add(halo.points);
   return {
@@ -394,6 +405,7 @@ export const createSurroundings = (
         mesh.geometry.dispose();
         (mesh.material as MeshStandardMaterial).dispose();
       }
+      landmark.dispose();
       wood.dispose();
       lamps.dispose();
       halo?.map.dispose();

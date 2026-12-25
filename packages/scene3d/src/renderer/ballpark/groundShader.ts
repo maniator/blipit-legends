@@ -19,6 +19,7 @@ uniform sampler2D grassPhoto;
 uniform sampler2D clayPhoto;
 uniform vec4 wallMapFrame;
 uniform float mowing;
+uniform vec3 clayMix;
 varying vec3 vGround;
 #ifdef BULLPEN
 // Metres from the edge of the dirt, which no formula here knows about.
@@ -111,7 +112,11 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float inner = below(grassIn, 0.0, 0.05);
   vec2 view = normalize(toEye.xz + 1e-4);
   float lie;
-  if (mowing > 1.5) lie = stripe(b + sway, 4.6, soft) * dot(view, vec2(0.7071, -0.7071)) + stripe(a + sway, 4.6, soft) * dot(view, vec2(-0.7071, -0.7071));
+  // The mower going round the plate in ever wider rings, and out from it and back, like a fan.
+  float reach = max(home, 0.5);
+  if (mowing > 3.5) lie = stripe(atan(p.x, -p.y) * 34.0 + sway * 0.5, 4.6, soft * 34.0 / reach) * dot(view, p / reach) * 1.15;
+  else if (mowing > 2.5) lie = stripe(home + sway, 4.6, soft) * dot(view, vec2(p.y, -p.x) / reach) * 0.7 + stripe(home + sway, 4.6, soft) * 0.4;
+  else if (mowing > 1.5) lie = stripe(b + sway, 4.6, soft) * dot(view, vec2(0.7071, -0.7071)) + stripe(a + sway, 4.6, soft) * dot(view, vec2(-0.7071, -0.7071));
   else {
     lie = stripe(p.x + sway, 4.6, soft) * dot(view, vec2(0.0, 1.0));
     if (mowing > 0.5) lie = lie * 0.8 + stripe(p.y + sway, 4.6, soft) * (0.45 + 0.55 * abs(view.x)) * 0.8;
@@ -169,7 +174,8 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
   worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
   clay *= 1.0 - 0.3 * worn * (0.6 + 0.8 * near.g);
-  vec3 cinder = mix(vec3(0.110, 0.049, 0.027), vec3(0.185, 0.086, 0.047), near.g) * (0.86 + 0.28 * mid.b) * grit;
+  clay *= clayMix;
+  vec3 cinder = clayMix * mix(vec3(0.110, 0.049, 0.027), vec3(0.185, 0.086, 0.047), near.g) * (0.86 + 0.28 * mid.b) * grit;
 
   vec3 color = mix(grass, cinder, track);
   color = mix(color, clay, dirt);
