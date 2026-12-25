@@ -35,7 +35,7 @@ vi.mock("./characters", () => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("UniformScene face zoom", () => {
+describe("UniformScene shots", () => {
   it("frames the face, survives resize and redressing, and restores normal framing", async () => {
     vi.stubGlobal(
       "requestAnimationFrame",
@@ -57,19 +57,24 @@ describe("UniformScene face zoom", () => {
     scene.resize(400, 600);
     await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     const normalDistance = camera.position.z;
-    scene.zoomFace(true);
-    expect(camera.position.y).toBeCloseTo(1.73);
+    scene.frameOn("face");
+    expect(camera.position.y).toBeCloseTo(1.695);
     expect(camera.position.z).toBeLessThan(normalDistance);
     const portraitDistance = camera.position.z;
     scene.resize(600, 400);
     expect(camera.position.z).toBeLessThanOrEqual(portraitDistance);
     await scene.dress(team, [SAMPLE_PLAYERS[0]]);
-    expect(camera.position.y).toBeCloseTo(1.73);
+    expect(camera.position.y).toBeCloseTo(1.695);
     await scene.dress(team, [{ ...SAMPLE_PLAYERS[0], id: "tall" }]);
-    expect(camera.position.y).toBeCloseTo(1.73 * 1.1);
+    expect(camera.position.y).toBeCloseTo(1.695 * 1.1);
+    // Somebody taller looks taller beside the edge of the picture, and lower down is the shoes.
+    scene.frameOn("whole");
+    expect(camera.position.y).toBeCloseTo(0.98);
+    scene.frameOn("legs");
+    expect(camera.position.y).toBeCloseTo(0.42 * 1.1);
     await scene.dress(team, SAMPLE_PLAYERS);
     expect(camera.position.y).toBeCloseTo(1.35);
-    scene.zoomFace(false);
+    scene.frameOn(undefined);
     await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     expect(camera.position.y).toBeCloseTo(1.5);
     scene.dispose();

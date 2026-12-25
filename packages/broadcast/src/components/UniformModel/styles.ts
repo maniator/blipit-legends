@@ -1,8 +1,6 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-import { QuietButton } from "../shared.styles";
-
 /** As large as whatever it is put in. */
 export const ModelFrame = styled.div`
   display: flex;
@@ -99,16 +97,3 @@ export const TurnButton = styled.button`
     outline-offset: 2px;
   }
 `;
-
-export const PreviewActions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: ${({ theme }) => theme.spacing.xs};
-  padding: ${({ theme }) => theme.spacing.xs};
-  background: ${({ theme }) => theme.colors.bgSurface};
-`;
-
-export const FaceButton = styled(QuietButton)``;
-
-export const EquipmentButton = FaceButton;
