@@ -11,6 +11,7 @@
  *   - Sub-PRNG key: `${masterSeed}:schedule`, seeded as:
  *       mulberry32(parseInt(fnv1a(`${masterSeed}:schedule`), 16) >>> 0)
  *   - It uses its own PRNG, so it never perturbs the global game PRNG.
+ *   - The IDs and seeds of the games are handed in. They are random, and not part of the draw.
  *   - seriesId is constructed deterministically from team IDs + round index
  *     (no PRNG calls for seriesId assignment).
  */
@@ -18,7 +19,6 @@ import { fnv1a, seededRandom } from "../base";
 import { divisionRounds } from "./divisionRounds";
 import { evenHomeRounds } from "./evenHomeRounds";
 import { EVEN_HOME_GAMES_RULESET } from "./rulesetVersion";
-import { deriveScheduledGameSeed } from "./scheduledGameSeed";
 import type { ScheduleRound, SeasonGameRecord } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -113,6 +113,8 @@ export interface GenerateScheduleInput {
   seasonTeamIdByCustomTeamId: Record<string, string>;
   /** Makes the permanent ID of each scheduled game. */
   newGameId: () => string;
+  /** Draws the random seed of each game: up to 32 bits in base 36. */
+  newSeed: () => string;
 }
 
 export interface GenerateScheduleResult {
@@ -189,6 +191,7 @@ export function generateSchedule(input: GenerateScheduleInput): GenerateSchedule
     seasonId,
     seasonTeamIdByCustomTeamId,
     newGameId,
+    newSeed,
   } = input;
 
   if (teamIds.length < 2) {
@@ -237,16 +240,7 @@ export function generateSchedule(input: GenerateScheduleInput): GenerateSchedule
           seriesId,
           status: "scheduled",
           boxscore: null,
-          // Use stable customTeamIds as seed inputs, not the random seasonTeamIds. seasonTeamIds
-          // are nanoid-generated and differ across two createSeason calls with the same
-          // masterSeed, which would break the "same seed → identical outcomes" contract.
-          derivedSeed: deriveScheduledGameSeed({
-            seasonId,
-            seasonRoundIdx,
-            gameInSeriesIdx: g,
-            homeCustomTeamId: home,
-            awayCustomTeamId: away,
-          }),
+          derivedSeed: newSeed(),
           completedAt: null,
         });
       }

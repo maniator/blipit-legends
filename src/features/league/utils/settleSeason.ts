@@ -1,5 +1,6 @@
 import {
   deriveSeasonValues,
+  drawPlayoffSeeds,
   hasPlayoffs,
   isSeasonOver,
   pickChampion,
@@ -19,6 +20,7 @@ import { patchAllStored, patchStored, readStored } from "@feat/league/utils/seas
 import type { RxCollection, RxDocument } from "rxdb";
 
 import type { BallgameDb } from "@storage/db";
+import { generateGameSeed } from "@storage/generateId";
 
 export type { PitcherRest } from "@blipit/league";
 
@@ -36,6 +38,31 @@ async function patchChanged<T extends object>(
     );
   });
   await patchAllStored<T>(collection, new Map(changed.map((value) => [value.id, value])));
+}
+
+/**
+ * The season with a seed for every game its playoffs could need. They are drawn and stored when the
+ * playoffs start, before any of the games, and never again.
+ */
+async function withPlayoffSeeds(
+  db: BallgameDb,
+  seasonDoc: RxDocument<SeasonRecord>,
+  { games, teams }: { games: SeasonGameRecord[]; teams: SeasonTeamRecord[] },
+): Promise<SeasonRecord> {
+  // From the disk: another tab may have drawn them, and then those count.
+  const read = async () => {
+    const [stored] = await readStored<SeasonRecord>(db.seasons, { id: seasonDoc.id });
+    return stored ?? (seasonDoc.toJSON() as SeasonRecord);
+  };
+  const season = await read();
+  const playoffSeeds = drawPlayoffSeeds({ season, games, teams }, generateGameSeed);
+  if (!playoffSeeds) return season;
+  await patchStored(
+    seasonDoc,
+    ({ featureFlags }) => ({ featureFlags: { ...featureFlags, playoffSeeds } }),
+    ({ featureFlags }) => !featureFlags?.playoffSeeds,
+  );
+  return read();
 }
 
 /**
@@ -60,7 +87,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
   const addedGames =
     seasonDoc.status === "active"
       ? playoffGamesToAdd({
-          season: seasonDoc.toJSON() as SeasonRecord,
+          season: await withPlayoffSeeds(db, seasonDoc, { games: storedGames, teams: teamDocs }),
           games: storedGames,
           teams: teamDocs,
         })

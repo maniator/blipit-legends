@@ -15,6 +15,7 @@
  *   - They make log messages / debug output immediately meaningful
  *   - Save import validation uses `field.startsWith("ct_")` to detect custom-team refs
  */
+import { generateFreshSeed } from "@shared/utils/rng";
 import { nanoid } from "nanoid";
 
 /** Generates a unique ID for a custom team document. e.g. `ct_V1StGXR8_Z5j` */
@@ -28,6 +29,9 @@ export const generateSaveId = (): string => `save_${nanoid(12)}`;
 
 /** Generates a random 16-char alphanumeric seed for fingerprint computation. */
 export const generateSeed = (): string => nanoid(16);
+
+/** Draws the random seed of one league game: 32 bits in base 36, like the seed of any other game. */
+export const generateGameSeed = (): string => generateFreshSeed().toString(36);
 
 /**
  * Generates a stable identity for a single game run (`game_…`).

@@ -34,6 +34,7 @@ export {
   type PlayoffRound,
 } from "./playoffGames";
 export {
+  drawPlayoffSeeds,
   FINAL_FORMAT,
   finalSeriesOf,
   FOUR_TEAM_FORMAT,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { seededRandom } from "../base";
+import { fnv1a, seededRandom } from "../base";
 import { type DivisionSetup, drawDivisions } from "./divisions";
 import { generateSchedule } from "./generateSchedule";
 import { isPlayoffGame, type PlayoffRound } from "./playoffGames";
@@ -45,6 +45,7 @@ const playRegularSeason = (season: ReturnType<typeof startSeason>, rng: () => nu
   return season.leagues.flatMap((league) => {
     const { games } = generateSchedule({
       newGameId: () => `sg_${++made}`,
+      newSeed: () => fnv1a(`${season.id}:${++made}`),
       masterSeed: `${season.id}:${league.id}`,
       rulesetVersion: season.rulesetVersion,
       teamIds: league.teamIds,

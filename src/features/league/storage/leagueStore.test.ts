@@ -165,6 +165,22 @@ describe("createSeason", () => {
     expect(nonScheduled).toHaveLength(0);
   });
 
+  it("draws a random seed for every game, also when two seasons share a master seed", async () => {
+    const seeds: string[] = [];
+    for (const season of ["a", "b"]) {
+      const teamIds = Array.from({ length: 8 }, (_, i) => `ct_seed_${season}${i}`);
+      for (const id of teamIds) await insertTeam(db, id, `Team ${id}`);
+      const { id: seasonId } = await store.createSeason(makeSeasonInput(teamIds));
+      seeds.push(...(await store.getSeasonGames(seasonId)).map(({ derivedSeed }) => derivedSeed));
+    }
+    expect(new Set(seeds).size).toBe(2 * 56);
+    // What the game's generator can read: 32 bits in base 36.
+    for (const seed of seeds) {
+      expect(seed).toMatch(/^[0-9a-z]{1,7}$/);
+      expect(parseInt(seed, 36)).toBeLessThan(2 ** 32);
+    }
+  });
+
   it("sets status=active so getActiveSeason returns it", async () => {
     const teamIds: string[] = [];
     for (let i = 0; i < 8; i++) {

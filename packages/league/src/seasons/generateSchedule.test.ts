@@ -16,8 +16,12 @@ import {
 } from "./generateSchedule";
 
 let made = 0;
-const generateSchedule = (input: Omit<GenerateScheduleInput, "newGameId">) =>
-  generateScheduleWith({ ...input, newGameId: () => `sg_${++made}` });
+const generateSchedule = (input: Omit<GenerateScheduleInput, "newGameId" | "newSeed">) =>
+  generateScheduleWith({
+    ...input,
+    newGameId: () => `sg_${++made}`,
+    newSeed: () => `seed${++made}`,
+  });
 
 const BASE_INPUT = {
   masterSeed: "testseed_abc123",
@@ -85,7 +89,7 @@ describe("generateSchedule — basic game count", () => {
 });
 
 describe("generateSchedule — determinism", () => {
-  it("same masterSeed produces identical derivedSeed values on repeated calls", () => {
+  it("same masterSeed produces the same home games on repeated calls", () => {
     const input = {
       ...BASE_INPUT,
       teamIds: ["ct_a", "ct_b", "ct_c", "ct_d"],
@@ -102,12 +106,9 @@ describe("generateSchedule — determinism", () => {
     const r1 = generateSchedule(input);
     const r2 = generateSchedule(input);
 
-    // derivedSeeds are deterministic (fnv1a of seasonId:gameId).
-    // gameIds (nanoid) differ between calls, but derivedSeeds depend on gameId,
-    // so we verify that within a single call all seeds are unique and valid.
-    for (const game of r1.games) {
-      expect(game.derivedSeed).toMatch(/^[0-9a-z]+$/);
-    }
+    // Every game gets a seed of its own, also in a second season from the same master seed.
+    const seeds = [...r1.games, ...r2.games].map(({ derivedSeed }) => derivedSeed);
+    expect(new Set(seeds).size).toBe(seeds.length);
 
     // The home/away assignment pattern IS deterministic from the sub-PRNG.
     // Count how many games have st_a as home in each call — must match.

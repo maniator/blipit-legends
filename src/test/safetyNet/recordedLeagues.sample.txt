@@ -1322,7 +1322,6 @@
    "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7e181349:p0r0",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "1mrdi6i",
    "completedAt": null
   },
   {
@@ -1333,7 +1332,6 @@
    "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7e181349:p0r0",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "9rnp1l",
    "completedAt": null
   },
   {
@@ -1344,7 +1342,6 @@
    "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7d1811b6:p0r0",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "u18oat",
    "completedAt": null
   },
   {
@@ -1355,7 +1352,6 @@
    "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7d1811b6:p0r0",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "1a053he",
    "completedAt": null
   },
   {
@@ -1366,7 +1362,6 @@
    "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7d1811b6:p0r1",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "wnw0ip",
    "completedAt": null
   },
   {
@@ -1377,7 +1372,6 @@
    "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7d1811b6:p0r1",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "gbyb2u",
    "completedAt": null
   },
   {
@@ -1388,7 +1382,6 @@
    "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7e181349:p0r1",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "meumxe",
    "completedAt": null
   },
   {
@@ -1399,7 +1392,6 @@
    "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7e181349:p0r1",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "487dih",
    "completedAt": null
   },
   {
@@ -1410,7 +1402,6 @@
    "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7c181023:p0r2",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "1s094hb",
    "completedAt": null
   },
   {
@@ -1421,7 +1412,6 @@
    "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7c181023:p0r2",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "4a9hok",
    "completedAt": null
   },
   {
@@ -1432,7 +1422,6 @@
    "seriesId": "s_recorded:ct_auto_7d1811b6:ct_auto_7e181349:p0r2",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "1lj2iyy",
    "completedAt": null
   },
   {
@@ -1443,7 +1432,6 @@
    "seriesId": "s_recorded:ct_auto_7d1811b6:ct_auto_7e181349:p0r2",
    "status": "scheduled",
    "boxscore": null,
-   "derivedSeed": "zty7m1",
    "completedAt": null
   }
  ],

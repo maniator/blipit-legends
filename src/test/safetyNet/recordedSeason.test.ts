@@ -21,6 +21,7 @@ vi.mock("@feat/gameplay/engineAdapter", async (importActual) => ({
 
 vi.mock("@storage/generateId", async (importActual) => {
   let made = 0;
+  let seeds = 0;
   const numbered = (prefix: string) => () => `${prefix}_${String(++made).padStart(3, "0")}`;
   return {
     ...(await importActual<typeof import("@storage/generateId")>()),
@@ -28,6 +29,7 @@ vi.mock("@storage/generateId", async (importActual) => {
     generateSeasonId: numbered("s"),
     generateSeasonTeamId: numbered("st"),
     generateSeasonGameId: numbered("sg"),
+    generateGameSeed: () => (1000 + ++seeds).toString(36),
   };
 });
 

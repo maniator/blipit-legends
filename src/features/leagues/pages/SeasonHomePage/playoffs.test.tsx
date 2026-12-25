@@ -390,6 +390,46 @@ describe("the final of a season", () => {
     await settleSeason(db, SEASON);
     expect(await readGames()).toHaveLength(REGULAR_GAMES.length + 2);
   });
+
+  it("has random seeds, all drawn and stored when it starts", async () => {
+    await startSeason(null);
+    const storedSeeds = async () =>
+      (await readSeason()).featureFlags?.playoffSeeds as Record<string, string> | undefined;
+    const seedOf = async (id: string) => (await db.seasonGames.findOne(id).exec())?.derivedSeed;
+    await winGame("sg_0", REGULAR_GAMES[0].home);
+    expect(await storedSeeds()).toBeUndefined();
+
+    await playRegularSeason();
+    const seeds = (await storedSeeds())!;
+    // The third game has one too, although it may never be played.
+    expect(Object.keys(seeds)).toEqual(["final:1", "final:2", "final:3"]);
+    expect(new Set(Object.values(seeds)).size).toBe(3);
+    for (const seed of Object.values(seeds)) expect(seed).toMatch(/^[0-9a-z]{1,7}$/);
+    expect(await Promise.all(FINAL.slice(0, 2).map(seedOf))).toEqual([
+      seeds["final:1"],
+      seeds["final:2"],
+    ]);
+
+    await winGame(FINAL[0], "Owls");
+    await winGame(FINAL[1], "Foxes");
+    expect(await seedOf(FINAL[2])).toBe(seeds["final:3"]);
+    expect(await storedSeeds()).toEqual(seeds);
+    // The games of the season kept the seeds they had.
+    expect(await seedOf("sg_0")).toBe("seed0");
+  });
+
+  it("uses the seeds that were stored before the app was closed", async () => {
+    await startSeason(null);
+    const playoffSeeds = { "final:1": "a1", "final:2": "a2", "final:3": "a3" };
+    await (await db.seasons.findOne(SEASON).exec())!.patch({ featureFlags: { playoffSeeds } });
+    await playRegularSeason();
+    expect((await readSeason()).featureFlags).toEqual({ playoffSeeds });
+    const games = await readGames();
+    expect(FINAL.slice(0, 2).map((id) => games.find((g) => g.id === id)?.derivedSeed)).toEqual([
+      "a1",
+      "a2",
+    ]);
+  });
 });
 
 describe("a four-team playoff", () => {
