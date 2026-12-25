@@ -3,7 +3,7 @@
  */
 import { expect, type Locator, test } from "@playwright/test";
 
-import { openNewTeam, resetAppState } from "../utils/helpers";
+import { drawTeamsWithout3D, openNewTeam, resetAppState } from "../utils/helpers";
 
 /** The drawing itself. The numbers of its clip paths count up with every drawing. */
 const drawingIn = async (logo: Locator) =>
@@ -13,6 +13,7 @@ test.describe("Team colors", () => {
   test("picked colors, mascot, jersey and plain caps are saved and survive a reload", async ({
     page,
   }) => {
+    await drawTeamsWithout3D(page);
     await resetAppState(page);
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
@@ -47,6 +48,7 @@ test.describe("Team colors", () => {
     await page.reload();
     await expect.poll(() => drawingIn(logo), { timeout: 15_000 }).toBe(purpleFox);
     await row.getByTestId("custom-team-edit-button").click();
+    await expect(page.getByTestId("team-stage")).toContainText("Show in 3D");
     await page.getByTestId("team-card-look").click();
     const main = page.getByTestId("ct-color-main");
     await expect(main.getByRole("radio", { name: "Purple" })).toBeChecked();

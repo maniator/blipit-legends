@@ -1,0 +1,51 @@
+name: Team colors probe
+on:
+  push:
+    branches: [claude/team-colors-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      CI: true
+      T: "picked colors, mascot, jersey"
+    steps:
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
+      - run: yarn build
+      - name: Clock on the step
+        if: always()
+        run: npx playwright test probe --project=tablet --repeat-each=16 --retries=0 --reporter=list | tee /tmp/a.txt; grep PROBE /tmp/a.txt
+      - name: Test as it was
+        if: always()
+        run: |
+          cp e2e/old-team-colors.txt e2e/tests/old-team-colors.spec.ts
+          npx playwright test old-team-colors -g "$T" --project=tablet --repeat-each=40 --retries=0 --reporter=dot | tail -8 || true
+      - name: Test as fixed
+        if: always()
+        run: npx playwright test '/team-colors' -g "$T" --project=tablet --project=iphone-15 --repeat-each=60 --retries=0 --reporter=dot | tail -40
+      - name: Saved team loses its colors, the test must fail
+        if: always()
+        run: |
+          rm -f e2e/tests/old-team-colors.spec.ts
+          sed -i 's/\.\.\.(state\.colors && { colors: state\.colors }),//' src/features/customTeams/components/CustomTeamEditor/editorState.ts
+          git diff --stat -- src; yarn build > /dev/null
+          npx playwright test '/team-colors' -g "$T" --project=tablet --repeat-each=2 --retries=0 --reporter=line | grep -E "Error:|Expected|Received|>|passed|failed" | cut -c1-200
+          git checkout -- src
+      - name: Editor shows another color, the test must fail
+        if: always()
+        run: |
+          sed -i 's/  colors: team?\.colors,/  colors: team?.colors \&\& { ...team.colors, primary: "#9d1c2b" },/' src/features/customTeams/components/CustomTeamEditor/editorState.ts
+          git diff --stat -- src; yarn build > /dev/null
+          npx playwright test '/team-colors' -g "$T" --project=tablet --repeat-each=2 --retries=0 --reporter=line | grep -E "Error:|Expected|Received|>|passed|failed" | cut -c1-200
