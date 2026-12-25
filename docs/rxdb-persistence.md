@@ -163,7 +163,7 @@ How a player looks in 3D is drawn once and saved with the player: face, complexi
 - `fillLooks()` does the same at startup for players from before looks were saved. They keep the look that 3D drew for them until then. On teams with more players than there are faces, that depended on who pitched, so a few of them may change once. It leaves `updatedAt` alone, and a failure only means trying again at the next load.
 - Exports carry it. An imported player without a look, or with one that can't be read, gets a new one.
 - A season's `rosterSnapshot` leaves it out. 3D reads the players of the saved team in league games too, and `CustomTeamStore.listPlayerLooks()` finds those who are in a loaded game but have left the team.
-- Face names are saved, so a face in `PLAYER_FACES` must never be renamed or used for another face. If one is removed, its players are given a new look.
+- Face names are saved, so a face in `PLAYER_FACES` must never be renamed or used for another face. If one is removed, its players are given a new look. New faces go at the end of the list. `fillLooks()` draws from the faces there were before any were added, so older players keep theirs.
 
 ### Team Fingerprints (`fingerprint` on `TeamRecord`)
 

@@ -1,4 +1,4 @@
-import { parseLook, type PlayerLook } from "@blipit/league";
+import { FIRST_FACES, parseLook, type PlayerLook } from "@blipit/league";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -58,6 +58,13 @@ describe("fillLooks", () => {
       expect(new Set(faces).size).toBe(TEAM_SIZE);
     }
     expect(after.map(({ look: _, ...rest }) => rest)).toEqual(before);
+  });
+
+  it("gives players from before looks were saved none of the faces that were added since", async () => {
+    await db.players.bulkInsert(["ct_a", "ct_b", "ct_c", "ct_d"].flatMap(team));
+    await fillLooks(db.players);
+    const first = FIRST_FACES.map(({ face }) => face);
+    expect((await readAll()).filter(({ look }) => !first.includes(look!.face))).toEqual([]);
   });
 
   it("has nothing left to write the second time", async () => {

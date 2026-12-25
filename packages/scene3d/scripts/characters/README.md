@@ -17,12 +17,11 @@ python -m venv /tmp/characters
 /tmp/characters/bin/pip download anny==0.6.2 --no-deps -d /tmp/anny
 unzip -q /tmp/anny/anny-*.whl -d /tmp/anny/src
 
-# The avatars named in people.py, about 28 MB each. Read as data only.
-mkdir -p /tmp/rocketbox
-for a in $(/tmp/characters/bin/python -c "import people; print(*people.PLAYERS, *people.VETERANS)"); do
-  curl -fsSL -o /tmp/rocketbox/$a.glb \
-    https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb/resolve/main/engine/$a/$a.glb
-done
+# The men in Microsoft's repository, about 2 GB. Read as data only.
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox /tmp/rocketbox
+git -C /tmp/rocketbox ls-tree -r --name-only HEAD \
+  | grep -E '^Assets/Avatars/.*Male_(Adult_)?[0-9]+/(Export/.*_facial.fbx|Textures/.*_(head|body)_(color|normal))' > /tmp/avatars.txt
+git -C /tmp/rocketbox checkout HEAD --pathspec-from-file=/tmp/avatars.txt
 
 # The glove and shoe scans, named by their Objaverse ids in scans.py. Read as data only.
 # Look up each id in object-paths.json.gz of https://huggingface.co/datasets/allenai/objaverse
@@ -41,6 +40,10 @@ The league's mark is separate: `node league-mark/build.mjs` draws the three SVG 
 `league-mark.webp`.
 
 The cap's bill is broad and gently curved, with a nearly level profile rather than a steep downward fold.
+
+A folder with a `.glb` file for each avatar works too, such as the copy at `codepawl/rocketbox-avatars-glb` on Hugging Face, which most of the shipped files were built from.
+
+To add a face, put its avatar at the end of the players in `people.py` and of `PLAYER_FACES` in `packages/league/src/teams/faces.ts`, then run `people.py ... --new`. It builds only the faces that have no files yet and leaves the others as they are, and needs none of the other steps. Look at every side of it under a cap, a helmet and a mask first. Of the 72 men in Rocketbox, most of those not used are the same person as one who is, in other clothes, or have no ears or back of the head under what they wear.
 
 `people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.

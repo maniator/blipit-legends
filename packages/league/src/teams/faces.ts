@@ -15,17 +15,33 @@ export interface PlayerFace {
   bearded?: boolean;
   /** Deeper and lighter complexions that it carries well. */
   tints?: readonly number[];
+  /** Another face that is the same man with other hair or beard. */
+  double?: string;
 }
 
-export const PLAYER_FACES: readonly PlayerFace[] = [
+/**
+ * The faces from before more were added. Whoever has no saved look was drawn from these, and must
+ * still be: never add to them, take one out or change their order.
+ */
+export const FIRST_FACES: readonly PlayerFace[] = [
   { face: "sports-male-01", bearded: true },
   { face: "sports-male-02" },
   { face: "sports-male-04" },
   { face: "business-male-02" },
   { face: "business-male-03" },
-  { face: "business-male-05", bearded: true, tints: [1, 0.62] },
+  {
+    face: "business-male-05",
+    bearded: true,
+    tints: [1, 0.62],
+    double: "construction-male-08",
+  },
   { face: "business-male-06" },
-  { face: "construction-male-08", bearded: true, tints: [1, 0.55] },
+  {
+    face: "construction-male-08",
+    bearded: true,
+    tints: [1, 0.55],
+    double: "business-male-05",
+  },
   { face: "male-adult-01" },
   { face: "male-adult-07", tints: [1, 0.72] },
   { face: "male-adult-08" },
@@ -38,6 +54,23 @@ export const PLAYER_FACES: readonly PlayerFace[] = [
   { face: "police-male-07", bearded: true },
   { face: "police-male-01", bearded: true, tints: [1, 0.7] },
   { face: "military-male-06", tints: [1, 1.4] },
+];
+
+/** Every face a player can have. New ones go at the end. */
+export const PLAYER_FACES: readonly PlayerFace[] = [
+  ...FIRST_FACES,
+  { face: "business-male-01" },
+  { face: "business-male-04" },
+  { face: "male-adult-02" },
+  { face: "male-adult-04", bearded: true, tints: [1, 0.7] },
+  { face: "male-adult-09" },
+  { face: "male-adult-15", bearded: true },
+  { face: "military-male-04", tints: [1, 0.7] },
+  { face: "military-male-05" },
+  { face: "pilot-male-02", bearded: true },
+  { face: "pilot-male-03" },
+  { face: "police-male-06" },
+  { face: "sports-male-03", tints: [1, 0.65] },
 ];
 
 /** How much of each kind of beard somebody wears, from 0 to 1. */
@@ -67,6 +100,13 @@ export const chooseFace = (
   const pull = ({ face }: { face: string }) => trait(person, `face:${face}`);
   return free.reduce((best, next) => (pull(next) < pull(best) ? next : best)).face;
 };
+
+/**
+ * What somebody without a saved look chooses from: the faces they have always chosen from, and the
+ * others only once a teammate has each of those. So nobody who has been seen before looks different.
+ */
+export const facesAsBefore = (used: ReadonlyMap<string, number>): readonly PlayerFace[] =>
+  FIRST_FACES.every(({ face }) => used.get(face)) ? PLAYER_FACES : FIRST_FACES;
 
 /** A reliever's face counts as this much of a use: he sits far off, so his is shared first. */
 export const BULLPEN_USE = 0.1;

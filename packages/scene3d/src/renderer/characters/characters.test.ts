@@ -104,10 +104,38 @@ afterAll(() => {
 });
 
 describe("shipped models", () => {
+  it.each(people)("have a model and both pictures of $face", ({ face }) => {
+    const { size } = statSync(path.join(FOLDER, "faces", `${face}.glb`));
+    expect(size).toBeGreaterThan(40 * 1024);
+    for (const [name, side] of [
+      [face, 1024],
+      [`${face}-normal`, 512],
+    ] as const) {
+      const picture = readFileSync(path.join(FOLDER, "faces", `${name}.webp`));
+      expect(picture.toString("latin1", 0, 16)).toMatch(/^RIFF.{4}WEBPVP8 $/s);
+      // Width and height of a lossy WebP.
+      expect([picture.readUInt16LE(26), picture.readUInt16LE(28)]).toEqual([side, side]);
+    }
+  });
+
+  it("have no pictures of anybody who is not listed", () => {
+    const shipped = readdirSync(path.join(FOLDER, "faces")).map((file) => file.split(".")[0]);
+    const listed = people.flatMap(({ face }) => [face, `${face}-normal`]);
+    expect([...new Set(shipped)].sort()).toEqual(listed.sort());
+  });
+
+  it("stay small, face by face", () => {
+    for (const { face } of people) {
+      const files = [`${face}.glb`, `${face}.webp`, `${face}-normal.webp`];
+      const bytes = files.reduce((n, f) => n + statSync(path.join(FOLDER, "faces", f)).size, 0);
+      expect(bytes, face).toBeLessThan(190 * 1024);
+    }
+  });
+
   it("stay within the download budget", () => {
     const files = readdirSync(FOLDER, { recursive: true, encoding: "utf8" });
     const total = files.reduce((n, f) => n + statSync(path.join(FOLDER, f)).size, 0);
-    expect(total).toBeLessThan(6 * 1024 * 1024);
+    expect(total).toBeLessThan(7.5 * 1024 * 1024);
   });
 
   it("hold the same parts at every level, bound to real bones with whole weights", () => {
@@ -137,8 +165,8 @@ describe("shipped models", () => {
     }
   });
 
-  it("give at least 18 players and 4 veterans a face of their own at every level", () => {
-    expect(people.filter((p) => !p.veteran).length).toBeGreaterThanOrEqual(18);
+  it("give at least 26 players and 4 veterans a face of their own at every level", () => {
+    expect(people.filter((p) => !p.veteran).length).toBeGreaterThanOrEqual(26);
     expect(people.filter((p) => p.veteran).length).toBeGreaterThanOrEqual(4);
     for (const { face } of people) {
       const { heads } = assets.faces.get(face)!;

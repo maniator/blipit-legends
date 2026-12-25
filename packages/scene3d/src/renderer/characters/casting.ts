@@ -1,5 +1,5 @@
 import type { PlayerKit, PlayerLook } from "@blipit/league";
-import { BULLPEN_USE, chooseFace, finishFace, PLAYER_FACES } from "@blipit/league";
+import { BULLPEN_USE, chooseFace, facesAsBefore, finishFace } from "@blipit/league";
 
 import type { CharacterSpec, TeamRoster } from "../types";
 import people from "./people.json";
@@ -78,7 +78,8 @@ export class Casting {
     if (known) return known;
     const player = kind === "player";
     const team = player ? teamOf(id) : kind;
-    const face = chooseFace(id, player ? PLAYER_FACES : VETERANS, this.usedOn(team));
+    const used = this.usedOn(team);
+    const face = chooseFace(id, player ? facesAsBefore(used) : VETERANS, used);
     const look: Look = player ? finish(id, face) : { face, tint: 1, beard: BARE };
     this.keep(id, look, team);
     return look;
