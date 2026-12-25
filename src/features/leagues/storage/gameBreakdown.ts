@@ -8,7 +8,12 @@
  * - Older skipped games: only a score, which was drawn at random.
  * Nothing is filled in: what was not saved comes back as null or an empty list.
  */
-import { type PlayoffGame, playoffGameOf } from "@blipit/league";
+import {
+  type PlayoffGame,
+  playoffGameOf,
+  scheduledTimeOfDay,
+  type TimeOfDay,
+} from "@blipit/league";
 import type { OfficialScore } from "@feat/gameplay/context/gameStateTypes";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
@@ -63,6 +68,7 @@ export type MissingPart =
 
 export interface GameBreakdown {
   gameDay: number;
+  timeOfDay: TimeOfDay;
   /** Null for a game of the regular season. */
   playoffGame: (PlayoffGame & { name: string }) | null;
   innings: number | null;
@@ -241,6 +247,7 @@ export async function loadGameBreakdown(
 
   return {
     gameDay: game.gameDay,
+    timeOfDay: scheduledTimeOfDay(game.derivedSeed),
     playoffGame: playoffGame && {
       ...playoffGame,
       name: playoffGameName({ leagues: season?.leagues ?? [] }, playoffGame),

@@ -15,4 +15,4 @@ export { toBattedBallRecord } from "./record";
 export type { PlayResult } from "./resolveBallInPlay";
 export { resolveBallInPlay } from "./resolveBallInPlay";
 export type { Weather } from "./weather";
-export { describeWeather, NEUTRAL_WEATHER, weatherForSeed } from "./weather";
+export { describeConditions, describeWeather, NEUTRAL_WEATHER, weatherForSeed } from "./weather";

@@ -1,4 +1,4 @@
-import { drawShow } from "../../bigscreen";
+import { drawCommercial, drawShow } from "../../bigscreen";
 import { inkOn } from "../ink";
 import type { ScoreboardFeed, TeamLook } from "../types";
 import { shade } from "./bowl";
@@ -12,6 +12,9 @@ export const STRIP = { width: 1024, height: 144 } as const;
 const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
 const INNINGS = 9;
 
+/** A still picture stays the same one, whatever the voice has got to. */
+const UNASKED = { asks: Infinity, answers: Infinity, punch: Infinity };
+
 type Ink = CanvasRenderingContext2D;
 type Teams = readonly [TeamLook, TeamLook];
 
@@ -21,6 +24,8 @@ export interface PageContext {
   park: string;
   /** Seconds this page has been up; frozen for viewers who want less movement. */
   t: number;
+  /** One picture is all the viewer gets, since they want less movement. */
+  still?: boolean;
   /** A picture of the batter, when a camera has taken one. */
   portrait: CanvasImageSource | null;
 }
@@ -191,7 +196,8 @@ export const inningCell = (feed: ScoreboardFeed, team: number, n: number): strin
 };
 
 /** Pages that keep moving while they are up. */
-export const isLively = (page: Page): boolean => ["shout", "noise", "show"].includes(page.kind);
+export const isLively = (page: Page): boolean =>
+  ["shout", "noise", "show", "commercial"].includes(page.kind);
 
 export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
   switch (page.kind) {
@@ -216,6 +222,12 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
         colors: [primary, secondary],
       });
     }
+    case "commercial":
+      return drawCommercial(g, page.sponsor, {
+        ...SCREEN,
+        time: context.t,
+        beats: context.still ? UNASKED : page.beats,
+      });
     case "noise":
       // Counts of eight, so the words change over with the beat.
       return party(g, context, context.t % 3.2 < 1.6 ? ["MAKE SOME", "NOISE!"] : ["LOUDER!"], 2.5);

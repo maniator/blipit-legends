@@ -20,7 +20,8 @@ it("reports graphics lost while loading once, though loading fails as well", asy
   const host = document.body.appendChild(document.createElement("canvas"));
   const options = {
     canvas: { current: host },
-    settings: { quality: "low", timeOfDay: "day" },
+    settings: { quality: "low" },
+    timeOfDay: "day",
     looks: [],
     identity: "park",
     state: () => makeState(),
