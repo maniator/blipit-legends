@@ -88,9 +88,9 @@ it("saves player edits made locally in the team editor", async () => {
   });
   fireEvent.click(screen.getByTestId("custom-team-player-done"));
   fireEvent.click(screen.getByTestId("custom-team-save-button"));
-  await vi.waitFor(async () =>
-    expect((await CustomTeamStore.getCustomTeam(otters))?.roster.lineup[0]?.jerseyNumber).toBe(77),
-  );
+  // The players are stored before the team is, so the message says when all of it is there.
+  expect(await screen.findByTestId("team-saved-message")).toBeInTheDocument();
+  expect((await CustomTeamStore.getCustomTeam(otters))?.roster.lineup[0]?.jerseyNumber).toBe(77);
 });
 
 it("offers to go on with a new team that isn't saved", async () => {
