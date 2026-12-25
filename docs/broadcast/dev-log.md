@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — Ballpark signs that read whole
+
+- Reported by the owner: an ad looked off center, some of the "Your ad could be here" signs were covered in the TV report, and the ribbon should cheer for the team by name.
+- The off-center one was the board that turns behind the plate. Its words sat in the right four fifths, since an upright phone cut off the left fifth. The board is now only as wide as such a phone shows (3.7 m instead of 4.6 m, with the same right end), its words are in its middle, and its left neighbor moved up so that the gaps stay even.
+- "Your ad could be here" hung in the left-field corner, which the score bug covers and few hits show. It is on the wall in right-center now, and a sponsor took the corner. By projection on the outfield cameras, a sign there takes about 7.5% of a desktop picture instead of 4%, and 3% of an upright phone's instead of 1.4%.
+- The ribbon boards say "Let's go" with the team's name in place of its letters.
+- Marigold Dairy is Teasel Dairy, also asked for by the owner. No recorded line says the old name.
+- Checked by projection and unit tests, not yet by eye in a running game.
+
 ## 2026-12-23 — Joke commercials on the big screen
 
 The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.

@@ -104,11 +104,11 @@ describe("the studio's own signs", () => {
     const [left, right] = at("verticopolis");
     const [[gumlark], [ad], [side]] = [at("gumlark"), at("yourAd"), at("gumlarkSide")];
     for (const board of [left, right, gumlark, ad]) expect(board!.z).toBeLessThan(-60);
-    // From the left-field corner to the right-field one.
-    expect(ad!.x).toBeLessThan(left!.x);
+    // From left field to right field, with the offer clear of the corners.
     expect(left!.x).toBeLessThan(-20);
     expect(gumlark!.x).toBeGreaterThan(10);
-    expect(right!.x).toBeGreaterThan(gumlark!.x);
+    expect(ad!.x).toBeGreaterThan(gumlark!.x);
+    expect(right!.x).toBeGreaterThan(ad!.x + 20);
     expect(side!.x).toBeGreaterThan(15);
     expect(side!.z).toBeGreaterThan(-60);
   });
@@ -159,12 +159,41 @@ describe("the studio's own signs", () => {
 });
 
 describe("the board behind the plate", () => {
-  it("is whole in the pitching camera's picture, and its words are on an upright phone", () => {
+  it("has its words in the middle", () => {
+    vi.stubGlobal("Path2D", class {});
+    const height = 200;
+    const middleOf = (sign: HouseSign): number => {
+      const [moves, scales, words]: number[][] = [[], [], []];
+      const g = context({
+        translate: (x: number) => moves!.push(x),
+        scale: (x: number) => scales!.push(x),
+        fillText: (_text: string, x: number) => words!.push(x),
+      });
+      drawHouseSign(g, sign, [0, 0, height * HOUSE_SHAPE[sign], height]);
+      // The first of each places the whole sign. The wordmark is then drawn from its left end, 26
+      // being the size of its trademark sign; the lark's logo from its middle.
+      if (sign === "verticopolisPlate") return moves![1]! + (scales![1]! * (720 + 26 * 1.15)) / 2;
+      return sign === "gumlarkPlate" ? moves![1]! : words![0]!;
+    };
+    for (const sign of ["verticopolisPlate", "gumlarkPlate", "yourAdPlate"] as const)
+      expect(middleOf(sign) / (height * HOUSE_SHAPE[sign])).toBeCloseTo(0.5, 2);
+  });
+
+  it("hangs with even gaps between its neighbors", () => {
+    const row = boardsOf("one")
+      .filter((board) => middle(board).z > 5 && Math.abs(middle(board).x) < 10)
+      .map(({ from, to }) => [from, to].sort((a, b) => a.x - b.x))
+      .sort((a, b) => a[0]!.x - b[0]!.x);
+    expect(row).toHaveLength(4);
+    const gaps = row.slice(1).map(([left], i) => left!.distanceTo(row[i]![1]!));
+    for (const gap of gaps) expect(gap).toBeCloseTo(0.2, 1);
+  });
+
+  it("is whole in the pitching camera's picture, also on an upright phone", () => {
     const { from, to, height } = plateBoard("one", 0);
-    for (const [aspect, upright, margin] of [
-      [16 / 9, false, 0],
-      // The letters keep clear of the first fifth and the last twentieth of the board.
-      [390 / 844, true, 0.22],
+    for (const [aspect, upright] of [
+      [16 / 9, false],
+      [390 / 844, true],
     ] as const) {
       const shot = frameShot("center_field", {
         subject: null,
@@ -181,14 +210,13 @@ describe("the board behind the plate", () => {
       camera.position.copy(eye);
       camera.lookAt(target);
       camera.updateMatrixWorld();
-      const [left, right] = [from, to]
-        .map((end) => end.clone().setY(end.y + height / 2))
-        .sort((a, b) => a.clone().project(camera).x - b.clone().project(camera).x);
-      const words = [
-        left!.clone().lerp(right!, margin),
-        left!.clone().lerp(right!, margin ? 0.94 : 1),
-      ];
-      for (const end of words) expect(Math.abs(end.project(camera).x)).toBeLessThan(1);
+      for (const end of [from, to]) {
+        const { x } = end
+          .clone()
+          .setY(end.y + height / 2)
+          .project(camera);
+        expect(Math.abs(x)).toBeLessThan(1);
+      }
     }
   });
 
