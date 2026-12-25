@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import path from "path";
 
 import {
   loadFixture,
@@ -124,21 +123,11 @@ test.describe("Player Stats Panel — RBI values (desktop only)", { tag: "@deskt
     expect(rbiAfterLoad.some((t) => t !== "–" && t.trim() !== "")).toBe(true);
   });
 
-  test("imported old save (no rbi field) loads without errors and shows stats", async ({
+  test("an old locally stored save (no rbi field) loads without errors and shows stats", async ({
     page,
   }) => {
-    await resetAppState(page);
-    await startGameViaPlayBall(page, { seed: "importrbi" });
-    await waitForLogLines(page, 3);
-
-    // Import the sample fixture (has empty playLog — no rbi fields).
-    // Auto-load closes the modal and activates the game immediately.
-    const fixturePath = path.resolve(__dirname, "../fixtures/sample-save.json");
-    await page.getByTestId("saves-button").click();
-    await expect(page.getByTestId("saves-modal")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("import-save-file-input").setInputFiles(fixturePath);
-    await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    // Load the sample fixture from local IndexedDB as the normal Saves flow does.
+    await loadFixture(page, "sample-save.json");
 
     // Stats panel must be visible and show RBI column (empty playLog → all "–").
     const statsPanel = page.getByTestId("player-stats-panel");

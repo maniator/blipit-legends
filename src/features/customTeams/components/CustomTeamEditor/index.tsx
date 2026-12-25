@@ -48,10 +48,7 @@ import { TeamInfoSection } from "./TeamInfoSection";
 import { TeamStage } from "./TeamStage";
 import type { EditorPart, EditorPlace, EditorStep } from "./useEditorPlace";
 import { STEPS, useEditorPlace } from "./useEditorPlace";
-import type { PendingPlayerImport } from "./useImportPlayerFile";
-import { useImportPlayerFile } from "./useImportPlayerFile";
 import { useKeptMascot } from "./useKeptMascot";
-import { usePlayerExport } from "./usePlayerExport";
 import { usePlayerLooks } from "./usePlayerLooks";
 import { useTeamDraft } from "./useTeamDraft";
 import {
@@ -69,8 +66,6 @@ type Props = {
   /** Existing team to edit. Undefined means create-new mode. */
   team?: TeamWithRoster;
   onSave: (id: string) => void;
-  /** The saved team changed while it is still open: an imported player is saved at once. */
-  onTeamChanged?: () => void;
   onCancel: () => void;
 };
 
@@ -91,12 +86,7 @@ const titleOf = (part: EditorPart, team: TeamWithRoster | undefined): string => 
   return team ? "Name and city" : "Name your team";
 };
 
-const CustomTeamEditor: React.FunctionComponent<Props> = ({
-  team,
-  onSave,
-  onTeamChanged,
-  onCancel,
-}) => {
+const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCancel }) => {
   const isNew = !team;
   const {
     teamId,
@@ -106,7 +96,6 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isChanged,
     wasKept,
     startOver,
-    setSavedAt,
     isSaved,
     forget,
   } = useTeamDraft(team);
@@ -269,29 +258,6 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     forget();
     onCancel();
   };
-
-  // ── Players from files ──────────────────────────────────────────────────────
-  const [pendingPlayerImport, setPendingPlayerImport] = React.useState<PendingPlayerImport | null>(
-    null,
-  );
-  const handleTeamSaved = React.useCallback(
-    (updatedAt: string) => {
-      setSavedAt(updatedAt);
-      onTeamChanged?.();
-    },
-    [onTeamChanged, setSavedAt],
-  );
-  const importPlayerFile = useImportPlayerFile({
-    teamId: team?.id,
-    allTeams,
-    lineup: state.lineup,
-    bench: state.bench,
-    pitchers: state.pitchers,
-    dispatch,
-    setPendingPlayerImport,
-    onTeamSaved: handleTeamSaved,
-  });
-  const exportPlayer = usePlayerExport();
 
   const existingPlayerIds = React.useMemo(
     () =>
@@ -473,10 +439,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               state={state}
               savedNumbers={savedNumbers}
               faulty={faulty}
-              pendingPlayerImport={pendingPlayerImport}
               dispatch={dispatch}
-              setPendingPlayerImport={setPendingPlayerImport}
-              onImportFile={importPlayerFile}
               onOpenPlayer={openPlayer}
               onAddPlayer={addPlayer}
             />
@@ -492,7 +455,6 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               look={looks.get(open.player.id)}
               tried={tried}
               dispatch={dispatch}
-              onExport={exportPlayer}
               onSay={setSaid}
               onRemoved={() =>
                 goTo({ part: rosterPart }, sectionHeadingId(open.section), { replace: true })

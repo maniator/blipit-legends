@@ -3,101 +3,35 @@ import * as React from "react";
 import type { Announcements } from "@dnd-kit/core";
 import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { problemText } from "@feat/space/problemText";
-import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorPlayer, EditorState, RosterSection } from "./editorState";
 import { openPositions } from "./editorState";
 import { positionName } from "./playerConstants";
 import PlayerRow from "./PlayerRow";
-import {
-  AddPlayerBtn,
-  FormSection,
-  ImportPlayerBtn,
-  PlayerDuplicateActions,
-  PlayerDuplicateBanner,
-  SectionHeading,
-  SectionHint,
-  SmallIconBtn,
-} from "./styles";
+import { AddPlayerBtn, FormSection, SectionHeading, SectionHint } from "./styles";
 import {
   BENCH_DROPPABLE_ID,
   closestPlayer,
   LINEUP_DROPPABLE_ID,
   useEditorDragHandlers,
 } from "./useEditorDragHandlers";
-import type { PendingPlayerImport } from "./useImportPlayerFile";
 import { RosterColumns, RosterList } from "./workspaceStyles";
-
-type DuplicateBannerProps = {
-  pending: PendingPlayerImport;
-  onClose: () => void;
-  dispatch: React.Dispatch<EditorAction>;
-};
-
-const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
-  pending,
-  onClose,
-  dispatch,
-}) => {
-  const confirm = async () => {
-    try {
-      await pending.onConfirm();
-      onClose();
-    } catch (error: unknown) {
-      dispatch({
-        type: "SET_ERROR",
-        error: problemText(error, "Failed to import player. Please try again."),
-      });
-    }
-  };
-
-  return (
-    <PlayerDuplicateBanner
-      role="alert"
-      data-testid={`player-import-${pending.section}-duplicate-banner`}
-    >
-      <Icon name="warning" /> {pending.warning}
-      <PlayerDuplicateActions>
-        <SmallIconBtn type="button" onClick={onClose}>
-          Cancel
-        </SmallIconBtn>
-        <SmallIconBtn
-          type="button"
-          data-testid={`player-import-${pending.section}-confirm-button`}
-          onClick={() => void confirm()}
-        >
-          Import anyway
-        </SmallIconBtn>
-      </PlayerDuplicateActions>
-    </PlayerDuplicateBanner>
-  );
-};
 
 const SECTIONS = {
   lineup: {
     title: "Lineup",
     add: "Add lineup player",
-    import: "Import lineup player",
     addId: "custom-team-add-lineup-player-button",
-    importId: "import-lineup-player-input",
-    importLabel: "Import lineup player from file",
   },
   bench: {
     title: "Bench",
     add: "Add bench player",
-    import: "Import bench player",
     addId: "custom-team-add-bench-player-button",
-    importId: "import-bench-player-input",
-    importLabel: "Import bench player from file",
   },
   pitchers: {
     title: "Pitchers",
     add: "Add pitcher",
-    import: "Import pitcher",
     addId: "custom-team-add-pitcher-button",
-    importId: "import-pitchers-player-input",
-    importLabel: "Import pitcher from file",
   },
 } as const;
 
@@ -122,10 +56,7 @@ type SharedProps = {
   savedNumbers: ReadonlyMap<string, number>;
   /** Players who stop the team from being saved. */
   faulty: ReadonlySet<string>;
-  pendingPlayerImport: PendingPlayerImport | null;
   dispatch: React.Dispatch<EditorAction>;
-  setPendingPlayerImport: (pending: PendingPlayerImport | null) => void;
-  onImportFile: (section: RosterSection) => (e: React.ChangeEvent<HTMLInputElement>) => void;
   onOpenPlayer: (playerId: string) => void;
   onAddPlayer: (section: RosterSection) => void;
 };
@@ -143,14 +74,9 @@ const Section: React.FunctionComponent<SectionProps> = ({
   state,
   savedNumbers,
   faulty,
-  pendingPlayerImport,
-  dispatch,
-  setPendingPlayerImport,
-  onImportFile,
   onOpenPlayer,
   onAddPlayer,
 }) => {
-  const fileRef = React.useRef<HTMLInputElement>(null);
   const players: readonly EditorPlayer[] = state[section];
   const words = SECTIONS[section];
   const isFull = section === "lineup" && players.length >= 9;
@@ -161,13 +87,6 @@ const Section: React.FunctionComponent<SectionProps> = ({
         {words.title}
       </SectionHeading>
       <SectionHint>{hint}</SectionHint>
-      {pendingPlayerImport?.section === section && (
-        <DuplicateBanner
-          pending={pendingPlayerImport}
-          dispatch={dispatch}
-          onClose={() => setPendingPlayerImport(null)}
-        />
-      )}
       <SortableContext
         id={DROPPABLE_IDS[section]}
         items={players.map(({ id }) => id)}
@@ -191,18 +110,6 @@ const Section: React.FunctionComponent<SectionProps> = ({
           + {words.add}
         </AddPlayerBtn>
       )}
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json"
-        hidden
-        onChange={onImportFile(section)}
-        data-testid={words.importId}
-        aria-label={words.importLabel}
-      />
-      <ImportPlayerBtn type="button" onClick={() => fileRef.current?.click()}>
-        ↑ {words.import}
-      </ImportPlayerBtn>
     </FormSection>
   );
 };

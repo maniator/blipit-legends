@@ -1,19 +1,11 @@
 import * as React from "react";
 
 import type { DragEndEvent } from "@dnd-kit/core";
-import { exportCustomPlayer } from "@feat/customTeams/storage/customTeamExportImport";
-import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { sendEvent } from "@shared/utils/analytics";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { downloadJson } from "@storage/saveIO";
-import type {
-  TeamBatterPlayer,
-  TeamPitcherPlayer,
-  TeamPlayer,
-  TeamWithRoster,
-} from "@storage/types";
+import type { TeamWithRoster } from "@storage/types";
 import {
   click,
   openPart,
@@ -39,20 +31,6 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
     updateTeam: vi.fn().mockResolvedValue(undefined),
     deleteTeam: vi.fn(),
   })),
-}));
-
-// Stub downloadJson so export tests don't need a real Blob/URL environment.
-vi.mock("@storage/saveIO", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@storage/saveIO")>();
-  return { ...actual, downloadJson: vi.fn() };
-});
-
-// Stub CustomTeamStore so unit tests don't hit IndexedDB.
-// Individual tests override importPlayer as needed.
-vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
-  CustomTeamStore: {
-    importPlayer: vi.fn().mockResolvedValue({ status: "success", finalLocalId: "mock-player-id" }),
-  },
 }));
 
 // Mock dnd-kit sensors: PointerSensor requires pointer events not supported in JSDOM.
@@ -531,83 +509,26 @@ describe("CustomTeamEditor — renaming a saved team", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Export, Import-button, and DnD handler coverage
+// Player controls and DnD handler coverage
 // ─────────────────────────────────────────────────────────────────────────────
-describe("CustomTeamEditor — export, import-button, and DnD handlers", () => {
+describe("CustomTeamEditor — player controls and DnD handlers", () => {
   beforeEach(() => {
-    // Clear captured DnD callbacks before each test so indexing is predictable.
     dndCallbacks.length = 0;
     vi.clearAllMocks();
   });
 
-  // ── handleExportPlayer ──────────────────────────────────────────────────────
-
-  it("clicking Export on a pitcher row calls downloadJson once", async () => {
-    renderEditor();
-    // Add a pitcher so the export button appears.
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("custom-team-add-pitcher-button"));
-    });
-    const exportBtn = screen.getByTestId("export-player-button");
-    await act(async () => {
-      fireEvent.click(exportBtn);
-    });
-    expect(vi.mocked(downloadJson)).toHaveBeenCalledOnce();
-  });
-
-  it("clicking Export on a bench batter row calls downloadJson once", async () => {
-    renderEditor();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("custom-team-add-bench-player-button"));
-    });
-    const exportBtn = screen.getByTestId("export-player-button");
-    await act(async () => {
-      fireEvent.click(exportBtn);
-    });
-    expect(vi.mocked(downloadJson)).toHaveBeenCalledOnce();
-  });
-
-  it("clicking Export on a lineup batter row calls downloadJson once", async () => {
-    renderEditor();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("custom-team-add-lineup-player-button"));
-    });
-    const exportBtn = screen.getByTestId("export-player-button");
-    await act(async () => {
-      fireEvent.click(exportBtn);
-    });
-    expect(vi.mocked(downloadJson)).toHaveBeenCalledOnce();
-  });
-
-  // ── Import Player / Pitcher button onClick coverage ─────────────────────────
-  // These inline onClick handlers (`() => xFileRef.current?.click()`) must be
-  // invoked so V8 counts them as covered.  No assertion is needed beyond
-  // "no throw" — the click just delegates to the hidden file-input element.
-
-  it("Import Player button for lineup triggers file input click without error", async () => {
-    renderEditor();
-    const importBtns = screen.getAllByRole("button", { name: /import (lineup|bench) player/i });
-    // The first "Import Player" button belongs to the Lineup section.
-    await act(async () => {
-      fireEvent.click(importBtns[0]);
-    });
-  });
-
-  it("Import Player button for bench triggers file input click without error", async () => {
-    renderEditor();
-    const importBtns = screen.getAllByRole("button", { name: /import (lineup|bench) player/i });
-    // The second "Import Player" button belongs to the Bench section.
-    await act(async () => {
-      fireEvent.click(importBtns[1]);
-    });
-  });
-
-  it("Import Pitcher button triggers file input click without error", async () => {
-    renderEditor();
-    const importPitcherBtn = screen.getByRole("button", { name: /import pitcher/i });
-    await act(async () => {
-      fireEvent.click(importPitcherBtn);
-    });
+  it("keeps local player editing controls without JSON import/export controls", () => {
+    const { container } = renderEditor();
+    expect(screen.getByTestId("custom-team-add-lineup-player-button")).toBeInTheDocument();
+    click("custom-team-add-lineup-player-button");
+    type(nameInput(), "Local Player");
+    click("custom-team-player-done");
+    fireEvent.click(rowOf("Local Player"));
+    expect(nameInput()).toHaveValue("Local Player");
+    type(nameInput(), "Edited Player");
+    expect(nameInput()).toHaveValue("Edited Player");
+    expect(screen.queryByRole("button", { name: /import|export/i })).toBeNull();
+    expect(container.querySelector('input[type="file"]')).toBeNull();
   });
 
   // ── DnD handler coverage ────────────────────────────────────────────────────
@@ -657,281 +578,6 @@ describe("CustomTeamEditor — export, import-button, and DnD handlers", () => {
         active: { id: "same" },
         over: { id: "same" },
       } as unknown as DragEndEvent);
-    });
-  });
-});
-
-// ─── Import player — cross-team conflict detection ────────────────────────────
-
-describe("CustomTeamEditor — importPlayer cross-team conflict (edit mode)", () => {
-  /** Minimal team fixture for edit-mode tests. */
-  const editTeam: TeamWithRoster = {
-    id: "ct_edit_import",
-    schemaVersion: 1,
-    createdAt: "2024-01-01T00:00:00Z",
-    updatedAt: "2024-01-01T00:00:00Z",
-    name: "Import Test Team",
-    nameLowercase: "import test team",
-    abbreviation: "IMP",
-    roster: {
-      schemaVersion: 1,
-      lineup: [
-        {
-          id: "p_existing",
-          name: "Existing Player",
-          role: "batter",
-          position: "C",
-          handedness: "R" as const,
-          batting: { contact: 60, power: 55, speed: 50, stamina: 50 },
-        },
-      ],
-      bench: [],
-      pitchers: [],
-    },
-    metadata: { archived: false },
-  };
-
-  /** Build a minimal signed player JSON for import tests. */
-  function makePlayerJson(overrides?: Partial<TeamBatterPlayer> & { role?: "batter" }): string;
-  function makePlayerJson(overrides: Partial<TeamPitcherPlayer> & { role: "pitcher" }): string;
-  function makePlayerJson(overrides: Partial<TeamPlayer> = {}): string {
-    const player: TeamPlayer =
-      overrides.role === "pitcher"
-        ? {
-            id: "p_import_src",
-            name: "Imported Pitcher",
-            role: "pitcher",
-            position: "P",
-            handedness: "R" as const,
-            pitching: { velocity: 70, control: 60, movement: 55, stamina: 60 },
-            ...(overrides as Partial<TeamPitcherPlayer>),
-          }
-        : {
-            id: "p_import_src",
-            name: "Imported Batter",
-            role: "batter",
-            position: "C",
-            handedness: "R" as const,
-            batting: { contact: 70, power: 60, speed: 55, stamina: 50 },
-            ...(overrides as Partial<TeamBatterPlayer>),
-          };
-    return exportCustomPlayer(player);
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("shows cross-team conflict error when importPlayer returns conflictingTeamName", async () => {
-    vi.mocked(CustomTeamStore.importPlayer).mockResolvedValue({
-      status: "conflict",
-      conflictingTeamId: "ct_other",
-      conflictingTeamName: "Other Team",
-    });
-
-    renderEditor({ team: editTeam });
-
-    const fileInput = screen.getByTestId("import-lineup-player-input");
-    const file = new File([makePlayerJson()], "player.json", { type: "application/json" });
-
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [file] } });
-    });
-
-    await waitFor(() => {
-      const errorEl = screen.queryByTestId("custom-team-editor-error-summary");
-      expect(errorEl).not.toBeNull();
-      expect(errorEl?.textContent).toMatch(/already belongs to team "Other Team"/);
-    });
-  });
-
-  it("shows already-on-this-team error when importPlayer returns alreadyOnThisTeam", async () => {
-    vi.mocked(CustomTeamStore.importPlayer).mockResolvedValue({
-      status: "alreadyOnThisTeam",
-    });
-
-    renderEditor({ team: editTeam });
-
-    const fileInput = screen.getByTestId("import-lineup-player-input");
-    const file = new File([makePlayerJson()], "player.json", { type: "application/json" });
-
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [file] } });
-    });
-
-    await waitFor(() => {
-      const errorEl = screen.queryByTestId("custom-team-editor-error-summary");
-      expect(errorEl).not.toBeNull();
-      expect(errorEl?.textContent).toMatch(/already on this team/i);
-    });
-  });
-
-  it("adds player to editor when importPlayer returns success", async () => {
-    vi.mocked(CustomTeamStore.importPlayer).mockResolvedValue({
-      status: "success",
-      finalLocalId: "mock-player-id",
-    });
-
-    renderEditor({ team: editTeam });
-
-    const playerJson = makePlayerJson({ name: "New Import Player" });
-    const fileInput = screen.getByTestId("import-lineup-player-input");
-    const file = new File([playerJson], "player.json", { type: "application/json" });
-
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [file] } });
-    });
-
-    await waitFor(() => {
-      expect(rowOf("New Import Player")).toBeInTheDocument();
-    });
-  });
-
-  it("keeps other unsaved work when the page reloads after an import", async () => {
-    const updatedAt = "2026-12-22T23:59:00.000Z";
-    vi.mocked(CustomTeamStore.importPlayer).mockResolvedValue({
-      status: "success",
-      finalLocalId: "mock-player-id",
-      updatedAt,
-    });
-    const { unmount } = renderEditor({ team: editTeam });
-    const file = new File([makePlayerJson({ name: "New Import Player" })], "player.json");
-    await act(async () => {
-      fireEvent.change(screen.getByTestId("import-lineup-player-input"), {
-        target: { files: [file] },
-      });
-    });
-    await screen.findByText("New Import Player");
-    unmount();
-    renderEditor({ team: { ...editTeam, updatedAt } });
-    expect(screen.getByTestId("custom-team-kept-draft")).toBeInTheDocument();
-    expect(rowOf("New Import Player")).toBeInTheDocument();
-    sessionStorage.clear();
-  });
-});
-
-// ─── Soft fingerprint duplicate-warning banner (create mode) ─────────────────
-
-describe("CustomTeamEditor — soft fingerprint duplicate banner (create mode)", () => {
-  const dupPlayerStats = { contact: 60, power: 50, speed: 40, stamina: 50 };
-
-  /** A player JSON without fingerprint override so the soft-fingerprint check fires. */
-  const makeNogidJson = (overrides: Partial<TeamBatterPlayer> & { role?: "batter" } = {}) => {
-    const player: TeamBatterPlayer = {
-      id: "p_nogid_src",
-      name: "Fingerprint Player",
-      role: "batter",
-      position: "C",
-      handedness: "R" as const,
-      batting: { ...dupPlayerStats, stamina: 50 },
-      ...overrides,
-    };
-    return exportCustomPlayer(player);
-  };
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    // Arrange: provide a team with a player that has the same stats/name
-    // so buildPlayerSig produces a matching fingerprint.
-    const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
-    vi.mocked(useCustomTeams).mockReturnValue({
-      teams: [
-        {
-          id: "ct_dup",
-          schemaVersion: 1,
-          createdAt: "2024-01-01T00:00:00Z",
-          updatedAt: "2024-01-01T00:00:00Z",
-          name: "Dup Team",
-          abbreviation: "DUP",
-          roster: {
-            schemaVersion: 1,
-            lineup: [
-              {
-                id: "p_dup_existing",
-                name: "Fingerprint Player",
-                role: "batter",
-                position: "C",
-                handedness: "R" as const,
-                batting: dupPlayerStats,
-              },
-            ],
-            bench: [],
-            pitchers: [],
-          },
-          metadata: { archived: false },
-        },
-      ],
-      loading: false,
-      createTeam: vi.fn().mockResolvedValue("ct_new"),
-      updateTeam: vi.fn(),
-      deleteTeam: vi.fn(),
-    } as unknown as ReturnType<typeof useCustomTeams>);
-  });
-
-  it("shows duplicate banner for lineup when fingerprint matches an existing player", async () => {
-    renderEditor(); // create mode — no team prop
-
-    const fileInput = screen.getByTestId("import-lineup-player-input");
-    const file = new File([makeNogidJson()], "player.json", { type: "application/json" });
-
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [file] } });
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId("player-import-lineup-duplicate-banner")).toBeInTheDocument();
-    });
-  });
-
-  it("Import Anyway confirms and adds player to lineup", async () => {
-    renderEditor();
-
-    const fileInput = screen.getByTestId("import-lineup-player-input");
-    const file = new File([makeNogidJson()], "player.json", { type: "application/json" });
-
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [file] } });
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId("player-import-lineup-duplicate-banner")).toBeInTheDocument();
-    });
-
-    // Click Import Anyway.
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("player-import-lineup-confirm-button"));
-    });
-
-    // Banner should be dismissed; player added to lineup.
-    await waitFor(() => {
-      expect(screen.queryByTestId("player-import-lineup-duplicate-banner")).toBeNull();
-    });
-  });
-
-  it("Cancel dismisses the duplicate banner without adding the player", async () => {
-    renderEditor();
-
-    const fileInput = screen.getByTestId("import-lineup-player-input");
-    const file = new File([makeNogidJson()], "player.json", { type: "application/json" });
-
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [file] } });
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId("player-import-lineup-duplicate-banner")).toBeInTheDocument();
-    });
-
-    // Click Cancel.
-    await act(async () => {
-      const cancelBtn = screen
-        .getByTestId("player-import-lineup-duplicate-banner")
-        .querySelectorAll("button")[1];
-      fireEvent.click(cancelBtn);
-    });
-
-    await waitFor(() => {
-      expect(screen.queryByTestId("player-import-lineup-duplicate-banner")).toBeNull();
     });
   });
 });

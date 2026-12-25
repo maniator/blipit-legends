@@ -1,8 +1,6 @@
-import { expect, test } from "@playwright/test";
-import * as fs from "fs";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
-  goAhead,
   loadFirstSave,
   openSavesModal,
   resetAppState,
@@ -11,6 +9,14 @@ import {
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
+
+/** Pitches thrown in the exhibition game on screen, as the page keeps it when it goes away. */
+const pitchNow = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    const left = JSON.parse(sessionStorage.getItem("gameLeft") ?? "null");
+    return Number(left?.stateSnapshot.state.pitchKey ?? -1);
+  });
 
 test.describe("Save / Load", () => {
   test.beforeEach(async ({ page }) => {
@@ -91,55 +97,34 @@ test.describe("Save / Load", () => {
     await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 5_000 });
   });
 
-  test("export roundtrip: exported save can be re-imported and loaded", async ({ page }) => {
-    // 1. Start a game and save it (manual save has "· Inning N" in the name
-    //    which distinguishes it from the auto-save that GameInner creates).
-    await startGameViaPlayBall(page, { seed: "export1" });
+  test("a game that nobody saved by hand is kept, and goes on from the list", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "autosave" });
+    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+    await page.goto("/saves");
+    // As after closing the browser: only the database still knows the game.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+
+    const saves = page.getByTestId("saves-list-item");
+    await expect(saves).toHaveCount(1);
+    await expect(saves).toContainText("· Inning 1");
+    await saves.getByTestId("load-save-button").click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    // The database may be a pitch or two behind what the page had noted.
+    await expect.poll(() => pitchNow(page)).toBeGreaterThan(5);
+  });
+
+  test("saved games remain local after reload and can still be loaded", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "local-save" });
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
 
-    // 2. Export the manual save (it's at the top of the list since it was
-    //    saved most recently).
-    const modal = page.getByTestId("saves-modal");
-    // The manual save contains "· Inning" which the raw auto-save does not.
-    const manualSaveRow = modal.locator("li").filter({ hasText: "· Inning" }).first();
-    await expect(manualSaveRow).toBeVisible({ timeout: 5_000 });
+    await page.goto("/saves");
+    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("saves-list-item").first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("export-save-button")).toHaveCount(0);
 
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      manualSaveRow.getByTestId("export-save-button").click(),
-    ]);
-
-    // 3. Read the exported JSON from the downloaded file.
-    const downloadPath = await download.path();
-    if (!downloadPath) throw new Error("Download path is null — download may have failed");
-    const exportedJson = fs.readFileSync(downloadPath, "utf-8");
-    expect(exportedJson).toContain('"header"');
-
-    // 4. Delete the original save so we can tell whether the import actually
-    //    creates a new entry.  resetAppState() only navigates — it does NOT
-    //    wipe IndexedDB — so without this step the pre-existing "· Inning" row
-    //    would still be present after "reset", making the import assertion a
-    //    false positive (Codex review comment).
-    await manualSaveRow.getByRole("button", { name: /delete save/i }).click();
-    await goAhead(page);
-    await expect(modal.locator("li").filter({ hasText: "· Inning" })).toHaveCount(0, {
-      timeout: 5_000,
-    });
-
-    // 5. Close the modal and start a fresh game with full team-select guards so Play
-    //    Ball is only submitted once the team selects are populated (avoids the
-    //    "Select valid away and home teams" validation error that fires when the
-    //    selects are still empty on slow CI runners).
-    await page.getByRole("button", { name: /close/i }).click();
-    await startGameViaPlayBall(page);
-
-    // 6. Import via paste and let auto-load handle the rest.
-    await openSavesModal(page);
-    await page.getByTestId("import-save-textarea").fill(exportedJson);
-    await page.getByTestId("import-save-button").click();
-    // Auto-load closes the modal and restores the game state.
-    await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 10_000 });
+    await page.getByTestId("load-save-button").first().click();
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
   });
 });

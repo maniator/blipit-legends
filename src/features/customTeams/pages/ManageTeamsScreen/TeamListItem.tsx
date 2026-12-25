@@ -31,7 +31,6 @@ type Props = {
   onCareerStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
-  onExport: (id: string) => void;
   /** Brings in the players that a short team is missing. */
   onFill: (id: string) => Promise<void>;
 };
@@ -42,7 +41,6 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   onCareerStats,
   onEdit,
   onDelete,
-  onExport,
   onFill,
 }) => {
   const displayName = customTeamToDisplayName(team);
@@ -107,14 +105,6 @@ const TeamListItem: React.FunctionComponent<Props> = ({
           data-testid="custom-team-edit-button"
         >
           Edit
-        </ActionBtn>
-        <ActionBtn
-          type="button"
-          aria-label={`Export ${displayName}`}
-          onClick={() => onExport(team.id)}
-          data-testid="export-team-button"
-        >
-          Export
         </ActionBtn>
         <ActionBtn
           type="button"

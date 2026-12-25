@@ -501,37 +501,3 @@ export const StaminaSectionLabel = styled.p`
   letter-spacing: 0.06em;
   margin: 0 0 ${({ theme }) => theme.spacing.xxs};
 `;
-
-/** Import-player button — ghost blue style, mirrors AddPlayerBtn. */
-export const ImportPlayerBtn = styled(AddPlayerBtn)`
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  border-color: ${({ theme }) => theme.colors.borderForm};
-  margin-top: ${({ theme }) => theme.spacing.xs};
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.textSecondaryLink};
-    color: ${({ theme }) => theme.colors.textLink};
-  }
-`;
-
-/** Warning banner shown when an imported player matches an existing one. */
-export const PlayerDuplicateBanner = styled.div`
-  background: ${({ theme }) => theme.colors.bgWarnSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderWarn};
-  border-radius: ${({ theme }) => theme.radii.md};
-  padding: 10px ${({ theme }) => theme.spacing.md};
-  margin-top: ${({ theme }) => theme.spacing.xs};
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textWarnSubtle};
-`;
-
-export const PlayerDuplicateActions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-
-  > button {
-    min-height: ${({ theme }) => theme.sizes.btnLg};
-  }
-  margin-top: ${({ theme }) => theme.spacing.sm};
-  flex-wrap: wrap;
-`;

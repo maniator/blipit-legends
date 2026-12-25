@@ -87,5 +87,6 @@
   "src/features/gameplay/engineAdapter/majors.test.ts": 34,
   "src/features/league/storage/seasonOverlap.realGames.test.ts": 60,
   "src/features/league/storage/seasonOverlap.test.ts": 30,
-  "src/test/safetyNet/oldDatabase.2026-12-22-before-numbers.test.ts": 19
+  "src/test/safetyNet/oldDatabase.2026-12-22-before-numbers.test.ts": 19,
+  "src/test/safetyNet/oldDatabase.2026-12-24-release.test.ts": 44
 }
