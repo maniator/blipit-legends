@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
-import { describeWeather } from "@feat/gameplay/context/ballInPlay";
+import { describeConditions } from "@feat/gameplay/context/ballInPlay";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { readingText } from "@feat/gameplay/context/pitchLocation";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
@@ -66,6 +66,7 @@ const LineScore: React.FunctionComponent<Props> = ({ tableOnly = false }) => {
     outs,
     errorLog,
     weather,
+    timeOfDay,
     atBatPitches,
   } = useGameContext();
   const awayTeamDoc = useTeamWithRoster(teams[0]);
@@ -164,7 +165,7 @@ const LineScore: React.FunctionComponent<Props> = ({ tableOnly = false }) => {
     </Table>
   );
   const weatherLine = weather && (
-    <WeatherLine data-testid="weather">{describeWeather(weather)}</WeatherLine>
+    <WeatherLine data-testid="weather">{describeConditions(weather, timeOfDay)}</WeatherLine>
   );
   if (tableOnly) {
     return (
