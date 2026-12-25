@@ -46,14 +46,14 @@ describe("the unit tests in parts", () => {
       ]);
     });
 
-    it("runs each long package file once across eighteen shards", () => {
+    it("runs each long package file once across twelve shards", () => {
       const listed = Object.fromEntries(
         Object.entries(long)
           .filter(([file]) => file.startsWith("packages/broadcast/"))
           .map(([file, seconds]) => [file.slice("packages/broadcast/".length), seconds]),
       );
-      const parts = Array.from({ length: 18 }, (_, index) =>
-        broadcastArguments(["long", `${index + 1}/18`], listed),
+      const parts = Array.from({ length: 12 }, (_, index) =>
+        broadcastArguments(["long", `${index + 1}/12`], listed),
       );
       expect(parts.every(Boolean)).toBe(true);
       expect(
