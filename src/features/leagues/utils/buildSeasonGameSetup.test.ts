@@ -16,6 +16,7 @@ import {
 } from "@blipit/league";
 import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
@@ -472,6 +473,27 @@ describe("buildSeasonGameSetup", () => {
       })),
     );
     expect(await umpiresFor(opener)).toEqual(first);
+  });
+
+  it("draws the umpires from the season's seed, or from its ID when it began that way", async () => {
+    const plateIn = async (id: string, masterSeed: string, rulesetVersion: number) => {
+      await db.seasons.insert({
+        ...{ id, masterSeed, rulesetVersion, name: id, status: "active", createdAt: 1 },
+        ...{ preset: "mini", seasonLength: "sprint", leagues: [], currentGameDay: 0 },
+      });
+      const teams = ["st-home", "st-away"].map((team, i) =>
+        makeSeasonTeamRecord(team, id, i ? awayCustomTeamId : homeCustomTeamId),
+      );
+      const game = { ...makeSeasonGameRecord("st-home", "st-away"), id: `sg-${id}`, seasonId: id };
+      await db.seasonGames.upsert(game);
+      return (await buildSeasonGameSetup(db, game, teams[0], teams[1], null)).umpires;
+    };
+    const game = { seriesId: "series-1", gameDay: 0 };
+    const by = (seasonKey: string) => umpiresForSeasonGame({ seasonKey, game, schedule: [game] });
+    expect(by("seed")).not.toEqual(by("s_old"));
+
+    expect(await plateIn("s_new", "seed", CURRENT_RULESET_VERSION)).toEqual(by("seed"));
+    expect(await plateIn("s_old", "seed", 5)).toEqual(by("s_old"));
   });
 
   it("throws if home team doc is missing from the DB", async () => {

@@ -1,7 +1,7 @@
 /**
- * Works out a seed from the season, the slot and the teams. Every league game had one of these
- * before 2026-12-25. Now seeds are random, and this is left for the playoffs of seasons that had
- * begun by then, and for games beyond the usual length of a series.
+ * Derives a deterministic per-game seed from deterministic schedule coordinates, in seasons from
+ * before REPEATABLE_SEASON_RULESET. The season ID in it is random, so no other season had the same
+ * games, even from the same master seed. Later ones: seasonSeed.ts.
  *
  * Contract (binding — do not change without bumping _bmad-output/planning-artifacts/league-mode-distillate/02-data-model-routing-schedule.md):
  *   1. input  = `${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`
@@ -9,7 +9,7 @@
  *   3. uint32 = parseInt(hash, 16) >>> 0
  *   4. return uint32.toString(36)     // base-36 lowercase
  *
- * The result is stored on `seasonGames.derivedSeed` when the game is added.
+ * The result is stored on `seasonGames.derivedSeed` at schedule-generation time.
  * All sim code reads the cached value — never recomputes — so the seed is stable
  * even if this implementation changes in a later phase.
  *

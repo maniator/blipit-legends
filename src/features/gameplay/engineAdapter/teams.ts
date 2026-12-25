@@ -109,12 +109,21 @@ const sheetFrom = (state: State, side: Side): TeamSheet => {
 
 const METRES_A_SECOND = 0.44704;
 
+/**
+ * Browsers may work out the last digit of a sine differently, and then a game with the same seed
+ * could end differently on another device. The engine has no such sums of its own.
+ */
+const sameEverywhere = (value: number): number => Math.round(value * 1e9) / 1e9;
+
 /** The same wind and temperature that the play-by-play announces, in the engine's units. */
 const weatherFrom = ({ temperatureF, windMph, windTowardDeg }: GameWeather): Weather => {
   const speed = windMph * METRES_A_SECOND;
   const toward = (windTowardDeg * Math.PI) / 180;
   return {
-    wind: [Math.sin(toward) * speed, -Math.cos(toward) * speed],
+    wind: [Math.sin(toward) * speed, -Math.cos(toward) * speed].map(sameEverywhere) as [
+      number,
+      number,
+    ],
     celsius: ((temperatureF - 32) * 5) / 9,
   };
 };

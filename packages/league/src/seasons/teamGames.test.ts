@@ -118,6 +118,31 @@ describe("teamGames", () => {
     expect(games.map(({ seasonId }) => seasonId).sort()).toEqual(["s_1", copy]);
   });
 
+  it("counts two seasons from the same seed, which have the same games, and a copy of one once", () => {
+    // Both have the same seeds and, as nobody managed a team, the same scores.
+    const twin = scheduled("sg_2", "s_2", { derivedSeed: "seed sg_1" });
+    const both = [scheduled("sg_1", "s_1"), twin];
+    const seasonsOf = (games: SeasonGameRecord[]) =>
+      teamGames("us", stored([...new Set(games.map((g) => g.seasonId))], games, []))
+        .map(({ seasonId }) => seasonId)
+        .sort();
+    expect(seasonsOf(both)).toEqual(["s_1", "s_2"]);
+
+    const copyOf = (game: SeasonGameRecord, mark: string) => ({
+      ...game,
+      id: game.id + mark,
+      seasonId: game.seasonId + mark,
+      homeSeasonTeamId: game.homeSeasonTeamId + mark,
+      awaySeasonTeamId: game.awaySeasonTeamId + mark,
+    });
+    const copy = copyOf(twin, "-imported-abc123");
+    expect(seasonsOf([...both, copy])).toEqual(["s_1", "s_2"]);
+    // A copy of a copy is one too.
+    expect(seasonsOf([...both, copyOf(copy, "-imported-def456")])).toEqual(["s_1", "s_2"]);
+    // Without its own original it counts, even though another season has the same game.
+    expect(seasonsOf([both[0], copy])).toEqual(["s_1", copy.seasonId]);
+  });
+
   it("sees the score from the team's side, and who won and lost it", () => {
     const officialScore = { winnerId: "a", loserId: "b" };
     const away = scheduled("sg_1", "s_1", {

@@ -15,6 +15,7 @@ describe("season formats", () => {
       let made = 0;
       const { games } = generateSchedule({
         masterSeed: "formats",
+        leagueIndex: 0,
         rulesetVersion: CURRENT_RULESET_VERSION,
         seasonId: "s_1",
         teamIds,
@@ -23,7 +24,6 @@ describe("season formats", () => {
         seriesLength,
         seasonTeamIdByCustomTeamId: Object.fromEntries(teamIds.map((id) => [id, id])),
         newGameId: () => `sg_${++made}`,
-        newSeed: () => `seed${++made}`,
       });
 
       for (const id of teamIds) {
@@ -62,6 +62,7 @@ describe("season formats", () => {
     const schedule = (divisions: string[][], gamesPerTeam = 60) =>
       generateSchedule({
         masterSeed: "s",
+        leagueIndex: 0,
         rulesetVersion: CURRENT_RULESET_VERSION,
         seasonId: "s_1",
         teamIds: [..."abcdefgh"],
@@ -70,7 +71,6 @@ describe("season formats", () => {
         seriesLength: 3,
         seasonTeamIdByCustomTeamId: Object.fromEntries([..."abcdefgh"].map((id) => [id, id])),
         newGameId: () => "sg",
-        newSeed: () => "seed",
       });
     expect(() => schedule([[..."abcd"], [..."efgx"]])).toThrow("every team of the league once");
     expect(() => schedule([[..."abcd"], [..."efgh"]], 57)).toThrow("gamesPerTeam=57");

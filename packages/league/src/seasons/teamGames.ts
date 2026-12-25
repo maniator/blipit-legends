@@ -37,12 +37,12 @@ export interface StoredGames {
   seasonGames: SeasonGameRecord[];
 }
 
-/** What a season gets added to its id when it is imported a second time. */
-const COPY = /-imported-\w+$/;
+/** What a season gets added to its id each time it is imported again. */
+const COPY = /(-imported-\w+)+$/;
 /** A saved game that was played on after its league game was over. It counts for no season. */
 const isPlayedCopy = (id: string): boolean => id.startsWith("copy:");
 /** A league game: one from the schedule, or one of the playoffs. Exhibitions have other ids. */
-const isLeagueGameId = (id: string): boolean =>
+export const isLeagueGameId = (id: string): boolean =>
   !isPlayedCopy(id) && (id.startsWith("sg_") || isPlayoffGame({ id }));
 
 const runKey = (seed: string, homeScore: number, awayScore: number): string =>
@@ -93,15 +93,18 @@ export function teamGames(teamId: string, stored: StoredGames): TeamGame[] {
     const score = finalScoreOf(game);
     return score && runKey(game.derivedSeed, score.homeScore, score.awayScore);
   };
+  // By season: two seasons from the same seed have the same games, and both count.
+  const gameOfOriginal = (game: SeasonGameRecord) =>
+    JSON.stringify([game.seasonId.replace(COPY, ""), resultOf(game)]);
   const originals = new Set(
-    scheduled.filter(({ seasonId }) => !COPY.test(seasonId)).map((game) => resultOf(game)),
+    scheduled.filter(({ seasonId }) => !COPY.test(seasonId)).map(gameOfOriginal),
   );
 
   const league = scheduled.flatMap((game): TeamGame[] => {
     const score = finalScoreOf(game);
     if (!score) return [];
     const result = resultOf(game)!;
-    if (COPY.test(game.seasonId) && originals.has(result)) return [];
+    if (COPY.test(game.seasonId) && originals.has(gameOfOriginal(game))) return [];
     const isHome = seasonTeams.has(game.homeSeasonTeamId);
     const run = runById.get(game.id) ?? runByResult.get(result);
     const lineScore = game.boxscore?.lineScore as number[][] | undefined;

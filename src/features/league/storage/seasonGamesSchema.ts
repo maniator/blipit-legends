@@ -30,7 +30,7 @@ const seasonGamesSchema: RxJsonSchema<SeasonGameRecord> = {
     },
     /** Full boxscore result once the game is completed; null before completion. */
     boxscore: { type: ["object", "null"], additionalProperties: true },
-    /** The seed that decides the luck of the game. Drawn once, and never changed. */
+    /** The seed that decides the luck of the game. Stored when it is added, and never changed. */
     derivedSeed: { type: "string", maxLength: 64 },
     completedAt: { type: ["number", "null"] },
     /** Client/session token that has claimed this game for in-progress simulation. */

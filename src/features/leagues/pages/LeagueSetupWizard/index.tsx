@@ -252,7 +252,8 @@ function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
             </SecondaryButton>
           </SeedRow>
           <p style={{ margin: "8px 0 0", fontSize: "11px", opacity: 0.7 }}>
-            Same seed and teams → the same schedule. Each game gets its own random seed.
+            The same seed with the same teams and settings gives the same season, playoffs included.
+            What you decide as a manager can change it.
           </p>
         </div>
       </FieldGroup>

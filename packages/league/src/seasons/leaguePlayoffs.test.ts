@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fnv1a, seededRandom } from "../base";
+import { seededRandom } from "../base";
 import { type DivisionSetup, drawDivisions } from "./divisions";
 import { generateSchedule } from "./generateSchedule";
 import { isPlayoffGame, type PlayoffRound } from "./playoffGames";
@@ -32,6 +32,7 @@ const startSeason = (seed: number, setup?: DivisionSetup) => {
   const { leagues, divisions } = drawDivisions(TEAM_IDS, { masterSeed, dhEnabled: true, setup });
   return {
     id: `s_${seed}`,
+    masterSeed,
     rulesetVersion: CURRENT_RULESET_VERSION,
     playoffFormat: playoffFormatFor(leagues),
     leagues,
@@ -42,11 +43,11 @@ const startSeason = (seed: number, setup?: DivisionSetup) => {
 /** The whole regular season, with scores from the seed. */
 const playRegularSeason = (season: ReturnType<typeof startSeason>, rng: () => number) => {
   let made = 0;
-  return season.leagues.flatMap((league) => {
+  return season.leagues.flatMap((league, leagueIndex) => {
     const { games } = generateSchedule({
       newGameId: () => `sg_${++made}`,
-      newSeed: () => fnv1a(`${season.id}:${++made}`),
-      masterSeed: `${season.id}:${league.id}`,
+      masterSeed: season.masterSeed,
+      leagueIndex,
       rulesetVersion: season.rulesetVersion,
       teamIds: league.teamIds,
       divisions: season.featureFlags.divisions

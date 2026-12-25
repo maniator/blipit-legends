@@ -11,10 +11,10 @@
 import {
   autogenVersionFor,
   CURRENT_RULESET_VERSION,
+  dealSeasonTeamIds,
   type DivisionSetup,
   divisionsOf,
   drawDivisions,
-  drawPlayoffSeeds,
   findSeasonFormat,
   isPlayoffGame,
   MEASUREMENT_EFFECTS_RULESET,
@@ -63,15 +63,10 @@ import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
-import {
-  generateGameSeed,
-  generateSeasonId,
-  generateSeasonTeamId,
-  generateSeed,
-} from "@storage/generateId";
+import { generateSeasonId, generateSeasonTeamId, generateSeed } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
-import type { TeamPlayer } from "@storage/types";
+import type { TeamPlayer, TeamRecord } from "@storage/types";
 
 /** Keep appearance out of season rosters, but retain measurements used by their ruleset. */
 const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
@@ -85,6 +80,13 @@ const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
         },
       }),
   }));
+
+/**
+ * What a team is put in order by. The ID of a generated team is random, so it goes by its recipe and
+ * its name in there instead: the same seed then gives the same schedule on another device too.
+ */
+const orderKeyOf = ({ id, autogen, city, abbreviation }: TeamRecord): string =>
+  autogen ? JSON.stringify([autogen.baseSeed, city, abbreviation]) : id;
 
 // ---------------------------------------------------------------------------
 // Input / Output types
@@ -275,7 +277,9 @@ function buildStore(getDbFn: GetDb) {
    * @throws When one of the teams is playing in another season.
    */
   async function writeSeason(db: BallgameDb, input: CreateSeasonInput): Promise<SeasonRecord> {
-    const { name, masterSeed, preset, seasonLength, userCustomTeamId, line, playoffFormat } = input;
+    const { name, preset, seasonLength, userCustomTeamId, line, playoffFormat } = input;
+    // A space that slipped in while typing must not make another season.
+    const masterSeed = input.masterSeed.trim();
     const format = findSeasonFormat(preset, seasonLength);
     if (!format) throw new Error(`Unsupported season: ${preset}/${seasonLength}`);
     const { gamesPerTeam, seriesLength } = format;
@@ -306,6 +310,15 @@ function buildStore(getDbFn: GetDb) {
 
     // ── 1. Build season team records and ID map ──────────────────────────
     const seasonTeamDocs: SeasonTeamRecord[] = [];
+    // Their order must not depend on when they were picked, or on IDs that are random.
+    const inOrder = [...allCustomTeamIds].sort((a, b) => {
+      const [keyA, keyB] = [a, b].map((id) => orderKeyOf(teams.get(id)!));
+      return keyA < keyB ? -1 : 1;
+    });
+    const newIds = dealSeasonTeamIds(
+      inOrder.map(() => generateSeasonTeamId()),
+      masterSeed,
+    );
 
     // seasonTeamIdByCustomTeamId for schedule generation
     const seasonTeamIdByCustomTeamId: Record<string, string> = {};
@@ -337,7 +350,7 @@ function buildStore(getDbFn: GetDb) {
           rosterSnapshot["pitchers"] = withoutAppearance(roster.pitchers);
         }
 
-        const seasonTeamId = generateSeasonTeamId();
+        const seasonTeamId = newIds[inOrder.indexOf(customTeamId)];
         seasonTeamIdByCustomTeamId[customTeamId] = seasonTeamId;
         leagueSeasonTeamIds.push(seasonTeamId);
 
@@ -367,10 +380,10 @@ function buildStore(getDbFn: GetDb) {
     for (const [i, league] of leagues.entries()) {
       if (league.teamIds.length < 2) continue;
       const { games } = generateSchedule({
-        // Its own seed, or both leagues would play their series in the same order.
-        masterSeed: i === 0 ? masterSeed : `${masterSeed}:${league.id}`,
+        masterSeed,
+        leagueIndex: i,
         rulesetVersion: CURRENT_RULESET_VERSION,
-        teamIds: league.teamIds,
+        teamIds: inOrder.filter((id) => league.teamIds.includes(id)),
         divisions: divisions
           ?.filter(({ leagueId }) => leagueId === league.id)
           .map(({ teamIds }) => teamIds),
@@ -420,9 +433,6 @@ function buildStore(getDbFn: GetDb) {
     }
 
     // ── 6. Upsert season header (last — reliable "fully initialised" signal)
-    const endsWith = playoffFormatFor(leagues, playoffFormat);
-    // With the season, and not when the playoffs start: a saved season must always go on the same.
-    const playoffSeeds = drawPlayoffSeeds(endsWith, generateGameSeed);
     const seasonDoc: SeasonRecord = {
       id: seasonId,
       name,
@@ -436,13 +446,9 @@ function buildStore(getDbFn: GetDb) {
       currentGameDay: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       userCustomTeamId: userCustomTeamId ?? null,
-      playoffFormat: endsWith,
-      ...((line || divisions || playoffSeeds) && {
-        featureFlags: {
-          ...(line && { line }),
-          ...(divisions && { divisions }),
-          ...(playoffSeeds && { playoffSeeds }),
-        },
+      playoffFormat: playoffFormatFor(leagues, playoffFormat),
+      ...((line || divisions) && {
+        featureFlags: { ...(line && { line }), ...(divisions && { divisions }) },
       }),
     };
     await db.seasons.upsert(seasonDoc);
@@ -468,8 +474,8 @@ function buildStore(getDbFn: GetDb) {
      * league, unless the format has divisions.
      */
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
-      const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } =
-        input;
+      const { dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } = input;
+      const masterSeed = input.masterSeed.trim();
       const format = input.format ?? { preset: "mini", seasonLength: "sprint" };
       return withSeasonLock(async () => {
         const db = await getDbFn();

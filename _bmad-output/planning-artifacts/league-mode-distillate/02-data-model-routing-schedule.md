@@ -47,12 +47,11 @@
 
 ## Per-Game Seed Derivation (non-negotiable)
 
-- Since 2026-12-25 each seed is random (`generateGameSeed()`: uint32 → base-36): drawn for every game when the season is created, those of the playoffs too (`featureFlags.playoffSeeds`, by round and number). Nothing is drawn later, so every copy of a saved season goes on the same
-- Seeds stored before that stay. The derivation below is left only for the playoffs of seasons that had begun by then, and for series that ties make longer:
-- deriveScheduledGameSeed({ seasonId, seasonRoundIdx, gameInSeriesIdx, homeCustomTeamId, awayCustomTeamId }): fnv1a(`${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`) → parseInt(hex,16)>>>0 → .toString(36)
+- Since ruleset 6: one random masterSeed per season; every game's seed is a hash of its place + masterSeed, playoffs included (packages/league/docs/seasons.md, "One seed for the whole season"); no counters, no teams, no random IDs
+- Before ruleset 6, and still for seasons started then: deriveScheduledGameSeed({ seasonId, seasonRoundIdx, gameInSeriesIdx, homeCustomTeamId, awayCustomTeamId }): fnv1a(`${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`) → parseInt(hex,16)>>>0 → .toString(36)
 - reinitSeed: parseInt(cachedDerivedSeed, 36)>>>0 → mulberry32 state
 - NEVER pass raw colon-joined string to reinitSeed (colon not base-36-safe)
-- Stored on seasonGames.derivedSeed when the game is added; sim reads it and never recomputes
+- Cached on seasonGames.derivedSeed at schedule generation; sim reads cache
 - ESLint rule (v1): restricts reinitSeed imports to sim entry point and league sim loop only
 
 ## Simulation Modes

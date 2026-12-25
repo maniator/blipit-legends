@@ -4,7 +4,6 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import {
-  deriveScheduledGameSeed,
   FINAL_FORMAT,
   finalSeriesOf,
   FOUR_TEAM_FORMAT,
@@ -12,7 +11,6 @@ import {
 } from "@blipit/league";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
-import { patchStored } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons, settleSeason } from "@feat/league/utils/settleSeason";
 import SeasonSchedulePage from "@feat/leagues/pages/SeasonSchedulePage";
 import SeasonTeamPage from "@feat/leagues/pages/SeasonTeamPage";
@@ -391,77 +389,6 @@ describe("the final of a season", () => {
     await playRegularSeason();
     await settleSeason(db, SEASON);
     expect(await readGames()).toHaveLength(REGULAR_GAMES.length + 2);
-  });
-
-  it("has random seeds, all drawn and stored when it starts", async () => {
-    await startSeason(null);
-    const storedSeeds = async () =>
-      (await readSeason()).featureFlags?.playoffSeeds as Record<string, string> | undefined;
-    const seedOf = async (id: string) => (await db.seasonGames.findOne(id).exec())?.derivedSeed;
-    await winGame("sg_0", REGULAR_GAMES[0].home);
-    expect(await storedSeeds()).toBeUndefined();
-
-    await playRegularSeason();
-    const seeds = (await storedSeeds())!;
-    // The third game has one too, although it may never be played.
-    expect(Object.keys(seeds)).toEqual(["final:1", "final:2", "final:3"]);
-    expect(new Set(Object.values(seeds)).size).toBe(3);
-    for (const seed of Object.values(seeds)) expect(seed).toMatch(/^[0-9a-z]{1,7}$/);
-    expect(await Promise.all(FINAL.slice(0, 2).map(seedOf))).toEqual([
-      seeds["final:1"],
-      seeds["final:2"],
-    ]);
-
-    await winGame(FINAL[0], "Owls");
-    await winGame(FINAL[1], "Foxes");
-    expect(await seedOf(FINAL[2])).toBe(seeds["final:3"]);
-    expect(await storedSeeds()).toEqual(seeds);
-    // The games of the season kept the seeds they had.
-    expect(await seedOf("sg_0")).toBe("seed0");
-  });
-
-  it("goes on with the seeds it has when it began in an older version of the app", async () => {
-    await startSeason(null);
-    await playRegularSeason();
-    // As that version left it: two games of the final, and no seeds stored with the season.
-    await patchStored((await db.seasons.findOne(SEASON).exec())!, { featureFlags: {} });
-    for (const id of FINAL.slice(0, 2)) {
-      await patchStored((await db.seasonGames.findOne(id).exec())!, { derivedSeed: `old ${id}` });
-    }
-
-    await winGame(FINAL[0], "Owls");
-    await winGame(FINAL[1], "Foxes");
-    expect((await readSeason()).featureFlags).toEqual({});
-    const seeds = new Map((await readGames()).map((game) => [game.id, game.derivedSeed]));
-    expect(FINAL.slice(0, 2).map((id) => seeds.get(id))).toEqual(
-      FINAL.slice(0, 2).map((id) => `old ${id}`),
-    );
-    // The third game gets the seed that version would have given it.
-    expect(seeds.get(FINAL[2])).toBe(
-      deriveScheduledGameSeed({
-        seasonId: SEASON,
-        seasonRoundIdx: LAST_DAY + 3,
-        gameInSeriesIdx: 2,
-        homeCustomTeamId: "ct_Owls",
-        awayCustomTeamId: "ct_Foxes",
-      }),
-    );
-    expect(REGULAR_GAMES.map((_, i) => seeds.get(`sg_${i}`))).toEqual(
-      REGULAR_GAMES.map((_, i) => `seed${i}`),
-    );
-  });
-
-  it("uses the seeds that were stored before the app was closed", async () => {
-    await startSeason(null);
-    const playoffSeeds = { "final:1": "a1", "final:2": "a2", "final:3": "a3" };
-    await (await db.seasons.findOne(SEASON).exec())!.patch({ featureFlags: { playoffSeeds } });
-    await playRegularSeason();
-    expect((await readSeason()).featureFlags).toEqual({ playoffSeeds });
-    const games = await readGames();
-    expect(FINAL.slice(0, 2).map((id) => games.find((g) => g.id === id)?.derivedSeed)).toEqual([
-      "a1",
-      "a2",
-    ]);
   });
 });
 

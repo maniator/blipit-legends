@@ -194,6 +194,7 @@ function makeLeague(index: number) {
   const meetings = 1 + (Math.floor(index / THEMES.length) % 2);
   const { games } = generateSchedule({
     masterSeed: seed,
+    leagueIndex: 0,
     rulesetVersion: RULESET_VERSION,
     teamIds: teams.map((team) => team.id),
     gamesPerTeam: (teams.length - 1) * SERIES_LENGTH * meetings,
@@ -205,8 +206,8 @@ function makeLeague(index: number) {
   });
   return {
     teams,
-    // Each game gets a random id and a random seed, which aren't part of the schedule.
-    schedule: games.map(({ id: _id, derivedSeed: _seed, ...game }) => game),
+    // Each game gets a random id, which isn't part of the schedule.
+    schedule: games.map(({ id: _random, ...game }) => game),
     ...playSeason(teams, games, dice),
     stats: boxScore(teams, dice),
   };

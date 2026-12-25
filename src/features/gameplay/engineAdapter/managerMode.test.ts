@@ -3,6 +3,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/newEngine";
+import { reinitSeed } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,6 +12,7 @@ import {
   startNewEngineGame,
   WATCHING,
 } from "@test/helpers/newEngine";
+import { answersTo } from "@test/helpers/restlessManager";
 
 /*
  * The Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md, on the new
@@ -73,6 +75,27 @@ const lateAndClose = (now: Situation) => {
 const stealSpot = (now: Situation) => {
   now.bases[0] = runner("A1");
 };
+/**
+ * A whole game against the computer, by somebody who manages the visitors and always gives the same
+ * answer. `others` seeds the generator that the rest of the app draws from meanwhile.
+ */
+const playAgainstComputer = (seed: number, answer: "yes" | "pass", others = seed) => {
+  reinitSeed(String(seed));
+  const game = startNewEngineGame(seed);
+  reinitSeed(String(others));
+  for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
+    const { pendingDecision } = game.pitch(VISITORS);
+    if (!pendingDecision) continue;
+    game.send(answer === "yes" ? answersTo(pendingDecision)[0] : { type: "skip_decision" });
+  }
+  const { gameOver, decisionLog, score, pitcherGameLog } = game.view();
+  expect(gameOver).toBe(true);
+  return {
+    computer: decisionLog.filter((entry) => entry.endsWith(":computer")),
+    whole: { decisionLog, score, pitcherGameLog, log: game.log, events: game.events() },
+  };
+};
+
 /** With an out on the board and a strike on the batter, the computer is readier to send a runner. */
 const computerStealSpot = (now: Situation) => {
   stealSpot(now);
@@ -731,6 +754,23 @@ describe("computer manager", () => {
     const after = game.pitch({ decisionValues: settings(off) });
     expect(after.decisionLog).toContain(`${pitchKey}:${logged}:computer`);
     expect(game.log).toEqual(expect.arrayContaining(told));
+  });
+
+  it("35: a game with the same seed and the same answers brings the same moves by the computer", () => {
+    const seeds = [1, 2, 3, 4];
+    let moves = 0;
+    let reactions = 0;
+    for (const seed of seeds) {
+      const first = playAgainstComputer(seed, "pass");
+      expect(playAgainstComputer(seed, "pass", 99).whole).toEqual(first.whole);
+      moves += first.computer.length;
+      // It reacts to what happens, so other answers can bring other moves, the same ones each time.
+      const other = playAgainstComputer(seed, "yes");
+      expect(playAgainstComputer(seed, "yes", 99).whole).toEqual(other.whole);
+      if (other.computer.join() !== first.computer.join()) reactions++;
+    }
+    expect(moves).toBeGreaterThan(seeds.length);
+    expect(reactions).toBeGreaterThan(0);
   });
 
   it("35, reported: the computer never sends a pinch hitter up and then has them bunt", () => {

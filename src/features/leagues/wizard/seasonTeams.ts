@@ -13,7 +13,7 @@ export function seasonTeamsRecipe(state: WizardState): SeasonTeamsRecipe | null 
     count,
     theme: state.autogenTheme,
     parity: parityFromSlider(state.autogenParity),
-    masterSeed: state.masterSeed,
+    masterSeed: state.masterSeed.trim(),
     autogenSubSeed: state.autogenSeed,
     version: autogenVersionFor(seasonFormatOf(state).teams),
   };
@@ -26,7 +26,7 @@ export function seasonTeamsRecipe(state: WizardState): SeasonTeamsRecipe | null 
 export function plannedDivisions(state: WizardState): ReturnType<typeof drawDivisions> {
   const places = Array.from({ length: seasonFormatOf(state).teams }, (_, i) => String(i));
   return drawDivisions(places, {
-    masterSeed: state.masterSeed,
+    masterSeed: state.masterSeed.trim(),
     dhEnabled: true,
     setup: state.divisionSetup,
   });

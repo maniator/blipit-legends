@@ -8,8 +8,9 @@
 import { deriveDivisionStandings } from "./divisions";
 import { finalScoreOf } from "./finalScore";
 import { isPlayoffGame, playoffGameId, playoffGameOf, type PlayoffRound } from "./playoffGames";
-import { playoffSeedKey, type PlayoffSeeds, playoffSeedsOf } from "./playoffSeeds";
+import { REPEATABLE_SEASON_RULESET } from "./rulesetVersion";
 import { deriveScheduledGameSeed } from "./scheduledGameSeed";
+import { playoffGameSeed } from "./seasonSeed";
 import { countRecords, deriveStandings, rankTeams } from "./standings";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord, TeamStandingRow } from "./types";
 
@@ -207,7 +208,8 @@ export const finalSeriesOf = (
   playoffSeriesOf(seasonGames, rules).find(({ round }) => round === "final") ?? null;
 
 type Teams = Pick<SeasonTeamRecord, "id" | "customTeamId">[];
-type SeasonOfPlayoffs = SeasonRules & Pick<SeasonRecord, "id" | "leagues" | "featureFlags">;
+type SeasonOfPlayoffs = SeasonRules &
+  Pick<SeasonRecord, "id" | "masterSeed" | "leagues" | "featureFlags">;
 
 interface PlayoffInput {
   season: SeasonOfPlayoffs;
@@ -248,7 +250,6 @@ export function playoffPlaces(
  */
 export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): SeasonGameRecord[] {
   const plans = plansOf(season.playoffFormat);
-  const seeds = playoffSeedsOf(season);
   if (plans.length === 0 || teams.length < 2) return [];
   const regularGames = games.filter((game) => !isPlayoffGame(game));
   if (regularGames.length === 0) return [];
@@ -315,18 +316,18 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
         seriesId: `${season.id}:${round}`,
         status: "scheduled",
         boxscore: null,
-        // Seasons from before seeds were drawn have none, and go on as they began. So does a
-        // series that goes past its last game, because games of it were tied. Either way, every
-        // copy of the season gets the same one.
         derivedSeed:
-          seeds?.[playoffSeedKey({ round, number })] ??
-          deriveScheduledGameSeed({
-            seasonId: season.id,
-            seasonRoundIdx: gameDay,
-            gameInSeriesIdx: number - 1,
-            homeCustomTeamId: customTeamIdOf(home),
-            awayCustomTeamId: customTeamIdOf(away),
-          }),
+          season.rulesetVersion >= REPEATABLE_SEASON_RULESET
+            ? playoffGameSeed({ round, number }, season.masterSeed)
+            : // The day is past every round of the regular season, and no two games that day have
+              // the same teams, so no other game has this seed.
+              deriveScheduledGameSeed({
+                seasonId: season.id,
+                seasonRoundIdx: gameDay,
+                gameInSeriesIdx: number - 1,
+                homeCustomTeamId: customTeamIdOf(home),
+                awayCustomTeamId: customTeamIdOf(away),
+              }),
         completedAt: null,
         claimedBy: null,
       };
@@ -334,24 +335,4 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
   };
 
   return plans.flatMap(gamesOf);
-}
-
-/**
- * A seed for every game the playoffs of a new season could need, or null when it has none. They
- * belong into its `featureFlags` as `playoffSeeds`, from the moment it is created.
- */
-export function drawPlayoffSeeds(
-  playoffFormat: string | null | undefined,
-  newSeed: () => string,
-): PlayoffSeeds | null {
-  const plans = plansOf(playoffFormat);
-  if (plans.length === 0) return null;
-  return Object.fromEntries(
-    plans.flatMap(({ round, bestOf }) =>
-      Array.from({ length: bestOf }, (_, i) => [
-        playoffSeedKey({ round, number: i + 1 }),
-        newSeed(),
-      ]),
-    ),
-  );
 }

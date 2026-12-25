@@ -2,4 +2,4 @@
 level: patch
 ---
 
-- Every league game now gets a random seed when the season starts, the playoffs included. Leagues that are already running go on as they began.
+- One seed now decides a whole league season, playoffs included: start again with the same seed and the same teams, and you get the same season. Your own decisions as a manager can still change it, and leagues that are already running go on as they began.

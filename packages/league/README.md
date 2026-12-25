@@ -12,7 +12,7 @@ Playing a game is not its job. That is [`@blipit/engine`](../engine/README.md) o
 ESLint checks these rules (`eslint.config.mjs`):
 
 - **Import nothing from outside `packages/league/src`.** No app code, no database, no library.
-- **Use no page, storage, clock, or network.** Times, new IDs, and random seeds are handed in: `newGameId`, `newSeed`, `newPlayerId`, `idFactory`.
+- **Use no page, storage, clock, or network.** Times and new IDs are handed in: `newGameId`, `newPlayerId`, `idFactory`.
 - **Never call `Math.random()`.** `seededRandom(seed)` in `src/base` gives the same numbers for the same seed.
 - **Keep the folders in order.** `seasons` may use `stats` and `teams`, `stats` may use `teams`, and `teams` uses neither. All of them may use `base`.
 
@@ -45,6 +45,7 @@ const teamIds = teams.map(({ id }) => id);
 let made = 0;
 const { games } = generateSchedule({
   masterSeed: "spring",
+  leagueIndex: 0,
   rulesetVersion: CURRENT_RULESET_VERSION,
   teamIds,
   gamesPerTeam: 14,
@@ -53,8 +54,6 @@ const { games } = generateSchedule({
   // A team has another ID within each season. Here they are the same.
   seasonTeamIdByCustomTeamId: Object.fromEntries(teamIds.map((id) => [id, id])),
   newGameId: () => `game-${++made}`,
-  // The app draws a random one for each game.
-  newSeed: () => `seed${made}`,
 });
 
 // Say that the home team won the first game.

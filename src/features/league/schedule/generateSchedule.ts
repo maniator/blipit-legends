@@ -4,13 +4,8 @@ import {
   type GenerateScheduleResult,
 } from "@blipit/league";
 
-import { generateGameSeed, generateSeasonGameId } from "@storage/generateId";
+import { generateSeasonGameId } from "@storage/generateId";
 
 export const generateSchedule = (
-  input: Omit<GenerateScheduleInput, "newGameId" | "newSeed">,
-): GenerateScheduleResult =>
-  generateScheduleWith({
-    ...input,
-    newGameId: generateSeasonGameId,
-    newSeed: generateGameSeed,
-  });
+  input: Omit<GenerateScheduleInput, "newGameId">,
+): GenerateScheduleResult => generateScheduleWith({ ...input, newGameId: generateSeasonGameId });

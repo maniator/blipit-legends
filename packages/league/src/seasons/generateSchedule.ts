@@ -7,18 +7,20 @@
  * PRNG consumer in the app.
  *
  * Determinism contracts (binding — see _bmad-output/planning-artifacts/league-mode-distillate/02-data-model-routing-schedule.md):
- *   - teamIds are lex-sorted before any iteration (never use Set/Map iteration).
+ *   - teamIds are taken in the order given (never use Set/Map iteration). Before
+ *     REPEATABLE_SEASON_RULESET they are lex-sorted first, which let random IDs into the schedule.
  *   - Sub-PRNG key: `${masterSeed}:schedule`, seeded as:
  *       mulberry32(parseInt(fnv1a(`${masterSeed}:schedule`), 16) >>> 0)
  *   - It uses its own PRNG, so it never perturbs the global game PRNG.
- *   - The IDs and seeds of the games are handed in. They are random, and not part of the draw.
- *   - seriesId is constructed deterministically from team IDs + round index
- *     (no PRNG calls for seriesId assignment).
+ *   - seriesId is constructed deterministically from the place in the schedule, or before
+ *     REPEATABLE_SEASON_RULESET from team IDs + round index (no PRNG calls for it).
  */
 import { fnv1a, seededRandom } from "../base";
 import { divisionRounds } from "./divisionRounds";
 import { evenHomeRounds } from "./evenHomeRounds";
-import { EVEN_HOME_GAMES_RULESET } from "./rulesetVersion";
+import { EVEN_HOME_GAMES_RULESET, REPEATABLE_SEASON_RULESET } from "./rulesetVersion";
+import { deriveScheduledGameSeed } from "./scheduledGameSeed";
+import { scheduledGameSeed } from "./seasonSeed";
 import type { ScheduleRound, SeasonGameRecord } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -93,12 +95,15 @@ function coinFlipRounds(
 // ---------------------------------------------------------------------------
 
 export interface GenerateScheduleInput {
+  /** The season's own seed, the same one for all its leagues. */
   masterSeed: string;
+  /** Which league of the season this is, from 0 up. Two leagues must not have the same one. */
+  leagueIndex: number;
   /** The rules the season is played by. They decide how home games are shared out. */
   rulesetVersion: number;
   /**
-   * customTeamId[] — will be lex-sorted before use.
-   * Pass all team IDs for the season (all leagues combined if multi-league).
+   * customTeamId[] of the league, in an order that doesn't depend on random IDs: another order
+   * gives another schedule.
    */
   teamIds: string[];
   /** The same teams by division, when rivals meet more often. Without it everyone meets equally. */
@@ -113,8 +118,6 @@ export interface GenerateScheduleInput {
   seasonTeamIdByCustomTeamId: Record<string, string>;
   /** Makes the permanent ID of each scheduled game. */
   newGameId: () => string;
-  /** Draws the random seed of each game: up to 32 bits in base 36. */
-  newSeed: () => string;
 }
 
 export interface GenerateScheduleResult {
@@ -123,11 +126,11 @@ export interface GenerateScheduleResult {
 
 /** Rounds in which everyone meets everyone equally often, and how many of them make one pass. */
 function roundRobin(
-  sorted: string[],
+  ordered: string[],
   { rulesetVersion, gamesPerTeam, seriesLength }: GenerateScheduleInput,
   random: () => number,
 ): { rounds: ScheduleRound[]; roundsPerPass: number } {
-  const n = sorted.length;
+  const n = ordered.length;
   // Each team plays against every other team.
   const opponents = n - 1;
 
@@ -143,22 +146,22 @@ function roundRobin(
 
   const seriesPerPair = gamesPerTeam / (opponents * seriesLength);
   const makeRounds = rulesetVersion >= EVEN_HOME_GAMES_RULESET ? evenHomeRounds : coinFlipRounds;
-  const rounds = makeRounds(sorted, seriesPerPair, random);
+  const rounds = makeRounds(ordered, seriesPerPair, random);
   return { rounds, roundsPerPass: rounds.length / seriesPerPair };
 }
 
 /** Rounds in which the rivals of a division meet more often. They count as one pass. */
 function byDivision(
-  sorted: string[],
+  ordered: string[],
   divisions: string[][],
   { gamesPerTeam, seriesLength }: GenerateScheduleInput,
   random: () => number,
 ): { rounds: ScheduleRound[]; roundsPerPass: number } {
-  if (divisions.flat().sort().join() !== sorted.join()) {
+  if (divisions.flat().sort().join() !== [...ordered].sort().join()) {
     throw new Error("[generateSchedule] The divisions must hold every team of the league once");
   }
   const rounds = divisionRounds(
-    divisions.map((ids) => [...ids].sort()),
+    divisions.map((ids) => ordered.filter((id) => ids.includes(id))),
     random,
   );
   if (rounds.length * seriesLength !== gamesPerTeam) {
@@ -185,24 +188,26 @@ function byDivision(
 export function generateSchedule(input: GenerateScheduleInput): GenerateScheduleResult {
   const {
     masterSeed,
+    leagueIndex,
+    rulesetVersion,
     teamIds,
     divisions,
     seriesLength,
     seasonId,
     seasonTeamIdByCustomTeamId,
     newGameId,
-    newSeed,
   } = input;
 
   if (teamIds.length < 2) {
     throw new Error(`[generateSchedule] Need at least 2 teams; got ${teamIds.length}`);
   }
 
-  // Lex-sort — PRNG call order must be deterministic (binding contract).
-  const sorted = [...teamIds].sort();
+  const isRepeatable = rulesetVersion >= REPEATABLE_SEASON_RULESET;
+  // PRNG call order must be deterministic (binding contract).
+  const ordered = isRepeatable ? teamIds : [...teamIds].sort();
 
   // Validate every team has a seasonTeamId mapping.
-  for (const tid of sorted) {
+  for (const tid of ordered) {
     if (!seasonTeamIdByCustomTeamId[tid]) {
       throw new Error(
         `[generateSchedule] customTeamId "${tid}" has no entry in seasonTeamIdByCustomTeamId`,
@@ -211,13 +216,13 @@ export function generateSchedule(input: GenerateScheduleInput): GenerateSchedule
   }
 
   // Build sub-PRNG for schedule generation (isolated — does not touch global PRNG).
-  const schedSeedHex = fnv1a(`${masterSeed}:schedule`);
+  const schedSeedHex = fnv1a(`${masterSeed}:schedule${leagueIndex > 0 ? `:${leagueIndex}` : ""}`);
   const schedSeedUint32 = parseInt(schedSeedHex, 16) >>> 0;
   const schedRng = seededRandom(schedSeedUint32);
 
   const { rounds, roundsPerPass } = divisions
-    ? byDivision(sorted, divisions, input, schedRng)
-    : roundRobin(sorted, input, schedRng);
+    ? byDivision(ordered, divisions, input, schedRng)
+    : roundRobin(ordered, input, schedRng);
 
   const games: Omit<SeasonGameRecord, "claimedBy">[] = [];
 
@@ -225,9 +230,11 @@ export function generateSchedule(input: GenerateScheduleInput): GenerateSchedule
     const pass = Math.floor(seasonRoundIdx / roundsPerPass);
     const roundInPass = seasonRoundIdx % roundsPerPass;
 
-    for (const { home, away } of round) {
+    for (const [matchup, { home, away }] of round.entries()) {
       const [first, second] = home < away ? [home, away] : [away, home];
-      const seriesId = `${seasonId}:${first}:${second}:p${pass}r${roundInPass}`;
+      const seriesId = isRepeatable
+        ? `${seasonId}:${leagueIndex}:r${seasonRoundIdx}m${matchup}`
+        : `${seasonId}:${first}:${second}:p${pass}r${roundInPass}`;
 
       for (let g = 0; g < seriesLength; g++) {
         games.push({
@@ -240,7 +247,18 @@ export function generateSchedule(input: GenerateScheduleInput): GenerateSchedule
           seriesId,
           status: "scheduled",
           boxscore: null,
-          derivedSeed: newSeed(),
+          derivedSeed: isRepeatable
+            ? scheduledGameSeed(
+                { league: leagueIndex, round: seasonRoundIdx, matchup, gameInSeries: g },
+                masterSeed,
+              )
+            : deriveScheduledGameSeed({
+                seasonId,
+                seasonRoundIdx,
+                gameInSeriesIdx: g,
+                homeCustomTeamId: home,
+                awayCustomTeamId: away,
+              }),
           completedAt: null,
         });
       }

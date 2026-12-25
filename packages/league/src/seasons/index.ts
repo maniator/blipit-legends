@@ -34,7 +34,6 @@ export {
   type PlayoffRound,
 } from "./playoffGames";
 export {
-  drawPlayoffSeeds,
   FINAL_FORMAT,
   finalSeriesOf,
   FOUR_TEAM_FORMAT,
@@ -56,6 +55,7 @@ export {
   CURRENT_RULESET_VERSION,
   HEAD_TO_HEAD_RULESET,
   MEASUREMENT_EFFECTS_RULESET,
+  REPEATABLE_SEASON_RULESET,
 } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
 export {
@@ -65,6 +65,7 @@ export {
   seasonsOfSameLeague,
   withRemappedLine,
 } from "./seasonLine";
+export { dealSeasonTeamIds, seasonKeyOf } from "./seasonSeed";
 export { type BestGame, type BestGameKind, bestGames } from "./seasonReview";
 export {
   deriveSeasonValues,
@@ -74,6 +75,12 @@ export {
   type SeasonValues,
 } from "./seasonValues";
 export { deriveStandings, type TitleRace, titleRace } from "./standings";
-export { type GameKind, type StoredGames, type TeamGame, teamGames } from "./teamGames";
+export {
+  type GameKind,
+  isLeagueGameId,
+  type StoredGames,
+  type TeamGame,
+  teamGames,
+} from "./teamGames";
 export { scheduledTimeOfDay, type TimeOfDay } from "./timeOfDay";
 export type * from "./types";
