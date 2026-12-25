@@ -40,9 +40,9 @@ test.describe("League game page", { tag: "@league" }, () => {
   });
 
   test("only the player's own team can be managed", async ({ page }) => {
+    const own = await page.getByText("Your team:").locator("strong").innerText();
     await openNextGame(page, "play");
     const team = page.getByTestId("managed-team-name");
-    const own = await team.innerText();
     const expectOwnTeam = async () => {
       await expect(team).toHaveText(own);
       await expect(page.getByRole("combobox", { name: "Team" })).toHaveCount(0);

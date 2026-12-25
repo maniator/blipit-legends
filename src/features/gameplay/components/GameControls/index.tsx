@@ -104,7 +104,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, leagueTeam, playsUnseen });
 
-  const { playerOverrides } = useGameContext();
+  const { playerOverrides, teamLabels } = useGameContext();
   const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
@@ -117,11 +117,13 @@ const GameControls: React.FunctionComponent<Props> = ({
   };
 
   const { teams: customTeamDocs } = useCustomTeams();
-  // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name)
-  const resolvedTeamLabels: [string, string] = [
-    resolveTeamLabel(teams[0], customTeamDocs),
-    resolveTeamLabel(teams[1], customTeamDocs),
-  ];
+  // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name). Until the teams
+  // are read, and for a deleted one, the game knows the name. Old saves only have the ID there.
+  const nameOf = (side: 0 | 1): string =>
+    teamLabels[side] === teams[side] || customTeamDocs.some(({ id }) => id === teams[side])
+      ? resolveTeamLabel(teams[side], customTeamDocs)
+      : teamLabels[side];
+  const resolvedTeamLabels: [string, string] = [nameOf(0), nameOf(1)];
   const speedIndex = Math.max(0, (SPEED_STEPS as readonly number[]).indexOf(speed));
 
   // Auto-pause the simulation while the Decision Tuning bottom-sheet is open

@@ -1512,10 +1512,76 @@ describe("GameInner — continuing a season game", () => {
     expect(screen.getByTestId("managed-team-name")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
 
-    localStorage.setItem("managedTeam", "0");
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managedTeam" })));
+    pickOtherTeam();
     window.dispatchEvent(new Event("pagehide"));
     expect(progressModule.readSeasonGameProgress("sg_1")?.setup.managedTeam).toBe(1);
+  });
+
+  const pickOtherTeam = () => {
+    localStorage.setItem("managedTeam", "0");
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managedTeam" })));
+  };
+
+  it("keeps a fresh game stored under the player's own team", async () => {
+    const position = vi.fn(() => null);
+    const begin: NewEngine["begin"] = ({ view }) => ({
+      ...makeIdleKeeper(view.gameInstanceId),
+      position,
+    });
+    await act(async () => {
+      render(
+        <GameProviderWrapper newEngine={makeIdleEngine({ begin })}>
+          <GameInner pendingGameSetup={{ ...seasonSetup, managedTeam: 1 }} />
+        </GameProviderWrapper>,
+      );
+    });
+    pickOtherTeam();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(position).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ setup: expect.objectContaining({ managedTeam: 1 }) }),
+    );
+  });
+
+  it("goes by the player's own team when the stored game names the other one", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    const rivals = { ...kept.setup, managedTeam: 0 as const };
+    const position = vi.fn(() => null);
+    const open: NewEngine["open"] = async ({ id }) => ({
+      ok: true,
+      game: { view: { ...kept.stateSnapshot.state, gameInstanceId: id }, notes: [] },
+      keeper: { ...makeIdleKeeper(id), position },
+      labels: { name: "A vs B", seed: "keptseed", createdAt: 1, setup: rivals },
+      settled: false,
+    });
+    // The database had the game already, under the other team.
+    const carryOver: NewEngine["carryOver"] = async (game) => ({
+      ...game,
+      id: "sg_1",
+      setup: rivals,
+      onNewEngine: true,
+    });
+    await act(async () => {
+      render(
+        <GameProviderWrapper newEngine={makeIdleEngine({ open, carryOver })}>
+          <GameInner />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(position).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ setup: expect.objectContaining({ managedTeam: 1 }) }),
+    );
+  });
+
+  it("gives nobody a team in a watched game, also when Manager Mode is on in another tab", async () => {
+    await renderGame({ pendingGameSetup: seasonSetup });
+    localStorage.setItem("managerMode", "true");
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managerMode" })));
+    expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Substitution" })).not.toBeInTheDocument();
   });
 
   it("starts a different season game from the beginning", async () => {
