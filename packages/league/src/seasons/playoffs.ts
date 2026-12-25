@@ -315,8 +315,9 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
         seriesId: `${season.id}:${round}`,
         status: "scheduled",
         boxscore: null,
-        // Playoffs that began before seeds were drawn for them go on as they began. So does a
-        // series that goes past its last game, because games of it were tied.
+        // Seasons from before seeds were drawn have none, and go on as they began. So does a
+        // series that goes past its last game, because games of it were tied. Either way, every
+        // copy of the season gets the same one.
         derivedSeed:
           seeds?.[playoffSeedKey({ round, number })] ??
           deriveScheduledGameSeed({
@@ -336,15 +337,17 @@ export function playoffGamesToAdd({ season, games, teams }: PlayoffInput): Seaso
 }
 
 /**
- * A seed for every game the playoffs could need, or null unless they are starting right now. Store
- * them with the season before its first playoff game, so that each one is drawn only once.
+ * A seed for every game the playoffs of a new season could need, or null when it has none. They
+ * belong into its `featureFlags` as `playoffSeeds`, from the moment it is created.
  */
-export function drawPlayoffSeeds(input: PlayoffInput, newSeed: () => string): PlayoffSeeds | null {
-  const { season, games } = input;
-  if (playoffSeedsOf(season) || games.some(isPlayoffGame)) return null;
-  if (playoffGamesToAdd(input).length === 0) return null;
+export function drawPlayoffSeeds(
+  playoffFormat: string | null | undefined,
+  newSeed: () => string,
+): PlayoffSeeds | null {
+  const plans = plansOf(playoffFormat);
+  if (plans.length === 0) return null;
   return Object.fromEntries(
-    plansOf(season.playoffFormat).flatMap(({ round, bestOf }) =>
+    plans.flatMap(({ round, bestOf }) =>
       Array.from({ length: bestOf }, (_, i) => [
         playoffSeedKey({ round, number: i + 1 }),
         newSeed(),

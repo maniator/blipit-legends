@@ -159,32 +159,19 @@ describe("the seeds of the playoffs", () => {
   const seedsIn = (games: SeasonGameRecord[]) =>
     games.filter(isPlayoffGame).map(({ derivedSeed }) => derivedSeed);
 
-  it("are drawn when the regular season is over, and only then", () => {
-    const [last, ...before] = [...REGULAR_SEASON].reverse();
-    const unfinished = [...before, { ...last, status: "scheduled" as const }];
-    expect(drawPlayoffSeeds({ season, games: unfinished, teams }, newSeed)).toBeNull();
-    const older = { ...season, playoffFormat: null };
-    expect(drawPlayoffSeeds({ season: older, games: REGULAR_SEASON, teams }, newSeed)).toBeNull();
-
-    const playoffSeeds = drawPlayoffSeeds({ season, games: REGULAR_SEASON, teams }, newSeed);
+  it("are drawn for every game a new season could need", () => {
+    expect(drawPlayoffSeeds(null, newSeed)).toBeNull();
+    const playoffSeeds = drawPlayoffSeeds(FINAL_FORMAT, newSeed);
     expect(playoffSeeds).toEqual({ "final:1": "new1", "final:2": "new2", "final:3": "new3" });
     const drawn = { ...season, featureFlags: { playoffSeeds } };
-    expect(drawPlayoffSeeds({ season: drawn, games: REGULAR_SEASON, teams }, newSeed)).toBeNull();
     const games = playoffGamesToAdd({ season: drawn, games: REGULAR_SEASON, teams });
     expect(seedsIn(games)).toEqual(["new1", "new2"]);
   });
 
-  it("stay as they were in playoffs that began without them", () => {
+  it("stay as they were in seasons that began without them", () => {
     const games = winNext(winNext(add(REGULAR_SEASON), "a"), "b");
-    expect(drawPlayoffSeeds({ season, games, teams }, newSeed)).toBeNull();
     // Worked out from the season, the day and the teams, as before 2026-12-25.
-    expect(seedsIn(games)).toMatchInlineSnapshot(`
-      [
-        "82bkfd",
-        "hr1q1f",
-        "1rfyp21",
-      ]
-    `);
+    expect(seedsIn(games)).toEqual(["82bkfd", "hr1q1f", "1rfyp21"]);
   });
 
   it("don't run out when tied games make a series longer", () => {
@@ -290,12 +277,9 @@ it.each([
   const lengths = new Set<number>();
   for (let seed = 0; seed < 200; seed++) {
     const rng = seededRandom(seed);
-    let run: typeof season & { featureFlags?: Record<string, unknown> } = {
-      ...season,
-      playoffFormat,
-      id: `s_${seed}`,
-    };
     let made = 0;
+    const playoffSeeds = drawPlayoffSeeds(playoffFormat, () => `final${++made}`)!;
+    const run = { ...season, playoffFormat, id: `s_${seed}`, featureFlags: { playoffSeeds } };
     const { games: schedule } = generateSchedule({
       newGameId: () => `sg_${++made}`,
       newSeed: () => `seed${++made}`,
@@ -308,7 +292,6 @@ it.each([
       seasonTeamIdByCustomTeamId: Object.fromEntries(clubs.map((c) => [c.customTeamId, c.id])),
     });
     let games: SeasonGameRecord[] = schedule;
-    const drawn: Record<string, string>[] = [];
     for (
       let left = 0;
       left !== -1;
@@ -318,11 +301,6 @@ it.each([
       const homeScore = Math.floor(rng() * 8);
       const extraInnings = homeScore === awayScore ? 1 : 0;
       games = games.with(left, play(games[left], homeScore + extraInnings, awayScore));
-      const seeds = drawPlayoffSeeds({ season: run, games, teams: clubs }, () => `seed${++made}`);
-      if (seeds) {
-        drawn.push(seeds);
-        run = { ...run, featureFlags: { playoffSeeds: seeds } };
-      }
       games = [...games, ...playoffGamesToAdd({ season: run, games, teams: clubs })];
     }
     const series = finalSeriesOf(games, run)!;
@@ -337,11 +315,10 @@ it.each([
     );
     expect(new Set(slots).size).toBe(slots.length);
     expect(new Set(games.map(({ derivedSeed }) => derivedSeed)).size).toBe(games.length);
-    // The playoffs drew once, for every game they could have needed.
-    expect(drawn).toHaveLength(1);
-    expect(Object.keys(drawn[0])).toHaveLength(expected.mostGames);
+    // There is a seed for every game the playoffs could have needed.
+    expect(Object.keys(playoffSeeds)).toHaveLength(expected.mostGames);
     for (const { id, derivedSeed } of games.filter(isPlayoffGame)) {
-      expect(derivedSeed).toBe(drawn[0][id.replace(`${run.id}:`, "")]);
+      expect(derivedSeed).toBe(playoffSeeds[id.replace(`${run.id}:`, "")]);
     }
     const [first, second] = [series.higherSeed, series.lowerSeed].map((id) =>
       deriveStandings(games, ids, run.rulesetVersion).findIndex((row) => row.seasonTeamId === id),

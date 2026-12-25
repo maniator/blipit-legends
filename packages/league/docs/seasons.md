@@ -18,6 +18,8 @@ A season has teams, a list of scheduled games, and the rest of each pitcher. Wha
 
 Each game gets a random `derivedSeed`, drawn with `newSeed` when the schedule is made. It is stored with the game and never changes, so the game plays out the same again. The seed the schedule is made from, `masterSeed`, decides who meets when and where, and not how the games go. Before 2026-12-25 a `derivedSeed` was worked out from the season's ID, the round, the place in the series, and the two teams. Those games keep theirs.
 
+Nothing is drawn once a season has begun. So a saved season always goes on the same, with the same rosters and choices: every score, stat, table, playoff pairing and champion, in whatever order the games of a day are played. `wholeSeason.test.ts` in the app checks it. `scheduledTimeOfDay` works out from it whether the game is played by day, at sunset or at night. That isn't stored, so changing the rule changes the games of every league.
+
 ## Standings and ties
 
 `deriveStandings` sorts by the share of games won, with a tie counting as half. Equal teams are put in order by `tieBreaks.ts`:
@@ -46,7 +48,7 @@ All tied teams are compared together. When a step leaves only some of them, thos
 - `playoffGamesToAdd` adds the games that are certain to be played, and another one whenever they didn't settle a series. A round starts only when every series of the round before is over. Nobody is reseeded.
 - The higher place hosts games 1 and 3 of three, 1, 2 and 5 of five, and 1, 2, 6 and 7 of seven. Between the champions of two leagues, that is the better record.
 - They are ordinary season games with IDs of their own (`<season>:<round>:<number>`), so everything that plays or shows a league game works for them. `isPlayoffGame` tells them apart.
-- `drawPlayoffSeeds` draws a random seed for every game the playoffs could need, once, when they start. They are kept in the season's `featureFlags` as `playoffSeeds`, by round and number (`final:3`), because nobody knows yet who plays there. A series that ends early leaves some unused. Playoffs that had begun before 2026-12-25 have none and go on with seeds that are worked out, as does a series that ties make longer than its last game.
+- `drawPlayoffSeeds` draws a random seed for every game the playoffs could need, once, when the season is created. They are kept in the season's `featureFlags` as `playoffSeeds`, by round and number (`final:3`), because nobody knows yet who plays there. A series that ends early leaves some unused. Seasons that had begun before 2026-12-25 have none, and their playoff games get seeds that are worked out, as does a series that ties make longer than its last game.
 - They never count in the standings.
 - Pitchers of a team that finishes a series early rest on its days off.
 - `finalMvp` (in `src/stats`) picks the most valuable player of the final from the winning team.

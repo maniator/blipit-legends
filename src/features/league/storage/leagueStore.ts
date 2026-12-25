@@ -14,6 +14,7 @@ import {
   type DivisionSetup,
   divisionsOf,
   drawDivisions,
+  drawPlayoffSeeds,
   findSeasonFormat,
   isPlayoffGame,
   MEASUREMENT_EFFECTS_RULESET,
@@ -62,7 +63,12 @@ import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
-import { generateSeasonId, generateSeasonTeamId, generateSeed } from "@storage/generateId";
+import {
+  generateGameSeed,
+  generateSeasonId,
+  generateSeasonTeamId,
+  generateSeed,
+} from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
 import type { TeamPlayer } from "@storage/types";
@@ -414,6 +420,9 @@ function buildStore(getDbFn: GetDb) {
     }
 
     // ── 6. Upsert season header (last — reliable "fully initialised" signal)
+    const endsWith = playoffFormatFor(leagues, playoffFormat);
+    // With the season, and not when the playoffs start: a saved season must always go on the same.
+    const playoffSeeds = drawPlayoffSeeds(endsWith, generateGameSeed);
     const seasonDoc: SeasonRecord = {
       id: seasonId,
       name,
@@ -427,9 +436,13 @@ function buildStore(getDbFn: GetDb) {
       currentGameDay: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       userCustomTeamId: userCustomTeamId ?? null,
-      playoffFormat: playoffFormatFor(leagues, playoffFormat),
-      ...((line || divisions) && {
-        featureFlags: { ...(line && { line }), ...(divisions && { divisions }) },
+      playoffFormat: endsWith,
+      ...((line || divisions || playoffSeeds) && {
+        featureFlags: {
+          ...(line && { line }),
+          ...(divisions && { divisions }),
+          ...(playoffSeeds && { playoffSeeds }),
+        },
       }),
     };
     await db.seasons.upsert(seasonDoc);

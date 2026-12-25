@@ -43,13 +43,6 @@ vi.mock("@storage/db", async (importOriginal) => ({
   getDb: vi.fn(),
 }));
 
-/** Counted instead of random, so that the same season can draw the same playoffs again. */
-const seeds = vi.hoisted(() => ({ drawn: 0 }));
-vi.mock("@storage/generateId", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@storage/generateId")>()),
-  generateGameSeed: () => (1000 + ++seeds.drawn).toString(36),
-}));
-
 /** `seasonOverlap.realGames.test.ts` runs these tests with games that are really played. */
 const isReallyPlayed = () => process.env.REAL_GAMES === "1";
 
@@ -192,14 +185,12 @@ describe("playing ahead", () => {
     const first = await memoryDb();
     const { id } = await startSeason();
     const start = await copySeason(first);
-    const { drawn } = seeds;
     return {
       id,
       startAgain: async () => {
         await closeAll();
         const db = await memoryDb();
         await pasteSeason(db, start);
-        seeds.drawn = drawn;
         return db;
       },
     };

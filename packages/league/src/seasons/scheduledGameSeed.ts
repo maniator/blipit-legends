@@ -1,7 +1,7 @@
 /**
  * Works out a seed from the season, the slot and the teams. Every league game had one of these
- * before 2026-12-25. Now seeds are random, and this is left for playoffs that had begun by then and
- * for games beyond the usual length of a series.
+ * before 2026-12-25. Now seeds are random, and this is left for the playoffs of seasons that had
+ * begun by then, and for games beyond the usual length of a series.
  *
  * Contract (binding — do not change without bumping _bmad-output/planning-artifacts/league-mode-distillate/02-data-model-routing-schedule.md):
  *   1. input  = `${seasonId}:r${seasonRoundIdx}:g${gameInSeriesIdx}:${homeCustomTeamId}:${awayCustomTeamId}`
