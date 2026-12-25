@@ -226,6 +226,20 @@ describe("voice engine selection", () => {
   });
 });
 
+/** The recordings of a game whose list has come, without the line anybody asks for. */
+const recordings: GameRecordings = {
+  covers: () => true,
+  find: () => null,
+  all: () => [],
+  isName: () => false,
+  list: "",
+  ready: () => Promise.resolve(),
+  lost: () => Promise.resolve(),
+  due: () => true,
+  settleForAnother: () => undefined,
+  settled: () => false,
+};
+
 describe("studio voices on trial", () => {
   let worker: FakeWorker;
   const seconds = (length: number) => new Float32Array(SAMPLE_RATE * length);
@@ -274,18 +288,6 @@ describe("studio voices on trial", () => {
   });
 
   it("still counts on the recordings when the studio voices fail before anybody spoke", async () => {
-    const recordings: GameRecordings = {
-      covers: () => true,
-      find: () => null,
-      all: () => [],
-      isName: () => false,
-      list: "",
-      ready: () => Promise.resolve(),
-      lost: () => Promise.resolve(),
-      due: () => true,
-      settleForAnother: () => undefined,
-      settled: () => false,
-    };
     const output = () => null;
     const engine = createVoiceEngine({ output, pack: readyPack, recordings, onKindChange });
     void engine.prepare(line("Written before the recordings came."), never());
@@ -298,6 +300,41 @@ describe("studio voices on trial", () => {
     expect(onKindChange.mock.lastCall?.[0]).toBe("recorded");
     expect(track).toHaveBeenLastCalledWith("broadcast_voices_failed", { reason: "broken" });
     engine.dispose();
+  });
+
+  it("says a play the recordings never learned with another voice, and nothing else", async () => {
+    const said: string[] = [];
+    const before = window.speechSynthesis;
+    window.speechSynthesis = {
+      getVoices: () => [{ name: "Google US English", lang: "en-US" }],
+      speak: (utterance: SpeechSynthesisUtterance) => {
+        said.push(utterance.text);
+        utterance.onstart?.({} as SpeechSynthesisEvent);
+        utterance.onend?.({} as SpeechSynthesisEvent);
+      },
+      cancel: () => undefined,
+      pause: () => undefined,
+      resume: () => undefined,
+    } as unknown as SpeechSynthesis;
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        constructor(public text: string) {}
+      },
+    );
+    const engine = createVoiceEngine({ output: () => null, recordings, onKindChange });
+    engine.setVolume(1);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(engine.kind).toBe("recorded");
+    expect(await engine.speak(line("Ball two."), never())).toBe(false);
+    const spoken = engine.speak({ ...line("Out at home!"), unrecorded: true }, never());
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await spoken).toBe(true);
+    expect(said).toEqual(["Out at home!"]);
+    // The settings still name the voice of the game.
+    expect(engine.kind).toBe("recorded");
+    engine.dispose();
+    window.speechSynthesis = before;
   });
 
   it("gives a phone that is busy loading the stadium the time to catch up", async () => {
