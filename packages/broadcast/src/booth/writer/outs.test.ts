@@ -168,6 +168,24 @@ it("does not count the runner when it calls the catch of a double play", () => {
   expect(heard.join(" ")).toMatch(/one out/i);
 });
 
+it("tells of the runner doubled off a low liner, which is filed as a ground ball", () => {
+  const liner = ended({
+    result: "line_out",
+    contact: "hard_grounder",
+    outs: 2,
+    moves: [
+      { playerId: sample.batterId, from: "batter", to: "out" },
+      { playerId: null, from: 0, to: "out", outAt: 0 },
+    ],
+  });
+  for (const game of GAMES) {
+    expect(booth(game, "radio")("result", liner)).toMatch(/can't get back|double off/);
+    const say = booth(game, "television", library);
+    expect(say("caught", liner)).not.toMatch(/two|double/i);
+    expect(say("result", liner)).toMatch(/they got the runner! double play/i);
+  }
+});
+
 it("has a recording for every kind of first and second out", () => {
   const sayable = (bank: string[]) =>
     bank.filter((line) => library.find("play_by_play", line.replace(/\{\w+\}/g, "")) !== null);
