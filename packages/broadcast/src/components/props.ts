@@ -1,4 +1,3 @@
-import type { EyesAttention } from "@blipit/scene3d/renderer/eyes/EyesView";
 import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
 import type { Attention } from "@blipit/scene3d/renderer/seat/gaze";
 import type { QualityLevel } from "@blipit/scene3d/renderer/types";
@@ -74,12 +73,10 @@ export interface SeatControls {
 export interface EyesControls {
   /** The list of people is open, which on a narrow stage covers the lower half of the picture. */
   onCover: (covered: boolean) => void;
-  /** Back to what they look at, after looking around. */
-  onFollow: () => void;
-  attention: () => EyesAttention;
   /** Whose eyes these are now, after any substitution. */
   choice: EyesChoice;
-  subscribe: (listener: () => void) => () => void;
+  /** Calls back when the viewer tries to turn or zoom the view, which follows its owner's eyes. */
+  onAttempt: (listener: () => void) => () => void;
 }
 
 /** The browser's Picture-in-Picture window. */

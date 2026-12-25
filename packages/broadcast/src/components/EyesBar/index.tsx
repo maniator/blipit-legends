@@ -3,7 +3,8 @@ import * as React from "react";
 import type { EyesControls } from "../props";
 import { Bar } from "../SeatBar/styles";
 import { QuietButton, TextButton } from "../shared.styles";
-import { Who } from "./styles";
+import { Told, Who } from "./styles";
+import { useExplained } from "./useExplained";
 
 type Props = {
   eyes: EyesControls;
@@ -14,30 +15,39 @@ type Props = {
   /** The viewer tapped them away. */
   dismissed: boolean;
   onChangePerson: () => void;
+  /** To the stands, where the viewer can look around. */
+  onTakeSeat: () => void;
 };
 
-/** Leads back to the play after looking around, and to the list of people. */
+/** Says whose eyes these are, and why the view does not turn to whoever tries to turn it. */
 const EyesBar: React.FunctionComponent<Props> = ({
   eyes,
   who,
   idle,
   dismissed,
   onChangePerson,
+  onTakeSeat,
 }) => {
-  const following = React.useSyncExternalStore(eyes.subscribe, eyes.attention) === "play";
-  const Play = following ? TextButton : QuietButton;
+  const bar = React.useRef<HTMLDivElement>(null);
+  const explained = useExplained(eyes.onAttempt, bar);
   return (
     <Bar
+      ref={bar}
       role="group"
       aria-label="Your view"
       data-testid="broadcast-eyes"
-      // Whoever looks away keeps the way back in sight.
-      $hidden={dismissed || (idle && following)}
+      $hidden={!explained && (dismissed || idle)}
     >
       <Who role="status">{who}</Who>
-      <Play type="button" aria-pressed={following} onClick={eyes.onFollow}>
-        Watch the play
-      </Play>
+      {/* Always there, because screen readers only read what is new in a status they know. */}
+      <Told role="status" data-testid="eyes-locked">
+        {explained && <span>You see what they see. To look around, take a seat.</span>}
+      </Told>
+      {explained && (
+        <TextButton type="button" onClick={onTakeSeat}>
+          Take a seat
+        </TextButton>
+      )}
       <QuietButton type="button" onClick={onChangePerson}>
         Change person
       </QuietButton>

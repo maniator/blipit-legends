@@ -251,6 +251,33 @@ test(
   },
 );
 
+test(
+  "the view through somebody's eyes says why it does not turn, and leads to a seat",
+  { tag: "@desktop-only" },
+  async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page, { watching: "eyes" });
+    await startGameIn3D(page);
+    const why = page.getByTestId("eyes-locked");
+    await expect(why).toBeEmpty();
+    const finger = { pointerId: 1, isPrimary: true, button: 0, clientY: 300 };
+    await picture(page).dispatchEvent("pointerdown", { ...finger, clientX: 120 });
+    await picture(page).dispatchEvent("pointermove", { ...finger, clientX: 240 });
+    await picture(page).dispatchEvent("pointerup", { ...finger, clientX: 240 });
+    await expect(why).toContainText("To look around, take a seat");
+    // It stays as long as somebody is on its button.
+    const seat = page.getByRole("button", { name: "Take a seat" });
+    await seat.focus();
+    await testInfo.attach("why the view does not turn", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await seat.dispatchEvent("click");
+    await expect(page.getByTestId("seat-picker")).toBeVisible();
+    await expect(picture(page)).toHaveAttribute("aria-label", /^Your view of the ballpark/);
+  },
+);
+
 const SCREENS = { phone: [390, 844], sideways: [844, 390], desktop: [1280, 800] } as const;
 for (const [screen, [width, height]] of Object.entries(SCREENS))
   test.describe(`A seat on ${screen}`, { tag: "@desktop-only" }, () => {

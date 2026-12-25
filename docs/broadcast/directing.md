@@ -115,6 +115,15 @@ center field on every pitch, no camera on the grass, no frozen camera. `regressi
 
 ## Through somebody's eyes
 
-None of the rules above apply there. A player or umpire looks at what they could see themselves: the pitcher or the
-plate until the ball is hit, then the ball, or the way ahead while they run. `renderer/eyes/attention.ts` decides where
-they look, and `EyesView.ts` how calmly the picture follows. Replays go back to the television cameras.
+None of the rules above apply there. A player or umpire looks at what they could see themselves:
+
+- the pitcher or the plate until the ball is hit, then the ball
+- a throw that comes to them, also between plays
+- the way ahead while they run, or walk off once somebody has the ball
+- the hitter on the way round, once a home run is in the stands
+
+`renderer/eyes/attention.ts` decides where they look, and `EyesView.ts` how calmly the picture follows. When the person
+has left the field, the view turns back to it until the next one comes. Replays go back to the television cameras.
+
+The viewer can't turn or zoom this view, because they have no eyes of their own in it. `TurnAttempts.ts` notices when they
+try, and `EyesBar` then says why and offers a seat, where they can look around.
