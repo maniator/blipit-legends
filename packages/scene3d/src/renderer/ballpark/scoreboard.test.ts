@@ -107,3 +107,43 @@ it("shows one finished picture of it to viewers who want less movement, whatever
   expect(moving.tellThenDraw(inBreak(0), 10).join()).not.toBe(pictures[0]!.join());
   moving.board.dispose();
 });
+
+const HAWKS: TeamLook = { ...LOOKS[1], abbreviation: "HAW" };
+const saved = {
+  id: "ct_a",
+  name: "Hawks",
+  city: "Lakewood",
+  colors: { primary: "#14305e", secondary: "#ffd700" },
+};
+
+/** Everything written on the boards when the park is built. */
+const written = (home: TeamLook): string[] => {
+  const said: string[] = [];
+  const g = new Proxy({} as CanvasRenderingContext2D, {
+    get: (_target, name) => {
+      if (name === "fillText") return (text: string) => said.push(text);
+      if (name === "measureText") return (text: string) => ({ width: text.length * 10 });
+      if (name === "createLinearGradient" || name === "createRadialGradient")
+        return () => ({ addColorStop: () => {} });
+      return () => {};
+    },
+    set: () => true,
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(g as never);
+  createScoreboard({
+    design: designFor("ribbon", home),
+    teams: [LOOKS[0], home],
+    builders: { painted: new MeshBuilder(), metal: new MeshBuilder() },
+    brightness: 1,
+    small: true,
+  }).dispose();
+  return said;
+};
+
+it("cheers for the home team by its name on the ribbon boards", () => {
+  expect(written({ ...HAWKS, logo: saved })).toContain("LET'S GO HAWKS");
+});
+
+it("cheers with the letters of a team that isn't saved any more", () => {
+  expect(written(HAWKS)).toContain("LET'S GO HAW");
+});

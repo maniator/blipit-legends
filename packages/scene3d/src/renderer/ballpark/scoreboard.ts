@@ -223,6 +223,10 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   };
 };
 
+/** What the ribbon calls out, by name: letters are left for a team that isn't saved any more. */
+const cheerFor = ({ logo, abbreviation }: TeamLook): string =>
+  `LET'S GO ${(logo?.name.trim() || abbreviation).toUpperCase()}`;
+
 const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) => {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -237,8 +241,9 @@ const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) =>
     g.font = `800 23px ${FONT}`;
     g.textBaseline = "middle";
     g.textAlign = "center";
-    g.fillText(design.name.toUpperCase(), 256, 17);
-    g.fillText(`LET'S GO ${home.abbreviation.toUpperCase()}`, 768, 17);
+    // Each has half of the ribbon. The widest names are squeezed a little rather than cut.
+    g.fillText(design.name.toUpperCase(), 256, 17, 480);
+    g.fillText(cheerFor(home), 768, 17, 480);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

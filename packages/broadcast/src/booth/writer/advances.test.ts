@@ -1,14 +1,19 @@
 import type { GreatPlay } from "@blipit/scene3d/timeline/types";
+import { repositoryPath } from "@blipit/testing/paths";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PlayedGame } from "@test/helpers/broadcast";
 import { playGame } from "@test/helpers/broadcast";
 
+import { isTagUp } from "../../timeline/tagUps";
 import type { ClipLibrary } from "../recorded/library";
+import { createClipLibrary } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
-import { hasAdvance, isTagUp, outOnFly } from "./advances";
+import { hasAdvance, outOnFly } from "./advances";
 import { createCommentaryWriter } from "./index";
+import { RUNNER_ARRIVES, RUNNER_GOES } from "./phrases/advances";
 import { GREAT_PLAY } from "./phrases/greatPlays";
 
 const initial = makeNamedMatchup(4);
@@ -109,6 +114,75 @@ describe("what the runners do with an out", () => {
     expect(GREAT_PLAY.run).toContain(caught);
     expect(result).toMatch(/\btags?\b.*third|over to third/);
     expect(result).not.toMatch(/catch|caught/i);
+  });
+
+  /** A fly ball called as it is made, and then the runner, as in the 3D view. */
+  const callInSteps = (event: PitchEvent, recordings?: ClipLibrary) => {
+    const writer = createCommentaryWriter(undefined, recordings);
+    writer.reset(initial);
+    return (["caught", "result"] as const).map((beat) =>
+      writer.write({
+        beat,
+        event,
+        presented: beat === "caught" ? event.before : event.after,
+        available: 5,
+        style: "television",
+        significance: 0.4,
+        ball: { toward: "center", fielder: "CF", great: null },
+      }),
+    );
+  };
+  const wordsOf = (lines: { text: string }[]) => lines.map(({ text }) => text).join(" ");
+
+  it("calls the race as it is run: the runner leaving, and then what came of it", () => {
+    const tagged = eachPlay().filter((e) => isTagUp(e) && hasAdvance(e) && e.runs === 0);
+    for (const event of tagged) {
+      const [leaves, arrives] = callInSteps(event);
+      expect(RUNNER_GOES.any).toContain(wordsOf(leaves));
+      expect(leaves[0].energy).toBe("electric");
+      expect(arrives[0].energy).toBe("excited");
+      expect(wordsOf(arrives)).toMatch(/^(Safe at|And safe at|Made it to|Got there!|And the)/);
+    }
+  });
+
+  it("calls the runner home on a sacrifice fly, and the run in once", () => {
+    const [leaves, arrives] = callInSteps(sacrifice());
+    expect([...RUNNER_GOES.home, ...RUNNER_GOES.any]).toContain(wordsOf(leaves));
+    expect(wordsOf(arrives).match(/plate|run scores|that's a run/gi)).not.toBeNull();
+  });
+
+  it("calls the throw that gets him, without the catch over again", () => {
+    const fly = eachPlay().find((e) => e.result === "fly_out" && e.before.outs === 0)!;
+    // The engine files it under the catch, and the rules of old under a double play.
+    for (const result of ["fly_out", "double_play"] as const) {
+      const [leaves, arrives] = callInSteps({
+        ...fly,
+        result,
+        outs: 2,
+        moves: [
+          { playerId: fly.batterId, from: "batter", to: "out" },
+          { playerId: null, from: 1, to: "out", outAt: 2 },
+        ],
+      });
+      expect(RUNNER_GOES.any).toContain(wordsOf(leaves));
+      expect(RUNNER_ARRIVES.out).toContain(arrives[0].text);
+      expect(arrives[0].energy).toBe("excited");
+    }
+  });
+
+  it("sees the runner go with what is recorded today", async () => {
+    const folder = repositoryPath("public/broadcast/booth");
+    vi.stubGlobal("fetch", async () => new Response(readFileSync(`${folder}/manifest.json`)));
+    const library = createClipLibrary("/");
+    await library.ready();
+    vi.unstubAllGlobals();
+    const plays = [sacrifice(), eachPlay().find((e) => isTagUp(e) && hasAdvance(e) && !e.runs)!];
+    for (const event of plays) {
+      const [leaves, arrives] = callInSteps(event, library);
+      expect(wordsOf(leaves)).toMatch(/here comes the runner|runner's going|There goes the runner/);
+      expect(leaves.concat(arrives).filter(({ clips }) => !clips)).toEqual([]);
+      expect(arrives.length).toBeGreaterThan(0);
+    }
   });
 
   const sacrifice = (): PitchEvent => {

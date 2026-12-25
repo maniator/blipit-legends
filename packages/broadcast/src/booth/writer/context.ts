@@ -19,6 +19,8 @@ export interface Booth {
   caught: number | null;
   /** The play whose outs on the bases are called as they are made, and what the second got. */
   outs: { seq: number; second: string | null } | null;
+  /** The play whose runner was called as he left the bag, so that his arrival can be brief. */
+  going: number | null;
   /** The last play was called with the number of outs in it. */
   outsTold: boolean;
   /** The outs are told by what follows, so the play leaves them out. */

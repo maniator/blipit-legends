@@ -153,15 +153,14 @@ it("does not count the runner when it calls the catch of a double play", () => {
     outs: 2,
     moves: [
       { playerId: sample.batterId, from: "batter", to: "out" },
-      { playerId: null, from: 1, to: "out", outAt: 2 },
+      { playerId: null, from: 1, to: "out", outAt: 1 },
     ],
   });
   const heard = GAMES.map((game) => {
     const say = booth(game, "television");
     const [caught, result] = [say("caught", fly), say("result", fly)];
     expect(caught).not.toMatch(/two|double/i);
-    expect(result).toMatch(/runner|throw/i);
-    expect(result).toMatch(/double play|two outs/i);
+    expect(result).toMatch(/they got the runner! double play/i);
     expect(result).not.toMatch(/caught|catch/i);
     return caught;
   });

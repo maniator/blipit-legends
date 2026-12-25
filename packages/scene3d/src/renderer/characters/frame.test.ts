@@ -113,6 +113,41 @@ describe("a ballplayer's frame", () => {
     }
   });
 
+  /** Naftali, 2026-12-24: "Hat brim is looking disconnected on players again..." */
+  it("has the cap's bill start inside the crown all the way round, without a gap", () => {
+    /** Metres between the back of the bill and the crown at its widest gap, in front of the ears. */
+    const gapOf = (level: "near" | "mid", forward = 0): number => {
+      const { count, position, zone } = assets.levels.get(level)!.get("cap")!;
+      const isBill = (i: number) => zone[i] === ZONES.indexOf("bill");
+      const all = Array.from({ length: count }, (_, i) => i);
+      const deep = all.filter((i) => !isBill(i)).map((i) => position[3 * i + 2]);
+      const center = (Math.max(...deep) + Math.min(...deep)) / 2;
+      const at = (i: number) => {
+        const [x, y] = [position[3 * i], position[3 * i + 1]];
+        const z = position[3 * i + 2] - center + (isBill(i) ? forward : 0);
+        return { bill: isBill(i), y, out: Math.hypot(x, z), angle: Math.atan2(x, z) };
+      };
+      const points = all.map(at);
+      const gaps: number[] = [];
+      for (let degrees = -60; degrees <= 60; degrees += 10) {
+        const near = points.filter(
+          ({ angle }) => Math.abs(angle - (degrees * Math.PI) / 180) < 0.12,
+        );
+        const back = near.filter(({ bill }) => bill).sort((a, b) => a.out - b.out)[0];
+        // The crown beside it, and not the button on top.
+        const crown = near.filter(({ bill, y }) => !bill && Math.abs(y - back.y) < 0.02);
+        gaps.push(back.out - Math.max(...crown.map(({ out }) => out)));
+      }
+      return Math.max(...gaps);
+    };
+    // The coarsest level is only for players a few pixels tall.
+    for (const level of ["near", "mid"] as const) {
+      expect(gapOf(level), level).toBeLessThan(0);
+      // Moved a finger's width forward, it would show.
+      expect(gapOf(level, 0.015), level).toBeGreaterThan(0);
+    }
+  });
+
   it("keeps the legs from growing through each other", () => {
     const pants = near("pants");
     const moved = legOffsets(pants);

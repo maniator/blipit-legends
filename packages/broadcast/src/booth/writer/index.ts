@@ -189,6 +189,7 @@ export const createCommentaryWriter = (
     available: 0,
     caught: null,
     outs: null,
+    going: null,
     outsTold: false,
     outsFollow: false,
     sinceReset: 0,

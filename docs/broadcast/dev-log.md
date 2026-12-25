@@ -11,6 +11,25 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The pitching camera's picture is too narrow to show them, as on television. They show from behind the plate, from the seats, on plays and in the wide views.
 - Checked by drawing the ground's real shader alone in software, and then in a game on the pull request's preview, in Chrome on a Windows PC: right by day, at sunset and at night, with the stands and players. Not tried on real phones.
 
+## 2026-12-24 — Tag-ups worth getting up for
+
+- Reported by the owner: a tag-up after a fly out didn't sound as exciting as it should, "base hit to center field" sounded like a robot, and "and the side is retired" sounded cut off.
+- **Crowd.** It cheered for the side that got the out, so a home run scored on a fly ball was groaned at, and the organ played for the visitors'. Now it cheers for the side that gained the run or the base, and gets on its feet as the runner leaves.
+- **Picture.** With the new engine it never cut to the runner who tags up: that hung on a motion which only the old engine's plays have. It goes to the lead runner 0.3 seconds after the catch now.
+- **Booth.** Walt calls the race in two steps, the runner leaving at the catch and what came of it. Today that is "Caught, and here comes the runner!" and the calls that steals already had; the new lines written for it join in by themselves once they are recorded.
+- A runner thrown out at the next base was said to have been doubled off, as the engine names no base for a tag short of it. The throw tells now.
+- The two bad takes are out of the game until they are recorded again. The other calls for those plays stand in.
+- `regressions/tagUps.test.ts` holds all of it on whole games. Not yet seen or heard in a running game.
+
+## 2026-12-24 — Ballpark signs that read whole
+
+- Reported by the owner: an ad looked off center, some of the "Your ad could be here" signs were covered in the TV report, and the ribbon should cheer for the team by name.
+- The off-center one was the board that turns behind the plate. Its words sat in the right four fifths, since an upright phone cut off the left fifth. The board is now only as wide as such a phone shows (3.7 m instead of 4.6 m, with the same right end), its words are in its middle, and its left neighbor moved up so that the gaps stay even.
+- "Your ad could be here" hung in the left-field corner, which the score bug covers and few hits show. It is on the wall in right-center now, and a sponsor took the corner. By projection on the outfield cameras, a sign there takes about 7.5% of a desktop picture instead of 4%, and 3% of an upright phone's instead of 1.4%.
+- The ribbon boards say "Let's go" with the team's name in place of its letters.
+- Marigold Dairy is Teasel Dairy, also asked for by the owner. No recorded line says the old name.
+- Checked by projection and unit tests, not yet by eye in a running game.
+
 ## 2026-12-23 — Joke commercials on the big screen
 
 The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.

@@ -1,3 +1,32 @@
+/**
+ * A fly ball with a runner on his way is called in two steps. The first comes at the catch, as he
+ * leaves the bag, when nobody knows how it ends.
+ */
+export const RUNNER_GOES = {
+  home: ["Caught, and here comes the runner!"],
+  any: [
+    "Caught, and the runner's going!",
+    "Caught! They're going to test that arm!",
+    "The runner's tagging!",
+    "Tagging up, and here we go!",
+    "{ifRecorded}The runner's going!",
+    "{ifRecorded}There goes the runner!",
+  ],
+};
+/** The second step, when he gets there. */
+export const RUNNER_ARRIVES = {
+  third: ["Safe at third!", "Made it to third!", "Got there! Ninety feet on a fly ball!"],
+  second: ["And safe at second!", "Made it to second!"],
+  out: [
+    "The throw's in time! Double play!",
+    "Got the runner! Two outs on one fly ball!",
+    "The tag is down! Out! Double play!",
+    "{ifRecorded}They got the runner! Double play!",
+  ],
+  home: ["Across the plate! The fly ball did it!"],
+  /** With a throw to the plate. */
+  challenged: ["Safe at the plate! A run scores!", "In ahead of the throw! That's a run!"],
+};
 /** What the runners did with an out. {base} is where the lead runner went. */
 export const TAGGED_UP = {
   third: [
@@ -48,16 +77,15 @@ export const RUNNER_OUT_ON_FLY = {
     "It's caught, and they double off the runner!",
   ],
 };
-/** The runner's out by itself, once the catch has been called. */
-export const RUNNER_TOO = [
-  "They got the runner! Double play!",
-  "{ifThrownOut}The throw's in time! Double play!",
-  "{ifThrownOut}Got the runner! Two outs on one fly ball!",
-];
+/** The runner caught off his bag by itself, once the catch has been called. */
+export const RUNNER_TOO = ["They got the runner! Double play!"];
 /** Jim, on a runner who took the extra base. */
 export const TAG_UP_REACTION = [
   "That's a smart runner. Deep enough, and gone.",
   "Good read. No hesitation at all.",
   "That's ninety free feet, Walt.",
   "I love that. That's heads-up baseball.",
+  "The bat made an out. The legs made up for it.",
+  "I'd have tagged there too. You'd still be waiting.",
+  "Once it's caught, it's a footrace. I lost those.",
 ];
