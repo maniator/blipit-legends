@@ -58,11 +58,13 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //     the device-level viewports for other tests.
 //   • Saves modal: desktop + iphone-15 only (sufficient coverage of the row layout).
 
-/** The editor's picture has the players in 3D, which take a while without a graphics card. */
-const waitForPlayers = (page: Page) =>
-  expect(page.locator('[data-testid="uniform-model"][data-ready="true"]')).toBeVisible({
-    timeout: 60_000,
-  });
+/** The editor's picture has the players in 3D, which take a while without a graphics card.
+ *  On a phone the players step hides that picture, so it can be ready without being on screen. */
+const waitForPlayers = async (page: Page) => {
+  const model = page.getByTestId("uniform-model");
+  await expect(model).toBeAttached({ timeout: 15_000 });
+  await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+};
 
 /** Helper: navigate to Manage Teams, click Create, click Generate Defaults, and
  *  fill in a deterministic team name. Returns once the name input is stable. */

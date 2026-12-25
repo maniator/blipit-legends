@@ -144,6 +144,9 @@ test.describe("Manage Teams — team list and CRUD", () => {
     // Open edit mode and add a new bench player
     await page.getByTestId("custom-team-edit-button").first().click();
     await openRoster(page);
+    // A phone shows one part of the roster, so the bench is not there until it is chosen.
+    const bench = page.getByTestId("roster-switch-bench");
+    if (await bench.isVisible()) await bench.click();
     await page.getByTestId("custom-team-add-bench-player-button").click();
 
     // New player's name input must be editable
