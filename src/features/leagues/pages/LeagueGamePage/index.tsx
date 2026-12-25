@@ -84,7 +84,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
         return { name: "playing", seasonId, setup };
       }
       // Asked last, so that a page that was left meanwhile changes nothing.
-      if (!cancelled && continueLeagueGame(seasonGameId)) {
+      if (!cancelled && continueLeagueGame(seasonGameId, game.playersSide)) {
         return { name: "playing", seasonId, setup: null };
       }
       return { name: "notice", game };

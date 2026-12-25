@@ -110,7 +110,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── (no broadcast folder)   # 3D Broadcast code moved to packages/broadcast/src; this tree keeps route-level app integration
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
-    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts and drawFieldLogo.ts for 3D
     │   │   ├── chestLogo.ts        # The logo on the front of a jersey, in 3D and in the flat drawings
     │   │   ├── components/TeamLogo/  # The one component that shows a logo
     │   │   └── hooks/              # useLogoArt, useSavedTeams

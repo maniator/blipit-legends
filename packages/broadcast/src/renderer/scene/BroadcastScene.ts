@@ -37,6 +37,7 @@ import {
   sampleSpareBall,
 } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
@@ -224,7 +225,16 @@ export class BroadcastScene {
             .catch(() => createSketchLibrary())
         : createSketchLibrary();
       [park, library] = await Promise.all([
-        parts.createBallpark({ scene, renderer, quality, timeOfDay, teams, identity, baseUrl }),
+        parts.createBallpark({
+          scene,
+          renderer,
+          quality,
+          timeOfDay,
+          teams,
+          identity,
+          baseUrl,
+          drawFieldLogo,
+        }),
         people,
       ]);
       goOn();
