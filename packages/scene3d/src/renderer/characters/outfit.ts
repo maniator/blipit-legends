@@ -3,6 +3,7 @@ import {
   HOME_WHITE as HOME_WHITE_HEX,
   type JerseyStripes,
   ROAD_GRAY as ROAD_GRAY_HEX,
+  roadJersey,
   stripesAt,
 } from "@blipit/league";
 import { Color } from "three";
@@ -121,8 +122,9 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const umpire = spec.kind === "umpire" || !spec.look;
   const primary = umpire ? BLACK : parseColor(spec.look!.primary, 0x1f3a68);
   const secondary = umpire ? BLACK : parseColor(spec.look!.secondary, 0xb3202c);
-  // Home wears white; the visitors wear gray (MLB-style), with team colors for trim and lettering.
-  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
+  // Home wears white. Visitors wear their color, or gray when that color could pass for white.
+  const road = fromHex(roadJersey(`#${primary.toString(16).padStart(6, "0")}`));
+  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : road;
   const slacks = umpire ? UMPIRE_SLACKS : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
   const accent = contrasting(primary, secondary, 0xf5f5f2);
   const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);

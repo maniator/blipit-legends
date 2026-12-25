@@ -307,10 +307,16 @@ describe("team colors in the editor", () => {
     expect(screen.getByText(/hard to read/)).toBeTruthy();
   });
 
-  it.each(["Yellow", "Purple"])("says the road jersey is gray for a %s main color", (main) => {
+  it("says a pale main color wears gray on the road", () => {
     show({ ...team, colors: { primary: "#9d1c2b", secondary: "#f0b323" } });
-    fireEvent.click(swatch("main", main));
+    fireEvent.click(swatch("main", "Yellow"));
     expect(screen.getByText(/On the road it wears gray/)).toBeTruthy();
+  });
+
+  it("keeps a dark main color as the road jersey", () => {
+    show({ ...team, colors: { primary: "#9d1c2b", secondary: "#f0b323" } });
+    fireEvent.click(swatch("main", "Purple"));
+    expect(screen.queryByText(/On the road it wears gray/)).toBeNull();
   });
 
   it("creates a new team under the id whose automatic colors it showed", async () => {

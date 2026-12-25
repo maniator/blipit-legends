@@ -37,15 +37,15 @@ describe("drawUniformLogos", () => {
     expect(drawings).toEqual({ chest: { size: "big", picture: expect.stringMatching(/^<svg /) } });
   });
 
-  it("puts the hat logo on the chest in the club's color, on white and on gray", async () => {
+  it("puts the hat logo on the chest in the club's color, on white and on the road color", async () => {
     const home = (await drawUniformLogos({ ...field, logo }))!;
     const road = (await drawUniformLogos({ ...field, home: false, logo }))!;
     expect(home.chest!.size).toBe("small");
     expect(road.chest!.size).toBe("small");
     expect(home.letter).toBe(road.letter);
-    // Green reads on white. Neither green nor red clears 3:1 on gray, so those letters are black.
+    // Green reads on white. On the green road jersey the letters are white.
     expect(home.chest!.picture).toContain(field.primary);
-    expect(road.chest!.picture).toContain("#17181b");
+    expect(road.chest!.picture).toContain("#f5f5f2");
     expect(road.chest!.picture).not.toBe(road.letter);
   });
 

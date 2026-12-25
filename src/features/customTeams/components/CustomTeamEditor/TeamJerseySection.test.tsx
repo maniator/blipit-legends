@@ -88,7 +88,7 @@ describe("the jerseys in the team editor", () => {
     const cloth = (site: "home" | "road") =>
       screen.getByTestId(`uniform-${site}`).querySelector("path")?.getAttribute("fill");
     expect(cloth("home")).toBe("#e9e8e4");
-    expect(cloth("road")).toBe("#9ea2a7");
+    expect(cloth("road")).toBe("#9d1c2b");
   });
 
   it("have the cap's own letter beside them until the logo is taken off", async () => {

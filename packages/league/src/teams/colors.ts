@@ -14,7 +14,7 @@ export const parseTeamColors = (value: unknown): TeamColors | undefined => {
 
 /** Home jersey cloth. The editor and the 3D outfits share this white. */
 export const HOME_WHITE = "#e9e8e4";
-/** Road jersey cloth. The editor and the 3D outfits share this gray. */
+/** Road pants, and the road jersey when the club color would pass for white. */
 export const ROAD_GRAY = "#9ea2a7";
 
 /** Largest OKLab distance at which two caps still look like the same color, such as two navies. */
@@ -33,6 +33,13 @@ export const luminance = (hex: string): number => {
   const [r, g, b] = linearRgb(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+/** Lighter than this, a road jersey would pass for the home whites. */
+const PALE_ROAD = 0.3;
+
+/** The road jersey: the club color, or gray when that color could pass for white. */
+export const roadJersey = (primary: string): string =>
+  luminance(primary) < PALE_ROAD ? primary : ROAD_GRAY;
 
 /** OKLab, where equal distances look about equally different. */
 const okLab = (hex: string): [number, number, number] => {

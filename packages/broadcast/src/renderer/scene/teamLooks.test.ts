@@ -1,4 +1,4 @@
-import { autoTeamColors } from "@shared/utils/teamColors";
+import { autoTeamColors, colorsLookAlike } from "@shared/utils/teamColors";
 import { describe, expect, it } from "vitest";
 
 import { teamLooks } from "./teamLooks";
@@ -22,17 +22,18 @@ describe("teamLooks", () => {
     expect(home).toMatchObject(autoTeamColors("ct_b"));
   });
 
-  it("keeps both colors when the teams picked the same ones", () => {
+  it("changes the road team when both picked the same color", () => {
     const colors = { primary: "#0b2a5b", secondary: "#c8102e" };
     const [away, home] = teamLooks(game, { ct_a: { colors }, ct_b: { colors } });
-    expect(away).toMatchObject({ ...colors, home: false });
     expect(home).toMatchObject({ ...colors, home: true });
+    expect(away.home).toBe(false);
+    expect(colorsLookAlike(away.primary, home.primary)).toBe(false);
   });
 
-  it("keeps a team's colors when it plays itself", () => {
+  it("tells a team apart from itself", () => {
     const [away, home] = teamLooks({ ...game, teams: ["ct_a", "ct_a"] });
-    expect(away.primary).toBe(home.primary);
     expect(away.home).toBe(false);
     expect(home.home).toBe(true);
+    expect(colorsLookAlike(away.primary, home.primary)).toBe(false);
   });
 });

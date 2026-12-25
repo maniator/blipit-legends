@@ -1,4 +1,11 @@
-import { colorsLookAlike, HOME_WHITE, luminance, parseTeamColors, ROAD_GRAY } from "@blipit/league";
+import {
+  colorsLookAlike,
+  HOME_WHITE,
+  luminance,
+  parseTeamColors,
+  ROAD_GRAY,
+  roadJersey,
+} from "@blipit/league";
 
 import { fnv1a } from "@storage/hash";
 import type { TeamColors, TeamRecord } from "@storage/types";
@@ -74,6 +81,23 @@ export const autoTeamColors = (teamId: string): TeamColors =>
 export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColors =>
   parseTeamColors(team.colors) ?? autoTeamColors(team.id);
 
+/**
+ * What each team wears when a game starts: [away, home]. Saved colors can match. The home team
+ * keeps its colors. A road team whose main color looks like the home team's swaps it with its
+ * accent, or, if that is also too close, wears black or silver.
+ */
+export const matchupColors = (
+  away: TeamColors,
+  home: TeamColors,
+): readonly [away: TeamColors, home: TeamColors] => {
+  const clashes = (color: string) => colorsLookAlike(color, home.primary);
+  if (!clashes(away.primary)) return [away, home];
+  // No color looks like both black and silver, so one of the last two always works.
+  const main = clashes("#1d1d1f") ? "#a7b1b7" : "#1d1d1f";
+  const primary = clashes(away.secondary) ? main : away.secondary;
+  return [{ primary, secondary: away.primary }, home];
+};
+
 const contrast = (a: string, b: string): number => {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
@@ -107,10 +131,10 @@ export interface UniformColors {
   pants: string;
 }
 
-/** White at home; gray on the road (team colors for lettering, trim, and cap). */
+/** White at home. On the road, the main color, or gray when that color could pass for white. */
 export const uniformColors = (colors: TeamColors, site: "home" | "road"): UniformColors => {
   const { primary, secondary } = colors;
-  const jersey = site === "home" ? HOME_WHITE : ROAD_GRAY;
+  const jersey = site === "home" ? HOME_WHITE : roadJersey(primary);
   return {
     cap: primary,
     capLetter: readableOn(primary, secondary),

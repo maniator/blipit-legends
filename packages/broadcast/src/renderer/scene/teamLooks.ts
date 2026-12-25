@@ -1,7 +1,7 @@
 import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
-import { autoTeamColors } from "@shared/utils/teamColors";
+import { autoTeamColors, matchupColors } from "@shared/utils/teamColors";
 
 import type { PlayerLook, TeamColors } from "@storage/types";
 
@@ -29,17 +29,17 @@ interface SavedLook {
 export type SavedLooks = Readonly<Record<string, SavedLook>>;
 
 /**
- * [away, home] colors and lettering. Teams wear their automatic colors unless others were picked.
- * Home wears white; road wears gray. No opponent-based color swapping.
+ * [away, home]. Teams keep the colors they picked until a game starts. Home wears white. The road
+ * team wears its color, unless the two sides would look the same, in which case it changes.
  */
 export const teamLooks = (
   { teams, teamLabels }: Pick<State, "teams" | "teamLabels">,
   saved: SavedLooks = {},
 ): readonly [TeamLook, TeamLook] => {
-  const colors = teams.map((id) => saved[id]?.colors ?? autoTeamColors(id));
-  return colors.map(
-    (c, team): TeamLook => ({
-      ...c,
+  const [away, home] = teams.map((id) => saved[id]?.colors ?? autoTeamColors(id));
+  return matchupColors(away, home).map(
+    (colors, team): TeamLook => ({
+      ...colors,
       home: team === 1,
       abbreviation: saved[teams[team]]?.abbreviation || initials(teamLabels?.[team] ?? teams[team]),
       logo: saved[teams[team]]?.logo,

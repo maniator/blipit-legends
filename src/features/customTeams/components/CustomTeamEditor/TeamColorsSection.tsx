@@ -100,21 +100,25 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
   const accentShows =
     colors.primary !== colors.secondary &&
     [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
+  const paleRoad = road.jersey !== colors.primary;
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
   return (
     <FormSection data-testid="team-colors-section">
       <RoadHint>
-        At home your team wears white. On the road it wears gray. Team colors are used for the cap,
-        lettering, and trim.
+        Home jerseys are white. Road jerseys are your main color. Teams can pick the same colors,
+        but when a game starts the road team changes so the two sides don't match.
       </RoadHint>
       <ColorField
         id="ct-color-main"
         label="Main color"
         value={colors.primary}
         onChange={(primary) => setColors({ primary })}
-        hint={null}
+        hint={
+          paleRoad &&
+          "On the road it wears gray, because this color could pass for the home whites."
+        }
       />
       <ColorField
         id="ct-color-accent"
