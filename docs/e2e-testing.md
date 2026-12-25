@@ -184,7 +184,7 @@ The broadcast package runs its counted tests and twelve parts of its long tests 
 - **Auto-trigger:** every push to a pull request into `master` that can change how a screen looks (`paths` in the workflow); not without a pull request, and not while it has a merge conflict.
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
-- Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
+- Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request. On `master`, a running `ci`, `lint` or `playwright-3d` run finishes and only the newest waiting one follows it, so a commit merged in between has no result of its own.
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
 

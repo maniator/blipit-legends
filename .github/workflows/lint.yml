@@ -10,11 +10,11 @@ on:
     branches:
       - master
 
-# A newer commit on a pull request replaces the run for its older one. Every push to
-# master keeps its own run.
+# A newer commit on a pull request replaces the run for its older one. On master a running run
+# finishes, and only the newest waiting one follows it, so a commit in between has no run of its own.
 concurrency:
-  group: lint-${{ github.event_name == 'push' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
