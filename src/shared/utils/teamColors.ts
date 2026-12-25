@@ -79,8 +79,8 @@ export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColor
 
 /**
  * What each team wears when they meet: [away, home]. The home team always keeps its colors. A road
- * team whose main color looks like the home team's swaps it with its accent, or, if that is also
- * too close, wears black or silver with its own main color as the accent.
+ * team whose main color looks like the home team's swaps it with its accent (if dark), or wears
+ * black/silver so the road jersey stays a chosen or high-contrast color instead of grey.
  */
 export const matchupColors = (
   away: TeamColors,
@@ -88,9 +88,10 @@ export const matchupColors = (
 ): readonly [away: TeamColors, home: TeamColors] => {
   const clashes = (color: string) => colorsLookAlike(color, home.primary);
   if (!clashes(away.primary)) return [away, home];
-  // No color looks like both black and silver, so one of the last two always works.
+  // Prefer a dark accent when available so the road jersey stays the team's color instead of grey.
+  const secondaryDark = luminance(away.secondary) < PALE_LUMINANCE && !clashes(away.secondary);
   const main = clashes("#1d1d1f") ? "#a7b1b7" : "#1d1d1f";
-  const primary = clashes(away.secondary) ? main : away.secondary;
+  const primary = secondaryDark ? away.secondary : main;
   return [{ primary, secondary: away.primary }, home];
 };
 
