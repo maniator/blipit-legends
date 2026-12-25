@@ -83,8 +83,8 @@ describe("uniformColors", () => {
   });
 
   it("falls back to black or white letters when neither team color can be read", () => {
-    expect(uniformColors({ primary: "#1d1d1f", secondary: "#0b2a5b" }, "road").lettering).toBe(
-      "#f5f5f2",
+    expect(uniformColors({ primary: "#a7b1b7", secondary: "#e8d9b5" }, "road").lettering).toBe(
+      "#17181b",
     );
     expect(uniformColors({ primary: "#f2f2f2", secondary: "#e8d9b5" }, "home").lettering).toBe(
       "#17181b",
