@@ -5,11 +5,11 @@ import { conjugate, dot, multiply, rotate } from "@blipit/scene3d/motion/vec";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { handTurn } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { PlayScript } from "../timeline/playScript";
 import { filmGame, label } from "./games.testHelper";
 
 let game: PlayScript[] = [];

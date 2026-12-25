@@ -1,11 +1,11 @@
 import type { Cue, Pacing } from "@blipit/scene3d/timeline/types";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
 import type { Clip } from "./Director";
 import { Director } from "./Director";
 

@@ -2,11 +2,11 @@ import type { PartSet } from "@blipit/scene3d/renderer/characters/assets";
 import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCheck.testHelper";
 import { clearanceAt, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { PlayScript } from "../timeline/playScript";
 import { filmGame, isShown, segmentAt } from "./games.testHelper";
 
 /** Naftali, 2026-12-22: "arms are glitching through legs and body? Same for gloves". */

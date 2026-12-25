@@ -1,10 +1,13 @@
 import * as React from "react";
 
 import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
-import { createStadiumAudio } from "@feat/broadcast/audio";
-import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/audio/types";
-import { walkingUp } from "@feat/broadcast/audio/walkUps";
-import type { BoothConductor } from "@feat/broadcast/booth";
+import type { State } from "@feat/gameplay/context/index";
+import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
+
+import { createStadiumAudio } from "../audio/index";
+import type { AudioChannel, CrowdMusic, StadiumAudio } from "../audio/types";
+import { walkingUp } from "../audio/walkUps";
+import type { BoothConductor } from "../booth/index";
 import {
   canReadLineups,
   commercialClips,
@@ -12,19 +15,16 @@ import {
   createCommentaryWriter,
   createVoiceEngine,
   gameRecordings,
-} from "@feat/broadcast/booth";
-import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
-import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
-import { type Clip, RATE } from "@feat/broadcast/director/Director";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
-import { RUNDOWN } from "@feat/broadcast/timeline/pregame";
-import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
-import type { SwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
-import { createSwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
-import type { State } from "@feat/gameplay/context/index";
-import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
-
+} from "../booth/index";
+import type { BoothLine, VoiceEngine, VoiceEngineKind } from "../booth/types";
+import type { BroadcastSettings } from "../components/settings";
+import { effectiveVolume, isInPark } from "../components/settings";
+import { type Clip, RATE } from "../director/Director";
+import type { PlayScript } from "../timeline/playScript";
+import { RUNDOWN } from "../timeline/pregame";
+import { checkStudioVoices, studioVoicePack } from "../voices/studioVoices";
+import type { SwitchingEngine } from "../voices/switchingEngine";
+import { createSwitchingEngine } from "../voices/switchingEngine";
 import { boothRequests } from "./boothRequests";
 
 const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];

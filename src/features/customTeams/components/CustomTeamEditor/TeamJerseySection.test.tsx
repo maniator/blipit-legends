@@ -1,4 +1,4 @@
-import { canRun3D } from "@feat/broadcast/support";
+import { canRun3D } from "@blipit/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type * as React from "react";
@@ -11,8 +11,8 @@ import { click, openLook, renderEditor, save } from "@test/helpers/teamEditor";
 import { generateDefaultCustomTeamDraft } from "../../generation/generateDefaultTeam";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 
-vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => false) }));
-vi.mock("@feat/broadcast/components/UniformModel", () => ({
+vi.mock("@blipit/broadcast/support", () => ({ canRun3D: vi.fn(() => false) }));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
   default: ({ children: _, ...props }: { children: React.ReactNode }) => (
     <output data-testid="uniform-model">{JSON.stringify(props)}</output>
   ),

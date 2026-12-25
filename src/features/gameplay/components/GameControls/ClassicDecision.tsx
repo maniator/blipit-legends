@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { useOutOfSight } from "@feat/broadcast/components/useOutOfSight";
+import { useOutOfSight } from "@blipit/broadcast/components/useOutOfSight";
 import { type Strategy, useGameContext } from "@feat/gameplay/context/index";
 
 import { DecisionArea, DecisionSheet } from "./styles";

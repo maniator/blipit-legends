@@ -1,8 +1,5 @@
 import * as React from "react";
 
-import { ANNOUNCERS } from "@feat/broadcast/booth";
-import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
-import { describeHighlight, scorebugThen } from "@feat/broadcast/highlights/describe";
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
@@ -10,6 +7,9 @@ import { useUnsaved } from "@feat/space/useUnsaved";
 
 import type { Unsaved } from "@storage/deviceSpace";
 
+import { ANNOUNCERS } from "../../booth/index";
+import type { Highlight } from "../../highlights/bestPlays";
+import { describeHighlight, scorebugThen } from "../../highlights/describe";
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
 import EyesPicker from "../EyesPicker";

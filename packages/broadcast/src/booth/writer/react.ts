@@ -1,5 +1,4 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
-
+import type { BoothLine } from "../types";
 import type { Moment } from "./banter/parse";
 import type { Booth } from "./context";
 import { PRIORITY } from "./context";

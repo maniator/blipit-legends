@@ -1,13 +1,14 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
+
+import { buildPlayScript } from "../../timeline/buildScript";
+import type { Stage } from "../../timeline/stage";
+import { stageAfter } from "../../timeline/stage";
 
 vi.setConfig({ testTimeout: 300_000 });
 

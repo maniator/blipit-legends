@@ -4,11 +4,11 @@ import { jointPositions, solvePose } from "@blipit/scene3d/motion/solver";
 import { multiply, rotate } from "@blipit/scene3d/motion/vec";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, label } from "./games.testHelper";
 
 const FRAME = 1 / 60;

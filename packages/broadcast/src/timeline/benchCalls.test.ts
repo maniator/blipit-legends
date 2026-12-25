@@ -1,9 +1,9 @@
 import type { BenchLine, Cue } from "@blipit/scene3d/timeline/types";
-import { filmUntil } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { filmUntil } from "../regressions/games.testHelper";
 import { withBenchCall } from "./benchCalls";
+import type { PlayScript } from "./playScript";
 
 type Said = Extract<Cue, { kind: "bench" }>;
 const saidIn = ({ cues }: PlayScript): Said[] =>

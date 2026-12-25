@@ -5,10 +5,6 @@ import { gripOffset } from "@blipit/scene3d/renderer/characters/character";
 import { batOf } from "@blipit/scene3d/renderer/characters/hands.testHelper";
 import { bottomHand, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { Stage } from "@feat/broadcast/timeline/stage";
-import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -17,6 +13,11 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
+
+import { buildPlayScript } from "../../timeline/buildScript";
+import type { Stage } from "../../timeline/stage";
+import { stageAfter } from "../../timeline/stage";
+import { paceOf } from "../scene/ActorPool";
 
 // Many plays at sixty pictures a second take a while on a busy machine.
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });

@@ -22,6 +22,34 @@ env:
   YARN_ENABLE_HARDENED_MODE: "0"
 
 jobs:
+  select-broadcast:
+    name: select broadcast tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.select.outputs.needed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: See what the pull request needs
+        id: changes
+        run: node scripts/what-to-check.mjs
+
+      - name: Select broadcast tests
+        id: select
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          if [[ -z "$PACKAGES" || " $PACKAGES " == *" --filter=@blipit/broadcast "* ]]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # The unit tests play hundreds of complete games, so they run in parts. scripts/unit-tests.mjs says
   # what is in each. Keep the parts about equally long: a pull request waits for the longest.
   unit:
@@ -123,13 +151,121 @@ jobs:
         if: steps.changes.outputs.docs-only != 'true'
         run: yarn build
 
-      - name: Typecheck and test packages
+      - name: Typecheck packages
         if: steps.changes.outputs.packages != 'none'
-        run: yarn packages:check ${{ steps.changes.outputs.packages }}
+        run: yarn packages:typecheck ${{ steps.changes.outputs.packages }}
+
+      - name: Test packages except broadcast
+        if: steps.changes.outputs.packages != 'none'
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          if [[ -z "${PACKAGES// /}" ]]; then
+            yarn packages:test:coverage --filter='!@blipit/broadcast'
+          else
+            packages=${PACKAGES//--filter=@blipit\/broadcast/}
+            if [[ -n "${packages// /}" ]]; then
+              yarn packages:test:coverage $packages
+            fi
+          fi
+
+  broadcast:
+    name: broadcast tests (${{ matrix.part }})
+    needs: [select-broadcast]
+    if: needs.select-broadcast.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          [
+            counted,
+            long 1/12,
+            long 2/12,
+            long 3/12,
+            long 4/12,
+            long 5/12,
+            long 6/12,
+            long 7/12,
+            long 8/12,
+            long 9/12,
+            long 10/12,
+            long 11/12,
+            long 12/12,
+          ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        uses: ./.github/actions/yarn-install
+
+      - name: Test
+        run: >-
+          node scripts/broadcast-tests.mjs ${{ matrix.part }}
+          --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
+          --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+          --coverage.reporter=json-summary
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=.vitest-reports/coverage-${{ strategy.job-index }}.json
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: broadcast-coverage-${{ strategy.job-index }}
+          path: packages/broadcast/.vitest-reports/coverage-${{ strategy.job-index }}.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  broadcast-coverage:
+    name: broadcast coverage
+    needs: [select-broadcast, broadcast]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        uses: ./.github/actions/yarn-install
+
+      - name: Download coverage
+        uses: actions/download-artifact@v4
+        with:
+          pattern: broadcast-coverage-*
+          path: .vitest-reports
+          merge-multiple: true
+
+      - name: Check merged coverage
+        run: >-
+          yarn vitest --config packages/broadcast/vitest.config.ts
+          --merge-reports=.vitest-reports --coverage
 
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
-    needs: [unit, packages]
+    needs: [unit, packages, select-broadcast, broadcast, broadcast-coverage]
     # Always, because GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-latest
@@ -140,6 +276,18 @@ jobs:
         env:
           UNIT: ${{ needs.unit.result }}
           PACKAGES: ${{ needs.packages.result }}
+          SELECTION: ${{ needs.select-broadcast.result }}
+          BROADCAST_NEEDED: ${{ needs.select-broadcast.outputs.needed }}
+          BROADCAST: ${{ needs.broadcast.result }}
+          BROADCAST_COVERAGE: ${{ needs.broadcast-coverage.result }}
         run: |
-          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES"
-          test "$UNIT" = success && test "$PACKAGES" = success
+          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES, selection: $SELECTION, broadcast: $BROADCAST, broadcast coverage: $BROADCAST_COVERAGE"
+          test "$UNIT" = success && test "$PACKAGES" = success && test "$SELECTION" = success || exit 1
+          if [ "$BROADCAST_NEEDED" = true ]; then
+            test "$BROADCAST" = success && test "$BROADCAST_COVERAGE" = success
+          elif [ "$BROADCAST_NEEDED" = false ]; then
+            test "$BROADCAST" = skipped && test "$BROADCAST_COVERAGE" = skipped
+          else
+            echo "Broadcast selection was missing or invalid" >&2
+            exit 1
+          fi

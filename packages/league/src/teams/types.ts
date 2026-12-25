@@ -19,7 +19,12 @@ export interface PlayerKit {
  * Everything about how a player looks. It is drawn once, saved with the player, and stays the same
  * whatever team they are on and however their ratings change.
  */
-export interface PlayerLook extends FaceLook, Body, PlayerKit {}
+export interface PlayerLook extends FaceLook, Body, PlayerKit {
+  /** Legacy field, retained when reading earlier customization drafts. */
+  heightForGame?: boolean;
+  /** Measured weight in kilograms, absent for players without a chosen weight. */
+  weightKg?: number;
+}
 
 /** Batting statistics for a custom team player. */
 export interface TeamPlayerBatting {

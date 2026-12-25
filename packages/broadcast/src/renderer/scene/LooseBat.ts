@@ -4,11 +4,11 @@ import { batColorOf } from "@blipit/scene3d/renderer/characters/identity";
 import { BAT_PROFILE } from "@blipit/scene3d/renderer/characters/turnedBat";
 import { movesByItself } from "@blipit/scene3d/renderer/finish/moving";
 import { bottomHand, handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
-import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
 
+import type { SavedPlayerLooks } from "../../timeline/physique";
+import type { PlayScript } from "../../timeline/playScript";
 import { personId } from "./rosters";
 
 const UP = new Vector3(0, 1, 0);

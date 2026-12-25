@@ -4,6 +4,8 @@ Everything that draws a ballgame in 3D: the player models, their skeleton and mo
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
+When someone breaks into a run with a foot in the air, that foot swings on until the run takes over instead of pausing there. Going into anything else, a foot that ends off the ground, like on a bag, gets there early.
+
 ## What is in it
 
 | Folder                    | What it is                                                                                                        |
@@ -49,9 +51,15 @@ asset without depending on the current directory or repository layout.
 
 ### Uniform previews
 
-The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `resize(width, height)` and `dispose()` control its lifetime.
+The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `zoomFace(enabled)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. Face zoom applies only to a single player and keeps working after a resize or a change of clothes.
 
 `UniformTeam` supplies colors, abbreviation and logo metadata. `UniformPlayer` supplies a stable id, last name, number, saved look, held item (`glove`, `mitt` or `bat`) and side. `SAMPLE_PLAYERS` is the default pair for a team without roster players yet. The app shows a flat uniform drawing if WebGL or the 3D assets are unavailable.
+
+Height, build and softness determine a player's appearance in the preview and broadcast. A stored
+weight does not change the visual shape.
+
+Selected facial hair is layered over every face, including those photographed with facial hair.
+The photo's own facial hair cannot be shaved away by these settings.
 
 ## Where the models come from
 

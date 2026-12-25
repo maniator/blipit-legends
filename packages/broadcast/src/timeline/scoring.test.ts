@@ -2,13 +2,13 @@ import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { distance, UMPIRE_SPOTS } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { expect, it, vi } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
+import type { PlayScript } from "./playScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 

@@ -1,9 +1,9 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
-import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, expect, it } from "vitest";
 
+import { breakdownClip } from "../../closePitch/breakdown";
 import type { Filmed } from "../zone/pitches.testHelper";
 import { filmGame } from "../zone/pitches.testHelper";
 

@@ -46,7 +46,7 @@ export interface EditorBatterPlayer {
   throwingHand?: "L" | "R";
   /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
-  /** Not edited here, only kept. Saving gives one to a player without. */
+  /** Saving gives a look to a player without one. */
   look?: PlayerLook;
   contact: number;
   power: number;
@@ -69,7 +69,7 @@ export interface EditorPitcherPlayer {
   handedness: "R" | "L" | "S";
   /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
-  /** Not edited here, only kept. Saving gives one to a player without. */
+  /** Saving gives a look to a player without one. */
   look?: PlayerLook;
   velocity: number;
   control: number;
