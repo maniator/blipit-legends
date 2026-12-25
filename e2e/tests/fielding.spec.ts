@@ -4,7 +4,9 @@ import { expect, test } from "@playwright/test";
 import {
   dispatchClickUntil,
   importTeamsFixture,
+  openPlayer,
   resetAppState,
+  showEveryPitch,
   startGameViaPlayBall,
 } from "../utils/helpers";
 
@@ -26,8 +28,7 @@ test.describe("Hits and fielding", () => {
     const overflow = await scoreboard.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow, "a nine-inning scoreboard fits without scrolling").toBeLessThanOrEqual(1);
 
-    const expandLog = page.getByRole("button", { name: /expand play-by-play/i });
-    if (await expandLog.isVisible()) await expandLog.click();
+    await showEveryPitch(page);
     const log = page.getByTestId("play-by-play-log");
     await expect(log).toContainText(/(grounder|line drive|fly ball|pop-up) to/i);
     await testInfo.attach("game", { body: await page.screenshot(), contentType: "image/png" });
@@ -41,6 +42,7 @@ test.describe("Hits and fielding", () => {
     const openEditor = async () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page.getByTestId("custom-team-save-button")).toBeVisible();
+      await openPlayer(page);
     };
     await openEditor();
 
@@ -52,6 +54,7 @@ test.describe("Hits and fielding", () => {
     await expect(page.getByText(/over cap/i).first()).toBeVisible();
     await slider.fill("31");
 
+    await page.getByTestId("custom-team-player-done").click();
     const save = page.getByTestId("custom-team-save-button");
     await dispatchClickUntil(save, async () => {
       await expect(save).not.toBeVisible({ timeout: 5_000 });

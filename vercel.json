@@ -2,6 +2,14 @@
   "version": 2,
   "buildCommand": "yarn vercel-build",
   "outputDirectory": "dist",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "master": true,
+      "production": true,
+      "preview/**": true
+    }
+  },
   "headers": [
     {
       "source": "/sw.js",
@@ -12,14 +20,23 @@
       ]
     },
     {
+      "source": "/version.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    },
+    {
       "source": "/index.html",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-      ]
+      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "staging.blipit.net" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ],
   "rewrites": [
-    { "source": "/((?!assets/|broadcast/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!assets/|broadcast/|.*\\.(?:ico|json|txt|xml)$).*)",
+      "destination": "/index.html"
+    }
   ]
 }
-

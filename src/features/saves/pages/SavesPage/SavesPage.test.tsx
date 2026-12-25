@@ -1,9 +1,9 @@
 import * as React from "react";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock SaveStore so tests don't need IndexedDB
 vi.mock("@feat/saves/storage/saveStore", () => ({
@@ -30,12 +30,8 @@ vi.mock("@storage/saveIO", async (importOriginal) => {
   };
 });
 
-// jsdom doesn't implement window.confirm; stub it to return true so delete actions work.
-const confirmMock = vi.fn(() => true);
-vi.stubGlobal("confirm", confirmMock);
-afterAll(() => vi.unstubAllGlobals());
-
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { tellSavesMoved } from "@feat/saves/utils/savesMoved";
 
 import { downloadJson } from "@storage/saveIO";
 import { makeSaveDoc } from "@test/helpers/saves";
@@ -43,6 +39,7 @@ import { makeSaveDoc } from "@test/helpers/saves";
 import SavesPage from "./index";
 
 const mockOnLoadSave = vi.fn();
+const mockOnSaveDeleted = vi.fn();
 
 /** Wraps SavesPage inside a MemoryRouter with outlet context. */
 function renderSavesPage(initialPath = "/saves") {
@@ -51,7 +48,15 @@ function renderSavesPage(initialPath = "/saves") {
       <Routes>
         <Route
           path="/"
-          element={<Outlet context={{ onLoadSave: mockOnLoadSave, onStartGame: vi.fn() }} />}
+          element={
+            <Outlet
+              context={{
+                onLoadSave: mockOnLoadSave,
+                onSaveDeleted: mockOnSaveDeleted,
+                onStartGame: vi.fn(),
+              }}
+            />
+          }
         >
           <Route path="saves" element={<SavesPage />} />
           <Route index element={<div data-testid="home-screen" />} />
@@ -74,7 +79,6 @@ const pageDefaults = {
 describe("SavesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    confirmMock.mockReturnValue(true);
     vi.mocked(SaveStore.listSaves).mockResolvedValue([]);
     vi.mocked(SaveStore.importRxdbSave).mockResolvedValue(
       makeSaveDoc({ ...pageDefaults, id: "imported_save" }),
@@ -90,6 +94,20 @@ describe("SavesPage", () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("saves-page-empty")).toBeInTheDocument());
     expect(screen.getByText(/no saves yet/i)).toBeInTheDocument();
+  });
+
+  it("shows the saves under their new ids when they moved to the new engine meanwhile", async () => {
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([makeSaveDoc({ ...pageDefaults })]);
+    renderSavesPage();
+    await screen.findByText("Team A vs Team B");
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([
+      makeSaveDoc({ ...pageDefaults, id: "game_new", name: "Moved" }),
+    ]);
+    act(tellSavesMoved);
+    await screen.findByText("Moved");
+    await userEvent.click(screen.getByRole("button", { name: /delete/i }));
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
+    expect(SaveStore.deleteSave).toHaveBeenCalledWith("game_new");
   });
 
   it("shows saves list when saves exist", async () => {
@@ -116,7 +134,9 @@ describe("SavesPage", () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("delete-save-button")).toBeInTheDocument());
     await user.click(screen.getByTestId("delete-save-button"));
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     expect(SaveStore.deleteSave).toHaveBeenCalledWith("save_1");
+    await waitFor(() => expect(mockOnSaveDeleted).toHaveBeenCalledTimes(1));
   });
 
   it("shows import file input", async () => {

@@ -8,6 +8,16 @@ export const PageTitle = styled.h1`
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
 `;
 
+/** The season's days are one long list, up to several screens above today. */
+export const GoToDayLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.body};
+`;
+
 export const ScheduleList = styled.div`
   display: flex;
   flex-direction: column;
@@ -17,6 +27,8 @@ export const ScheduleList = styled.div`
 export const DaySection = styled.section``;
 
 export const DayHeader = styled.h2`
+  scroll-margin-top: ${({ theme }) => theme.spacing.md};
+  outline: none;
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   color: ${({ theme }) => theme.colors.textHint};
   font-weight: 600;
@@ -33,6 +45,10 @@ const gameRow = css`
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textBody};
+
+  ${mq.mobile} {
+    gap: ${({ theme }) => theme.spacing.s6};
+  }
 
   &:last-child {
     border-bottom: none;
@@ -61,24 +77,15 @@ export const FinishedGameRow = styled(Link)`
   }
 `;
 
+/** Wide enough for three letters, so that the @ signs line up on a phone. */
 const teamColumn = css`
   font-weight: 600;
   color: ${({ theme }) => theme.colors.textPrimary};
-  min-width: 48px;
+  min-width: 44px;
 `;
 
 export const GameRowAway = styled.span`
   ${teamColumn}
-  /* Three-letter names line up at the @. Full names differ too much in length for that. */
-  text-align: right;
-
-  ${mq.notMobile} {
-    text-align: left;
-  }
-
-  ${mq.phoneLandscape} {
-    text-align: left;
-  }
 `;
 
 export const GameRowHome = styled.span`
@@ -91,10 +98,18 @@ export const GameRowArrow = styled.span`
 `;
 
 export const GameRowResult = styled.span`
+  white-space: nowrap;
   margin-left: auto;
   font-weight: 600;
   color: ${({ theme }) => theme.colors.accentPrimary};
   font-variant-numeric: tabular-nums;
+`;
+
+/** Wide enough for "Sunset", so that what follows lines up. */
+export const GameRowTime = styled.span`
+  min-width: 40px;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textHint};
 `;
 
 export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" | "completed" }>`

@@ -10,7 +10,7 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "@feat/gameplay/conte
 import type { PitchRecord, RecordedPitchOutcome } from "@feat/gameplay/context/pitchLocation";
 import { Hit } from "@shared/constants/hitTypes";
 
-import { battedIn, mistakeOf, type Play, positionOf, wasInAir } from "./play";
+import { battedIn, milesPerHour, mistakeOf, type Play, positionOf, wasInAir } from "./play";
 import { nameOf, type Side } from "./teams";
 
 const REACHED: Partial<Record<BatterResult, Hit>> = {
@@ -69,6 +69,9 @@ export const pitchRecord = (view: State, play: Play): PitchRecord => {
     balls: view.balls,
     strikes: view.strikes,
     location,
+    ...(pitch && {
+      reading: { pitch: pitch.flight.kind, milesPerHour: milesPerHour(pitch.flight.speed) },
+    }),
   };
 };
 
@@ -85,7 +88,7 @@ const errorsIn = (view: State, play: Play): ErrorEntry[] =>
     };
   });
 
-/** Writes one play into the lists that the stats, the hit log and the box score read. */
+/** Writes one play into the lists that the stats, the play-by-play and the box score read. */
 export const recordPlay = (view: State, play: Play): State => {
   const { batting, batter, pitcher, ruling } = play.over;
   const result = ruling.batter;
@@ -121,6 +124,7 @@ export const recordPlay = (view: State, play: Play): State => {
 
   next.errorLog = [...view.errorLog, ...errorsIn(view, play)];
 
+  const isCaught = view.score[batting] + ruling.runs.length >= view.score[pitching];
   const pitchers = view.pitcherGameLog[pitching].map((line) => {
     // A run counts against whoever let the runner on, even after leaving.
     const runs = ruling.runs.filter((run) => run.pitcher === line.pitcherId);
@@ -141,6 +145,8 @@ export const recordPlay = (view: State, play: Play): State => {
       walksAllowed: line.walksAllowed + one(hit === Hit.Walk),
       strikeoutsRecorded: line.strikeoutsRecorded + one(result === "strikeout"),
       homersAllowed: line.homersAllowed + one(hit === Hit.Homerun),
+      // A game from before this was kept goes on without it.
+      ...(line.gaveUpLead !== undefined && { gaveUpLead: line.gaveUpLead || isCaught }),
     };
   });
   next.pitcherGameLog = withSide(view.pitcherGameLog, pitching, pitchers);
@@ -171,10 +177,10 @@ export const recordChange = (view: State, change: EventOf<"changed">): State => 
   next.activePitcherIdx = withSide(view.activePitcherIdx, side, idx);
   next.pitcherPitchCount = withSide(view.pitcherPitchCount, side, 0);
   next.pitcherBattersFaced = withSide(view.pitcherBattersFaced, side, 0);
-  next.pitcherGameLog = pushPitcherLogEntry(
-    view.pitcherGameLog,
-    side,
-    createPitcherLogEntry(side, on, view),
-  );
+  next.pitcherGameLog = pushPitcherLogEntry(view.pitcherGameLog, side, {
+    ...createPitcherLogEntry(side, on, view),
+    gaveUpLead: false,
+    runnersOnEntry: view.baseRunnerIds.filter(Boolean).length,
+  });
   return next;
 };

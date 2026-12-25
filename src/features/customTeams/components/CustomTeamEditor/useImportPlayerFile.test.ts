@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { playerLooks } from "@blipit/league";
 import { exportCustomPlayer } from "@feat/customTeams/storage/customTeamExportImport";
 import {
   buildPlayerSig,
@@ -259,6 +260,34 @@ describe("useImportPlayerFile — create mode (no teamId)", () => {
       );
     });
     expect(CustomTeamStore.importPlayer).not.toHaveBeenCalled();
+  });
+
+  it("passes on the player's shirt number", async () => {
+    const playerJson = makePlayerJson({ name: "Fresh Player", jerseyNumber: 24 });
+    _fileContent = playerJson;
+    const { result, dispatch } = renderImportHook();
+    act(() => {
+      result.current("bench")(makeChangeEvent(playerJson));
+    });
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    const { player } = dispatch.mock.calls[0][0] as { player: EditorPlayer };
+    expect(player.jerseyNumber).toBe(24);
+  });
+
+  it("passes on how the player looks", async () => {
+    const [look] = playerLooks("ct_a", {
+      hitters: [{ id: "pl_a", position: "C" }],
+      pitchers: [],
+    }).values();
+    const playerJson = makePlayerJson({ name: "Fresh Player", look });
+    _fileContent = playerJson;
+    const { result, dispatch } = renderImportHook();
+    act(() => {
+      result.current("bench")(makeChangeEvent(playerJson));
+    });
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    const { player } = dispatch.mock.calls[0][0] as { player: EditorPlayer };
+    expect(player.look).toEqual(look);
   });
 
   it("shows soft fingerprint warning when fingerprint matches", async () => {

@@ -1,15 +1,11 @@
 import * as React from "react";
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@feat/customTeams/adapters/customTeamAdapter", () => ({
   customTeamToDisplayName: vi.fn((team: { name: string }) => team.name),
 }));
-
-// jsdom doesn't implement window.confirm; provide a controllable mock.
-const confirmMock = vi.fn(() => true);
-vi.stubGlobal("confirm", confirmMock);
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -36,11 +32,6 @@ const makeTeam = (overrides: Partial<TeamWithRoster> = {}): TeamWithRoster =>
   }) as unknown as TeamWithRoster;
 
 describe("TeamListItem", () => {
-  beforeEach(() => {
-    confirmMock.mockReset();
-    confirmMock.mockReturnValue(true);
-  });
-
   it("renders the team name", () => {
     render(
       <TeamListItem
@@ -99,7 +90,7 @@ describe("TeamListItem", () => {
     expect(onExport).toHaveBeenCalledWith("ct_test1");
   });
 
-  it("calls onDelete when Delete is clicked and confirm returns true", () => {
+  it("calls onDelete once the question about deleting is answered", () => {
     const onDelete = vi.fn();
     render(
       <TeamListItem
@@ -111,12 +102,13 @@ describe("TeamListItem", () => {
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
-    expect(confirmMock).toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog", { name: "Delete Test Team?" })).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     expect(onDelete).toHaveBeenCalledWith("ct_test1");
   });
 
-  it("does NOT call onDelete when confirm returns false", () => {
-    confirmMock.mockReturnValue(false);
+  it("does NOT call onDelete after the way out of the question", () => {
     const onDelete = vi.fn();
     render(
       <TeamListItem
@@ -128,6 +120,8 @@ describe("TeamListItem", () => {
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
+    fireEvent.click(screen.getByTestId("confirm-window-way-out"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onDelete).not.toHaveBeenCalled();
   });
 });

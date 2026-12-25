@@ -19,6 +19,7 @@ import type {
   Question,
   Seat,
   Strategy,
+  SwingAnswer,
   ThrowTo,
   Why,
 } from "./seats";
@@ -74,6 +75,8 @@ export type EventBody =
   | { type: "strategy"; side: Side; value: Strategy }
   | { type: "seat"; seat: Seat; holder: "person" | "computer" }
   | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
+  /** What the batter did with the pitch, just before the `call` or the `contact`. */
+  | { type: "swing"; batter: PlayerId; answer: SwingAnswer }
   | {
       type: "call";
       call: Call;
@@ -118,6 +121,8 @@ export type EventBody =
       launch: Launch | null;
       /** Where the batted ball came down, or would have had nobody caught it. */
       landing: GroundSpot | null;
+      /** Caught at the wall, on its way out: a home run taken away. */
+      robbed?: true;
       track: Track | null;
       /** Score, outs, count and bases right after the play. */
       after: Pick<Situation, "score" | "outs" | "balls" | "strikes" | "bases">;

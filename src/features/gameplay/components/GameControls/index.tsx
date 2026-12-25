@@ -1,14 +1,16 @@
 import * as React from "react";
 
-import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
-import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
+import BroadcastGate from "@blipit/broadcast/components/BroadcastGate";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
+import { useBestPlays } from "@blipit/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
-import { useGamePlace } from "@feat/gameplay/context/gamePlace";
-import { Strategy } from "@feat/gameplay/context/index";
+import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
+import { useGameContext } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
+import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import UpdateButton from "@shared/components/UpdateButton";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -37,7 +39,8 @@ const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"))
 type Props = {
   onNewGame?: () => void;
   gameStarted?: boolean;
-  onLoadSave?: (slot: SaveRecord) => void;
+  /** Puts the save on screen, now or in a moment. Tells whether that worked. */
+  onLoadSave?: (slot: SaveRecord) => boolean | Promise<boolean>;
   /** Leaves the game. When provided, a back button is shown. */
   onBackToHome?: () => void;
   /** When true, shows a disabled "Saving…" button instead of "New Game". */
@@ -98,11 +101,13 @@ const GameControls: React.FunctionComponent<Props> = ({
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
+  const { playerOverrides } = useGameContext();
   const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
-      onLoadSave?.(slot);
-      onLoaded();
+      const isLoaded = onLoadSave?.(slot);
+      if (typeof isLoaded === "object") void isLoaded.then((worked) => worked && onLoaded());
+      else if (isLoaded) onLoaded();
     };
     if (openSave) openSave(slot, loadHere);
     else loadHere();
@@ -171,7 +176,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     gameStarted,
     gameOver,
     onManagerModeChange: handleManagerModeChange,
-    onStrategyChange: (e) => setStrategy(e.target.value as Strategy),
+    onStrategyChange: setStrategy,
     onManagedTeamChange: (e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0),
     onRequestNotifPermission: handleRequestNotifPermission,
   };
@@ -183,8 +188,8 @@ const GameControls: React.FunctionComponent<Props> = ({
     onOpenChange: handleDecisionPanelOpenChange,
   };
 
-  // After a league game both buttons would lead to the schedule.
-  const showBack = onBackToHome && !(leadsTo === "schedule" && gameOver && onNewGame);
+  // After a league game both buttons would lead to the same page.
+  const showBack = onBackToHome && !(leadsTo !== "home" && gameOver && onNewGame);
 
   return (
     <>
@@ -195,8 +200,9 @@ const GameControls: React.FunctionComponent<Props> = ({
             onClick={onBackToHome}
             disabled={isCommitting}
             data-testid="back-to-home-button"
+            {...SHOWN_IN_RECORDINGS}
           >
-            {leadsTo === "schedule" ? "← Schedule" : "← Home"}
+            {LEAVING[leadsTo].leave}
           </Button>
         )}
         {gameOver &&
@@ -206,8 +212,13 @@ const GameControls: React.FunctionComponent<Props> = ({
               Saving…
             </Button>
           ) : (
-            <Button $variant="new" onClick={onNewGame} data-testid="new-game-button">
-              {leadsTo === "schedule" ? "Back to schedule" : "New Game"}
+            <Button
+              $variant="new"
+              onClick={onNewGame}
+              data-testid="new-game-button"
+              {...SHOWN_IN_RECORDINGS}
+            >
+              {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
         <React.Suspense
@@ -240,6 +251,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onOpenChange={handleHelpOpenChange}
           />
         </React.Suspense>
+        <UpdateButton />
         {onViewChange && (
           <ViewSwitcher
             compact
@@ -262,7 +274,7 @@ const GameControls: React.FunctionComponent<Props> = ({
                   <Icon name={paused ? "play" : "pause"} />
                 </PausePlayButton>
               )}
-              <ToggleLabel>
+              <ToggleLabel {...SHOWN_IN_RECORDINGS}>
                 Speed
                 <SpeedSlider
                   type="range"
@@ -299,6 +311,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       {inBroadcast && (
         <BroadcastGate
           teams={teams}
+          players={[Object.keys(playerOverrides[0]), Object.keys(playerOverrides[1])]}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
           alerts={{
             volume: alertVolume,

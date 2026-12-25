@@ -1,8 +1,26 @@
+import {
+  parseTeamJersey,
+  seasonByPlayingTeam,
+  type SeasonRecord,
+  withRemappedLine,
+} from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+import {
+  ENGINE_EXPORT_VERSION,
+  exportEngineGame,
+  findCarriedFrom,
+  forgetCarriedAt,
+  listEngineSaves,
+  readEngineGameFile,
+  removeEngineGame,
+  storeEngineGameFile,
+} from "@feat/engineGames/storage/engineSaves";
+import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateSaveId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
+import { findStoredDocs, readStoredDocs, removeStoredDoc } from "@storage/storedDocs";
 import type {
   EventRecord,
   GameEvent,
@@ -15,7 +33,7 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
-import { saveToReplace } from "./saveLimit";
+import { lastPlayedFirst, saveToReplace } from "./saveLimit";
 import { forgetStartedGame } from "./startedGame";
 import type { V2BundleCollections } from "./types";
 
@@ -113,6 +131,43 @@ function buildStore(getDbFn: GetDb) {
     return result;
   };
 
+  /**
+   * Deletes the save played longest ago when there is no room for another, on either engine.
+   *
+   * @param newId The save to make room for, if it is stored already.
+   */
+  const makeRoom = async (db: BallgameDb, newId?: string): Promise<void> => {
+    const all = [
+      ...(await findStoredDocs<SaveRecord>(db.saves, {})),
+      ...(await listEngineSaves(db)),
+    ];
+    const oldest = saveToReplace(all.filter(({ id }) => id !== newId));
+    if (oldest) await removeSave(db, oldest.id);
+  };
+
+  const removeEvents = async (db: BallgameDb, saveId: string): Promise<void> => {
+    const events = await findStoredDocs<EventRecord>(db.events, { saveId });
+    await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
+  };
+  /** A list on the screen can still name a save that has moved to the new engine since. */
+  const currentIdOf = async (db: BallgameDb, saveId: string): Promise<string> => {
+    const isThere =
+      (await readStoredDocs(db.saves, [saveId])).length > 0 ||
+      (await readStoredDocs(db.engineGames, [saveId])).length > 0;
+    return isThere ? saveId : ((await findCarriedFrom(db, saveId))[0]?.id ?? saveId);
+  };
+  const removeClassicSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+    nextIdxMap.delete(saveId);
+    appendQueues.delete(saveId);
+    // Goes by the disk: another tab may have played on or deleted it, which this one hasn't heard.
+    await removeStoredDoc(db.saves, saveId, {});
+    await removeEvents(db, saveId);
+  };
+  const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+    await removeClassicSave(db, saveId);
+    await removeEngineGame(db, saveId);
+  };
+
   const writeNewSave = async (
     setup: GameSetup,
     id: string,
@@ -125,14 +180,7 @@ function buildStore(getDbFn: GetDb) {
 
     // Enforce max-saves rule: evict the oldest save before inserting a new one.
     // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
-    const oldest = saveToReplace(await db.saves.find().exec());
-    if (oldest) {
-      nextIdxMap.delete(oldest.id);
-      appendQueues.delete(oldest.id);
-      await oldest.remove();
-      const staleEvents = await db.events.find({ selector: { saveId: oldest.id } }).exec();
-      await Promise.all(staleEvents.map((d) => d.remove()));
-    }
+    await makeRoom(db);
     const doc: SaveRecord = {
       id,
       name: meta?.name ?? `${setup.homeTeamId} vs ${setup.awayTeamId}`,
@@ -167,6 +215,26 @@ function buildStore(getDbFn: GetDb) {
      */
     createSave(setup: GameSetup, meta?: NewSaveMeta): Promise<string> {
       return inTurn(() => writeNewSave(setup, meta?.id ?? generateSaveId(), meta));
+    },
+
+    /**
+     * Runs `store`, which stores a new game on the new engine under this id, and then makes room
+     * for it: a full device must not cost the player another save.
+     *
+     * @param store Returns false when it stored nothing.
+     */
+    storeEngineGame(id: string, store: () => Promise<boolean>): Promise<boolean> {
+      return inTurn(async () => {
+        const isStored = await store();
+        if (!isStored) return false;
+        try {
+          await makeRoom(await getDbFn(), id);
+        } catch (err) {
+          // One save too many does no harm, and the game itself is stored.
+          appLog.warn("[saveStore] could not delete the oldest save:", err);
+        }
+        return true;
+      });
     },
 
     /**
@@ -260,6 +328,38 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
+     * Stores the game on screen anew, under its own id, after the browser erased everything. Its
+     * earlier plays are lost, but it can go on from here.
+     */
+    async storeAgain(
+      id: string,
+      { name, seed }: { name: string; seed: string },
+      progressIdx: number,
+      summary: ProgressSummary & Required<Pick<ProgressSummary, "setup">>,
+    ): Promise<void> {
+      return inTurn(async () => {
+        const db = await getDbFn();
+        // By the disk: RxDB's memory still has the save that was erased.
+        if ((await readStoredDocs(db.saves, [id])).length > 0) return;
+        // The next index is counted from the plays that were stored since.
+        nextIdxMap.delete(id);
+        const now = Date.now();
+        await db.saves.insert({
+          id,
+          name,
+          seed,
+          homeTeamId: summary.setup.homeTeam,
+          awayTeamId: summary.setup.awayTeam,
+          createdAt: now,
+          updatedAt: now,
+          progressIdx,
+          schemaVersion: DOC_SCHEMA_VERSION,
+          ...summary,
+        });
+      });
+    },
+
+    /**
      * Permanently removes a save header and all its associated event documents.
      */
     async deleteSave(saveId: string): Promise<void> {
@@ -270,10 +370,36 @@ function buildStore(getDbFn: GetDb) {
       appendQueues.delete(saveId);
       return inTurn(async () => {
         const db = await getDbFn();
-        const headerDoc = await db.saves.findOne(saveId).exec();
-        if (headerDoc) await headerDoc.remove();
-        const eventDocs = await db.events.find({ selector: { saveId } }).exec();
-        await Promise.all(eventDocs.map((d) => d.remove()));
+        await removeSave(db, await currentIdOf(db, saveId));
+      });
+    },
+
+    /**
+     * Deletes a save of the old engine that goes on as a game on the new one, unless somebody
+     * played on or deleted it since `save` was read.
+     */
+    deleteMovedSave({
+      id,
+      updatedAt,
+      progressIdx,
+    }: SaveRecord): Promise<"deleted" | "changed" | "gone"> {
+      return inTurn(async () => {
+        const db = await getDbFn();
+        const look = async () => {
+          const [now] = await readStoredDocs(db.saves, [id]);
+          if (!now) return "gone";
+          return now.updatedAt === updatedAt && now.progressIdx === progressIdx ? null : "changed";
+        };
+        const before = await look();
+        if (before) return before;
+        // The plays go first: nothing would ever delete them once the save is gone.
+        await removeEvents(db, id);
+        const after = await look();
+        if (after) return after;
+        nextIdxMap.delete(id);
+        appendQueues.delete(id);
+        await removeStoredDoc(db.saves, id, {});
+        return "deleted";
       });
     },
 
@@ -281,7 +407,8 @@ function buildStore(getDbFn: GetDb) {
     async listSaves(): Promise<SaveRecord[]> {
       const db = await getDbFn();
       const docs = await db.saves.find({ sort: [{ updatedAt: "desc" }] }).exec();
-      return docs.map((d) => d.toJSON() as unknown as SaveRecord);
+      const classic = docs.map((d) => d.toJSON() as unknown as SaveRecord);
+      return lastPlayedFirst([...classic, ...(await listEngineSaves(db))]);
     },
 
     /**
@@ -291,6 +418,8 @@ function buildStore(getDbFn: GetDb) {
      */
     async exportRxdbSave(saveId: string): Promise<string> {
       const db = await getDbFn();
+      const engineGame = await exportEngineGame(db, await currentIdOf(db, saveId));
+      if (engineGame !== null) return engineGame;
       const headerDoc = await db.saves.findOne(saveId).exec();
       if (!headerDoc) throw new Error(`Save not found: ${saveId}`);
       const header = headerDoc.toJSON() as unknown as SaveRecord;
@@ -299,7 +428,13 @@ function buildStore(getDbFn: GetDb) {
         .exec();
       const events = eventDocs.map((d) => d.toJSON() as unknown as EventRecord);
       const sig = fnv1a(RXDB_EXPORT_KEY + JSON.stringify({ header, events }));
-      const payload: RxdbExportedSave = { version: RXDB_EXPORT_VERSION, header, events, sig };
+      const payload: RxdbExportedSave = {
+        version: RXDB_EXPORT_VERSION,
+        appVersion: import.meta.env?.VITE_APP_VERSION,
+        header,
+        events,
+        sig,
+      };
       return JSON.stringify(payload, null, 2);
     },
 
@@ -327,6 +462,14 @@ function buildStore(getDbFn: GetDb) {
         throw new Error(
           "This save was created with a newer version of the app. Update first to import.",
         );
+      if (version === ENGINE_EXPORT_VERSION) {
+        const file = readEngineGameFile(bundle);
+        return inTurn(async () => {
+          // Like other imported saves, it may be one more than the limit, so nothing is deleted.
+          await storeEngineGameFile(await getDbFn(), file);
+          return file.save;
+        });
+      }
       if (version !== RXDB_EXPORT_VERSION) throw new Error(`Unsupported save version: ${version}`);
       const { header, events, sig } = bundle as unknown as Extract<
         RxdbExportedSave,
@@ -336,7 +479,9 @@ function buildStore(getDbFn: GetDb) {
         throw new Error("Invalid save data");
       const expectedSig = fnv1a(RXDB_EXPORT_KEY + JSON.stringify({ header, events }));
       if (sig !== expectedSig)
-        throw new Error("Save signature mismatch — file may be corrupted or from a different app");
+        throw new Error(
+          "Save signature mismatch. The file may be corrupted or from a different app",
+        );
 
       // Validate team ID fields are strings.
       if (typeof header.homeTeamId !== "string" || typeof header.awayTeamId !== "string") {
@@ -361,6 +506,7 @@ function buildStore(getDbFn: GetDb) {
       const { matchupMode: _drop, ...headerRest } = header as unknown as Record<string, unknown>;
       const cleanHeader = { ...headerRest } as unknown as SaveRecord;
       await inTurn(async () => {
+        await forgetCarriedAt(db, cleanHeader.id);
         await db.saves.upsert(cleanHeader);
         const existingEvents = await db.events
           .find({ selector: { saveId: cleanHeader.id } })
@@ -501,14 +647,12 @@ function buildStore(getDbFn: GetDb) {
         const { collections } = rawHeader;
 
         // ── 1. seasons — collision check FIRST (before any writes) ─────────
-        // The app assumes at most one active season exists at a time.
-        // Reject the import as soon as we detect that it would create a second
-        // active season, regardless of whether the IDs match.
-        const localActiveSeasonsResult = await db.seasons
-          .find({ selector: { status: "active" } })
-          .exec();
-        const localActiveSeasonIds = new Set(localActiveSeasonsResult.map((d) => d.id));
-        const localHasActiveSeason = localActiveSeasonIds.size > 0;
+        // No team can play in two seasons at once, so an active season is refused when one of its
+        // teams is playing here already.
+        const localActiveSeasons = await db.seasons.find({ selector: { status: "active" } }).exec();
+        const playing = seasonByPlayingTeam(
+          localActiveSeasons.map((d) => d.toJSON() as SeasonRecord),
+        );
 
         const incomingSeasons: Array<Record<string, unknown>> = Array.isArray(collections.seasons)
           ? (collections.seasons as unknown as Array<Record<string, unknown>>)
@@ -519,14 +663,18 @@ function buildStore(getDbFn: GetDb) {
           const seasonId = season["id"] as string;
           const isActive = season["status"] === "active";
 
-          if (isActive && localHasActiveSeason) {
-            // Any incoming active season is rejected when one already exists locally —
-            // regardless of whether the IDs match. The app treats "first active season"
-            // as the current one; importing a second would make selection non-deterministic.
-            throw new Error(
-              "You already have an active season. Complete or abandon it before importing a bundle " +
-                "that contains an active season.",
-            );
+          if (isActive) {
+            const { leagues } = season as unknown as SeasonRecord;
+            const busyIn = leagues
+              .flatMap(({ teamIds }) => teamIds)
+              .map((id) => playing.get(id))
+              .find((local) => local !== undefined);
+            if (busyIn) {
+              throw new Error(
+                `Teams of the season you are importing are playing in "${busyIn.name}". Finish or ` +
+                  "abandon that season first.",
+              );
+            }
           }
 
           // Any season (active or completed) whose ID already exists locally gets
@@ -541,10 +689,13 @@ function buildStore(getDbFn: GetDb) {
         // ── 2. customTeams (teams) — written after collision check ──────────
         if (Array.isArray(collections.customTeams) && collections.customTeams.length > 0) {
           await db.teams.bulkUpsert(
-            // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
-            (collections.customTeams as unknown as TeamRecord[]).map((team) =>
-              typeof team.name === "string" ? withNameLowercase(team) : team,
-            ),
+            (collections.customTeams as unknown as TeamRecord[]).map(({ jersey, ...rest }) => {
+              // A jersey this version doesn't know can't be drawn.
+              const known = parseTeamJersey(jersey);
+              const team: TeamRecord = { ...rest, ...(known && { jersey: known }) };
+              // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
+              return typeof team.name === "string" ? withNameLowercase(team) : team;
+            }),
           );
         }
 
@@ -552,9 +703,10 @@ function buildStore(getDbFn: GetDb) {
         for (const season of incomingSeasons) {
           const originalId = season["id"] as string;
           const rewrittenId = idRemap.get(originalId) ?? originalId;
-          await db.seasons.upsert({ ...season, id: rewrittenId } as unknown as Parameters<
-            typeof db.seasons.upsert
-          >[0]);
+          await db.seasons.upsert({
+            ...withRemappedLine(season as unknown as SeasonRecord, idRemap),
+            id: rewrittenId,
+          });
         }
 
         // Rewrites seasonId AND id fields for all child collections.

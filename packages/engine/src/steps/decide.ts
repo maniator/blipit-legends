@@ -127,11 +127,9 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
             quickest: lineup.every((other) => other.ratings.speed <= speed),
           });
       if (least >= 1) return null;
-      // A quick look first; only a race that could be worth it is run in full.
-      if (!person && stealChance(game, runner, 32) < least - 0.06) return null;
-      const chance = stealChance(game, runner, person ? 256 : 96);
-      if (!person && !isPitchToRunOn(game.now, chance - least)) return null;
-      return chance >= least ? { runner, to: from === 1 ? 2 : 3, chance } : null;
+      const chance = stealChance(game, runner);
+      if (person ? chance < least : !isPitchToRunOn(game.now, chance - least)) return null;
+      return { runner, to: from === 1 ? 2 : 3, chance };
     },
     ifSilent: "hold",
     computer: () => "go",
@@ -329,7 +327,7 @@ const isValid = (question: Question, value: unknown): boolean => {
     if (question.kind === "pitch")
       return (
         "kind" in value &&
-        oneOf("fastball", "curveball", "slider", "changeup")(value.kind) &&
+        oneOf(...question.context.kinds)(value.kind) &&
         "target" in value &&
         isSpot(value.target)
       );

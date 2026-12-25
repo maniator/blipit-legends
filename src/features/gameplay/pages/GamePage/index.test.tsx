@@ -76,6 +76,7 @@ vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({
 const mockCtx: AppShellOutletContext = {
   onStartGame: vi.fn(),
   onLoadSave: vi.fn(),
+  onSaveDeleted: vi.fn(),
   onGameSessionStarted: vi.fn(),
   onNewGame: vi.fn(),
   onLoadSaves: vi.fn(),

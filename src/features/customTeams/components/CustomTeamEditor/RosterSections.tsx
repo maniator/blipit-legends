@@ -1,13 +1,15 @@
 import * as React from "react";
 
-import type { DragEndEvent } from "@dnd-kit/core";
-import { closestCenter, DndContext, useDroppable } from "@dnd-kit/core";
+import type { Announcements } from "@dnd-kit/core";
+import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 
-import type { EditorAction, EditorPlayer } from "./editorState";
-import { makePlayerId } from "./editorState";
-import SortablePlayerRow from "./SortablePlayerRow";
+import type { EditorAction, EditorPlayer, EditorState, RosterSection } from "./editorState";
+import { openPositions } from "./editorState";
+import { positionName } from "./playerConstants";
+import PlayerRow from "./PlayerRow";
 import {
   AddPlayerBtn,
   FormSection,
@@ -15,316 +17,288 @@ import {
   PlayerDuplicateActions,
   PlayerDuplicateBanner,
   SectionHeading,
+  SectionHint,
   SmallIconBtn,
 } from "./styles";
-import { BENCH_DROPPABLE_ID, LINEUP_DROPPABLE_ID } from "./useEditorDragHandlers";
+import {
+  BENCH_DROPPABLE_ID,
+  closestPlayer,
+  LINEUP_DROPPABLE_ID,
+  useEditorDragHandlers,
+} from "./useEditorDragHandlers";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
-
-// ── Blank-player factories ─────────────────────────────────────────────────────
-
-export const makeBlankBatter = (): EditorPlayer => ({
-  id: makePlayerId(),
-  name: "",
-  role: "batter",
-  position: "",
-  handedness: "R",
-  contact: 60,
-  power: 60,
-  speed: 60,
-});
-
-export const makeBlankPitcher = (): EditorPlayer => ({
-  id: makePlayerId(),
-  name: "",
-  role: "pitcher",
-  position: "",
-  handedness: "R",
-  velocity: 60,
-  control: 60,
-  movement: 60,
-});
-
-// ── Shared duplicate-warning banner ───────────────────────────────────────────
+import { RosterColumns, RosterList } from "./workspaceStyles";
 
 type DuplicateBannerProps = {
-  section: "lineup" | "bench" | "pitchers";
   pending: PendingPlayerImport;
-  onConfirm: () => void | Promise<void>;
-  onCancel: () => void;
+  onClose: () => void;
   dispatch: React.Dispatch<EditorAction>;
 };
 
 const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
-  section,
   pending,
-  onConfirm,
-  onCancel,
+  onClose,
   dispatch,
 }) => {
-  const handleConfirm = React.useCallback(async () => {
+  const confirm = async () => {
     try {
-      await onConfirm();
+      await pending.onConfirm();
+      onClose();
     } catch (error: unknown) {
       dispatch({
         type: "SET_ERROR",
-        error:
-          error instanceof Error ? error.message : "Failed to import player. Please try again.",
+        error: problemText(error, "Failed to import player. Please try again."),
       });
     }
-  }, [onConfirm, dispatch]);
+  };
 
   return (
-    <PlayerDuplicateBanner role="alert" data-testid={`player-import-${section}-duplicate-banner`}>
+    <PlayerDuplicateBanner
+      role="alert"
+      data-testid={`player-import-${pending.section}-duplicate-banner`}
+    >
       <Icon name="warning" /> {pending.warning}
       <PlayerDuplicateActions>
+        <SmallIconBtn type="button" onClick={onClose}>
+          Cancel
+        </SmallIconBtn>
         <SmallIconBtn
           type="button"
-          data-testid={`player-import-${section}-confirm-button`}
-          onClick={() => void handleConfirm()}
+          data-testid={`player-import-${pending.section}-confirm-button`}
+          onClick={() => void confirm()}
         >
-          Import Anyway
-        </SmallIconBtn>
-        <SmallIconBtn type="button" onClick={onCancel}>
-          Cancel
+          Import anyway
         </SmallIconBtn>
       </PlayerDuplicateActions>
     </PlayerDuplicateBanner>
   );
 };
 
-// ── Shared section props ───────────────────────────────────────────────────────
+const SECTIONS = {
+  lineup: {
+    title: "Lineup",
+    add: "Add lineup player",
+    import: "Import lineup player",
+    addId: "custom-team-add-lineup-player-button",
+    importId: "import-lineup-player-input",
+    importLabel: "Import lineup player from file",
+  },
+  bench: {
+    title: "Bench",
+    add: "Add bench player",
+    import: "Import bench player",
+    addId: "custom-team-add-bench-player-button",
+    importId: "import-bench-player-input",
+    importLabel: "Import bench player from file",
+  },
+  pitchers: {
+    title: "Pitchers",
+    add: "Add pitcher",
+    import: "Import pitcher",
+    addId: "custom-team-add-pitcher-button",
+    importId: "import-pitchers-player-input",
+    importLabel: "Import pitcher from file",
+  },
+} as const;
 
-type SectionSharedProps = {
-  existingPlayerIds: Set<string>;
+const DROPPABLE_IDS: Record<RosterSection, string> = {
+  lineup: LINEUP_DROPPABLE_ID,
+  bench: BENCH_DROPPABLE_ID,
+  pitchers: "pitchers",
+};
+
+/** The id of a list's heading, to scroll and give focus to it. */
+export const sectionHeadingId = (section: RosterSection): string => `roster-${section}`;
+
+const lineupHint = (lineup: EditorState["lineup"]): string => {
+  const open = openPositions(lineup);
+  if (open.length === 0) return "In batting order. Drag to change it, or to swap with the bench.";
+  if (open.length === 9) return "Nine hitters in batting order, one for each position.";
+  return `In batting order. Still open: ${open.map(positionName).join(", ")}.`;
+};
+
+type SharedProps = {
+  state: EditorState;
+  savedNumbers: ReadonlyMap<string, number>;
+  /** Players who stop the team from being saved. */
+  faulty: ReadonlySet<string>;
   pendingPlayerImport: PendingPlayerImport | null;
   dispatch: React.Dispatch<EditorAction>;
-  setPendingPlayerImport: React.Dispatch<React.SetStateAction<PendingPlayerImport | null>>;
-  handleExportPlayer: (p: EditorPlayer) => void;
+  setPendingPlayerImport: (pending: PendingPlayerImport | null) => void;
+  onImportFile: (section: RosterSection) => (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onOpenPlayer: (playerId: string) => void;
+  onAddPlayer: (section: RosterSection) => void;
 };
 
-// ── LineupFormSection ──────────────────────────────────────────────────────────
-
-type LineupFormSectionProps = SectionSharedProps & {
-  lineup: EditorPlayer[];
-  lineupFileRef: React.RefObject<HTMLInputElement | null>;
-  onImportFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
+type SectionProps = SharedProps & {
+  section: RosterSection;
+  hint: string;
+  dropRef?: (element: HTMLElement | null) => void;
 };
 
-export const LineupFormSection: React.FunctionComponent<LineupFormSectionProps> = ({
-  lineup,
-  existingPlayerIds,
+const Section: React.FunctionComponent<SectionProps> = ({
+  section,
+  hint,
+  dropRef,
+  state,
+  savedNumbers,
+  faulty,
   pendingPlayerImport,
   dispatch,
   setPendingPlayerImport,
-  lineupFileRef,
   onImportFile,
-  handleExportPlayer,
+  onOpenPlayer,
+  onAddPlayer,
 }) => {
+  const fileRef = React.useRef<HTMLInputElement>(null);
+  const players: readonly EditorPlayer[] = state[section];
+  const words = SECTIONS[section];
+  const isFull = section === "lineup" && players.length >= 9;
+
+  return (
+    <FormSection ref={dropRef} data-testid={`custom-team-${section}-section`}>
+      <SectionHeading id={sectionHeadingId(section)} tabIndex={-1}>
+        {words.title}
+      </SectionHeading>
+      <SectionHint>{hint}</SectionHint>
+      {pendingPlayerImport?.section === section && (
+        <DuplicateBanner
+          pending={pendingPlayerImport}
+          dispatch={dispatch}
+          onClose={() => setPendingPlayerImport(null)}
+        />
+      )}
+      <SortableContext
+        id={DROPPABLE_IDS[section]}
+        items={players.map(({ id }) => id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <RosterList aria-labelledby={sectionHeadingId(section)}>
+          {players.map((player, i) => (
+            <PlayerRow
+              key={player.id}
+              player={player}
+              order={section === "lineup" ? i + 1 : undefined}
+              number={player.jerseyNumber ?? savedNumbers.get(player.id)}
+              needsFixing={faulty.has(player.id)}
+              onOpen={() => onOpenPlayer(player.id)}
+            />
+          ))}
+        </RosterList>
+      </SortableContext>
+      {!isFull && (
+        <AddPlayerBtn type="button" data-testid={words.addId} onClick={() => onAddPlayer(section)}>
+          + {words.add}
+        </AddPlayerBtn>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json"
+        hidden
+        onChange={onImportFile(section)}
+        data-testid={words.importId}
+        aria-label={words.importLabel}
+      />
+      <ImportPlayerBtn type="button" onClick={() => fileRef.current?.click()}>
+        ↑ {words.import}
+      </ImportPlayerBtn>
+    </FormSection>
+  );
+};
+
+const LineupSection: React.FunctionComponent<SharedProps> = (props) => {
   const { setNodeRef } = useDroppable({ id: LINEUP_DROPPABLE_ID });
   return (
-    <FormSection ref={setNodeRef} data-testid="custom-team-lineup-section">
-      <SectionHeading>Lineup (drag to reorder; drag to/from Bench)</SectionHeading>
-      {pendingPlayerImport?.section === "lineup" && (
-        <DuplicateBanner
-          section="lineup"
-          pending={pendingPlayerImport}
-          dispatch={dispatch}
-          onConfirm={async () => {
-            await pendingPlayerImport.onConfirm();
-            setPendingPlayerImport(null);
-          }}
-          onCancel={() => setPendingPlayerImport(null)}
-        />
-      )}
-      <SortableContext items={lineup.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-        {lineup.map((p, i) => (
-          <SortablePlayerRow
-            key={p.id}
-            player={p}
-            isExistingPlayer={existingPlayerIds.has(p.id)}
-            onChange={(patch) =>
-              dispatch({ type: "UPDATE_PLAYER", section: "lineup", index: i, player: patch })
-            }
-            onRemove={() => dispatch({ type: "REMOVE_PLAYER", section: "lineup", index: i })}
-            onExport={() => handleExportPlayer(p)}
-          />
-        ))}
-      </SortableContext>
-      <AddPlayerBtn
-        type="button"
-        data-testid="custom-team-add-lineup-player-button"
-        onClick={() =>
-          dispatch({ type: "ADD_PLAYER", section: "lineup", player: makeBlankBatter() })
-        }
-      >
-        + Add Player
-      </AddPlayerBtn>
-      <input
-        ref={lineupFileRef}
-        type="file"
-        accept=".json"
-        style={{ display: "none" }}
-        onChange={onImportFile}
-        data-testid="import-lineup-player-input"
-        aria-label="Import lineup player from file"
-      />
-      <ImportPlayerBtn type="button" onClick={() => lineupFileRef.current?.click()}>
-        ↑ Import Player
-      </ImportPlayerBtn>
-    </FormSection>
+    <Section
+      {...props}
+      section="lineup"
+      hint={lineupHint(props.state.lineup)}
+      dropRef={setNodeRef}
+    />
   );
 };
 
-// ── BenchFormSection ───────────────────────────────────────────────────────────
-
-type BenchFormSectionProps = SectionSharedProps & {
-  bench: EditorPlayer[];
-  benchFileRef: React.RefObject<HTMLInputElement | null>;
-  onImportFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
-};
-
-export const BenchFormSection: React.FunctionComponent<BenchFormSectionProps> = ({
-  bench,
-  existingPlayerIds,
-  pendingPlayerImport,
-  dispatch,
-  setPendingPlayerImport,
-  benchFileRef,
-  onImportFile,
-  handleExportPlayer,
-}) => {
+const BenchSection: React.FunctionComponent<SharedProps> = (props) => {
   const { setNodeRef } = useDroppable({ id: BENCH_DROPPABLE_ID });
   return (
-    <FormSection ref={setNodeRef} data-testid="custom-team-bench-section">
-      <SectionHeading>Bench (drag to reorder; drag to/from Lineup)</SectionHeading>
-      {pendingPlayerImport?.section === "bench" && (
-        <DuplicateBanner
-          section="bench"
-          pending={pendingPlayerImport}
-          dispatch={dispatch}
-          onConfirm={async () => {
-            await pendingPlayerImport.onConfirm();
-            setPendingPlayerImport(null);
-          }}
-          onCancel={() => setPendingPlayerImport(null)}
-        />
-      )}
-      <SortableContext items={bench.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-        {bench.map((p, i) => (
-          <SortablePlayerRow
-            key={p.id}
-            player={p}
-            isExistingPlayer={existingPlayerIds.has(p.id)}
-            onChange={(patch) =>
-              dispatch({ type: "UPDATE_PLAYER", section: "bench", index: i, player: patch })
-            }
-            onRemove={() => dispatch({ type: "REMOVE_PLAYER", section: "bench", index: i })}
-            onExport={() => handleExportPlayer(p)}
-          />
-        ))}
-      </SortableContext>
-      <AddPlayerBtn
-        type="button"
-        data-testid="custom-team-add-bench-player-button"
-        onClick={() =>
-          dispatch({ type: "ADD_PLAYER", section: "bench", player: makeBlankBatter() })
-        }
-      >
-        + Add Player
-      </AddPlayerBtn>
-      <input
-        ref={benchFileRef}
-        type="file"
-        accept=".json"
-        style={{ display: "none" }}
-        onChange={onImportFile}
-        data-testid="import-bench-player-input"
-        aria-label="Import player from file"
-      />
-      <ImportPlayerBtn type="button" onClick={() => benchFileRef.current?.click()}>
-        ↑ Import Player
-      </ImportPlayerBtn>
-    </FormSection>
+    <Section
+      {...props}
+      section="bench"
+      hint="Hitters you can send in during a game. Optional."
+      dropRef={setNodeRef}
+    />
   );
 };
 
-// ── PitchersSection ────────────────────────────────────────────────────────────
-
-type PitchersSectionProps = SectionSharedProps & {
-  pitchers: EditorPlayer[];
-  pitchersFileRef: React.RefObject<HTMLInputElement | null>;
-  onImportFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  sensors: ReturnType<typeof import("@dnd-kit/core").useSensors>;
-  handlePitchersDragEnd: (event: DragEndEvent) => void;
+/** Says who is moved and over whom, instead of their ids. */
+const announcementsFor = ({ lineup, bench, pitchers }: EditorState): Announcements => {
+  const everyone = [...lineup, ...bench, ...pitchers];
+  const lists = { lineup, bench, pitchers };
+  /** Like "over Nick Orr, lineup place 3 of 9". */
+  const placeOf = (id: string | number): string => {
+    for (const [title, list] of Object.entries(lists)) {
+      const at = list.findIndex((player) => player.id === id);
+      if (at !== -1) return `${nameOf(id)}, ${title} place ${at + 1} of ${list.length}`;
+    }
+    return nameOf(id);
+  };
+  const nameOf = (id: string | number): string => {
+    if (id === LINEUP_DROPPABLE_ID) return "the lineup";
+    if (id === BENCH_DROPPABLE_ID) return "the bench";
+    return everyone.find((player) => player.id === id)?.name.trim() || "a new player";
+  };
+  return {
+    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
+    onDragOver: ({ active, over }) => {
+      if (!over) return undefined;
+      // Said right after the start too, in place of the words above.
+      if (active.id === over.id) return `Holding ${nameOf(active.id)}, in their own place.`;
+      return `${nameOf(active.id)} is over ${placeOf(over.id)}.`;
+    },
+    onDragEnd: ({ active, over }) =>
+      over ? `Dropped ${nameOf(active.id)} at ${placeOf(over.id)}.` : `${nameOf(active.id)} stays.`,
+    onDragCancel: ({ active }) => `${nameOf(active.id)} stays.`,
+  };
 };
 
-export const PitchersSection: React.FunctionComponent<PitchersSectionProps> = ({
-  pitchers,
-  existingPlayerIds,
-  pendingPlayerImport,
-  dispatch,
-  setPendingPlayerImport,
-  pitchersFileRef,
-  onImportFile,
-  handleExportPlayer,
-  sensors,
-  handlePitchersDragEnd,
-}) => (
-  <FormSection data-testid="custom-team-pitchers-section">
-    <SectionHeading>Pitchers (drag to reorder)</SectionHeading>
-    {pendingPlayerImport?.section === "pitchers" && (
-      <DuplicateBanner
-        section="pitchers"
-        pending={pendingPlayerImport}
-        dispatch={dispatch}
-        onConfirm={async () => {
-          await pendingPlayerImport.onConfirm();
-          setPendingPlayerImport(null);
-        }}
-        onCancel={() => setPendingPlayerImport(null)}
-      />
-    )}
+/** Everybody on the team, one line each. A tap opens a player; dragging changes the order. */
+export const RosterSections: React.FunctionComponent<SharedProps> = (props) => {
+  const { state, dispatch } = props;
+  const { lineup, bench, pitchers } = state;
+  const { sensors, handleLineupBenchDragEnd, handlePitchersDragEnd } = useEditorDragHandlers({
+    lineup,
+    bench,
+    pitchers,
+    dispatch,
+  });
+  const accessibility = { announcements: announcementsFor(state) };
+
+  return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={handlePitchersDragEnd}
+      collisionDetection={closestPlayer}
+      onDragEnd={handleLineupBenchDragEnd}
+      accessibility={accessibility}
     >
-      <SortableContext items={pitchers.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-        {pitchers.map((p, i) => (
-          <SortablePlayerRow
-            key={p.id}
-            player={p}
-            isPitcher
-            isExistingPlayer={existingPlayerIds.has(p.id)}
-            onChange={(patch) =>
-              dispatch({ type: "UPDATE_PLAYER", section: "pitchers", index: i, player: patch })
-            }
-            onRemove={() => dispatch({ type: "REMOVE_PLAYER", section: "pitchers", index: i })}
-            onExport={() => handleExportPlayer(p)}
-          />
-        ))}
-      </SortableContext>
+      <RosterColumns data-testid="lineup-bench-dnd-container">
+        <LineupSection {...props} />
+        <div>
+          <BenchSection {...props} />
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestPlayer}
+            onDragEnd={handlePitchersDragEnd}
+            accessibility={accessibility}
+          >
+            <Section
+              {...props}
+              section="pitchers"
+              hint="You need a starter to manage this team in a game, and relievers for when they tire."
+            />
+          </DndContext>
+        </div>
+      </RosterColumns>
     </DndContext>
-    <AddPlayerBtn
-      type="button"
-      data-testid="custom-team-add-pitcher-button"
-      onClick={() =>
-        dispatch({ type: "ADD_PLAYER", section: "pitchers", player: makeBlankPitcher() })
-      }
-    >
-      + Add Pitcher
-    </AddPlayerBtn>
-    <input
-      ref={pitchersFileRef}
-      type="file"
-      accept=".json"
-      style={{ display: "none" }}
-      onChange={onImportFile}
-      data-testid="import-pitchers-player-input"
-      aria-label="Import pitcher from file"
-    />
-    <ImportPlayerBtn type="button" onClick={() => pitchersFileRef.current?.click()}>
-      ↑ Import Pitcher
-    </ImportPlayerBtn>
-  </FormSection>
-);
+  );
+};

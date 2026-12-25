@@ -1,8 +1,18 @@
 import { fnv1a, seededRandom } from "../base";
 import { buildRoster } from "./checkRoster";
+import { createPlayerNamer } from "./playerNames";
 import type { TeamRoster } from "./types";
 
-export const AUTOGEN_VERSION = 1;
+/**
+ * Which word lists the team names come from. It also goes up when the same seed starts giving
+ * different teams. Saved teams keep the version, and the players, that they were made with.
+ * Version 3 has enough names for 8 teams, version 4 for 16. Versions 1 and 2 make no new teams.
+ */
+export type AutogenVersion = 3 | 4;
+
+/** The generator that has enough names for a season of this many teams. */
+export const autogenVersionFor = (teamsInSeason: number): AutogenVersion =>
+  teamsInSeason > 8 ? 4 : 3;
 
 export type AutogenTheme = "classic" | "scifi" | "whimsical" | "mix";
 export type AutogenParity = "balanced" | "mixed" | "random";
@@ -20,6 +30,8 @@ export interface GenerateLeagueTeamsOptions {
   parity: AutogenParity;
   masterSeed: string;
   autogenSubSeed: string;
+  /** Left out, the one for 8 teams. */
+  version?: AutogenVersion;
   rosterMinimums: RosterMinimums;
   idFactory?: {
     teamId?: (index?: number) => string;
@@ -28,7 +40,8 @@ export interface GenerateLeagueTeamsOptions {
 }
 
 export interface AutogenMarker {
-  version: 1;
+  /** Teams saved long ago have a version that makes no new ones. */
+  version: number;
   theme: AutogenTheme;
   parity: AutogenParity;
   baseSeed: string;
@@ -156,56 +169,201 @@ const WHIMSICAL_NICKS = [
   "Scooters",
 ];
 
-const FIRST_NAMES = [
-  "Alex",
-  "Bailey",
-  "Casey",
-  "Devon",
-  "Elliot",
-  "Finley",
-  "Gray",
-  "Harper",
-  "Indy",
-  "Jordan",
-  "Kai",
-  "Logan",
-  "Morgan",
-  "Nico",
-  "Parker",
-  "Quinn",
-  "Riley",
-  "Sawyer",
-  "Taylor",
-  "Vaughn",
-  "Wes",
-  "Yuri",
-  "Zion",
+// Version 4. The first three letters of a nickname are the team's abbreviation.
+const CLASSIC_CITIES_16 = [
+  "Akron",
+  "Albany",
+  "Bangor",
+  "Boise",
+  "Canton",
+  "Cedar",
+  "Dover",
+  "Durham",
+  "Elmira",
+  "Erie",
+  "Fargo",
+  "Fresno",
+  "Galena",
+  "Greenville",
+  "Hartford",
+  "Helena",
+  "Irving",
+  "Ithaca",
+  "Jackson",
+  "Juneau",
+  "Kalamazoo",
+  "Kenmore",
+  "Laredo",
+  "Lincoln",
+  "Mesa",
+  "Nashua",
+  "Ogden",
+  "Peoria",
+  "Quincy",
+  "Reno",
+  "Salem",
+  "Toledo",
+  "Utica",
+  "Ventura",
+  "Waco",
+  "Yakima",
 ];
-const LAST_NAMES = [
-  "Archer",
-  "Bennett",
-  "Cruz",
-  "Diaz",
-  "Ellis",
-  "Foster",
-  "Grant",
-  "Hayes",
-  "Irwin",
-  "Jensen",
-  "Knight",
-  "Lopez",
-  "Mason",
-  "Nolan",
-  "Ortiz",
-  "Price",
-  "Reed",
-  "Stone",
-  "Torres",
-  "Usher",
+const CLASSIC_NICKS_16 = [
+  "Anchors",
+  "Badgers",
+  "Bears",
+  "Bison",
+  "Chargers",
+  "Comets",
+  "Cubs",
+  "Drifters",
+  "Eagles",
+  "Falcons",
+  "Foxes",
+  "Grizzlies",
+  "Gulls",
+  "Hawks",
+  "Herons",
+  "Hounds",
+  "Islanders",
+  "Jaguars",
+  "Kings",
+  "Knights",
+  "Krakens",
+  "Larks",
+  "Lions",
+  "Lynx",
+  "Marlins",
+  "Moose",
+  "Otters",
+  "Owls",
+  "Pilots",
+  "Ravens",
+  "Rockets",
+  "Stags",
+  "Suns",
+  "Tigers",
+  "Vipers",
+  "Wolves",
+];
+const SCIFI_CITIES_16 = [
+  "Altair",
+  "Andromeda",
+  "Axiom",
+  "Ceres",
+  "Europa",
+  "Kepler",
+  "Nebula",
+  "Nova",
+  "Orion",
+  "Pulsar",
+  "Quasar",
+  "Rigel",
+  "Sirius",
+  "Solaris",
+  "Tethys",
+  "Titan",
+  "Umbra",
   "Vega",
-  "West",
-  "Young",
+  "Vortex",
+  "Warpgate",
+  "Xenon",
+  "Ymir",
+  "Zenith",
+  "Zephyr",
 ];
+const SCIFI_NICKS_16 = [
+  "Androids",
+  "Blasters",
+  "Cannons",
+  "Comets",
+  "Destroyers",
+  "Drones",
+  "Enforcers",
+  "Freezers",
+  "Guardians",
+  "Hunters",
+  "Invaders",
+  "Ionics",
+  "Javelins",
+  "Kryptons",
+  "Lasers",
+  "Novas",
+  "Orbiters",
+  "Phantoms",
+  "Pilots",
+  "Rangers",
+  "Sentinels",
+  "Voyagers",
+  "Wardens",
+];
+const WHIMSICAL_CITIES_16 = [
+  "Avocado",
+  "Banana",
+  "Biscuit",
+  "Brownie",
+  "Caramel",
+  "Cocoa",
+  "Cupcake",
+  "Donut",
+  "Dumpling",
+  "Eclair",
+  "Fritter",
+  "Granola",
+  "Gumbo",
+  "Honeydew",
+  "Icing",
+  "Jellybean",
+  "Kiwi",
+  "Lemon",
+  "Muffin",
+  "Noodle",
+  "Pickle",
+  "Pretzel",
+  "Taco",
+  "Waffle",
+];
+const WHIMSICAL_NICKS_16 = [
+  "Bouncers",
+  "Bumblers",
+  "Clowns",
+  "Doodlers",
+  "Fumblers",
+  "Gigglers",
+  "Hoppers",
+  "Jigglers",
+  "Jugglers",
+  "Kickers",
+  "Launchers",
+  "Lurkers",
+  "Nibblers",
+  "Paddlers",
+  "Scooters",
+  "Stompers",
+  "Twirlers",
+  "Whistlers",
+  "Wigglers",
+  "Wobblers",
+  "Zoomers",
+];
+
+interface WordLists {
+  cities: string[];
+  nicknames: string[];
+}
+
+const WORDS: Record<AutogenVersion, Record<Exclude<AutogenTheme, "mix">, WordLists>> = {
+  3: {
+    classic: { cities: CLASSIC_CITIES, nicknames: CLASSIC_NICKS },
+    scifi: { cities: SCIFI_CITIES, nicknames: SCIFI_NICKS },
+    whimsical: { cities: WHIMSICAL_CITIES, nicknames: WHIMSICAL_NICKS },
+  },
+  4: {
+    classic: { cities: CLASSIC_CITIES_16, nicknames: CLASSIC_NICKS_16 },
+    scifi: { cities: SCIFI_CITIES_16, nicknames: SCIFI_NICKS_16 },
+    whimsical: { cities: WHIMSICAL_CITIES_16, nicknames: WHIMSICAL_NICKS_16 },
+  },
+};
 
 const LINEUP_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 const BENCH_POSITIONS = ["C", "IF", "OF"];
@@ -221,12 +379,6 @@ function seededRng(masterSeed: string, autogenSubSeed: string): () => number {
 function resolveTheme(rng: () => number, theme: AutogenTheme): Exclude<AutogenTheme, "mix"> {
   if (theme !== "mix") return theme;
   return pick(rng, ["classic", "scifi", "whimsical"] as const);
-}
-
-function wordLists(theme: Exclude<AutogenTheme, "mix">): { cities: string[]; nicknames: string[] } {
-  if (theme === "scifi") return { cities: SCIFI_CITIES, nicknames: SCIFI_NICKS };
-  if (theme === "whimsical") return { cities: WHIMSICAL_CITIES, nicknames: WHIMSICAL_NICKS };
-  return { cities: CLASSIC_CITIES, nicknames: CLASSIC_NICKS };
 }
 
 function teamStrength(rng: () => number, parity: AutogenParity): number {
@@ -273,19 +425,6 @@ function pitcherStats(rng: () => number, strength: number, role: "SP" | "RP") {
   };
 }
 
-function playerName(rng: () => number, used: Set<string>): string {
-  for (let i = 0; i < 100; i++) {
-    const name = `${pick(rng, FIRST_NAMES)} ${pick(rng, LAST_NAMES)}`;
-    if (!used.has(name)) {
-      used.add(name);
-      return name;
-    }
-  }
-  const name = `${pick(rng, FIRST_NAMES)} ${pick(rng, LAST_NAMES)} ${used.size + 1}`;
-  used.add(name);
-  return name;
-}
-
 function handedness(rng: () => number, pitcher: boolean): "R" | "L" | "S" {
   const roll = rng();
   if (pitcher) return roll < 0.3 ? "L" : "R";
@@ -300,39 +439,17 @@ function slugify(value: string): string {
     .replace(/^-|-$/g, "");
 }
 
-export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): GeneratedLeagueTeam[] {
-  const { count, theme, parity, masterSeed, autogenSubSeed, rosterMinimums } = options;
-  if (!Number.isInteger(count) || count < 1) throw new Error("count must be a positive integer");
-  if (
-    rosterMinimums.lineup < 9 ||
-    rosterMinimums.bench < 3 ||
-    rosterMinimums.startingPitchers < 5 ||
-    rosterMinimums.reliefPitchers < 3
-  ) {
-    throw new Error("rosterMinimums must meet v1 minimums: lineup 9, bench 3, 5 SP, 3 RP");
-  }
-  const rng = seededRng(masterSeed, autogenSubSeed);
-  const baseSeed = `${masterSeed}:autogen:${autogenSubSeed}`;
-  const teamId =
-    options.idFactory?.teamId ??
-    ((index?: number) => `ct_auto_${fnv1a(`${baseSeed}:team:${index ?? 0}`)}`);
-  const playerId =
-    options.idFactory?.playerId ??
-    ((index?: number) => `p_auto_${fnv1a(`${baseSeed}:player:${index ?? 0}`)}`);
-  let playerIndex = 0;
-  const nextPlayerId = () => playerId(playerIndex++);
+type TeamNamer = (words: WordLists, teamIndex: number) => { city: string; nickname: string };
 
-  // Track used cities and nicknames globally across all teams in this batch.
+/** Version 3: tries a few times for unused words, then puts a number behind a used one. */
+function firstNamer(rng: () => number): TeamNamer {
   // Separate sets prevent any city or nickname word from appearing twice,
   // which eliminates both repeated prefixes (e.g. "Noodle Zoomers" + "Noodle
   // Nibblers") and the doubled display name bug ("Cupcake Cupcake Launchers").
   const usedCities = new Set<string>();
   const usedNicknames = new Set<string>();
 
-  return Array.from({ length: count }, (_, teamIndex) => {
-    const actualTheme = resolveTheme(rng, theme);
-    const { cities, nicknames } = wordLists(actualTheme);
-
+  return ({ cities, nicknames }, teamIndex) => {
     // Pick a unique city — retry until an unused one is found.
     let city = pick(rng, cities);
     let cityAttempts = 0;
@@ -354,6 +471,63 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
     // Fallback: all nicknames exhausted — append index.
     if (usedNicknames.has(nickname)) nickname = `${nickname} ${teamIndex + 1}`;
     usedNicknames.add(nickname);
+    return { city, nickname };
+  };
+}
+
+const abbreviate = (nickname: string): string => nickname.slice(0, 3).toUpperCase();
+
+/** Version 4: no city, nickname or abbreviation twice, and no "Nova Novas". */
+function uniqueNamer(rng: () => number): TeamNamer {
+  const usedCities = new Set<string>();
+  const usedAbbreviations = new Set<string>();
+
+  const pickUnused = (words: string[], isFree: (word: string) => boolean): string => {
+    const free = words.filter(isFree);
+    if (free.length === 0) throw new Error("There are not enough names for this many teams");
+    return pick(rng, free);
+  };
+
+  return ({ cities, nicknames }) => {
+    const city = pickUnused(cities, (word) => !usedCities.has(word));
+    const nickname = pickUnused(
+      nicknames,
+      (word) => !usedAbbreviations.has(abbreviate(word)) && abbreviate(word) !== abbreviate(city),
+    );
+    usedCities.add(city);
+    usedAbbreviations.add(abbreviate(nickname));
+    return { city, nickname };
+  };
+}
+
+export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): GeneratedLeagueTeam[] {
+  const { count, theme, parity, masterSeed, autogenSubSeed, rosterMinimums, version = 3 } = options;
+  if (!Number.isInteger(count) || count < 1) throw new Error("count must be a positive integer");
+  if (
+    rosterMinimums.lineup < 9 ||
+    rosterMinimums.bench < 3 ||
+    rosterMinimums.startingPitchers < 5 ||
+    rosterMinimums.reliefPitchers < 3
+  ) {
+    throw new Error("rosterMinimums must meet v1 minimums: lineup 9, bench 3, 5 SP, 3 RP");
+  }
+  const rng = seededRng(masterSeed, autogenSubSeed);
+  const baseSeed = `${masterSeed}:autogen:${autogenSubSeed}`;
+  const teamId =
+    options.idFactory?.teamId ??
+    ((index?: number) => `ct_auto_${fnv1a(`${baseSeed}:team:${index ?? 0}`)}`);
+  const playerId =
+    options.idFactory?.playerId ??
+    ((index?: number) => `p_auto_${fnv1a(`${baseSeed}:player:${index ?? 0}`)}`);
+  const playerNamer = createPlayerNamer(baseSeed);
+  let playerIndex = 0;
+  const nextPlayerId = () => playerId(playerIndex++);
+
+  const pickTeamName = version === 3 ? firstNamer(rng) : uniqueNamer(rng);
+
+  return Array.from({ length: count }, (_, teamIndex) => {
+    const actualTheme = resolveTheme(rng, theme);
+    const { city, nickname } = pickTeamName(WORDS[version][actualTheme], teamIndex);
 
     // `name` stores only the nickname so that SeasonHomePage, SeasonTeamPage,
     // and other presentation-layer components can reconstruct the full display
@@ -362,13 +536,13 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
     const name = nickname;
 
     const strength = teamStrength(rng, parity);
-    const usedPlayerNames = new Set<string>();
+    const nextName = playerNamer.startTeam();
     const lineup = Array.from({ length: rosterMinimums.lineup }, (_, i) => {
       const position = LINEUP_POSITIONS[i % LINEUP_POSITIONS.length];
       return {
         id: nextPlayerId(),
         role: "batter" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position,
         handedness: handedness(rng, false),
         batting: batterStats(rng, strength, position),
@@ -379,7 +553,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       return {
         id: nextPlayerId(),
         role: "batter" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position,
         handedness: handedness(rng, false),
         isBenchEligible: true,
@@ -390,7 +564,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       ...Array.from({ length: rosterMinimums.startingPitchers }, () => ({
         id: nextPlayerId(),
         role: "pitcher" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position: "P",
         handedness: handedness(rng, true),
         isPitcherEligible: true,
@@ -400,7 +574,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       ...Array.from({ length: rosterMinimums.reliefPitchers }, () => ({
         id: nextPlayerId(),
         role: "pitcher" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position: "P",
         handedness: handedness(rng, true),
         isPitcherEligible: true,
@@ -410,7 +584,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
     ];
 
     const roster = buildRoster({ lineup, bench, pitchers }, { newPlayerId: nextPlayerId });
-    const abbreviation = name.slice(0, 3).toUpperCase();
+    const abbreviation = abbreviate(name);
     return {
       id: teamId(teamIndex),
       name,
@@ -422,7 +596,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       metadata: { tags: ["autogen"] },
       statsProfile: parity,
       autogen: {
-        version: AUTOGEN_VERSION,
+        version,
         theme,
         parity,
         baseSeed,

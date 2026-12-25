@@ -15,6 +15,7 @@ interface EmptyStateProps {
   onAction?: () => void;
   actionLabel?: string;
   className?: string;
+  "data-testid"?: string;
 }
 
 const EmptyState: React.FunctionComponent<EmptyStateProps> = ({
@@ -24,8 +25,9 @@ const EmptyState: React.FunctionComponent<EmptyStateProps> = ({
   onAction,
   actionLabel,
   className,
+  ...rest
 }) => (
-  <EmptyStateRoot className={className}>
+  <EmptyStateRoot className={className} {...rest}>
     {icon !== undefined && <EmptyStateIcon>{icon}</EmptyStateIcon>}
     <EmptyStateTitle>{title}</EmptyStateTitle>
     <EmptyStateBody>{body}</EmptyStateBody>

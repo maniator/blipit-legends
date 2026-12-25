@@ -1,160 +1,118 @@
 import * as React from "react";
 
-import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
-import Icon from "@shared/components/Icon";
-
 import type { EditorAction, EditorState } from "./editorState";
 import {
   FieldGroup,
   FieldHint,
   FieldLabel,
   FormSection,
-  GenerateBtn,
-  IdentityLockHint,
-  ReadOnlyInput,
-  SectionHeading,
+  NumberError,
   TeamInfoGrid,
   TeamInfoSecondRow,
   TextInput,
 } from "./styles";
 
-// Module-level counter seeded from the current timestamp so each page load
-// produces different defaults, and successive Generate clicks differ within a session.
-let _generateCounter = Date.now() | 0;
-
 type Props = {
   state: EditorState;
   isEditMode: boolean;
+  /** Marks empty fields as wrong once the user tried to save. */
+  tried: boolean;
+  /** Another team has this name. */
+  isNameTaken: boolean;
   dispatch: React.Dispatch<EditorAction>;
 };
 
 export const TeamInfoSection: React.FunctionComponent<Props> = ({
   state,
   isEditMode,
+  tried,
+  isNameTaken,
   dispatch,
 }) => {
-  const handleGenerate = () => {
-    dispatch({ type: "APPLY_DRAFT", draft: generateDefaultCustomTeamDraft(++_generateCounter) });
-  };
-
   const cityTrimmed = state.city.trim();
   const nameTrimmed = state.name.trim();
+  const shortLength = state.abbreviation.trim().length;
+  const nameError = tried
+    ? !nameTrimmed
+      ? "Your team needs a name."
+      : isNameTaken && "You already have a team with this name."
+    : "";
+  const shortError = tried && (shortLength < 2 || shortLength > 3) && "Use 2 or 3 letters.";
 
   return (
     <FormSection>
-      <SectionHeading>Team Info</SectionHeading>
       <TeamInfoGrid>
         <FieldGroup>
           <FieldLabel htmlFor="ct-name">Team Name *</FieldLabel>
-          {isEditMode ? (
-            <ReadOnlyInput
-              id="ct-name"
-              value={state.name}
-              readOnly
-              aria-readonly="true"
-              data-testid="custom-team-name-input"
-            />
-          ) : (
-            <>
-              <TextInput
-                id="ct-name"
-                value={state.name}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  dispatch({ type: "SET_FIELD", field: "name", value: e.target.value })
-                }
-                placeholder="e.g. Eagles"
-                aria-invalid={!state.name.trim() && !!state.error ? "true" : undefined}
-                aria-describedby="ct-name-hint"
-                data-testid="custom-team-name-input"
-              />
-              <FieldHint id="ct-name-hint">
-                Short name only — displayed as{" "}
-                {cityTrimmed || nameTrimmed ? (
-                  <strong>
-                    {cityTrimmed ? `${cityTrimmed} ` : ""}
-                    {nameTrimmed || "…"}
-                  </strong>
-                ) : (
-                  <strong>City Name</strong>
-                )}{" "}
-                (e.g. Austin Eagles)
-              </FieldHint>
-            </>
-          )}
+          <TextInput
+            id="ct-name"
+            value={state.name}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              dispatch({ type: "SET_FIELD", field: "name", value: e.target.value })
+            }
+            placeholder="e.g. Eagles"
+            aria-required="true"
+            aria-invalid={nameError ? "true" : undefined}
+            aria-describedby={nameError ? "ct-name-error ct-name-hint" : "ct-name-hint"}
+            data-testid="custom-team-name-input"
+          />
+          {nameError && <NumberError id="ct-name-error">{nameError}</NumberError>}
+          <FieldHint id="ct-name-hint">
+            {nameTrimmed || cityTrimmed ? (
+              <>
+                Shown in games as{" "}
+                <strong>
+                  {cityTrimmed ? `${cityTrimmed} ` : ""}
+                  {nameTrimmed || "…"}
+                </strong>
+              </>
+            ) : (
+              "Leave the city out: it has its own box. City and name show together, like Austin Eagles."
+            )}
+          </FieldHint>
         </FieldGroup>
         <TeamInfoSecondRow>
           <FieldGroup>
-            <FieldLabel htmlFor="ct-abbrev">Abbrev * (2–3 chars)</FieldLabel>
-            {isEditMode ? (
-              <ReadOnlyInput
-                id="ct-abbrev"
-                value={state.abbreviation}
-                readOnly
-                aria-readonly="true"
-                data-testid="custom-team-abbreviation-input"
-              />
-            ) : (
-              <TextInput
-                id="ct-abbrev"
-                value={state.abbreviation}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  dispatch({
-                    type: "SET_FIELD",
-                    field: "abbreviation",
-                    value: e.target.value.toUpperCase(),
-                  })
-                }
-                placeholder="e.g. EAG"
-                maxLength={3}
-                aria-invalid={
-                  !!state.error &&
-                  (!state.abbreviation.trim() ||
-                    state.abbreviation.trim().length < 2 ||
-                    state.abbreviation.trim().length > 3)
-                    ? "true"
-                    : undefined
-                }
-                data-testid="custom-team-abbreviation-input"
-              />
-            )}
+            <FieldLabel htmlFor="ct-abbrev">Short name * (2–3 letters)</FieldLabel>
+            <TextInput
+              id="ct-abbrev"
+              value={state.abbreviation}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                dispatch({
+                  type: "SET_FIELD",
+                  field: "abbreviation",
+                  value: e.target.value.toUpperCase(),
+                })
+              }
+              placeholder="e.g. EAG"
+              maxLength={3}
+              aria-required="true"
+              aria-invalid={shortError ? "true" : undefined}
+              aria-describedby={shortError ? "ct-abbrev-error" : undefined}
+              data-testid="custom-team-abbreviation-input"
+            />
+            {shortError && <NumberError id="ct-abbrev-error">{shortError}</NumberError>}
           </FieldGroup>
           <FieldGroup>
             <FieldLabel htmlFor="ct-city">City</FieldLabel>
-            {isEditMode ? (
-              <ReadOnlyInput
-                id="ct-city"
-                value={state.city}
-                readOnly
-                aria-readonly="true"
-                data-testid="custom-team-city-input"
-              />
-            ) : (
-              <TextInput
-                id="ct-city"
-                value={state.city}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  dispatch({ type: "SET_FIELD", field: "city", value: e.target.value })
-                }
-                placeholder="e.g. Austin"
-                data-testid="custom-team-city-input"
-              />
-            )}
+            <TextInput
+              id="ct-city"
+              value={state.city}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                dispatch({ type: "SET_FIELD", field: "city", value: e.target.value })
+              }
+              placeholder="e.g. Austin"
+              data-testid="custom-team-city-input"
+            />
           </FieldGroup>
         </TeamInfoSecondRow>
       </TeamInfoGrid>
+      <FieldHint>* Required</FieldHint>
       {isEditMode && (
-        <IdentityLockHint>
-          <Icon name="lock" /> Team identity fields and player names are locked after creation.
-        </IdentityLockHint>
-      )}
-      {!isEditMode && (
-        <GenerateBtn
-          type="button"
-          onClick={handleGenerate}
-          data-testid="custom-team-regenerate-defaults-button"
-        >
-          <Icon name="random" /> Generate Random
-        </GenerateBtn>
+        <FieldHint>
+          You can rename the team and its players at any time, except during a season they play in.
+          Games already saved keep the old names.
+        </FieldHint>
       )}
     </FormSection>
   );

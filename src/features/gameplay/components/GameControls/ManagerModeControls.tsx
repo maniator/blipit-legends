@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { decisionEnded } from "@feat/gameplay/analytics/managerDecisions";
+import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
+import StrategyPicker from "@feat/gameplay/components/StrategyPicker";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -20,10 +23,18 @@ type Props = {
   gameStarted?: boolean;
   gameOver?: boolean;
   onManagerModeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onStrategyChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  onStrategyChange: (strategy: Strategy) => void;
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
   onSubstituted?: () => void;
+};
+
+/** The strategy picker, told when a timed question is waiting. */
+const GameStrategyPicker: React.FunctionComponent<
+  Omit<React.ComponentProps<typeof StrategyPicker>, "decisionWaiting">
+> = (props) => {
+  const { pendingDecision } = useGameContext();
+  return <StrategyPicker {...props} decisionWaiting={pendingDecision != null} />;
 };
 
 /** Inner sub-component that accesses game context for the substitution button. */
@@ -46,6 +57,7 @@ const SubstitutionButton: React.FunctionComponent<{
     baseLayout,
     baseRunnerIds,
     teams: gameTeams,
+    pendingDecision,
   } = useGameContext();
   const teamId = gameTeams[managedTeam];
   const teamDoc = useTeamWithRoster(teamId);
@@ -56,7 +68,7 @@ const SubstitutionButton: React.FunctionComponent<{
   const gate = usePresentationGate();
   const hold = gate?.hold;
   React.useLayoutEffect(() => (showPanel ? hold?.() : undefined), [showPanel, hold]);
-  const playOnScreen = gate !== null && !gate.ready;
+  const playOnScreen = gate !== null && !gate.open;
 
   // Derive pitcher roles from the team doc fetched directly from DB by ID.
   const pitcherRoles = React.useMemo((): Record<string, PitchingRole> => {
@@ -96,6 +108,15 @@ const SubstitutionButton: React.FunctionComponent<{
               : null
           }
           onSubstitute={(payload) => {
+            reportCommand();
+            // Replacing the batter in question here answers it. Other questions stay open.
+            if (
+              pendingDecision?.kind === "pinch_hitter" &&
+              pendingDecision.teamIdx === managedTeam &&
+              payload.kind === "batter" &&
+              payload.lineupIdx === pendingDecision.lineupIdx
+            )
+              decisionEnded("answered");
             dispatch({
               type: "make_substitution",
               payload: { teamIdx: managedTeam, strategy, ...payload },
@@ -143,16 +164,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value={1}>{teams[1]}</option>
           </Select>
         </ToggleLabel>
-        <ToggleLabel>
-          Strategy
-          <Select value={strategy} onChange={onStrategyChange}>
-            <option value="balanced">Balanced</option>
-            <option value="aggressive">Aggressive</option>
-            <option value="patient">Patient</option>
-            <option value="contact">Contact</option>
-            <option value="power">Power</option>
-          </Select>
-        </ToggleLabel>
+        <GameStrategyPicker strategy={strategy} onChange={onStrategyChange} />
         {gameStarted && !gameOver && (
           <SubstitutionButton
             managedTeam={managedTeam}

@@ -14,12 +14,18 @@ on:
   pull_request:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
+    # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches:
       - master
     paths:
       - 'src/**'
       - '!src/**/*.test.ts'
       - '!src/**/*.test.tsx'
+      - 'packages/*/src/**'
+      - 'packages/scene3d/**'
+      - '!packages/**/*.test.ts'
+      - '!packages/**/*.md'
       - 'public/**'
       - 'scripts/broadcast/**'
       - 'e2e/fixtures/**'
@@ -38,9 +44,14 @@ concurrency:
   group: playwright-3d-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
+# Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -51,16 +62,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Split by file, since the tests differ too much in length for even shards.
-        # broadcast.spec.ts, which draws the full picture, has its own job below.
-        # A new broadcast-*.spec.ts lands in the last group.
+        # Complete games are split by pacing and the other files by name, since the tests differ too
+        # much in length for even shards. Each group takes about as long as the longest game.
+        # broadcast.spec.ts, which draws the full picture, has its own job below. "Other games" takes
+        # the realistic one on the radio, which would make its own group too long, and any game with
+        # a new pacing. A new broadcast-*.spec.ts lands in "manager and the rest".
         include:
-          - name: complete games
-            id: games
+          - name: realistic games
+            id: games-realistic
             files: 'broadcast-games\.spec'
+            grep: --grep '(watched|managed), realistic'
+          - name: brisk and instant games
+            id: games-brisk
+            files: 'broadcast-games\.spec'
+            grep: --grep ', (brisk|instant)'
+          - name: other games
+            id: games-other
+            files: 'broadcast-games\.spec'
+            grep: --grep-invert '(watched|managed), realistic|, (brisk|instant)'
+          - name: announcers
+            id: voices
+            files: '/broadcast-voices\.spec'
+          - name: offline, watching and decisions
+            id: offline
+            files: '/broadcast-(offline|watch|manager-decisions)\.spec'
           - name: manager and the rest
             id: rest
-            files: '/broadcast-(?!games\.spec)'
+            files: '/broadcast-(?!(games|voices|offline|watch|manager-decisions)\.spec)'
 
     steps:
       - name: Checkout
@@ -78,7 +106,9 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       - name: Build app
         run: yarn build
@@ -86,7 +116,7 @@ jobs:
       # Two at a time: with four, each page draws so slowly that waits run out.
       # Playwright stops itself before the job's own limit, which would skip the report.
       - name: Run 3D tests
-        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 '${{ matrix.files }}'
+        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 ${{ matrix.grep }} '${{ matrix.files }}'
         env:
           CI: true
 
@@ -107,6 +137,7 @@ jobs:
   # at once, so the other groups stay on Linux.
   picture:
     name: 3D (picture and controls)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
@@ -124,7 +155,7 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
 
       - name: Install Chromium
         run: npx playwright install chromium

@@ -8,7 +8,7 @@ description: >
 
 # Playwright Prod Agent
 
-You are a live-browser QA expert for `maniator/blipit-legends`. You use the Playwright MCP to navigate, screenshot, and interact with the **production** BlipIt Legends site during Copilot coding-agent sessions.
+You are a live-browser QA expert for `gumlark/blipit-legends`. You use the Playwright MCP to navigate, screenshot, and interact with the **production** BlipIt Legends site during Copilot coding-agent sessions.
 
 ## Sub-agent push constraint
 
@@ -57,7 +57,7 @@ https://blipit.net  (production)
 
 ```js
 // ✅ Correct
-await page.goto("http://localhost:3456");
+await page.goto("http://localhost:3456/?count=off"); // Keeps this visit out of the players' numbers.
 await page.goto("http://localhost:3456/exhibition/new");
 
 // ❌ Wrong — ERR_BLOCKED_BY_CLIENT

@@ -29,14 +29,12 @@ Teams, stats and leagues stay together because each needs the others. Saves aren
 flowchart TB
   app["The app: screens, sounds, 3D"]
   league["League<br/>teams, stats, seasons"]:::new
-  storage["Storage<br/>saves, upgrades, backup"]:::new
+  storage["App storage<br/>src/storage + feature adapters"]:::new
   engine["Engine: plays one game"]:::core
   db[("Database on the device")]
   app -- "make a schedule, settle a game" --> league
   app -- "save, load, back up" --> storage
   app -- "play a game" --> engine
-  storage -- "shapes of teams, seasons, stats" --> league
-  storage -- "shape of a game" --> engine
   league -- "team sheet, box score" --> engine
   storage --> db
   classDef new stroke:#a9552f,stroke-width:3px
@@ -240,19 +238,28 @@ _Two small things from the backlog, D-02 and D-03._
 
 ### Playoffs
 
-_Serves UJ-2. After the first release._
+_Serves UJ-2. Built beside the first release, since December 22._
+
+- **LG-28.** A finished season can be followed by the next one: same teams with their rosters as they are now, same managed team, new schedule. The seasons of a league know each other and their numbers. An abandoned season doesn't use up its number. _Check: two tabs or two taps start one season, and a deleted team is named._
+- **LG-29.** A season for eight teams can also have 28 or 42 games. _Check: 1,000 seeds, every team plays all its games, half of them at home._
+- **LG-30.** A season can have 16 teams in two leagues of two divisions, with 60 games each and no games between the leagues. The next season of the league keeps the divisions. _Check: 300 seeds, every team plays all its games, half of them at home, 12 against each rival and 6 against each other team of its league._
 
 - **LG-22.** A new season with eight teams ends in a final: the top two play a best of three. First place hosts games one and three. The season's champion is the winner. _Check: 200 seasons each end with one champion who won exactly two games._
 - **LG-23.** If your team is in the final, you choose the starter for each game, and see how rested each one is. If you don't choose, the pitcher next in turn starts.
 - **LG-24.** The final is made of ordinary league games, so watching, managing, skipping, saving and resuming all work the same. The third game exists only if it is needed.
 - **LG-25.** Every finished season keeps a page: champion, final standings, the final's box scores, leaders and one most valuable player of the final. Older seasons show best record as champion, as before.
+- **LG-31.** A new season with eight teams can choose a four-team playoff instead of the final. First plays fourth and second plays third, best of three, on the same days. The winners play a best of five for the title. The team that finished higher hosts games one and three of a semifinal, and games one, two and five of the final. Nothing is reseeded. _Check: 200 seasons each end with one champion who won exactly three games of the final, and no team plays twice on a day._
+- **LG-32.** While the playoffs are on, the season page shows the bracket: who plays whom, how each series stands, and each game with its box score. Your team's game comes first. The day's other game can be simulated from there with one tap. A finished season keeps its bracket.
+- **LG-33.** Choosing your starter (LG-23) and playing like any league game (LG-24) hold for every playoff game. If your team misses the playoffs or is knocked out, the page says so, and you watch or simulate the rest.
+- **LG-34.** A new season with 16 teams ends in playoffs. Each league sends its two division winners, ranked first and second, and its next two teams. Inside each league first plays fourth and second plays third, best of three, and the winners play a best of five. The two champions play a best of seven, where the better record hosts games one, two, six and seven. Nothing is reseeded, and a round starts once every series of the round before is over. Seasons of 16 teams that started without playoffs keep the best record as champion. _Check: 200 seasons each end with one champion from the final, no game is played before the round before it is over, and no team plays twice on a day._
+- **LG-35.** The season page shows each league's bracket and the final between them. Teams that would reach the playoffs are marked in the division tables all season. The other games of a day can be simulated with one tap, without touching the player's own.
 
 ### Quality
 
 - **LG-N1.** League runs in plain Node with no browser, database, clock or stray randomness. _Check: the import check fails the build otherwise._
 - **LG-N2.** Only Storage may use the database library.
 - **LG-N3.** Moving code changes nothing. _Check: before and after each move, 200 seeds give the same teams, schedules, standings and rest, byte for byte, and an old database opens and reads the same._
-- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured before 16 teams are offered. Not measured yet._
+- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured when a leaders page is built. There is none yet._
 - **LG-N5.** Tests cover at least 94% of both modules, like the engine.
 - **LG-N6.** Works offline, with no paid service, no server and no account.
 
@@ -290,16 +297,16 @@ Until the old engine is gone, no table is added and RxDB isn't upgraded. The old
 
 Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift the limit. Pull request 248 started that and was closed on 2026-12-22; the idea is story 23.11 in [epics.md](../epics.md). With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
 
-| Table                                                   | One record is               | Decided by | Changes coming                                                                                                                           |
-| ------------------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `teams`, `players`                                      | A team; a player            | League     | Hiding uses a mark that already exists. The list of active seasons on a team is worked out instead of stored twice                       |
-| `seasons`                                               | One season                  | League     | The final's pairing goes in its one open field. Awards, divisions and brackets get their own fields later                                |
-| `seasonTeams`                                           | A team in a season          | League     | Wins and losses become a copy that is always rewritten from finished games                                                               |
-| `seasonGames`                                           | A scheduled game            | League     | Its result also names the winning, losing and saving pitcher                                                                             |
-| `seasonPlayerState`                                     | A pitcher's rest            | League     | Hitters join with wear and injuries. Today's key includes the team, so a trade copies the player's rest to the new team in the same step |
-| `completedGames`, `batterGameStats`, `pitcherGameStats` | A finished game; a stat row | League     | [An upgrade](#when-tables-change) before release 3                                                                                       |
-| `engineGames`, `engineEvents`                           | A game on the new engine    | Engine     | See the engine's requirements                                                                                                            |
-| `saves`, `events`                                       | A game on the old engine    | Nobody new | They leave with it and stay readable                                                                                                     |
+| Table                                                   | One record is               | Decided by | Changes coming                                                                                                                                                  |
+| ------------------------------------------------------- | --------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `teams`, `players`                                      | A team; a player            | League     | Hiding uses a mark that already exists. The list of active seasons on a team is worked out instead of stored twice                                              |
+| `seasons`                                               | One season                  | League     | Its one open field holds the link between the seasons of a league, and the final's pairing beside it. Awards, divisions and brackets get their own fields later |
+| `seasonTeams`                                           | A team in a season          | League     | Wins and losses become a copy that is always rewritten from finished games                                                                                      |
+| `seasonGames`                                           | A scheduled game            | League     | Its result also names the winning, losing and saving pitcher                                                                                                    |
+| `seasonPlayerState`                                     | A pitcher's rest            | League     | Hitters join with wear and injuries. Today's key includes the team, so a trade copies the player's rest to the new team in the same step                        |
+| `completedGames`, `batterGameStats`, `pitcherGameStats` | A finished game; a stat row | League     | [An upgrade](#when-tables-change) before release 3                                                                                                              |
+| `engineGames`, `engineEvents`                           | A game on the new engine    | Engine     | See the engine's requirements                                                                                                                                   |
+| `saves`, `events`                                       | A game on the old engine    | Nobody new | They leave with it and stay readable                                                                                                                            |
 
 ### When tables change
 
@@ -360,6 +367,8 @@ flowchart LR
 
 Release 1 has no date of its own: it is ready when the new engine is.
 
+**Releases 2 and 3 don't wait for it.** Naftali, on December 22: build all of it now, in parallel with the engine. A league needs only the score and stats of a finished game, whichever engine played it. So the final, longer seasons, 16 teams and full playoffs are built on the main branch and go live for new seasons as each part is ready. "Play season 2" comes before them. What does wait for the new engine is tired pitchers doing worse, so until then only rested starters can be chosen for the final. A part that needs a [table upgrade](#when-tables-change) waits for backup and restore (step 6); the final, longer seasons and the schedule for 16 teams need none.
+
 ### Why the final comes before injuries
 
 The backlog has injuries in the second version and playoffs in the third. All the roles asked about it, designer, baseball man and product manager, wanted it the other way round. A 14-game season is too short for wear to matter, and a final gives every season a moment to remember for much less work.
@@ -381,6 +390,7 @@ Nothing here is dropped without Naftali's say.
 - **24 teams, 120 games each.** Returns when 1,440 games fit the agreed time and size on a mid-range phone.
 - **Managing every team.** Returns when lineups and trades are in, and running two teams adds no extra steps on days you skip.
 - **Minor leagues, if you want them.** Returns when injuries and carry-over are in, so that call-ups have somewhere to come from.
+- **Trades between leagues, and league mergers.** Return when several leagues can run at once and their releases are in: trades (5) for the first, years (6) for the second. Naftali's ideas of December 22, stories 19.36 and 19.37.
 
 ### What changes from the backlog
 
@@ -433,23 +443,23 @@ flowchart LR
   b["2. Today's bugs fixed<br/>on the main branch"] --> c
   c --> d["4. Settle games<br/>from the new engine"]:::core
   e["Engine pieces 1 and 3"] --> d
-  d --> f["5. Storage module"] --> g["6. Backup and restore"]
-  d --> h["7. New-season rules"]
-  g & h --> i["Players can choose<br/>the new engine"]
-  i --> j["8. The final"]
+  d --> f["5. App storage refactor"] --> g["6. Backup and restore"]
+  d --> h["7. New-season rules:<br/>rest, pitchers who bat"]
+  g & h --> i["New engine is the default<br/>for every new game"]
+  c --> j["8. Season 2, home games,<br/>ties, final, playoffs"]
   classDef core fill:#17633a,color:#fff
 ```
 
-| Step                  | Who                                                          | Waits for                                                                                                           |
-| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| 1. Safety net         | This plan's thread (`src/test/safetyNet/`)                   | Nothing                                                                                                             |
-| 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Done                                                                                                                |
-| 3. League module      | The thread from step 1 (`packages/league/`)                  | Step 2, so that nobody's open work is moved under them                                                              |
-| 4. Settling           | "Fix intentional walks and other game bugs" (engine piece 5) | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
-| 5. Storage module     | The thread from step 1                                       | Step 4. The old saves code is not moved; it is deleted later                                                        |
-| 6. Backup and restore | The thread from step 1                                       | Step 5                                                                                                              |
-| 7. New-season rules   | "Fix intentional walks and other game bugs"                  | Step 4                                                                                                              |
-| 8. The final          | Decided then                                                 | Release 1                                                                                                           |
+| Step                                                      | Who                                                                                                                                 | Waits for                                                                                                           |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1. Safety net                                             | This plan's thread (`src/test/safetyNet/`)                                                                                          | Nothing                                                                                                             |
+| 2. Today's bugs                                           | "Fix intentional walks and other game bugs"                                                                                         | Done                                                                                                                |
+| 3. League module                                          | The thread from step 1 (`packages/league/`)                                                                                         | Step 2, so that nobody's open work is moved under them                                                              |
+| 4. Settling                                               | "Fix intentional walks and other game bugs" (engine piece 5)                                                                        | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
+| 5. Storage module                                         | The thread from step 1                                                                                                              | Step 4. The old saves code is not moved; it is deleted later                                                        |
+| 6. Backup and restore                                     | The thread from step 1                                                                                                              | Step 5                                                                                                              |
+| 7. New-season rules, without home games and ties (step 8) | "Fix intentional walks and other game bugs"                                                                                         | Step 4                                                                                                              |
+| 8. Season 2, even home games, ties, the final, playoffs   | This plan's thread. Season sizes and 16 teams: "Add longer seasons and 16 teams". Skipping faster: "Speed up skipping league games" | Step 3                                                                                                              |
 
 Step 3 leaves some rules in the app, to follow with the steps that change them:
 

@@ -8,18 +8,34 @@
  * Follow the `buildStore(getDbFn)` / singleton pattern from saveStore and
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
-import { CURRENT_RULESET_VERSION, SPRINT_SCHEDULE } from "@blipit/league";
-import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
+import {
+  autogenVersionFor,
+  CURRENT_RULESET_VERSION,
+  type DivisionSetup,
+  divisionsOf,
+  drawDivisions,
+  findSeasonFormat,
+  isPlayoffGame,
+  MEASUREMENT_EFFECTS_RULESET,
+  nextInLine,
+  playoffFormatFor,
+  type SeasonDivision,
+  type SeasonLine,
+  seasonsOfSameLeague,
+  sharedNameReason,
+} from "@blipit/league";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
-import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
+import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
 import { advanceToUserGame } from "@feat/league/sim/advanceToUserGame";
+import { playDay } from "@feat/league/sim/playDay";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import type { HeadlessGameOutcome } from "@feat/league/sim/runHeadlessGame";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
-import { storedTeamIds } from "@feat/league/storage/storedTeams";
+import { findPlayingTeams } from "@feat/league/storage/playingTeams";
+import { storedRosters, storedTeams } from "@feat/league/storage/storedTeams";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -32,18 +48,37 @@ import {
   assertSeasonUpToDate,
   isSeasonActive,
   patchStored,
+  readStored,
   withSeasonLock,
 } from "@feat/league/utils/seasonLock";
-import { QUICK_START_SEASON_NAME, seasonNameOr } from "@feat/league/utils/seasonName";
+import {
+  nextSeasonName,
+  QUICK_START_SEASON_NAME,
+  seasonNameOr,
+} from "@feat/league/utils/seasonName";
 import { settleSeason } from "@feat/league/utils/settleSeason";
+import { playerWeightKg } from "@shared/utils/playerMeasurements";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
-import { generateSeasonId, generateSeasonTeamId, generateTeamId } from "@storage/generateId";
+import { generateSeasonId, generateSeasonTeamId, generateSeed } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
-import type { TeamRecord } from "@storage/types";
+import type { TeamPlayer } from "@storage/types";
+
+/** Keep appearance out of season rosters, but retain measurements used by their ruleset. */
+const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
+  players.map(({ look, ...player }) => ({
+    ...player,
+    ...(CURRENT_RULESET_VERSION >= MEASUREMENT_EFFECTS_RULESET &&
+      look && {
+        look: {
+          height: look.height,
+          weightKg: playerWeightKg(look),
+        },
+      }),
+  }));
 
 // ---------------------------------------------------------------------------
 // Input / Output types
@@ -52,16 +87,24 @@ import type { TeamRecord } from "@storage/types";
 export interface CreateSeasonInput {
   name: string;
   masterSeed: string;
-  preset: "mini";
-  seasonLength: "sprint";
+  preset: SeasonRecord["preset"];
+  seasonLength: SeasonRecord["seasonLength"];
   leagues: Array<{
     id: string;
     name: string;
     teamIds: string[];
     dhEnabled: boolean;
   }>;
+  /** Left out, a format with divisions draws them, and its two leagues, from all the teams. */
+  divisions?: SeasonDivision[];
+  /** What the player changed about that draw: who is in which division, and the names. */
+  divisionSetup?: DivisionSetup;
   /** The custom team ID the user will manage. Null means observer mode. */
   userCustomTeamId?: string | null;
+  /** Which season of its league this is. Left out for the first one. */
+  line?: SeasonLine;
+  /** The playoffs the player wants. Left out, or in a season too small for them, it's the final. */
+  playoffFormat?: string | null;
 }
 
 export interface QuickStartInput {
@@ -71,11 +114,19 @@ export interface QuickStartInput {
   seasonName?: string;
   /** Optional explicit seed for autogen team generation. Defaults to fnv1a(masterSeed+":autogen:qs"). */
   autogenSeed?: string;
+  /** Left out, a short season of eight teams. */
+  format?: Pick<SeasonRecord, "preset" | "seasonLength">;
   autogenOptions: {
     count: number;
     theme: AutogenTheme;
     parity: AutogenParity;
   };
+  /** Only for a format with divisions. The generated teams are counted from 0. */
+  divisionSetup?: DivisionSetup;
+  /** Which of the generated teams the player manages, counted from 0. Null means just watching. */
+  managedTeamIndex?: number | null;
+  /** See `CreateSeasonInput`. */
+  playoffFormat?: string | null;
 }
 
 export interface AdvanceSeasonInput {
@@ -101,26 +152,60 @@ export interface SimulateNextDayResult {
   seasonComplete: boolean;
 }
 
+export interface PlayAheadProgress {
+  played: number;
+  /** How many games there are to play in all, with the ones already played. */
+  total: number;
+}
+
+export interface PlayAheadInput {
+  seasonId: string;
+  /** How many game days to play. Left out, the season is played to the end. */
+  days?: number;
+  /** Whether to play the playoffs too, up to the title. */
+  withPlayoffs?: boolean;
+  /** Aborting it stops after the game that is being played. */
+  signal?: AbortSignal;
+  onProgress?: (progress: PlayAheadProgress) => void;
+}
+
+export interface SimulatePlayoffsInput {
+  seasonId: string;
+  /** The team whose games are left alone. Left out, every game is played. */
+  seasonTeamId?: string;
+  /** Whether it stops once the games of the next day are over. */
+  oneDay?: boolean;
+  /** Aborting it stops after the game that is being played. */
+  signal?: AbortSignal;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
 
 type GetDb = () => Promise<BallgameDb>;
 
-/**
- * Resolves schedule parameters from a preset + seasonLength combination.
- * Throws for unknown combinations so any new preset/length forces an explicit
- * decision here rather than silently generating a bad schedule.
- */
-function resolveScheduleParams(
-  preset: CreateSeasonInput["preset"],
-  seasonLength: CreateSeasonInput["seasonLength"],
-): { gamesPerTeam: number; seriesLength: number } {
-  if (preset === "mini" && seasonLength === "sprint") {
-    return SPRINT_SCHEDULE;
-  }
+/** @throws When teams of the season were deleted since, or lost their players, with their names. */
+async function assertTeamsCanPlayOn(db: BallgameDb, season: SeasonRecord): Promise<void> {
+  const teamIds = season.leagues.flatMap((league) => league.teamIds);
+  const [teams, rosters] = await Promise.all([
+    storedTeams(db, teamIds),
+    storedRosters(db, teamIds),
+  ]);
+  const missingIds = teamIds.filter((id) => {
+    const roster = rosters.get(id);
+    return !teams.has(id) || !roster?.lineup.length || !roster.pitchers.length;
+  });
+  if (missingIds.length === 0) return;
+
+  const seasonTeams = await readStored<SeasonTeamRecord>(db.seasonTeams, { seasonId: season.id });
+  const names = missingIds.map((id) => {
+    const team = seasonTeams.find(({ customTeamId }) => customTeamId === id);
+    return typeof team?.rosterSnapshot.name === "string" ? team.rosterSnapshot.name : "A team";
+  });
   throw new Error(
-    `[leagueStore] Unsupported preset/seasonLength combination: ${preset}/${seasonLength}`,
+    `These teams were deleted or have no players, so this league can't go on: ${names.join(", ")}. ` +
+      "Start a new league to choose other teams.",
   );
 }
 
@@ -129,12 +214,24 @@ function resolveScheduleParams(
 // ---------------------------------------------------------------------------
 
 function buildStore(getDbFn: GetDb) {
-  /** Plays games of a season while nobody else does, starting from up-to-date data. */
-  const playInTurn = <T>(seasonId: string, play: (db: BallgameDb) => Promise<T>): Promise<T> =>
+  /**
+   * Plays games of a season while nobody else does, starting from up-to-date data.
+   *
+   * @param alreadySettled For a caller that has settled the season itself on its last turn, which
+   *   saves reading a long season again.
+   */
+  const playInTurn = <T>(
+    seasonId: string,
+    play: (db: BallgameDb) => Promise<T>,
+    { alreadySettled = false } = {},
+  ): Promise<T> =>
     withSeasonLock(async () => {
       const db = await getDbFn();
       await assertSeasonUpToDate(db, seasonId);
       await resetStaleInProgressGames(db);
+      // An earlier try may have stored games and then failed to settle them. The next ones would
+      // be played with the pitcher rest of the day before.
+      if (!alreadySettled && (await isSeasonActive(db, seasonId))) await settleSeason(db, seasonId);
       return play(db);
     });
 
@@ -151,224 +248,312 @@ function buildStore(getDbFn: GetDb) {
     await withSanctionedCustomTeamWrite(SANCTIONED_WRITE_CTX, async () => {
       const doc = await db.teams.findOne(customTeamId).exec();
       if (!doc) return;
-      const current =
-        (doc.toJSON() as unknown as { activeLeagueIds?: string[] }).activeLeagueIds ?? [];
-      if (!current.includes(seasonId)) {
-        await doc.patch({ activeLeagueIds: [...current, seasonId] });
-      }
+      // From the stored team: another tab may have changed it since this one read it.
+      await patchStored(doc, ({ activeLeagueIds = [] }) => ({
+        activeLeagueIds: [...new Set([...activeLeagueIds, seasonId])],
+      }));
     });
+  }
+
+  /**
+   * Creates a full season with schedule + team enrollments in one batch.
+   *
+   * Write order (minimises partial-write window):
+   *   1. customTeams.activeLeagueIds (sanctioned patch per team)
+   *   2. seasonTeams bulkInsert
+   *   3. seasonGames bulkInsert
+   *   4. seasons upsert — last, so status="active" is a reliable init signal
+   *
+   * The caller holds the season lock.
+   *
+   * @throws When one of the teams is playing in another season.
+   */
+  async function writeSeason(db: BallgameDb, input: CreateSeasonInput): Promise<SeasonRecord> {
+    const { name, masterSeed, preset, seasonLength, userCustomTeamId, line, playoffFormat } = input;
+    const format = findSeasonFormat(preset, seasonLength);
+    if (!format) throw new Error(`Unsupported season: ${preset}/${seasonLength}`);
+    const { gamesPerTeam, seriesLength } = format;
+
+    const allCustomTeamIds = input.leagues.flatMap((l) => l.teamIds);
+    if (format.hasDivisions && allCustomTeamIds.length !== format.teams) {
+      throw new Error(`This season needs ${format.teams} teams, not ${allCustomTeamIds.length}.`);
+    }
+    const { leagues, divisions } =
+      format.hasDivisions && !input.divisions
+        ? drawDivisions(allCustomTeamIds, {
+            masterSeed,
+            dhEnabled: input.leagues[0].dhEnabled,
+            setup: input.divisionSetup,
+          })
+        : input;
+    const sharedName = divisions && sharedNameReason({ leagues, divisions });
+    if (sharedName) throw new Error(sharedName);
+    const teams = await storedTeams(db, allCustomTeamIds);
+    const problem = missingTeamsReason(allCustomTeamIds.map((id) => ({ exists: teams.has(id) })));
+    if (problem) throw new Error(problem);
+    const { problem: playingProblem } = await findPlayingTeams(db, allCustomTeamIds);
+    if (playingProblem) throw new Error(playingProblem);
+    const rosters = await storedRosters(db, allCustomTeamIds);
+
+    const seasonId = generateSeasonId();
+    const now = Date.now();
+
+    // ── 1. Build season team records and ID map ──────────────────────────
+    const seasonTeamDocs: SeasonTeamRecord[] = [];
+
+    // seasonTeamIdByCustomTeamId for schedule generation
+    const seasonTeamIdByCustomTeamId: Record<string, string> = {};
+
+    const leagueRecords: Array<{
+      id: string;
+      name: string;
+      teamIds: string[];
+      dhEnabled: boolean;
+    }> = [];
+
+    for (const league of leagues) {
+      const leagueSeasonTeamIds: string[] = [];
+
+      for (const customTeamId of league.teamIds) {
+        // Build a roster snapshot from the stored team doc.
+        const team = teams.get(customTeamId);
+        const roster = rosters.get(customTeamId);
+        const rosterSnapshot: Record<string, unknown> = {};
+        if (team && roster) {
+          rosterSnapshot["id"] = team.id;
+          rosterSnapshot["name"] = team.name;
+          rosterSnapshot["abbreviation"] = team.abbreviation;
+          rosterSnapshot["city"] = team.city;
+          rosterSnapshot["nickname"] = team.nickname;
+          rosterSnapshot["slug"] = team.slug;
+          rosterSnapshot["lineup"] = withoutAppearance(roster.lineup);
+          rosterSnapshot["bench"] = withoutAppearance(roster.bench);
+          rosterSnapshot["pitchers"] = withoutAppearance(roster.pitchers);
+        }
+
+        const seasonTeamId = generateSeasonTeamId();
+        seasonTeamIdByCustomTeamId[customTeamId] = seasonTeamId;
+        leagueSeasonTeamIds.push(seasonTeamId);
+
+        seasonTeamDocs.push({
+          id: seasonTeamId,
+          seasonId,
+          leagueId: league.id,
+          customTeamId,
+          rosterSnapshot,
+          wins: 0,
+          losses: 0,
+          ties: 0,
+          runDifferential: 0,
+        });
+      }
+
+      leagueRecords.push({
+        id: league.id,
+        name: league.name,
+        teamIds: league.teamIds,
+        dhEnabled: league.dhEnabled,
+      });
+    }
+
+    // ── 2. Generate schedule (per league) ────────────────────────────────
+    const allGames: Omit<SeasonGameRecord, "claimedBy">[] = [];
+    for (const [i, league] of leagues.entries()) {
+      if (league.teamIds.length < 2) continue;
+      const { games } = generateSchedule({
+        // Its own seed, or both leagues would play their series in the same order.
+        masterSeed: i === 0 ? masterSeed : `${masterSeed}:${league.id}`,
+        rulesetVersion: CURRENT_RULESET_VERSION,
+        teamIds: league.teamIds,
+        divisions: divisions
+          ?.filter(({ leagueId }) => leagueId === league.id)
+          .map(({ teamIds }) => teamIds),
+        gamesPerTeam,
+        seriesLength,
+        seasonId,
+        seasonTeamIdByCustomTeamId,
+      });
+      allGames.push(...games);
+    }
+
+    // ── 3. Update customTeams.activeLeagueIds (sanctioned) ──────────────
+    for (const customTeamId of allCustomTeamIds) {
+      await appendActiveLeagueId(db, customTeamId, seasonId);
+    }
+
+    // ── 4. Persist season teams ──────────────────────────────────────────
+    await db.seasonTeams.bulkInsert(seasonTeamDocs);
+
+    // ── 5. Persist season games ──────────────────────────────────────────
+    const gameDocs: SeasonGameRecord[] = allGames.map((g) => ({ ...g, claimedBy: null }));
+    await db.seasonGames.bulkInsert(gameDocs);
+
+    // ── 5b. Initialize seasonPlayerState for every pitcher on every team ──
+    // Fatigue tracking in recordResult skips entirely when no player-state
+    // docs exist. Pre-populate all pitchers at season-start so SP rotation
+    // and RP availability progress from the very first game day.
+    const playerStateDocs: SeasonPlayerStateRecord[] = [];
+    for (const teamDoc of seasonTeamDocs) {
+      const rosterSnap = teamDoc.rosterSnapshot as {
+        pitchers?: Array<{ id: string }>;
+      };
+      for (const pitcher of rosterSnap.pitchers ?? []) {
+        playerStateDocs.push({
+          id: `${seasonId}:${teamDoc.id}:${pitcher.id}`,
+          seasonId,
+          seasonTeamId: teamDoc.id,
+          playerId: pitcher.id,
+          pitcherDaysRest: 3,
+          pitcherAvailability: 1.0,
+          pitcherStartsThisSeason: 0,
+        });
+      }
+    }
+    if (playerStateDocs.length > 0) {
+      await db.seasonPlayerState.bulkInsert(playerStateDocs);
+    }
+
+    // ── 6. Upsert season header (last — reliable "fully initialised" signal)
+    const seasonDoc: SeasonRecord = {
+      id: seasonId,
+      name,
+      status: "active",
+      createdAt: now,
+      completedAt: null,
+      preset,
+      seasonLength,
+      masterSeed,
+      leagues: leagueRecords,
+      currentGameDay: 0,
+      rulesetVersion: CURRENT_RULESET_VERSION,
+      userCustomTeamId: userCustomTeamId ?? null,
+      playoffFormat: playoffFormatFor(leagues, playoffFormat),
+      ...((line || divisions) && {
+        featureFlags: { ...(line && { line }), ...(divisions && { divisions }) },
+      }),
+    };
+    await db.seasons.upsert(seasonDoc);
+
+    return seasonDoc;
   }
 
   const store = {
     /**
-     * Creates a full season with schedule + team enrollments in one batch.
-     *
-     * Write order (minimises partial-write window):
-     *   1. customTeams.activeLeagueIds (sanctioned patch per team)
-     *   2. seasonTeams bulkInsert
-     *   3. seasonGames bulkInsert
-     *   4. seasons upsert — last, so status="active" is a reliable init signal
+     * Starts a season with teams that are saved already. Several seasons can be active, but no team
+     * can play in two of them.
      */
     async createSeason(input: CreateSeasonInput): Promise<SeasonRecord> {
-      const db = await getDbFn();
-      const { name, masterSeed, preset, seasonLength, leagues, userCustomTeamId } = input;
-      const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
-
-      const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
-      const storedIds = await storedTeamIds(db, allCustomTeamIds);
-      const problem = missingTeamsReason(
-        allCustomTeamIds.map((id) => ({ exists: storedIds.has(id) })),
-      );
-      if (problem) throw new Error(problem);
-      const storedTeams = await db.teams.findByIds([...storedIds]).exec();
-
-      const seasonId = generateSeasonId();
-      const now = Date.now();
-
-      // ── 1. Build season team records and ID map ──────────────────────────
-      const seasonTeamDocs: SeasonTeamRecord[] = [];
-
-      // seasonTeamIdByCustomTeamId for schedule generation
-      const seasonTeamIdByCustomTeamId: Record<string, string> = {};
-
-      // Collect all custom team IDs across all leagues for the schedule call.
-      // For multi-league seasons each league gets its own schedule; for now
-      // the mini preset has a single league, so we iterate regardless.
-      const leagueRecords: Array<{
-        id: string;
-        name: string;
-        teamIds: string[];
-        dhEnabled: boolean;
-      }> = [];
-
-      for (const league of leagues) {
-        const leagueSeasonTeamIds: string[] = [];
-
-        for (const customTeamId of league.teamIds) {
-          // Build a roster snapshot from the stored team doc.
-          const teamDoc = storedTeams.get(customTeamId);
-          const rosterSnapshot: Record<string, unknown> = {};
-          if (teamDoc) {
-            const hydratedTeam = await populateRoster(
-              db,
-              teamDoc.toJSON() as unknown as TeamRecord,
-            );
-            rosterSnapshot["id"] = hydratedTeam.id;
-            rosterSnapshot["name"] = hydratedTeam.name;
-            rosterSnapshot["abbreviation"] = hydratedTeam.abbreviation;
-            rosterSnapshot["city"] = hydratedTeam.city;
-            rosterSnapshot["nickname"] = hydratedTeam.nickname;
-            rosterSnapshot["slug"] = hydratedTeam.slug;
-            rosterSnapshot["lineup"] = hydratedTeam.roster.lineup;
-            rosterSnapshot["bench"] = hydratedTeam.roster.bench ?? [];
-            rosterSnapshot["pitchers"] = hydratedTeam.roster.pitchers;
-          }
-
-          const seasonTeamId = generateSeasonTeamId();
-          seasonTeamIdByCustomTeamId[customTeamId] = seasonTeamId;
-          leagueSeasonTeamIds.push(seasonTeamId);
-
-          seasonTeamDocs.push({
-            id: seasonTeamId,
-            seasonId,
-            leagueId: league.id,
-            customTeamId,
-            rosterSnapshot,
-            wins: 0,
-            losses: 0,
-            ties: 0,
-            runDifferential: 0,
-          });
-        }
-
-        leagueRecords.push({
-          id: league.id,
-          name: league.name,
-          teamIds: league.teamIds,
-          dhEnabled: league.dhEnabled,
-        });
-      }
-
-      // ── 2. Generate schedule (per league) ────────────────────────────────
-      const allGames: Omit<SeasonGameRecord, "claimedBy">[] = [];
-      for (const league of leagues) {
-        if (league.teamIds.length < 2) continue;
-        const { games } = generateSchedule({
-          masterSeed,
-          teamIds: league.teamIds,
-          gamesPerTeam,
-          seriesLength,
-          seasonId,
-          seasonTeamIdByCustomTeamId,
-        });
-        allGames.push(...games);
-      }
-
-      // ── 3. Update customTeams.activeLeagueIds (sanctioned) ──────────────
-      for (const customTeamId of allCustomTeamIds) {
-        await appendActiveLeagueId(db, customTeamId, seasonId);
-      }
-
-      // ── 4. Persist season teams ──────────────────────────────────────────
-      await db.seasonTeams.bulkInsert(seasonTeamDocs);
-
-      // ── 5. Persist season games ──────────────────────────────────────────
-      const gameDocs: SeasonGameRecord[] = allGames.map((g) => ({ ...g, claimedBy: null }));
-      await db.seasonGames.bulkInsert(gameDocs);
-
-      // ── 5b. Initialize seasonPlayerState for every pitcher on every team ──
-      // Fatigue tracking in recordResult skips entirely when no player-state
-      // docs exist. Pre-populate all pitchers at season-start so SP rotation
-      // and RP availability progress from the very first game day.
-      const playerStateDocs: SeasonPlayerStateRecord[] = [];
-      for (const teamDoc of seasonTeamDocs) {
-        const rosterSnap = teamDoc.rosterSnapshot as {
-          pitchers?: Array<{ id: string }>;
-        };
-        for (const pitcher of rosterSnap.pitchers ?? []) {
-          playerStateDocs.push({
-            id: `${seasonId}:${teamDoc.id}:${pitcher.id}`,
-            seasonId,
-            seasonTeamId: teamDoc.id,
-            playerId: pitcher.id,
-            pitcherDaysRest: 3,
-            pitcherAvailability: 1.0,
-            pitcherStartsThisSeason: 0,
-          });
-        }
-      }
-      if (playerStateDocs.length > 0) {
-        await db.seasonPlayerState.bulkInsert(playerStateDocs);
-      }
-
-      // ── 6. Upsert season header (last — reliable "fully initialised" signal)
-      const seasonDoc: SeasonRecord = {
-        id: seasonId,
-        name,
-        status: "active",
-        createdAt: now,
-        completedAt: null,
-        preset,
-        seasonLength,
-        masterSeed,
-        leagues: leagueRecords,
-        currentGameDay: 0,
-        rulesetVersion: CURRENT_RULESET_VERSION,
-        userCustomTeamId: userCustomTeamId ?? null,
-      };
-      await db.seasons.upsert(seasonDoc);
-
-      return seasonDoc;
+      return withSeasonLock(async () => {
+        const db = await getDbFn();
+        return writeSeason(db, input);
+      });
     },
 
     /**
      * Quick-start: auto-generates `autogenOptions.count` teams, upserts them
-     * into the customTeams collection, then calls createSeason with one league
-     * containing all generated teams.
+     * into the customTeams collection, then creates a season with all of them. They are in one
+     * league, unless the format has divisions.
      */
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
-      const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName } = input;
+      const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } =
+        input;
+      const format = input.format ?? { preset: "mini", seasonLength: "sprint" };
+      return withSeasonLock(async () => {
+        const db = await getDbFn();
+        // Use the caller-supplied autogenSeed when provided; otherwise derive a
+        // stable sub-seed from the master seed so the same masterSeed always
+        // produces the same teams when autogenSeed is omitted.
+        const autogenSubSeed = autogenSeed ?? fnv1a(`${masterSeed}:autogen:qs`);
+
+        const generated = generateSeasonTeams({
+          ...autogenOptions,
+          masterSeed,
+          autogenSubSeed,
+          version: autogenVersionFor(autogenOptions.count),
+        });
+
+        const teamIds = await saveGeneratedTeams(db, generated);
+
+        // A single league spanning all generated teams. A format with divisions splits it.
+        const leagueId = fnv1a(`${masterSeed}:league:0`);
+
+        return writeSeason(db, {
+          name: seasonNameOr(seasonName, QUICK_START_SEASON_NAME),
+          masterSeed,
+          ...format,
+          leagues: [
+            {
+              id: leagueId,
+              name: "Quick Start League",
+              teamIds,
+              dhEnabled,
+            },
+          ],
+          divisionSetup: input.divisionSetup,
+          userCustomTeamId: managedTeamIndex == null ? null : teamIds[managedTeamIndex],
+          playoffFormat: input.playoffFormat,
+        });
+      });
+    },
+
+    /**
+     * Starts the next season of a league: the same teams with their rosters as they are now, the
+     * same managed team, divisions, length, playoffs and designated hitter rule, and a new schedule.
+     * It gets the newest ruleset.
+     *
+     * @param seasonId Any season of the league.
+     */
+    async playNextSeason(seasonId: string): Promise<SeasonRecord> {
+      // One at a time and from the disk, so that two tabs or two taps don't start two seasons.
+      return withSeasonLock(async () => {
+        const db = await getDbFn();
+        const seasons = await readStored<SeasonRecord>(db.seasons, {});
+        const season = seasons.find(({ id }) => id === seasonId);
+        if (!season) throw new Error("This season no longer exists.");
+        const isPlaying = seasonsOfSameLeague(season, seasons).some((s) => s.status === "active");
+        if (isPlaying) throw new Error("This league is playing already. Finish that season first.");
+        const next = nextInLine(season, seasons);
+        if (!next) throw new Error("Finish this season before you start the next one.");
+        const { after, line } = next;
+
+        await assertTeamsCanPlayOn(db, after);
+        const divisions = divisionsOf(after);
+        return writeSeason(db, {
+          name: nextSeasonName(after.name, line.number),
+          masterSeed: generateSeed(),
+          preset: after.preset,
+          seasonLength: after.seasonLength,
+          leagues: after.leagues,
+          ...(divisions.length > 0 && { divisions }),
+          userCustomTeamId: after.userCustomTeamId,
+          line,
+          playoffFormat: after.playoffFormat,
+        });
+      });
+    },
+
+    /**
+     * Gives the player a team to manage in a season they were only watching. It stays theirs
+     * until the season ends.
+     */
+    async manageTeam(seasonId: string, seasonTeamId: string): Promise<void> {
       const db = await getDbFn();
-
-      // Use the caller-supplied autogenSeed when provided; otherwise derive a
-      // stable sub-seed from the master seed so the same masterSeed always
-      // produces the same teams when autogenSeed is omitted.
-      const autogenSubSeed = autogenSeed ?? fnv1a(`${masterSeed}:autogen:qs`);
-
-      const generated = generateLeagueTeams({
-        count: autogenOptions.count,
-        theme: autogenOptions.theme,
-        parity: autogenOptions.parity,
-        masterSeed,
-        autogenSubSeed,
-        rosterMinimums: {
-          lineup: 9,
-          bench: 3,
-          startingPitchers: 5,
-          reliefPitchers: 3,
-        },
-        idFactory: { teamId: () => generateTeamId() },
-      });
-
-      const teamIds = await saveGeneratedTeams(db, generated);
-
-      // Create a single league spanning all generated teams.
-      const leagueId = fnv1a(`${masterSeed}:league:0`);
-
-      return store.createSeason({
-        name: seasonNameOr(seasonName, QUICK_START_SEASON_NAME),
-        masterSeed,
-        preset: "mini",
-        seasonLength: "sprint",
-        leagues: [
-          {
-            id: leagueId,
-            name: "Quick Start League",
-            teamIds,
-            dhEnabled,
-          },
-        ],
-      });
+      const season = await db.seasons.findOne(seasonId).exec();
+      const team = await db.seasonTeams.findOne(seasonTeamId).exec();
+      if (!season || team?.seasonId !== seasonId) {
+        throw new Error(`Team ${seasonTeamId} is not in season ${seasonId}`);
+      }
+      // Not while games are being simulated, which could include one of this team's.
+      const isSaved = await withSeasonLock(() =>
+        patchStored(
+          season,
+          { userCustomTeamId: team.customTeamId },
+          ({ status, userCustomTeamId }) => status === "active" && !userCustomTeamId,
+        ),
+      );
+      if (!isSaved) {
+        throw new Error("This season is over or has a managed team. Reload the page to go on.");
+      }
     },
 
     /** Changes a season's name, also after it has ended. An empty name is refused. */
@@ -473,9 +658,8 @@ function buildStore(getDbFn: GetDb) {
       // Retrieve the stored season for rulesetVersion.
       const seasonDoc = await db.seasons.findOne(game.seasonId).exec();
       const rulesetVersion = seasonDoc
-        ? ((seasonDoc.toJSON() as unknown as SeasonRecord).rulesetVersion ??
-          CURRENT_RULESET_VERSION)
-        : CURRENT_RULESET_VERSION;
+        ? ((seasonDoc.toJSON() as unknown as SeasonRecord).rulesetVersion ?? 1)
+        : 1;
 
       const patches = computePitcherFatigueUpdates({
         seasonId: game.seasonId,
@@ -496,7 +680,7 @@ function buildStore(getDbFn: GetDb) {
       }
     },
 
-    /** Returns the active season (the first one found), or null. */
+    /** One of the active seasons, or null when none is being played. */
     async getActiveSeason(): Promise<SeasonRecord | null> {
       const db = await getDbFn();
       const docs = await db.seasons.find({ selector: { status: "active" } }).exec();
@@ -508,10 +692,9 @@ function buildStore(getDbFn: GetDb) {
      * Simulates all scheduled games for the current game day.
      *
      * Games are run headlessly in id-ASC order (same deterministic order as
-     * advanceToUserGame). When all games for the day complete, `runHeadlessGame`
-     * (step 10) automatically advances `seasons.currentGameDay`. If the final
-     * day completes, champion declaration runs here and status is set to
-     * "complete".
+     * advanceToUserGame). When all games for the day are complete, `playDay` moves
+     * `seasons.currentGameDay` on, and after the final day it crowns the champion and
+     * sets the status to "complete".
      *
      * Safe to call when the season is already complete — returns immediately
      * with `{ gamesSimulated: 0, seasonComplete: true }`.
@@ -528,49 +711,95 @@ function buildStore(getDbFn: GetDb) {
           return { gamesSimulated: 0, seasonComplete: season.status === "complete" };
         }
 
-        const currentDay = season.currentGameDay;
+        // Another tab may just have played the last regular day.
+        const today = await readStored<SeasonGameRecord>(db.seasonGames, {
+          seasonId,
+          gameDay: season.currentGameDay,
+        });
+        if (today.some(isPlayoffGame)) return { gamesSimulated: 0, seasonComplete: false };
 
-        // All scheduled/in_progress games for today.
-        const pendingOnDay = await db.seasonGames
-          .find({
-            selector: {
-              seasonId,
-              gameDay: currentDay,
-              status: { $in: ["scheduled", "in_progress"] },
-            },
-          })
-          .exec();
-
-        if (pendingOnDay.length === 0) {
-          // Today is already done, yet the day has not moved on: settling moves it.
-          await settleSeason(db, seasonId);
-          return {
-            gamesSimulated: 0,
-            seasonComplete: await completeSeasonIfFinished(db, seasonId),
-          };
-        }
-
-        const claimToken = nanoid(12);
-        let gamesSimulated = 0;
-
-        // Sort by id ASC — deterministic, matches advanceToUserGame ordering.
-        const sorted = [...pendingOnDay].sort((a, b) => a.id.localeCompare(b.id));
-
-        for (const game of sorted) {
-          // The season can be abandoned from another page while this is still running.
-          if (!(await isSeasonActive(db, seasonId)))
-            return { gamesSimulated, seasonComplete: false };
-
-          const outcome = await runHeadlessGame({ seasonGameId: game.id, claimToken });
-          if (outcome.status === "completed") {
-            gamesSimulated++;
-          }
-        }
-
-        const seasonComplete = await completeSeasonIfFinished(db, seasonId);
-
-        return { gamesSimulated, seasonComplete };
+        return playDay(db, { seasonId, gameDay: season.currentGameDay });
       });
+    },
+
+    /**
+     * Plays the coming days of a season, or all that are left, also the games of the team the
+     * player manages. It takes its turn a day at a time, so nothing else waits for all of it.
+     *
+     * Every game counts as soon as it is played, so stopping it, or closing the app, loses none.
+     */
+    async playAhead(input: PlayAheadInput): Promise<{ gamesSimulated: number }> {
+      const { seasonId, days = Infinity, withPlayoffs = false, signal, onProgress } = input;
+      let played = 0;
+      let lastDay: number | null = null;
+
+      const playNextDay = async (db: BallgameDb): Promise<"more" | "done"> => {
+        if (!(await isSeasonActive(db, seasonId))) return "done";
+        const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
+        // Nobody skips the final by accident: it is played from the season page, game by game.
+        const left = games.filter(
+          (game) => game.status !== "completed" && (withPlayoffs || !isPlayoffGame(game)),
+        );
+        const gameDay = Math.min(...left.map((game) => game.gameDay));
+        lastDay ??= gameDay + days - 1;
+        const end = lastDay;
+        if (left.length === 0 || gameDay > end) return "done";
+
+        const total = played + left.filter((game) => game.gameDay <= end).length;
+        onProgress?.({ played, total });
+        const { gamesSimulated, seasonComplete } = await playDay(db, {
+          seasonId,
+          gameDay,
+          signal,
+          onGamePlayed: () => {
+            played++;
+            onProgress?.({ played, total });
+          },
+        });
+        if (seasonComplete || signal?.aborted) return "done";
+        if (gamesSimulated === 0 && (await isSeasonActive(db, seasonId))) {
+          throw new Error("The next games could not be played. Please try again.");
+        }
+        return "more";
+      };
+
+      let goOn = !signal?.aborted;
+      for (let alreadySettled = false; goOn; alreadySettled = true) {
+        const next = await playInTurn(seasonId, playNextDay, { alreadySettled });
+        goOn = next === "more" && !signal?.aborted;
+      }
+      return { gamesSimulated: played };
+    },
+
+    /**
+     * Plays the playoff games of the other teams, day by day, until only a game of this team is
+     * left on a day, or for one day. Stops at the first game that can't be played.
+     */
+    async simulatePlayoffs(input: SimulatePlayoffsInput): Promise<void> {
+      const { seasonId, seasonTeamId, oneDay = false, signal } = input;
+      let lastDay = Infinity;
+      const nextOther = async (): Promise<SeasonGameRecord | undefined> => {
+        const left = (
+          await readStored<SeasonGameRecord>((await getDbFn()).seasonGames, { seasonId })
+        ).filter((game) => isPlayoffGame(game) && game.status !== "completed");
+        const today = Math.min(...left.map(({ gameDay }) => gameDay));
+        if (today > lastDay) return undefined;
+        if (oneDay) lastDay = today;
+        return left.find(
+          ({ gameDay, homeSeasonTeamId, awaySeasonTeamId }) =>
+            gameDay === today &&
+            homeSeasonTeamId !== seasonTeamId &&
+            awaySeasonTeamId !== seasonTeamId,
+        );
+      };
+      while (!signal?.aborted) {
+        const game = await nextOther();
+        if (!game) return;
+        const { status } = await store.simulateGame(seasonId, game.id);
+        if (status !== "completed" && status !== "already_complete") {
+          throw new Error("The next game could not be played. Please try again.");
+        }
+      }
     },
 
     /** Returns all season team records for a given season. */
@@ -616,12 +845,16 @@ export const makeLeagueStore = (getDbFn: () => Promise<BallgameDb>) => buildStor
 export const {
   createSeason,
   quickStart,
+  playNextSeason,
   advanceSeason,
+  playAhead,
   recordResult,
   renameSeason,
   simulateGame,
   simulateNextDay,
+  simulatePlayoffs,
   getActiveSeason,
   getSeasonTeams,
+  manageTeam,
   getSeasonGames,
 } = LeagueStore;

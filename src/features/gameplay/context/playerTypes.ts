@@ -4,12 +4,19 @@ export type Handedness = "R" | "L" | "S";
 
 export type ModPreset = -20 | -10 | -5 | 0 | 5 | 10 | 20;
 
+/** Ratings from 0 to 100 as the team editor shows them, not rounded to a preset. */
+export type PlayerStats = Partial<
+  Record<"contact" | "power" | "speed" | "velocity" | "control" | "movement" | "stamina", number>
+>;
+
 export type PlayerCustomization = {
   nickname?: string;
   /** Defensive position string (e.g. "C", "LF") — populated for custom-team players. */
   position?: string;
   /** Batter/pitcher throwing side. "S" is allowed for switch hitters. */
   handedness?: Handedness;
+  /** Fielding throwing hand, independent of batting side. */
+  throwingHand?: "L" | "R";
   contactMod?: ModPreset;
   powerMod?: ModPreset;
   speedMod?: ModPreset;
@@ -22,6 +29,20 @@ export type PlayerCustomization = {
   pitchingRole?: "SP" | "RP" | "SP/RP";
   /** Glove rating, 0-100. Absent until someone sets it: the game then uses the player's estimate. */
   fielding?: number;
+  /**
+   * How rested a pitcher is, from 1 (fresh, also when absent) down to 0. Set for league games.
+   * Only the new engine reads it.
+   */
+  condition?: number;
+  /**
+   * Whether a pitcher is in a league team's rotation. The computer spares him in between, also when
+   * his role lets him relieve. Only the new engine reads it.
+   */
+  startsSoon?: boolean;
+  /** What the presets above were rounded from. Only the new engine reads these. */
+  stats?: PlayerStats;
+  /** Gameplay measurements captured at setup, in centimetres and kilograms. */
+  physical?: { heightCm?: number; weightKg?: number };
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

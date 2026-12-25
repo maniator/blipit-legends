@@ -10,9 +10,9 @@ import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/inde
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
-import { throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { goOn, throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { newEngine } from "@feat/gameplay/engineAdapter";
-import type { Session } from "@feat/gameplay/engineAdapter/session";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
@@ -54,7 +54,12 @@ const startingWith = (change: (now: Situation) => void): NewEngine => ({
     Object.assign(game.now, { bases: [null, null, null], asked: ["met"] });
     change(game.now);
     const moved = { ...running, game };
-    const session: Session = { running: moved, view: show(state, moved) };
+    const session: Session = {
+      running: moved,
+      view: show(state, moved),
+      closed: [],
+      notes: [],
+    };
     return session;
   },
 });
@@ -109,7 +114,11 @@ const startScreens = (
   expect(isNew).toBe(true);
   return {
     game: () => game,
-    pitch: () => act(() => throwNext()),
+    pitch: () => {
+      // On screen this follows an answer once it is stored.
+      act(() => game.dispatch(goOn()));
+      act(() => throwNext());
+    },
     dispatch: (action: Parameters<ContextValue["dispatch"]>[0]) => act(() => game.dispatch(action)),
     change: (now: Partial<Settings>) => rerender(page(now)),
   };
@@ -158,6 +167,7 @@ describe("Manager Mode's screens on the new engine", () => {
   });
 
   it("15 and 16, same: the game waits ten seconds for an answer, then skips and goes on", () => {
+    const complaints = [vi.spyOn(console, "error"), vi.spyOn(console, "warn")];
     const screens = startScreens(1);
     expect(playUntil(screens, anyQuestion)).toBe(true);
     const { pitchKey } = screens.game();
@@ -173,6 +183,7 @@ describe("Manager Mode's screens on the new engine", () => {
 
     screens.pitch();
     expect(screens.game().pitchKey).toBeGreaterThan(pitchKey);
+    for (const complaint of complaints) expect(complaint).not.toHaveBeenCalled();
   });
 
   it("17, same: each question chimes once", () => {
@@ -318,7 +329,7 @@ describe("Manager Mode's screens on the new engine", () => {
       if (baseLayout.some(Boolean)) seen++;
     }
     expect(seen).toBeGreaterThan(10);
-  }, 30_000);
+  });
 
   it("a hitter who left the game keeps a line in the batting stats", () => {
     const screens = startScreens(1, { managerMode: false });

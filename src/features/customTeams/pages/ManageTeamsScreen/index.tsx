@@ -1,15 +1,21 @@
 import * as React from "react";
 
+import { SrOnly } from "@blipit/broadcast/components/shared.styles";
+import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { problemText } from "@feat/space/problemText";
+import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
+import { isOutOfSpace } from "@storage/deviceSpace";
 import { downloadJson, teamsFilename } from "@storage/saveIO";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
+import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
 import { useImportCustomTeams } from "../../hooks/useImportCustomTeams";
 import {
   BackBtn,
@@ -34,6 +40,7 @@ import {
   NotFoundMsg,
   PasteActions,
   PasteTextarea,
+  PlayRow,
   ScreenContainer,
   ScreenHeader,
   ScreenTitle,
@@ -41,7 +48,18 @@ import {
   TeamList,
   TeamListLink,
 } from "./styles";
-import TeamListItem from "./TeamListItem";
+import TeamListItem, { editButtonId } from "./TeamListItem";
+
+/** How the list was reached, kept with its place in the browser's history. */
+type ListState = {
+  savedTeamId?: string;
+  /** The id of what gets focus after leaving the editor. */
+  returnTo?: string;
+};
+
+const TITLE_ID = "manage-teams-title";
+const SAVED_ID = "team-saved";
+const CREATE_ID = "create-team";
 
 type Props = {
   onBack: () => void;
@@ -53,7 +71,7 @@ const formatImportSuccessMessage = (result: ImportCustomTeamsResult): string => 
   const count = result.created + result.remapped;
   if (count === 0) {
     if (result.skipped > 0) {
-      return `${result.skipped} team(s) already exist — nothing new was imported.`;
+      return `${result.skipped} team(s) already exist. Nothing new was imported.`;
     }
     return "No teams imported.";
   }
@@ -71,11 +89,14 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
+  const { savedTeamId, returnTo } = (location.state ?? {}) as ListState;
+  const [params] = useSearchParams();
   const importFileRef = React.useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
   const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
     null,
   );
+  const [deletedName, setDeletedName] = React.useState("");
   const [exportError, setExportError] = React.useState<string | null>(null);
 
   const {
@@ -93,6 +114,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     importFn: (json, options) => CustomTeamStore.importCustomTeams(json, options),
     onSuccess: (result) => {
       refresh();
+      setDeletedName("");
       setImportSuccess(formatImportSuccessMessage(result));
     },
   });
@@ -117,17 +139,35 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     }
   };
 
+  /** Who gets focus once a deleted team is off the page. */
+  const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
+  React.useEffect(() => {
+    const { gone, next } = afterDelete.current ?? {};
+    if (!next || teams.some(({ id }) => id === gone)) return;
+    afterDelete.current = null;
+    document.getElementById(next)?.focus();
+  }, [teams]);
+
   const handleDeleteTeam = async (id: string) => {
     setDeleteError(null);
+    setDeletedName("");
+    const at = teams.findIndex((team) => team.id === id);
+    const neighbor = teams[at + 1] ?? teams[at - 1];
     try {
       await deleteTeam(id);
+      afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
+      setDeletedName(customTeamToDisplayName(teams[at]));
+      // Or it would say so again once the team is imported.
+      if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
       setDeleteError({
         teamId: id,
         message:
           err instanceof CustomTeamLockedError
             ? err.message
-            : "Failed to delete team. Please try again.",
+            : isOutOfSpace(err)
+              ? problemText(err, "")
+              : "Failed to delete team. Please try again.",
       });
     }
   };
@@ -137,10 +177,32 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const editingTeam = isEditing ? teams.find((t) => t.id === teamId) : undefined;
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
-  const editorHeader = (
+  // Deeper in the editor, its own way back is the only one.
+  const isInsideEditor = params.has("player") || (isEditing && params.has("part"));
+  const goToSavedTeam = (id: string) => {
+    refresh();
+    navigate("/teams", { state: { savedTeamId: id, returnTo: SAVED_ID } satisfies ListState });
+  };
+  const leaveEditor = () =>
+    navigate("/teams", {
+      state: { returnTo: teamId ? editButtonId(teamId) : CREATE_ID } satisfies ListState,
+    });
+  const savedTeam = teams.find(({ id }) => id === savedTeamId);
+
+  /** The visit to the list that already gave focus, so that a refresh doesn't take it again. */
+  const returned = React.useRef("");
+  React.useEffect(() => {
+    if (isCreating || isEditing || !returnTo || returned.current === location.key) return;
+    const target = document.getElementById(returnTo);
+    if (!target) return;
+    returned.current = location.key;
+    target.focus();
+  }, [isCreating, isEditing, returnTo, location.key, teams]);
+
+  const editorHeader = !isInsideEditor && (
     <EditorShellHeader>
       <BackBtn
-        onClick={() => navigate("/teams")}
+        onClick={leaveEditor}
         data-testid="manage-teams-editor-back-button"
         aria-label="Back to team list"
       >
@@ -164,13 +226,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
         {editorHeader}
-        <CustomTeamEditor
-          onSave={() => {
-            refresh();
-            navigate("/teams");
-          }}
-          onCancel={() => navigate("/teams")}
-        />
+        <CustomTeamEditor key="new" onSave={goToSavedTeam} onCancel={leaveEditor} />
       </EditorShell>
     );
   }
@@ -198,13 +254,13 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
         {editorHeader}
+        {/* The browser's history can go from one team straight to another. */}
         <CustomTeamEditor
+          key={editingTeam.id}
           team={editingTeam}
-          onSave={() => {
-            refresh();
-            navigate("/teams");
-          }}
-          onCancel={() => navigate("/teams")}
+          onTeamChanged={refresh}
+          onSave={goToSavedTeam}
+          onCancel={leaveEditor}
         />
       </EditorShell>
     );
@@ -218,9 +274,29 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         </BackBtn>
       </ScreenHeader>
 
-      <ScreenTitle>
+      <ScreenTitle id={TITLE_ID} tabIndex={-1}>
         <Icon name="teams" /> Manage Teams
       </ScreenTitle>
+
+      <div role="status">
+        {savedTeam && (
+          <SuccessMessage id={SAVED_ID} tabIndex={-1} data-testid="team-saved-message">
+            {customTeamToDisplayName(savedTeam)} is saved.
+          </SuccessMessage>
+        )}
+        {deletedName && <SrOnly>{deletedName} is deleted.</SrOnly>}
+      </div>
+      {savedTeam && (
+        <PlayRow>
+          <ImportExportBtn
+            type="button"
+            onClick={() => navigate("/exhibition/new")}
+            data-testid="team-saved-play-button"
+          >
+            Play a game
+          </ImportExportBtn>
+        </PlayRow>
+      )}
 
       {hasActiveGame && (
         <InfoBanner>
@@ -229,11 +305,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       )}
 
       <CreateBtn
+        id={CREATE_ID}
         type="button"
         onClick={() => navigate("/teams/new")}
         data-testid="manage-teams-create-button"
       >
-        + Create New Team
+        {readDraft(undefined, undefined) ? "Continue your new team" : "+ Create New Team"}
       </CreateBtn>
 
       {loading ? (
@@ -288,35 +365,37 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             aria-label="Import teams file"
           />
         </ImportExportRow>
-        <PasteTextarea
-          value={pasteJson}
-          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
-          placeholder='{"type":"customTeams","formatVersion":1,"payload":{"teams":[…]}}'
-          data-testid="import-teams-paste-textarea"
-          aria-label="Paste teams JSON"
-        />
-        <PasteActions>
-          <ImportExportBtn
-            type="button"
-            onClick={() => {
-              setImportSuccess(null);
-              handlePasteImport();
-            }}
-            disabled={importing}
-            data-testid="import-teams-paste-button"
-          >
-            {importing ? "Importing…" : "↑ Import from Text"}
-          </ImportExportBtn>
-          {typeof navigator !== "undefined" && navigator.clipboard && (
+        <Fold label="Paste a team as text instead" data-testid="import-teams-paste-fold">
+          <PasteTextarea
+            value={pasteJson}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
+            placeholder='{"type":"customTeams","formatVersion":1,"payload":{"teams":[…]}}'
+            data-testid="import-teams-paste-textarea"
+            aria-label="Paste teams JSON"
+          />
+          <PasteActions>
             <ImportExportBtn
               type="button"
-              onClick={handlePasteFromClipboard}
-              data-testid="import-teams-clipboard-button"
+              onClick={() => {
+                setImportSuccess(null);
+                handlePasteImport();
+              }}
+              disabled={importing}
+              data-testid="import-teams-paste-button"
             >
-              Paste from Clipboard
+              {importing ? "Importing…" : "↑ Import from Text"}
             </ImportExportBtn>
-          )}
-        </PasteActions>
+            {typeof navigator !== "undefined" && navigator.clipboard && (
+              <ImportExportBtn
+                type="button"
+                onClick={handlePasteFromClipboard}
+                data-testid="import-teams-clipboard-button"
+              >
+                Paste from Clipboard
+              </ImportExportBtn>
+            )}
+          </PasteActions>
+        </Fold>
         {exportError && <ErrorMessage data-testid="export-teams-error">{exportError}</ErrorMessage>}
         {importError && <ErrorMessage data-testid="import-teams-error">{importError}</ErrorMessage>}
         {pendingDuplicateImport && (
@@ -336,17 +415,17 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             <DuplicateConfirmActions>
               <ImportExportBtn
                 type="button"
-                onClick={confirmDuplicateImport}
-                data-testid="teams-duplicate-confirm-button"
-              >
-                Import Anyway
-              </ImportExportBtn>
-              <ImportExportBtn
-                type="button"
                 onClick={cancelDuplicateImport}
                 data-testid="teams-duplicate-cancel-button"
               >
                 Cancel
+              </ImportExportBtn>
+              <ImportExportBtn
+                type="button"
+                onClick={confirmDuplicateImport}
+                data-testid="teams-duplicate-confirm-button"
+              >
+                Import anyway
               </ImportExportBtn>
             </DuplicateConfirmActions>
           </DuplicateConfirmBanner>

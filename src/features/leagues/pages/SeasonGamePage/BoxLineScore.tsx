@@ -3,6 +3,8 @@ import * as React from "react";
 import { DividerTd, Table, Td, Th } from "@feat/gameplay/components/LineScore/styles";
 import TeamName from "@feat/leagues/components/TeamName";
 import type { GameBreakdown } from "@feat/leagues/storage/gameBreakdown";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import { isLastHalfUnplayed, UNPLAYED_HALF } from "@shared/utils/stats/unplayedHalf";
 
 import { LineScoreScroller, LineScoreTeamTd, LineScoreTeamTh } from "./styles";
 
@@ -11,13 +13,18 @@ const HOME = 1;
 
 type Props = { teams: GameBreakdown["teams"]; lineScore: [number[], number[]] };
 
-/** Runs by inning. An x marks a last half inning that the home team didn't need. */
+/** Runs by inning. An X marks a last half inning that the home team didn't need. */
 const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
   const innings = lineScore[AWAY].length;
-  const homeRunsBeforeLast = lineScore[HOME].slice(0, -1).reduce((sum, runs) => sum + runs, 0);
-  const isLastHalfUnplayed = homeRunsBeforeLast > teams[AWAY].runs;
+  const isUnplayed = isLastHalfUnplayed({
+    awayRuns: teams[AWAY].runs,
+    homeRuns: teams[HOME].runs,
+    homeRunsByInning: lineScore[HOME],
+    innings,
+  });
+  const hasErrors = teams.every(({ errors }) => errors !== null);
   const cellOf = (side: 0 | 1, index: number) =>
-    side === HOME && index === innings - 1 && isLastHalfUnplayed ? "x" : lineScore[side][index];
+    side === HOME && index === innings - 1 && isUnplayed ? UNPLAYED_HALF : lineScore[side][index];
 
   return (
     <LineScoreScroller data-testid="box-line-score">
@@ -37,12 +44,18 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
             <Th scope="col" $accent aria-label="Hits">
               H
             </Th>
+            {hasErrors && (
+              <Th scope="col" $accent aria-label="Errors">
+                E
+              </Th>
+            )}
           </tr>
         </thead>
         <tbody>
           {([AWAY, HOME] as const).map((side) => (
             <tr key={side}>
               <LineScoreTeamTd title={teams[side].names.full}>
+                <TeamLogo team={teams[side].logo} size={20} gap />
                 <TeamName names={teams[side].names} />
               </LineScoreTeamTd>
               {lineScore[AWAY].map((_, index) => (
@@ -51,6 +64,7 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
               <DividerTd aria-hidden="true" />
               <Td $accent>{teams[side].runs}</Td>
               <Td $accent>{teams[side].hits ?? "—"}</Td>
+              {hasErrors && <Td $accent>{teams[side].errors}</Td>}
             </tr>
           ))}
         </tbody>

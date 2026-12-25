@@ -3,7 +3,9 @@ import * as React from "react";
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
+import UpdateButton from "@shared/components/UpdateButton";
 import { isGamePath } from "@shared/utils/gamePath";
+import { appLog } from "@shared/utils/logger";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { getDb } from "@storage/db";
@@ -16,6 +18,9 @@ export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } fr
 /** Remembers a game to resume while the player is on the help site, which is outside the app. */
 const RESUME_KEY = "resumeAfterHelp";
 
+/** The pages with a Resume button. */
+const RESUME_PATHS = ["/", "/saves"];
+
 /** Browsers can block storage. Then only the Resume button is lost. */
 const withStorage = <T,>(action: (storage: Storage) => T): T | undefined => {
   try {
@@ -25,15 +30,27 @@ const withStorage = <T,>(action: (storage: Storage) => T): T | undefined => {
   }
 };
 
+/** Whether there is a game to go on with, or null when that could not be found out. */
+const lookForGameToResume = async (): Promise<boolean | null> => {
+  try {
+    // Loaded on its own, because the app's first download has no use for it.
+    const { hasGameToResume } = await import("@feat/gameplay/utils/gameToResume");
+    return await hasGameToResume();
+  } catch (err) {
+    appLog.warn("AppShell: could not look for a game to resume:", err);
+    return null;
+  }
+};
+
 const AppShell: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // True only once a real game session has been started or loaded — gates Resume.
+  // Whether there is a game to go back to — gates Resume.
   const [hasActiveSession, setHasActiveSession] = React.useState(
     () => withStorage((storage) => storage.getItem(RESUME_KEY)) === "1",
   );
-  // Good for one return only: a later reload may find that game deleted.
+  // Shows the button at once on the way back. The lookup below then decides.
   React.useEffect(() => {
     withStorage((storage) => storage.removeItem(RESUME_KEY));
   }, []);
@@ -46,11 +63,34 @@ const AppShell: React.FunctionComponent = () => {
   // Pass alertVolume = 0 where a game is played to stop music (game has its own audio: fanfare, chimes, stretch).
   useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
 
+  // A reload forgets the game that was left, so until one is played the saved games tell.
+  const hasPlayedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!RESUME_PATHS.includes(location.pathname) || hasPlayedRef.current) return;
+    let cancelled = false;
+    void lookForGameToResume().then((found) => {
+      if (found !== null && !cancelled && !hasPlayedRef.current) setHasActiveSession(found);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
+
+  /** The deleted save may have been the game to go back to. */
+  const handleSaveDeleted = React.useCallback(() => {
+    void lookForGameToResume().then((found) => {
+      // Only takes the button away: a game that has just ended may still have an unfinished save.
+      if (found === false) setHasActiveSession(false);
+    });
+  }, []);
+
   const handleGameSessionStarted = React.useCallback(() => {
+    hasPlayedRef.current = true;
     setHasActiveSession(true);
   }, []);
 
   const handleGameOver = React.useCallback(() => {
+    hasPlayedRef.current = true;
     setHasActiveSession(false);
     // A finished game writes career history; reveal Career Stats immediately.
     setHasCareerStats(true);
@@ -137,6 +177,7 @@ const AppShell: React.FunctionComponent = () => {
     () => ({
       onStartGame: handleStartFromExhibition,
       onLoadSave: handleLoadSave,
+      onSaveDeleted: handleSaveDeleted,
       onGameSessionStarted: handleGameSessionStarted,
       onNewGame: handleNewGame,
       onLoadSaves: handleLoadSaves,
@@ -153,6 +194,7 @@ const AppShell: React.FunctionComponent = () => {
     [
       handleStartFromExhibition,
       handleLoadSave,
+      handleSaveDeleted,
       handleGameSessionStarted,
       handleNewGame,
       handleLoadSaves,
@@ -181,6 +223,8 @@ const AppShell: React.FunctionComponent = () => {
             onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
             onToggleAlertMute={volume.handleToggleAlertMute}
           />
+          {/* The home screen has it beside the version number. */}
+          {location.pathname !== "/" && <UpdateButton />}
         </AppVolumeBar>
       )}
     </>

@@ -5,13 +5,14 @@ import {
   resolveCustomIdsInString,
   resolveTeamLabel,
 } from "@feat/customTeams/adapters/customTeamAdapter";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State, Strategy } from "@feat/gameplay/context/index";
 import { useAuthoritativeGameContext } from "@feat/gameplay/context/index";
 import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -50,6 +51,10 @@ export interface SavesModalState {
   open: () => void;
   close: () => void;
   handleSave: () => void;
+  /** Set when the last try to save the game on screen failed. */
+  saveError: string | null;
+  /** True for a league game that is kept without being on the list. */
+  isKeptLeagueGame: boolean;
   handleLoad: (slot: SaveRecord) => void;
   handleDelete: (id: string) => void;
   handleExport: (slot: SaveRecord) => void;
@@ -89,6 +94,10 @@ export const useSavesModal = ({
     ...gameStateRest
   } = useAuthoritativeGameContext();
   const isNewEngineGame = useIsNewEngineGame();
+  const { leadsTo } = useGamePlace();
+  /** It belongs to its schedule: it is on no list of saves and takes the place of none. */
+  const isKeptLeagueGame = isNewEngineGame && leadsTo === "schedule";
+  const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
     useSaveStore();
@@ -100,12 +109,37 @@ export const useSavesModal = ({
   logRef.current = dispatchLog;
   const log = (msg: string) => logRef.current({ type: "log", payload: msg });
 
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+
   const open = () => ref.current?.showModal();
-  const close = () => ref.current?.close();
+  const close = () => {
+    setSaveError(null);
+    ref.current?.close();
+  };
+
+  /** False when saving would delete another game and the player doesn't want that. */
+  const mayAddSave = (): boolean => {
+    const replaced = saveToReplace(saves);
+    return (
+      !replaced ||
+      window.confirm(
+        `Only ${MAX_SAVES} saves are kept. Saving this game deletes your oldest save, "${resolveSaveName(replaced.name)}". Continue?`,
+      )
+    );
+  };
 
   const handleSave = () => {
+    setSaveError(null);
     if (isNewEngineGame) {
-      log("Games on the new engine can't be saved yet.");
+      // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
+      const isListed = saves.some(({ id }) => id === gameStateRest.gameInstanceId);
+      if (!isListed && !mayAddSave()) return;
+      void saveNewGame().then((id) => {
+        if (id !== null) onSaveIdChange(id);
+        // The play-by-play is behind this window.
+        else setSaveError("This game couldn't be saved.");
+        log(id !== null ? "Game saved!" : "Failed to save game");
+      });
       return;
     }
     const teamLabel = (id: string) => resolveTeamLabel(id, customTeams);
@@ -138,15 +172,7 @@ export const useSavesModal = ({
           log(`Failed to save game: ${err instanceof Error ? err.message : String(err)}`);
         });
     } else {
-      const replaced = saveToReplace(saves);
-      if (
-        replaced &&
-        !window.confirm(
-          `Only ${MAX_SAVES} saves are kept. Saving this game deletes your oldest save, "${resolveSaveName(replaced.name)}". Continue?`,
-        )
-      ) {
-        return;
-      }
+      if (!mayAddSave()) return;
       // Create a new explicit snapshot save.
       createSave(
         {
@@ -183,7 +209,7 @@ export const useSavesModal = ({
         .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.stateSnapshot;
 
     if (!snap) {
-      log(`Unable to load save "${slot.name}" — no state snapshot available yet.`);
+      log(`Unable to load save "${slot.name}". No state snapshot available yet.`);
       return;
     }
 
@@ -202,11 +228,25 @@ export const useSavesModal = ({
     close();
   };
 
+  /** Load on the list. An imported file goes to handleLoad, because it takes the game's place. */
+  const handleLoadListed = async (slot: SaveRecord) => {
+    setSaveError(null);
+    // The list can be a play behind the game on screen, which must not go back to that.
+    const isOnScreen = isNewEngineGame && slot.id === gameStateRest.gameInstanceId;
+    if (isOnScreen && (await saveNewGame()) === null) {
+      setSaveError("This game couldn't be saved, so it wasn't loaded again.");
+      return;
+    }
+    handleLoad(slot);
+  };
+
   const { handleDelete, handleExport } = useSaveSlotActions({
     deleteSave,
     exportSave: exportRxdbSave,
     onDeleted: (id) => {
-      if (currentSaveId === id) onSaveIdChange(null);
+      // A game of the old engine can have got another id when it was loaded.
+      const isOnScreen = isNewEngineGame && gameStateRest.gameInstanceId === id;
+      if (currentSaveId === id || isOnScreen) onSaveIdChange(null);
     },
     onError: (msg, err) => log(`${msg}: ${err instanceof Error ? err.message : String(err)}`),
   });
@@ -269,7 +309,7 @@ export const useSavesModal = ({
         const msg =
           `Imported ${result.gamesCreated} game(s), ${result.statsCreated} stat row(s). ` +
           (result.gamesSkipped + result.statsSkipped > 0
-            ? `(${result.gamesSkipped} game(s), ${result.statsSkipped} stat row(s) already existed — skipped)`
+            ? `(${result.gamesSkipped} game(s), ${result.statsSkipped} stat row(s) already existed and were skipped)`
             : "");
         setHistoryImportSuccess(msg.trim());
       } catch (err) {
@@ -291,7 +331,9 @@ export const useSavesModal = ({
     open,
     close,
     handleSave,
-    handleLoad,
+    saveError,
+    isKeptLeagueGame,
+    handleLoad: (slot) => void handleLoadListed(slot),
     handleDelete,
     handleExport,
     handleImportPaste,

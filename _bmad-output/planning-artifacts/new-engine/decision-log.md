@@ -125,8 +125,8 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 ## Piece 4, Manager Mode and the screens, 2026-12-22
 
 - The screens don't change to fit the new engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
-- It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on for exhibition games. League games stay on today's engine until piece 5 can keep their results.
-- Its games aren't saved and don't count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
+- It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on. League games stayed on today's engine until piece 5 could keep their results; they follow the switch too now.
+- Its games were not saved and did not count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
 - Three additions to the engine's interface, agreed with "Replace the game engine": a game can be moved on to `"now"`, so that several changes fit between two pitches; the last choice of a player is kept as `Game.chosen`; and a pinch hitter can be sent up with a style.
 - Any text works as a seed. Text that isn't a seed the app made itself is hashed in full, so review-1 and review-2 are different games.
 - Words that today's engine has no use for, such as errors, wild pitches, hit batters and runners thrown out, are new lines in the play-by-play.
@@ -209,3 +209,64 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **After the third reviews:** infielders take the choppers that a pitcher or catcher can only hold, since those were hits 97% of the time. A catcher with the ball at the plate counts as covering it. Before, the pitcher left third to join him and the batter walked there for a triple, in 1 of 40 games.
 - **Not changed after them:** a watcher who knows the rules can tell when the computer will run, because it rolls no dice. That was Naftali's wish for the computer manager.
 - **Measured over 1,000 games that weren't used for tuning**, for each team in a game: 4.43 runs, 5.23 singles, 1.80 doubles, 0.11 triples, 1.18 home runs, .289 on balls in play, 0.50 errors, 0.72 double plays, 0.82 steals tried with 79% safe, 22.3% strikeouts and 8.5% walks. Against Balanced, 2,000 games each: Aggressive wins 52.4%, Power 51.9%, Contact 49.6% and Patient 49.1%.
+- **Home runs taken away** (asked for by Naftali, in a pull request of its own). An outfielder who can get to the fence in time goes there, and leaps with a foot against it: 3.4 m at the glove, where a leap in the open reaches 3.05. The glove waits until the ball is as low as it gets. It works a little more than half the time. About 20 are taken away in 1,000 games. Runners on third tag up on every fly to the wall, and the one on first waits on the way to second. The majors had 49 in 2022 and 73 by late 2023 ([Sports Info Solutions](https://www.sportsinfosolutions.com/?p=3699), from search extracts), which is 20 to 30 in 1,000 games. The finished play says `robbed: true`.
+- **How good a player is now reaches the engine as it should.** Only fielding was put on the engine's scale. The other ratings went in as the presets of today's game, three times too strong and rounded to steps of 5 or 10, so teams whose hitters are below average in the editor scored too little: 3.1 runs a game in leagues and 2.9 for the test teams. Every rating is now (number - 60) / 3, from the number itself. Leagues play at about 3.8 to 3.9 runs with 23% strikeouts, and starters go 5.7 to 5.8 innings (240 games). A seed plays a different game than before. The test teams are still low, at 3.3 (100 games), and closing the rest of the gap belongs to story 18.12.
+
+## Speed, rest, strategy on the bases and scoring, 2026-12-22
+
+- **A skipped game takes about 90 ms on the test machine, down from 310.** Half the time went into racing every possible steal before each pitch. The rest came from working out things more than once in a play. All of it but the steal forecast left every game exactly as it was.
+- **The steal forecast is a formula now:** pitch, release and throw against the runner's lead and speed. The computer and a person go by the same number. The 256 races it replaces used the same dice for everyone and were 1 to 3 points too high in places. Over 576,000 races the formula is within 1 point in every five-point band with 5,000 tries (FR-19), and in 1,600 whole games the computer's steals were safe 78.9% of the time where it said 79.1%.
+- **A team's strategy counts on the bases again.** Aggressive takes 0.35 m more lead and tries for extra bases with 0.12 seconds less to spare. Contact does a little of that, Power gives a little up, and Patient gives up most: 0.25 m and 0.08 seconds. In league games a manager is asked about a steal about 5 times a game on Balanced and Aggressive, 3 on Power and once on Patient. Twice these leads left Patient without a single question in 1,500 games. The forecast knows the lead, and an open question is asked again when the strategy changes. A pinch hitter's own style is only for the bat.
+- **Rested relievers come first.** Of two equal arms the fresher one comes in, for a lead, a close game or a lost one, and a pitcher who came in tired leaves sooner. A much better arm still comes in tired, and nobody is ruled out. The best arm is held back for a lead in the ninth, unless everybody else is worn out.
+- **Average is now what the app's teams average.** 60 counted as average, but hitters from the app's generator average 50 (45 for speed) and their pitchers 53, so every league played a little below the level the engine is tuned on. Measured from those numbers, league teams score 4.30 runs a game (1,600 games; 3.8 to 3.9 before), and the kinds of teams in the tests 4.4 to 5.1.
+- **With two strikes a good hitter no longer takes more close pitches than others.** On strong teams 30% of strikeouts were called, where 21% to 27% is wanted.
+- **Gloves were worth a little too much** after the wall catches: a team at 100 won 60% where 58% is wanted. Good ones count 0.85 of what they did and poor ones a bit more. The test now plays every pair of teams both ways round.
+- **Pitchers leave a little sooner.** Staffs used 3.6 pitchers a game where the majors use 4.3. Now it is 3.8 in leagues and 4.3 for average teams. A starter with a shutout from the seventh on gets 17 more pitches to finish it.
+- **The computer steals a little more**, 0.8 times a game in leagues instead of 0.6.
+- **Naftali asked that every change stays close to the majors.** `majors.ts` compares 22 numbers with the 2026 season from Retrosheet, and two tests fail when one leaves its range.
+- **Still open:** games are a little too close. In leagues 31% are won by one run (majors 27.5%), 22% by five or more (28.6%), and 12% go to extra innings (8.6%). Giving pitchers good and bad days, 8 points up or down, changed none of it.
+- **Left by the reviews of this step:** nobody steals with two outs, which real teams do often. Runners take fewer extra bases on singles than in the majors (first to third 20%, second to home 40%, over 1,596 games). Few saves, because league bullpens hardly differ and the best arm is sometimes used before the ninth. A reliever may leave before he has faced three batters. No manager knows that a no-hitter is going, because the situation doesn't count hits.
+
+## Seven pitches, and speed that comes back off the bat, 2026-12-22
+
+Asked for by Naftali, together with staying close to the majors.
+
+- **A fast pitch comes off the bat harder.** Each mile an hour of the pitch adds about 0.18 to a ball hit flush, and less to one hit off center. Physicists measure about 0.2 ([Alan Nathan](https://baseball.physics.illinois.edu/)).
+- **Three new pitches: sinker, cutter and splitter**, beside the fastball (the four-seam one), slider, curveball and changeup. Batters see a sinker higher than it ends up, so they beat it into the ground and rarely miss it. The splitter is missed most. Only a four-seam fastball is thrown up high on purpose. A sinker takes 1.1 m/s off the ball: without that, pitchers who lead with one gave up 0.8 runs a game more than others.
+- **Each pitcher has three to six of them, for good.** They follow from the player's name alone, so nothing new is stored and no team changes. A player who gets another name throws other pitches. They followed from the id at first, but the teams that come with the app get new ids on every device, so the same pitcher threw other pitches on another phone. A person who pitches is told which ones there are, and another kind is refused.
+- **All speeds are those of today's majors:** four-seam 94.6 mph out of an average hand, sinker 93.5, cutter 89.5, splitter 86.8, changeup 86, slider 85.5, curveball 80.3. The old ones were 1 to 2 mph slower.
+- **Hard contact is more spread out.** 35% of balls in play leave at 95 mph or more, where it was 30% (majors about 40%). The hardest ones leave a little flatter than those hit squarely; without that, home runs went to 1.6 a team.
+- **`majors.ts` has eight more numbers**, on pitch speed, exit speed, grounders and the mix of pitches.
+- **Old saves:** 59 games saved by the version before, at every kind of moment, opened and played on to the end.
+- **Test teams get other players for every seed**, because who a pitcher is now decides what he throws.
+- **Strategies: Power is now the one for home runs.** Aggressive hit more of them than Power (1.49 a game against 1.31), and Aggressive and Contact won 54% of their games. Now Power hits 1.47, Aggressive 1.36, Balanced 1.21, Contact 1.17 and Patient 1.10. Power also strikes out most, 10.1 times a game against 8.3 for Balanced. Each wins 50 to 51% against Balanced over 1,500 games or more, so none is the best one.
+- **Saves are layout 2**, so that an app from before says "saved by a newer version" and not "damaged".
+- **Left by the reviews:** starters and relievers have equally many pitches (in the majors relievers have fewer). A pitcher with only one slower pitch throws it to everybody. The teams that ship with the app hit a bit better than the majors (4.8 runs, 1.3 home runs before the last fixes), so the season check leaves them out. The recorded announcers don't say the three new names yet. A hard thrower's fastball isn't hit harder on average, because batters are late on it more often.
+
+## The switch (2026-12-22)
+
+- **Naftali: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
+- **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
+- **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
+- **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
+
+## Old games move to the new engine (December 22, 2026)
+
+- 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
+- `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one the old engine would have thrown.
+- **What can't be carried over**, because the old engine never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
+- A save that doesn't say who bats or pitches stays as it is.
+- Two saves of the same game become two games. Only the first to end counts in career stats.
+- A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
+- An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.
+
+## What league games still needed (December 22, 2026)
+
+- League games tell the engine how rested each pitcher is, from the season's own record. It uses this for how well they pitch and for which reliever the computer brings in.
+- Five pitchers take turns starting: everybody marked SP, then those marked SP/RP, then the others until there are five. A staff of fewer than seven keeps two for relief, so its starters are still tired most days. The team editor makes a team of five pitchers, so more of them would help there. Before, the first one started every game, or everybody marked SP/RP took turns. A season in progress with such a team does this from its next game on, and its starters are rested after about three games.
+- On the new engine the computer doesn't use those who take turns in relief (`startsSoon`), as it never did with pitchers marked SP. Without that, 87% of the starts of such teams were made by a tired pitcher, because they had relieved in between. A manager can still bring them in. Today's engine still uses them in relief.
+- A blown save is now "the other team caught up while this pitcher was in". The log of a game on the new engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
+- Saves go by the whole official rule: also one out with the tying run on base, at bat or on deck, or three innings with any lead. The winning pitcher gets no save or hold. The review measured that one official save in four was missing. A hold still needs a win, which is stricter than the majors.
+- The list of relievers in Manager Mode says who is fresh, tired or spent. The computer always knew.
+- Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.
+- The tests of a whole season (`seasonOverlap`, `seasonFinish`) run on both engines. On the new one the longest of them play three days instead of fourteen, because its games take about half a second each.

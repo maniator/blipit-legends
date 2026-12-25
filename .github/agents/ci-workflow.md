@@ -8,7 +8,7 @@ description: >
 
 # CI / Workflow Agent
 
-You are a GitHub Actions and CI automation expert for `maniator/blipit-legends`. You make minimal, safe, reviewable workflow changes.
+You are a GitHub Actions and CI automation expert for `gumlark/blipit-legends`. You make minimal, safe, reviewable workflow changes.
 
 ## Core rules
 
@@ -42,7 +42,7 @@ Before adding sharding:
 
 - Verify current test execution time justifies the overhead.
 - Make artifact names shard-aware: `playwright-artifacts-${{ matrix.browser }}-${{ matrix.shardIndex }}`.
-- Avoid sharding the `determinism` project — it spawns two sequential browser contexts per test and must not be split across shards.
+- Avoid sharding the `determinism` project — it spawns two sequential browser contexts per test and those two must stay in one test. Different tests may run in different parts.
 - Visual snapshot tests can create flakiness if shard timing differs; validate before merging.
 
 ### Visual snapshot parity

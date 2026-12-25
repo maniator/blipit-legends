@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "@blipit/league";
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
@@ -5,7 +6,13 @@ import type { GameUmpires } from "../umpires/types";
 import type { BattedBallRecord } from "./ballInPlay/record";
 import type { Weather } from "./ballInPlay/weather";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import type { ErrorEntry, PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
+import type {
+  ErrorEntry,
+  PitcherLogEntry,
+  PlayLine,
+  PlayLogEntry,
+  StrikeoutEntry,
+} from "./gameLogTypes";
 import type { LogAction } from "./logReducer";
 import type { PitchRecord } from "./pitchLocation/types";
 import type {
@@ -14,6 +21,13 @@ import type {
   Strategy,
   TeamCustomPlayerOverrides,
 } from "./playerTypes";
+
+/** Pairs are [away, home]. */
+export interface OfficialScore {
+  errors: [number, number];
+  winnerId: string;
+  loserId: string;
+}
 
 export interface State {
   /**
@@ -27,6 +41,11 @@ export interface State {
    * falls back to `saveId` (legacy behaviour, same as before) for those saves.
    */
   gameInstanceId?: string;
+  /**
+   * The id that the result is counted under, when it isn't the game's own: two saves of one game
+   * of the old engine became two games, and only the first to end counts.
+   */
+  countsAs?: string;
   inning: number;
   score: [number, number];
   teams: [string, string];
@@ -39,6 +58,11 @@ export interface State {
   atBat: 0 | 1; // 0 = away batting, 1 = home batting
   hitType?: Hit;
   gameOver: boolean;
+  /**
+   * What the official scorer of the new engine decided. Set when one of its games is over; the
+   * rest of its box score is worked out from the logs below, as it is for every game.
+   */
+  officialScore?: OfficialScore;
   pendingDecision: DecisionType | null;
   onePitchModifier: OnePitchModifier;
   pitchKey: number;
@@ -50,10 +74,14 @@ export interface State {
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
   defensiveShift: boolean; // moves the infielders toward the batter's pull side
+  /** Where the new engine has the fielders wait for the pitch, metres from home; `z` is negative. */
+  fielderSpots?: Partial<Record<string, readonly [x: number, z: number]>>;
   defensiveShiftOffered: boolean; // prevents re-offering shift during the same half-inning
   batterIndex: [number, number]; // 0–8 position in the 9-batter lineup per team
   inningRuns: [number[], number[]]; // runs scored per inning index per team (sparse)
   playLog: PlayLogEntry[]; // record of every hit/walk with batter attribution
+  /** The play-by-play, one line for each play, oldest first. Absent in older saves. */
+  plays?: PlayLine[];
   strikeoutLog: StrikeoutEntry[]; // record of every strikeout with batter attribution
   outLog: StrikeoutEntry[]; // record of every at-bat without a hit (K + pop-out + groundout + FC + sac-bunt + reached on error)
   playerOverrides: [TeamCustomPlayerOverrides, TeamCustomPlayerOverrides]; // [away, home]
@@ -134,6 +162,8 @@ export interface State {
    * Null in saves from before games had weather, which play on in neutral conditions.
    */
   weather: Weather | null;
+  /** When the game is played. Absent in saves from before games had a time of their own. */
+  timeOfDay?: TimeOfDay;
   /** The most recent ball in play, or null before the first one. */
   lastBattedBall: BattedBallRecord | null;
   /** Every fielding error in the game. The scoreboard's E column counts these. */

@@ -109,9 +109,10 @@ describe("whole games", () => {
       expect(total.pitches / total.pa).toBeGreaterThan(3.8 - 0.4 / Math.sqrt(GAMES));
       expect(total.pitches / total.pa).toBeLessThan(4 + 0.4 / Math.sqrt(GAMES));
       within(total.hbp, total.pa, 0, 0.014);
-      // Wide, because these four kinds of teams differ. The rates of average ones are in rates.test.ts.
-      between(total.runs / GAMES / 2, 3.5, 5.5);
-      between(total.hr / GAMES / 2, 0.7, 1.7);
+      // Wide, because these four kinds of teams differ. The rates of average ones are in majors.test.ts.
+      const luck = (spread: number) => 3 * Math.sqrt(spread / GAMES / 2);
+      between(total.runs / GAMES / 2, 3.8 - luck(9.5), 5.3 + luck(9.5));
+      between(total.hr / GAMES / 2, 0.7 - luck(0.7), 1.7 + luck(1.7));
     },
   );
 
@@ -239,7 +240,7 @@ describe("a scripted person", () => {
   const answers = (q: Question): unknown => {
     switch (q.kind) {
       case "pitch":
-        return { kind: "slider", target: { x: 0.5, y: -0.5 } };
+        return { kind: q.context.kinds[1], target: { x: 0.5, y: -0.5 } };
       case "swing": {
         const { seen, arrives, balls } = q.context;
         return Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && balls < 3

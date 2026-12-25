@@ -5,27 +5,64 @@ export const EditorContainer = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0;
-  max-width: 680px;
+  max-width: 1240px;
   margin: 0 auto;
   width: 100%;
-  padding: ${({ theme }) => theme.spacing.xxl};
+  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xxl}
+    ${({ theme }) => theme.spacing.xxl};
 
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg};
   }
+
+  /* A phone held sideways has no height to spare. */
+  ${mq.phoneLandscape} {
+    padding-bottom: 0;
+  }
 `;
 
-export const EditorTitle = styled.h2`
-  color: ${({ theme }) => theme.colors.accentPrimary};
+export const EditorTitle = styled.h1`
+  color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.xxl};
-  margin: 0 0 ${({ theme }) => theme.spacing.xl};
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+`;
+
+export const EditorKicker = styled.p`
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  margin: 0;
+
+  ${mq.phoneLandscape} {
+    display: none;
+  }
+`;
+
+export const BackLink = styled.button`
+  align-self: flex-start;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  padding: 0;
+  color: ${({ theme }) => theme.colors.textSecondaryLink};
+  background: transparent;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
 `;
 
 export const FormSection = styled.section`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
-export const SectionHeading = styled.h3`
+export const SectionHeading = styled.h2`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   font-size: ${({ theme }) => theme.fontSizes.sub};
   text-transform: uppercase;
@@ -70,6 +107,12 @@ export const TextInput = styled.input`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+
+  &::placeholder {
+    color: ${({ theme }) => theme.colors.textHint};
+    opacity: 1;
+  }
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -88,19 +131,30 @@ export const StatsGrid = styled.div`
   margin-top: ${({ theme }) => theme.spacing.xs};
 `;
 
-export const StatRow = styled.div<{ $locked?: boolean }>`
+/** A rating that can't change any more. */
+export const LockedBar = styled.span<{ $value: number }>`
+  flex: 1;
+  height: 6px;
+  background: linear-gradient(
+    to right,
+    ${({ theme }) => theme.colors.textHint} ${({ $value }) => $value}%,
+    ${({ theme }) => theme.colors.borderCard} 0
+  );
+  border-radius: ${({ theme }) => theme.radii.sm};
+`;
+
+export const StatRow = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   width: 100%;
-  opacity: ${({ $locked }) => ($locked ? 0.5 : 1)};
-  pointer-events: ${({ $locked }) => ($locked ? "none" : "auto")};
+  min-height: ${({ theme }) => theme.spacing.s28};
 `;
 
 export const StatLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.textHint};
-  width: ${({ theme }) => theme.spacing.s40};
+  width: 56px;
   flex-shrink: 0;
 `;
 
@@ -120,21 +174,6 @@ export const StatValue = styled.span`
   width: ${({ theme }) => theme.spacing.s28};
   text-align: right;
   flex-shrink: 0;
-`;
-
-export const PlayerCard = styled.div`
-  background: ${({ theme }) => theme.colors.bgSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderCard};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
-`;
-
-export const PlayerHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
 `;
 
 export const SmallIconBtn = styled.button`
@@ -185,6 +224,7 @@ export const AddPlayerBtn = styled.button`
   font-family: inherit;
   cursor: pointer;
   width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   margin-top: ${({ theme }) => theme.spacing.xs};
 
   &:hover {
@@ -198,7 +238,7 @@ export const AddPlayerBtn = styled.button`
   }
 `;
 
-export const ErrorMsg = styled.p`
+export const ErrorMsg = styled.div`
   color: ${({ theme }) => theme.colors.textWarn};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0 0 ${({ theme }) => theme.spacing.md};
@@ -217,7 +257,7 @@ export const SelectInput = styled.select`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.base};
   cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.inputMd};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -249,14 +289,6 @@ export const TeamInfoSecondRow = styled.div`
   }
 `;
 
-/** Row for position + handedness selects, below the name input. */
-export const PlayerMeta = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  margin-bottom: ${({ theme }) => theme.spacing.s6};
-  flex-wrap: wrap;
-`;
-
 export const MetaGroup = styled.div`
   display: flex;
   flex-direction: column;
@@ -264,17 +296,99 @@ export const MetaGroup = styled.div`
   min-width: 0;
 `;
 
-export const ButtonRow = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-  margin-top: ${({ theme }) => theme.spacing.xxl};
-  flex-wrap: wrap;
+export const NumberError = styled.p`
+  color: ${({ theme }) => theme.colors.textWarn};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  margin: 0 0 ${({ theme }) => theme.spacing.s6};
 `;
 
-export const SaveBtn = styled.button`
-  background: ${({ theme }) => theme.colors.accentPrimary};
-  color: ${({ theme }) => theme.colors.btnPrimaryText};
+export const ButtonRow = styled.div<{ $toEnd?: boolean }>`
+  display: flex;
+  justify-content: ${({ $toEnd }) => ($toEnd ? "flex-end" : "space-between")};
+  gap: ${({ theme }) => theme.spacing.md};
+  flex-wrap: wrap;
+
+  /* Three buttons still fit beside each other on the narrowest phones. */
+  ${mq.mobile} {
+    gap: ${({ theme }) => theme.spacing.sm};
+
+    > button {
+      padding-inline: clamp(12px, 17vw - 42px, 28px);
+    }
+  }
+`;
+
+/** Save stays in reach however long the roster is. The app's volume bar and the
+    notice of a new version sit below it. */
+export const SaveBar = styled.div`
+  position: sticky;
+  bottom: calc(
+    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
+      env(safe-area-inset-bottom, 0px)
+  );
+  z-index: 10;
+
+  ${mq.mobile} {
+    /* The page scrolls inside a box there, and its bottom padding already lifts the bar. */
+    bottom: calc(
+      ${({ theme }) => theme.sizes.volumeBar} - ${({ theme }) => theme.sizes.bottomBar} +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  margin-top: ${({ theme }) => theme.spacing.xl};
+  padding: ${({ theme }) => theme.spacing.s10} 0;
+  background: ${({ theme }) => theme.colors.bgGame};
+  border-top: 1px solid ${({ theme }) => theme.colors.borderDark};
+`;
+
+export const KeptNote = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+`;
+
+export const ProblemList = styled.ul`
+  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+  padding-left: ${({ theme }) => theme.spacing.xl};
+
+  li {
+    color: inherit;
+  }
+`;
+
+/** Opens the place where a problem can be fixed. */
+export const ProblemLink = styled.button`
+  min-height: ${({ theme }) => theme.spacing.s28};
+  padding: ${({ theme }) => theme.spacing.xs} 0;
+  color: inherit;
+  background: transparent;
   border: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+`;
+
+/** Quiet while another button is the one to press next. */
+export const SaveBtn = styled.button<{ $quiet?: boolean }>`
+  background: ${({ theme, $quiet }) => ($quiet ? "transparent" : theme.colors.accentPrimary)};
+  color: ${({ theme, $quiet }) =>
+    $quiet ? theme.colors.accentPrimary : theme.colors.btnPrimaryText};
+  border: 1px solid ${({ theme }) => theme.colors.accentPrimary};
   border-radius: ${({ theme }) => theme.radii.pill};
   padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.s28};
   font-size: ${({ theme }) => theme.fontSizes.lg};
@@ -284,7 +398,8 @@ export const SaveBtn = styled.button`
   min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:hover {
-    background: ${({ theme }) => theme.colors.accentBright};
+    background: ${({ theme, $quiet }) =>
+      $quiet ? theme.colors.bgSurface : theme.colors.accentBright};
   }
 
   &:focus-visible {
@@ -325,7 +440,7 @@ export const GenerateBtn = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-family: inherit;
   cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.btnMd};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:hover {
     background: ${({ theme }) => theme.colors.bgSurface};
@@ -347,19 +462,6 @@ export const StatBudgetRow = styled.div<{ $overCap: boolean }>`
   color: ${({ $overCap, theme }) => ($overCap ? theme.colors.textWarn : theme.colors.textHint)};
 `;
 
-export const ReadOnlyInput = styled(TextInput)`
-  opacity: 0.7;
-  cursor: default;
-  background: ${({ theme }) => theme.colors.bgSubtle};
-  color: ${({ theme }) => theme.colors.textReadOnly};
-  border-color: ${({ theme }) => theme.colors.borderPanel};
-
-  &[readonly] {
-    cursor: default;
-    opacity: 0.7;
-  }
-`;
-
 export const IdentityLockHint = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.textNavMid};
@@ -371,6 +473,17 @@ export const FieldHint = styled.p`
   color: ${({ theme }) => theme.colors.textHint};
   margin: ${({ theme }) => theme.spacing.s3} 0 0;
   line-height: 1.3;
+`;
+
+export const SaveBarHint = styled(FieldHint)`
+  color: ${({ theme }) => theme.colors.textWarn};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  margin: 0 0 ${({ theme }) => theme.spacing.sm};
+`;
+
+/** Says what a roster section is for, under its heading. */
+export const SectionHint = styled(FieldHint)`
+  margin: 0 0 ${({ theme }) => theme.spacing.s10};
 `;
 
 /** Thin rule that separates the stat-budget section from the Durability section. */
@@ -414,7 +527,11 @@ export const PlayerDuplicateBanner = styled.div`
 
 export const PlayerDuplicateActions = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: ${({ theme }) => theme.spacing.md};
+
+  > button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   margin-top: ${({ theme }) => theme.spacing.sm};
   flex-wrap: wrap;
 `;

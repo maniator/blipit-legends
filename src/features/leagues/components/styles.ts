@@ -37,3 +37,19 @@ export const GameActionBtn = styled.button<{ $variant?: "primary" | "secondary" 
     cursor: not-allowed;
   }
 `;
+
+export const FieldSelect = styled.select`
+  width: 100%;
+  background: ${({ theme }) => theme.colors.bgInput};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s10};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.md};
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 1px;
+  }
+`;

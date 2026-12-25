@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { theme } from "@shared/theme";
+import { reportError } from "@shared/utils/reportErrors";
 import {
   buildIssueUrl,
   buildReportEmailUrl,
@@ -75,6 +76,10 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
       message: String(err instanceof Error ? err.message : err),
       isChunkLoad: isChunkLoadError(err),
     };
+  }
+
+  componentDidCatch(err: unknown): void {
+    reportError(err, true);
   }
 
   handleReset = () => {
@@ -185,7 +190,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
         ) : (
           <>
             <p style={{ color: theme.colors.textBody, fontSize: 14, maxWidth: 480 }}>
-              Your saved data may be corrupted. Try a hard reload first — if the problem persists,
+              Your saved data may be corrupted. Try a hard reload first. If the problem persists,
               resetting will clear local app data (including saves) and reload the page.
             </p>
             <p style={{ color: theme.colors.textBody, fontSize: 13, maxWidth: 480 }}>

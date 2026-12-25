@@ -6,6 +6,7 @@ import type {
   BattedResult,
   MoveDestination,
   PitchEvent,
+  RecordedPitch,
   RunnerMove,
 } from "@feat/gameplay/context/playEvents";
 
@@ -67,8 +68,28 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
   return ruling.batter === null ? runners : [...runners, move(batter, "batter")];
 };
 
+const recordedPitch = ({
+  pitch,
+  call,
+  swing,
+  over,
+  path,
+  steps,
+}: Play): RecordedPitch | undefined =>
+  pitch && call && swing
+    ? {
+        flight: pitch.flight,
+        call,
+        swing: swing.answer,
+        launch: over.launch,
+        path,
+        track: over.track,
+        steps,
+      }
+    : undefined;
+
 /**
- * One pitch as the 3D picture, the announcers and the sounds know it. Today's engine has no steal
+ * One pitch as the 3D picture, the announcers and the sounds know it. The old engine has no steal
  * during a pitch, so a steal is told as an event of its own right after it.
  */
 export const pitchEvents = (play: Play, before: State, after: State): UnnumberedPlayEvent[] => {
@@ -88,9 +109,15 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
     swung: !bunt && (outcome === "swinging_strike" || outcome === "foul" || outcome === "in_play"),
     contact: play.call === "inPlay" ? contactOf(play) : null,
     result: resultOf(play),
+    recorded: recordedPitch(play),
   };
-  // A run scores on a steal only when the ball gets away too; that is told as one event.
-  if (!steal || ruling.runs.length > 0)
+  // A run scores on a steal only when the ball gets away too; that is told as one event, and so is
+  // a third strike that got away, on which the hitter runs as well.
+  const struckOut = ruling.outs.some(({ id }) => id === over.batter);
+  const hitterRan =
+    ruling.batter === "strikeout" &&
+    !ruling.outs.some(({ id, how }) => id === over.batter && how === "strikeout");
+  if (!steal || ruling.runs.length > 0 || hitterRan)
     return [
       {
         ...thrown,
@@ -104,7 +131,6 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
       },
     ];
 
-  const struckOut = ruling.outs.some(({ id }) => id === over.batter);
   const pitchOuts = struckOut ? 1 : 0;
   const { batterIndex, pitchKey, atBatPitches, strikeoutLog, outLog, pitcherPitchCount } = after;
   const between: State = {
@@ -119,6 +145,8 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
   return [
     {
       ...thrown,
+      // Everybody's way belongs to the steal.
+      recorded: thrown.recorded && { ...thrown.recorded, track: null, steps: [] },
       before,
       after: between,
       moves: [...held, ...moves.filter(({ from }) => from === "batter")],
@@ -133,6 +161,7 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
       before: between,
       after,
       success: steal.safe,
+      recorded: thrown.recorded,
       moves: onBase,
       outs: ruling.outs.length - pitchOuts,
       runs: 0,

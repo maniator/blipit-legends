@@ -1,11 +1,13 @@
 import * as React from "react";
 
+import { importProblem, reportSaveFailed } from "@feat/saves/analytics/saveReports";
+
 import { readFileAsText } from "@storage/saveIO";
 import type { SaveRecord } from "@storage/types";
 
 const SIGNATURE_RE = /signature|invalid|corrupt/i;
 /** Errors that are already descriptive and should be shown as-is. */
-const PASS_THROUGH_RE = /^Cannot import save:/i;
+const PASS_THROUGH_RE = /^Cannot import save:|newer version of the app/i;
 
 /** Default user-friendly error formatter used by SavesPage. */
 export const friendlyImportError = (raw: string): string => {
@@ -76,6 +78,7 @@ export const useImportSave = ({
         setImporting(false);
         const raw = err instanceof Error ? err.message : String(err);
         setImportError(formatError(raw));
+        reportSaveFailed("import", importProblem(raw));
       });
   };
 
@@ -84,7 +87,10 @@ export const useImportSave = ({
     if (!file) return;
     readFileAsText(file)
       .then(applyImport)
-      .catch(() => setImportError("Failed to read file"));
+      .catch(() => {
+        setImportError("Failed to read file");
+        reportSaveFailed("import", "unreadable");
+      });
     e.target.value = "";
   };
 

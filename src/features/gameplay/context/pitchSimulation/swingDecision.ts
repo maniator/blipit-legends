@@ -5,7 +5,7 @@
  * strategy, contact skill, pitch type, and any active one-pitch modifier.
  */
 
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { pitchSwingRateMod } from "@feat/gameplay/constants/pitchTypes";
 
 import type { OnePitchModifier } from "../decisionTypes";
@@ -28,7 +28,7 @@ const SWING_RATE_MODS: Record<Strategy, number> = {
 export interface ComputeSwingRateOptions {
   strategy?: Strategy;
   batterContactMod?: number;
-  pitchType?: PitchType;
+  pitchType?: OldPitchType;
   onePitchMod?: OnePitchModifier;
   /** Handedness/platoon multiplier applied after strategy/contact adjustments. */
   swingRateMultiplier?: number;

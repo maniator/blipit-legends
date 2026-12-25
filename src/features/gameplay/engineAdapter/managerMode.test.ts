@@ -38,7 +38,7 @@ const NOTHING = settings({
 /** Away batting, one pitch thrown long ago, so that only what a test sets up matters. */
 const midGame = (change: (now: Situation) => void = () => {}, fast = false): NewEngineGame => {
   const teams = makeNewEngineTeams();
-  if (fast) for (const id of ["A1", "A2"]) teams.playerOverrides[0][id].speedMod = 20;
+  if (fast) for (const id of ["A1", "A2"]) teams.playerOverrides[0][id].stats = { speed: 100 };
   const game = startNewEngineGame(5, { playerOverrides: teams.playerOverrides });
   game.pitch();
   game.arrange((now) => {
@@ -72,6 +72,11 @@ const lateAndClose = (now: Situation) => {
 };
 const stealSpot = (now: Situation) => {
   now.bases[0] = runner("A1");
+};
+/** With an out on the board and a strike on the batter, the computer is readier to send a runner. */
+const computerStealSpot = (now: Situation) => {
+  stealSpot(now);
+  Object.assign(now, { outs: 1, strikes: 1 });
 };
 const pinchSpot = (now: Situation) => {
   lateAndClose(now);
@@ -301,7 +306,7 @@ describe("prompts", () => {
     expect(after.lineupOrder[0][4]).toBe("A-bench2");
     expect(game.log.slice(-2)).toEqual([
       "Visitors: A Bench 2 in for A SS.",
-      "Visitors manager: Pinch hitter in — playing contact strategy.",
+      "Visitors manager: Pinch hitter in, playing contact strategy.",
     ]);
     expect(after.decisionLog).toEqual([`${pitchKey}:pinch:contact`]);
     expect(game.events().at(-1)).toMatchObject({ kind: "pinch_hitter", inId: "A-bench2" });
@@ -317,9 +322,7 @@ describe("prompts", () => {
       expect(game.pitch(VISITORS).pendingDecision).toMatchObject({ candidates: [] });
       const after = game.send({ type: "set_pinch_hitter_strategy", payload: style });
       expect(after).toMatchObject({ pendingDecision: null, pinchHitterStrategy: style });
-      expect(game.log.at(-1)).toBe(
-        `Visitors manager: Pinch hitter in — playing ${style} strategy.`,
-      );
+      expect(game.log.at(-1)).toBe(`Visitors manager: A SS hits with the ${style} strategy.`);
     },
   );
 
@@ -331,7 +334,7 @@ describe("prompts", () => {
     const on = game.send({ type: "set_defensive_shift", payload: true });
     expect(on).toMatchObject({ defensiveShift: true, defensiveShiftOffered: true });
     expect(game.log.at(-1)).toBe(
-      "Hosts manager: Defensive shift deployed — outfield repositioned.",
+      "Hosts manager: Defensive shift on. The infield moves to the pull side.",
     );
     const more: string[] = [];
     playWhile(
@@ -474,7 +477,7 @@ describe("settings", () => {
 
   it("24, same: the computer has a steal threshold of its own", () => {
     const attempts = (stealMinOfferPct: number, aiStealThreshold: number) => {
-      const game = midGame(stealSpot, true);
+      const game = midGame(computerStealSpot, true);
       game.pitch({ decisionValues: settings({ stealMinOfferPct, aiStealThreshold }) });
       return game.log.filter((line) => line.startsWith("Steal attempt")).length;
     };
@@ -669,7 +672,7 @@ describe("computer manager", () => {
   it("35, fixed on purpose: the same situation always brings the same decision", () => {
     const play = (seed: number) => {
       const game = midGame((now) => {
-        stealSpot(now);
+        computerStealSpot(now);
         now.pitchNo = seed * 100;
       }, true);
       game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
@@ -703,7 +706,7 @@ describe("computer manager", () => {
       logged: "ibb",
       told: [
         "Hosts manager issues an intentional walk.",
-        "The manager: intentional walk — set up the force out.",
+        "The manager: intentional walk to set up the force out.",
       ],
     },
     {
@@ -711,10 +714,7 @@ describe("computer manager", () => {
       off: { defensiveShiftEnabled: true },
       spot: () => {},
       logged: "shift:on",
-      told: [
-        "Hosts manager: Defensive shift deployed — outfield repositioned.",
-        "The manager: defensive shift deployed.",
-      ],
+      told: ["Hosts manager: Defensive shift on. The infield moves to the pull side."],
     },
     {
       name: "protects the plate",
@@ -815,12 +815,12 @@ describe("computer manager", () => {
     expect(pitchesWith(3, 0)).toEqual(fresh);
     expect(pitchesWith(11, 0).misses).toBeGreaterThan(fresh.misses);
     expect(pitchesWith(0, 120).flight).toBeGreaterThan(fresh.flight);
-  }, 30_000);
+  });
 });
 
 describe("records", () => {
   it("38, fixed on purpose: the log has the computer's moves and unprompted changes too", () => {
-    const game = midGame(stealSpot, true);
+    const game = midGame(computerStealSpot, true);
     game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
     expect(game.view().decisionLog[0]).toMatch(/^1:steal:0:\d+:computer$/);
     game.send(swap(7, "A-bench1"));
@@ -841,7 +841,7 @@ describe("records", () => {
   });
 
   it("39, same: a computer's steal is told, then explained", () => {
-    const game = midGame(stealSpot, true);
+    const game = midGame(computerStealSpot, true);
     game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
     const lines = game.log.slice(game.log.indexOf("Steal attempt from 1st..."));
     expect(lines.length).toBeGreaterThan(1);

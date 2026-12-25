@@ -37,6 +37,7 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   await configureNewGame(page, {
     seed: options.seed ?? DEFAULT_E2E_SEED,
     ...(options.managedTeam !== undefined ? { managedTeam: options.managedTeam } : {}),
+    ...(options.teams && { teams: options.teams }),
   });
 
   await expect(page.getByTestId("new-game-custom-away-team-select")).not.toHaveValue("", {
@@ -67,11 +68,11 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   await expect(page.getByTestId("scoreboard").or(page.getByTestId("broadcast-stage"))).toBeVisible({
     timeout: 15_000,
   });
-  const engine = await page.evaluate(() => localStorage.getItem("_newEngine"));
-  await expect(
-    page.locator(`[data-engine="${engine === "1" ? "new" : "classic"}"]`),
-    "the engine that was asked for plays this game",
-  ).toHaveCount(1);
+  if (!options.withoutNewEngine)
+    await expect(
+      page.locator('[data-engine="new"]'),
+      "the new engine plays every new game",
+    ).toHaveCount(1);
   await expectNoRawIdsVisible(page);
 }
 
@@ -124,6 +125,7 @@ export async function importTeamsFixture(
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
 
+    await page.getByTestId("import-teams-paste-fold").locator("summary").click();
     const pasteTextarea = page.getByTestId("import-teams-paste-textarea");
     await pasteTextarea.fill(fixtureJson);
     await page.getByTestId("import-teams-paste-button").click();

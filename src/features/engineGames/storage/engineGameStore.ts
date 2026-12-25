@@ -26,6 +26,7 @@ import {
   writeStoredDoc,
 } from "@storage/storedDocs";
 
+import { removeEngineGame } from "./engineSaves";
 import type { EngineEventsRecord, EngineGameBody, EngineGameRecord } from "./types";
 
 export type OpenedEngineGame =
@@ -61,12 +62,16 @@ const reasonNotTo = (stored: EngineGameRecord | undefined, game: SavedGame): Not
   return stored.status === "final" && next === game.book.next ? null : "over";
 };
 
-const withGame = (record: EngineGameRecord, game: SavedGame): EngineGameRecord => ({
+const withGame = (
+  record: EngineGameRecord,
+  game: SavedGame,
+  app: EngineGameBody["app"] = {},
+): EngineGameRecord => ({
   ...record,
   status: game.snapshot ? "live" : "final",
   updated: Date.now(),
   format: game.format,
-  body: { ...record.body, game },
+  body: { ...record.body, game, app: { ...record.body.app, ...app } },
 });
 
 export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
@@ -125,8 +130,11 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     );
   };
 
-  /** Stores where a game stands now, with the half innings that ended since the last time. */
-  const keep = async (running: Running): Promise<KeepResult> => {
+  /**
+   * Stores where a game stands now, with the half innings that ended since the last time and
+   * what changed in `app`.
+   */
+  const keep = async (running: Running, app?: EngineGameBody["app"]): Promise<KeepResult> => {
     const { gameId } = running.game.setup;
     const { engineGames, engineEvents } = await getDbFn();
     const game = saveGame(running);
@@ -149,7 +157,7 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     let why: NotKept | null = null;
     await writeStoredDoc<EngineGameRecord>(engineGames, gameId, (now) => {
       why = reasonNotTo(now, game);
-      return now && !why ? withGame(now, game) : null;
+      return now && !why ? withGame(now, game, app) : null;
     });
     if (!why) return { stored: true, unstored };
     // It was deleted meanwhile, so nothing else would ever delete these.
@@ -196,7 +204,8 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     const record = await read(id);
     if (!record || record.status === "live" || record.format > SAVE_FORMAT) return;
     if (record.status === "final") {
-      const matches = await matchesItsEvents(record);
+      // One that was begun on the old engine has no events from before.
+      const matches = !!record.body.app.carriedFrom || (await matchesItsEvents(record));
       if (!matches) {
         appLog.warn(`[engineGameStore] the events of ${id} don't match its box score; kept.`);
       }
@@ -211,13 +220,7 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   };
 
   /** Deletes a game and its events, also when this version of the app can't open it. */
-  const remove = async (id: string): Promise<void> => {
-    await removeHalves(id);
-    const emptied = { body: {} } as Partial<EngineGameRecord>;
-    await removeStoredDoc((await getDbFn()).engineGames, id, emptied);
-    // A save may have added one just before the game went.
-    await removeHalves(id);
-  };
+  const remove = async (id: string): Promise<void> => removeEngineGame(await getDbFn(), id);
 
   return { create, keep, open, read, readHalves, settle, remove };
 };

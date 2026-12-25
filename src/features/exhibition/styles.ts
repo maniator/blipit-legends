@@ -75,6 +75,13 @@ export const Input = styled.input`
   }
 `;
 
+/** A team's logo beside the list it is picked from. */
+export const TeamPicker = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
+
 export const Select = styled.select`
   background: ${({ theme }) => theme.colors.bgInput};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};

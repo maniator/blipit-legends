@@ -18,10 +18,14 @@ export type {
   CreateCustomTeamInput,
   CustomTeamMetadata,
   ExportedCustomTeams,
+  JerseyFront,
+  JerseyStripes,
   PitcherPlayerRecord,
+  PlayerLook,
   PlayerRecord,
   TeamBatterPlayer,
   TeamColors,
+  TeamJersey,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamPlayerBatting,
@@ -55,7 +59,8 @@ export type {
 } from "@feat/saves/storage/types";
 
 // Cross-feature / app-shell types (genuinely shared)
-import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
+import type { TimeOfDay } from "@blipit/league";
+import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import type { SaveRecord } from "@feat/saves/storage/types";
 
@@ -112,6 +117,8 @@ export type ExhibitionGameSetup = {
   seasonGameId?: string;
   /** Set for league season games, whose crew follows the schedule. Otherwise the seed picks. */
   umpires?: GameUmpires;
+  /** Chosen on the setup page, or set by the league's schedule. */
+  timeOfDay?: TimeOfDay;
 };
 
 /** Context shape provided by AppShell through the React Router Outlet. */
@@ -119,6 +126,8 @@ export type AppShellOutletContext = {
   onStartGame: (setup: ExhibitionGameSetup) => void;
   /** Called from the saves page when the user picks a save to load. */
   onLoadSave: (slot: SaveRecord) => void;
+  /** Called from the saves page once a save is deleted, to update hasActiveSession. */
+  onSaveDeleted: () => void;
   /** Called by GamePage when a game session starts, to update hasActiveSession. */
   onGameSessionStarted: () => void;
   // Navigation callbacks consumed by route-level page components

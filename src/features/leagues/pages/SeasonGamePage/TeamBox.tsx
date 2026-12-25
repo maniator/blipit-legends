@@ -4,12 +4,14 @@ import { PlayerLink, TotalsRow } from "@feat/careerStats/styles";
 import { formatIP } from "@feat/careerStats/utils/computePitcherGameStats";
 import type { TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
 import type { PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import { errorsLine } from "@shared/utils/stats/errorsLine";
 
 import type { BatterGameStatRecord, PitcherGameStatRecord } from "@storage/types";
 
 import {
+  BoxNotes,
   BoxTable,
-  HitNotes,
   NameTd,
   NameTh,
   NumberTd,
@@ -52,7 +54,7 @@ const HIT_NOTES = [
 ] as const;
 
 /** Who hit what beyond a single, as a newspaper prints it: "HR: Smith 2, Jones". */
-const describeHits = (batters: BatterGameStatRecord[]) =>
+const describeHits = (batters: BatterGameStatRecord[]): { label: string; text: string }[] =>
   HIT_NOTES.flatMap(({ label, hit }) => {
     const hitters = batters
       .filter(({ batting }) => batting[hit] > 0)
@@ -74,6 +76,8 @@ type StatTableProps<Row> = {
   columns: Column<Row>[];
   onOpenPlayer: OpenPlayer;
   markOf?: (row: Row) => string | null;
+  /** Rows that stand a little to the right, under the player they came in for. */
+  indented?: ReadonlySet<string>;
 };
 
 const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
@@ -84,6 +88,7 @@ const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
   columns,
   onOpenPlayer,
   markOf,
+  indented,
 }: StatTableProps<Row>) => {
   const write = ({ format = String }: Column<Row>, value: number) => format(value);
   return (
@@ -104,8 +109,14 @@ const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
           const rowId = `${rowIdPrefix}-${row.playerId}`;
           return (
             <tr key={row.playerId} id={rowId}>
-              <NameTd>
-                <PlayerLink type="button" onClick={() => onOpenPlayer(row.playerId, rowId)}>
+              <NameTd $indented={indented?.has(row.playerId)}>
+                <PlayerLink
+                  type="button"
+                  onClick={(event) => {
+                    // The second tap of a double tap would open the page twice, and Back would seem stuck.
+                    if (event.detail <= 1) onOpenPlayer(row.playerId, rowId);
+                  }}
+                >
                   {row.nameAtGameTime}
                 </PlayerLink>
                 {mark && <PitcherMark> ({mark})</PitcherMark>}
@@ -156,36 +167,41 @@ type Props = {
 };
 
 const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpenPlayer }) => {
-  const { batters, pitchers, names, customTeamId } = team;
-  const hitNotes = describeHits(batters);
+  const { batters, substitutes, pitchers, names, seasonTeamId, logo, errorsBy } = team;
+  const notes = describeHits(batters);
+  if (errorsBy.length > 0) notes.push({ label: "E", text: errorsLine(errorsBy) });
   return (
     <TeamSection aria-label={names.full}>
-      <TeamHeading>{names.full}</TeamHeading>
+      <TeamHeading>
+        <TeamLogo team={logo} size={40} gap />
+        {names.full}
+      </TeamHeading>
       {batters.length > 0 && (
         <StatTable
           title="Batting"
           label={`${names.full} batting`}
-          rowIdPrefix={`batting-${customTeamId}`}
+          rowIdPrefix={`batting-${seasonTeamId}`}
           rows={batters}
           columns={BATTING_COLUMNS}
+          indented={substitutes}
           onOpenPlayer={onOpenPlayer}
         />
       )}
-      {hitNotes.length > 0 && (
-        <HitNotes>
-          {hitNotes.map(({ label, text }) => (
+      {notes.length > 0 && (
+        <BoxNotes>
+          {notes.map(({ label, text }) => (
             <React.Fragment key={label}>
               <strong>{label}:</strong> {text}
               <br />
             </React.Fragment>
           ))}
-        </HitNotes>
+        </BoxNotes>
       )}
       {pitchers.length > 0 && (
         <StatTable
           title="Pitching"
           label={`${names.full} pitching`}
-          rowIdPrefix={`pitching-${customTeamId}`}
+          rowIdPrefix={`pitching-${seasonTeamId}`}
           rows={pitchers}
           columns={PITCHING_COLUMNS}
           onOpenPlayer={onOpenPlayer}

@@ -2,7 +2,12 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
-import { useEditorDragHandlers } from "./useEditorDragHandlers";
+import {
+  BENCH_DROPPABLE_ID,
+  closestPlayer,
+  LINEUP_DROPPABLE_ID,
+  useEditorDragHandlers,
+} from "./useEditorDragHandlers";
 
 // Mock dnd-kit so JSDOM pointer-event limitations don't block rendering.
 vi.mock("@dnd-kit/core", async (importOriginal) => {
@@ -237,5 +242,39 @@ describe("useEditorDragHandlers — handlePitchersDragEnd", () => {
       section: "pitchers",
       orderedIds: ["p2", "p1"],
     });
+  });
+});
+
+describe("closestPlayer", () => {
+  const rect = (top: number, height = 10) => ({
+    top,
+    height,
+    left: 0,
+    width: 100,
+    bottom: top + height,
+    right: 100,
+  });
+  const aimAt = (top: number, containers: { id: string; list?: string; top: number }[]) =>
+    closestPlayer({
+      collisionRect: rect(top),
+      droppableRects: new Map(containers.map(({ id, top: at }) => [id, rect(at)])),
+      droppableContainers: containers.map(({ id, list }) => ({
+        id,
+        data: { current: list && { sortable: { containerId: list } } },
+      })),
+    } as never)[0]?.id;
+
+  const lists = [
+    { id: LINEUP_DROPPABLE_ID, top: 50 },
+    { id: BENCH_DROPPABLE_ID, top: 200 },
+  ];
+  const starter = { id: "p1", list: LINEUP_DROPPABLE_ID, top: 10 };
+
+  it("aims at a player even when the middle of the list is closer", () => {
+    expect(aimAt(50, [...lists, starter])).toBe("p1");
+  });
+
+  it("aims at a list with nobody on it", () => {
+    expect(aimAt(190, [...lists, starter])).toBe(BENCH_DROPPABLE_ID);
   });
 });

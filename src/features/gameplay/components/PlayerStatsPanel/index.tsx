@@ -4,15 +4,20 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGameContext } from "@feat/gameplay/context/index";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { appLog } from "@shared/utils/logger";
 import {
   computeBattingStatsFromLogs,
   emptyBatterStat,
 } from "@shared/utils/stats/computeBattingStatsFromLogs";
+import { errorsLine } from "@shared/utils/stats/errorsLine";
+import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
+import { SrOnly } from "../LineScore/styles";
 import PlayerDetails, { type BatterStat } from "./PlayerDetails";
 import {
+  ErrorsNote,
   ModeToggle,
   PanelHeadingRow,
   PanelToggle,
@@ -78,7 +83,9 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     playerOverrides,
     lineupPositions,
     gameInstanceId,
+    countsAs,
     slotHistory,
+    errorLog,
   } = useGameContext();
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
   const [collapsed, setCollapsed] = React.useState(false);
@@ -87,6 +94,10 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
   const [persistedCareerStats, setPersistedCareerStats] = React.useState<
     Record<string, BatterStat>
   >({});
+  const numbers = React.useMemo(
+    () => (teamDoc ? teamShirtNumbers(teamDoc) : NO_SHIRT_NUMBERS),
+    [teamDoc],
+  );
   const teamDisplayName = teamDoc ? customTeamToDisplayName(teamDoc) : "";
 
   React.useEffect(() => {
@@ -119,7 +130,9 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
 
     // Exclude the current game so that live gameStats can always be merged on top
     // without double-counting after game-over commit finishes writing to DB.
-    GameHistoryStore.getCareerStats(playerKeys, { excludeGameId: gameInstanceId ?? undefined })
+    GameHistoryStore.getCareerStats(playerKeys, {
+      excludeGameId: countsAs ?? gameInstanceId ?? undefined,
+    })
       .then((results) => {
         if (cancelled) return;
         const byPlayerId: Record<string, BatterStat> = {};
@@ -135,7 +148,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     return () => {
       cancelled = true;
     };
-  }, [statsMode, lineupIds, gameInstanceId]);
+  }, [statsMode, lineupIds, countsAs, gameInstanceId]);
 
   // Career mode = persisted history (prior completed games) + current game so far.
   // This updates live during gameplay (gameStats re-computes on every playLog change)
@@ -219,6 +232,15 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
       ? (slotHistory?.[activeTeam][slotNum - 1] ?? []).filter((id) => id !== lineupIds[slotNum - 1])
       : [];
 
+  const errors = errorsLine(
+    errorLog
+      .filter(({ team }) => team === activeTeam)
+      .map(({ playerId, position }) => ({
+        playerId,
+        name: playerOverrides[activeTeam][playerId]?.nickname?.trim() || position,
+      })),
+  );
+
   const selectedStats = selectedSlot != null ? getSlotStats(selectedSlot) : null;
   const selectedName =
     selectedSlot != null ? slotNames[selectedSlot - 1] || `Batter ${selectedSlot}` : "";
@@ -285,13 +307,17 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
                       aria-selected={selectedSlot === num}
                       data-testid={`batter-row-${num}`}
                     >
-                      <StatsTableTd>{slotNames[num - 1] ?? num}</StatsTableTd>
+                      <StatsTableTd>
+                        <ShirtNumber value={numbers.get(lineupIds[num - 1])} />
+                        {slotNames[num - 1] ?? num}
+                      </StatsTableTd>
                       <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
                       <StatCells stats={s} />
                     </StatsTableTr>
                     {formerHitters(num).map((id) => (
                       <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
                         <StatsTableTd>
+                          <ShirtNumber value={numbers.get(id)} />
                           {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
                         </StatsTableTd>
                         <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
@@ -303,9 +329,18 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
               })}
             </tbody>
           </StatsTable>
+          {statsMode === "game" && errors && (
+            <ErrorsNote data-testid="errors-note">
+              <strong aria-hidden="true">E:</strong>
+              <SrOnly>Errors:</SrOnly> {errors}
+            </ErrorsNote>
+          )}
           <PlayerDetails
             slot={selectedSlot}
             name={selectedName}
+            shirtNumber={
+              selectedSlot == null ? undefined : numbers.get(lineupIds[selectedSlot - 1])
+            }
             teamName={teamDisplayName}
             position={selectedPosition}
             stats={selectedStats}

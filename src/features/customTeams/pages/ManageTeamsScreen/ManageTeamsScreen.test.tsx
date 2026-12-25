@@ -400,7 +400,6 @@ describe("ManageTeamsScreen — Import/Export section", () => {
 
 describe("ManageTeamsScreen — deleting", () => {
   it("says why a team of the active season is not deleted", async () => {
-    vi.stubGlobal("confirm", () => true);
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [
         {
@@ -417,6 +416,7 @@ describe("ManageTeamsScreen — deleting", () => {
     });
     renderAt("/teams");
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/playing in your active season/);
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/playing in a league right now/);
   });
 });

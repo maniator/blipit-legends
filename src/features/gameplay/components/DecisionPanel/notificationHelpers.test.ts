@@ -30,11 +30,11 @@ describe("getNotificationBody", () => {
   });
 
   it("returns count30 message", () => {
-    expect(getNotificationBody({ kind: "count30" })).toBe("Count is 3-0 — Take or swing?");
+    expect(getNotificationBody({ kind: "count30" })).toBe("Count is 3-0. Take or swing?");
   });
 
   it("returns count02 message", () => {
-    expect(getNotificationBody({ kind: "count02" })).toBe("Count is 0-2 — Protect or swing?");
+    expect(getNotificationBody({ kind: "count02" })).toBe("Count is 0-2. Protect or swing?");
   });
 
   it("returns ibb message", () => {
@@ -169,7 +169,7 @@ describe("getNotificationBody – new decision types", () => {
   it("returns pinch_hitter message", () => {
     expect(
       getNotificationBody({ kind: "pinch_hitter", candidates: [], teamIdx: 0, lineupIdx: 0 }),
-    ).toBe("Pinch hitter opportunity");
+    ).toBe("Nobody is left on the bench. Pick a batting style.");
   });
 
   it("returns defensive_shift message", () => {

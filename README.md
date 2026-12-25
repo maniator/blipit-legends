@@ -22,7 +22,13 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 | ---------------------------------------------------------------- | -------------------------------------------------------------- |
 | ![League hub — desktop](docs/screenshots/league-hub-desktop.png) | ![League hub — mobile](docs/screenshots/league-hub-mobile.png) |
 
-### New Exhibition Game setup
+### League Mode — schedule
+
+| Desktop                                                                    | Mobile                                                                   |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ![League schedule — desktop](docs/screenshots/league-schedule-desktop.png) | ![League schedule — mobile](docs/screenshots/league-schedule-mobile.png) |
+
+### Exhibition Setup page
 
 | Desktop                                                            | Mobile                                                           |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -64,7 +70,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | ![Manage Teams — desktop](docs/screenshots/manage-teams-desktop.png) | ![Manage Teams — mobile](docs/screenshots/manage-teams-mobile.png) |
 
-### Team Editor
+### Team Editor — Name step
 
 | Desktop                                                            | Mobile                                                           |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -76,9 +82,9 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 
 - **Installable PWA** — add to your Android or desktop home screen for a native app experience with its own icon.
 - **3D Broadcast (beta)** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast-beta).
-- **League Mode** — create a Mini season with 8 teams, a 14-day Sprint schedule, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and are fully deterministic from the master seed.
+- **League Mode** — create a season with 8 teams and 14, 28 or 42 games each, or 16 teams in two leagues of two divisions with 60 games each, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and are fully deterministic from the master seed.
 - **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. (3D Broadcast has its own speeds.) Pause and resume whenever you like.
-- **Play-by-play announcements** — in the Classic view, the Web Speech API narrates every pitch, hit, and out. 3D Broadcast has its own two announcers.
+- **Play-by-play announcements** — in the Classic view, two recorded announcers call the pitches, hits and outs, and talk about the big ones. Without the recordings, for example offline, the browser's own voice (Web Speech API) calls the whole game instead. 3D Broadcast has two announcers.
 - **Live scoreboard** — line score with per-inning runs, hits, balls/strikes/outs indicator, and an EXTRA INNINGS banner when the game goes deep.
 - **Live batting stats panel** — AB, H, HR, RBI, AVG, OBP, and SLG for every batter in both lineups, updated in real time.
 - **Realistic game logic** — four pitch types (fastball, curveball, slider, changeup), ground-ball double plays, walk-off wins, extra-inning tiebreak runners, and a home-team "no need to bat" rule.
@@ -87,9 +93,14 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
   - Drag-and-drop batting order reordering.
   - Per-player stat settings for Contact, Power, Speed, and pitching attributes.
 - **Custom team builder** — create, edit, and save your own teams with full roster management:
+  - New teams use a three-step guide: Name, Look and Players.
+  - Saved teams use card navigation, with a focused player screen for every hitter or pitcher.
   - Lineup (9 players), bench (substitutes), and pitchers — all sections support **drag-and-drop reordering**.
   - Drag a lineup player onto the bench (or vice versa) to swap them between sections without copy-paste.
   - Per-player contact/power/speed/velocity/control/movement stats with cap enforcement.
+  - Fill the rest of a roster without replacing players you created yourself.
+  - Rename the team, its city or any player. Main player ratings stay fixed after a team is saved.
+  - Player screens show the player in 3D when available, or a drawn uniform on devices that cannot render 3D.
   - Export any team or individual player to a portable signed JSON file; import files back on any device.
   - Duplicate player detection on import — shows a confirmation prompt before overwriting.
   - FNV-1a content fingerprints on every player and team for identity tracking across imports.
@@ -106,7 +117,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
-- **RxDB persistence** — saves, game events, and custom team data are all stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
+- **RxDB persistence** — game saves and events, custom teams, career stats, league seasons and engine games are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
 - **Save management** — a dedicated saves page for naming and managing game slots, loading previous games, exporting saves as JSON for backup/sharing, and importing from a file.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
 
@@ -145,6 +156,12 @@ yarn test:e2e
 # Update visual regression snapshots
 yarn test:e2e:update-snapshots
 
+# Type-check only the workspace packages in packages/
+yarn packages:typecheck
+
+# Test only the workspace packages in packages/
+yarn packages:test
+
 # Type-check and test the packages in packages/
 yarn packages:check
 
@@ -154,14 +171,17 @@ yarn build
 
 ### What's in the repository
 
-| Path                                 | What it is                                                                                                              |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `src/`                               | The app: screens, today's game engine, 3D Broadcast and storage                                                         |
-| [`packages/engine`](packages/engine) | `@blipit/engine`, the replacement game engine. Still being built: **games use it only when a hidden test switch is on** |
-| [`packages/league`](packages/league) | `@blipit/league`, the rules between games: teams, stats and seasons                                                     |
-| `help-site/`                         | The help pages at `/help/`                                                                                              |
-| `e2e/`                               | Playwright browser tests                                                                                                |
-| `docs/`                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)                                              |
+| Path                                                 | What it is                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `src/`                                               | App screens, adapters, 3D Broadcast and persistence                          |
+| [`packages/broadcast`](packages/broadcast/README.md) | `@blipit/broadcast`, broadcast timeline, director, audio, booth and UI       |
+| [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for every new watched or skipped game           |
+| [`packages/league`](packages/league/README.md)       | `@blipit/league`, the rules between games: teams, stats and seasons          |
+| [`packages/scene3d`](packages/scene3d/README.md)     | `@blipit/scene3d`, players, motion, ballpark, cameras and uniform previews   |
+| [`packages/testing`](packages/testing/README.md)     | `@blipit/testing`, shared test setup modules for app and package Vitest runs |
+| [`help-site/`](help-site/README.md)                  | The help pages at `/help/`                                                   |
+| `e2e/`                                               | Playwright browser tests                                                     |
+| `docs/`                                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)   |
 
 ---
 
@@ -174,16 +194,19 @@ Co-located next to their source files. Run with:
 ```bash
 yarn test               # one-shot
 yarn test:coverage      # with coverage report (90 % lines/functions/statements, 80 % branches)
-yarn packages:check     # type-check and test packages/ (they have their own tests and coverage limits)
+yarn packages:typecheck # type-check packages/ through Turborepo
+yarn packages:test      # test packages/ through Turborepo
+yarn packages:check     # type-check and test packages/ through Turborepo
+yarn packages:test:coverage # run package coverage checks when you need package-level coverage output
 ```
 
 ### E2E tests (Playwright)
 
 End-to-end tests live in `e2e/` and cover the highest-risk user flows across
-**9 browser / device projects**: a dedicated `determinism` project (desktop
-Chromium), `broadcast` (the 3D specs, desktop Chromium), `new-engine` (games on the
-replacement engine, desktop Chromium), plus `desktop`, `tablet`,
+**8 normal browser / device projects**: a dedicated `determinism` project (desktop
+Chromium), `broadcast` (the 3D specs, desktop Chromium), plus `desktop`, `tablet`,
 `iphone-15-pro-max`, `iphone-15`, `pixel-7`, and `pixel-5`.
+Two opt-in projects add `screenshots` and `record-database`.
 
 ```bash
 yarn test:e2e                       # build + run all E2E tests headlessly
@@ -191,21 +214,21 @@ yarn test:e2e:ui                    # open Playwright UI for interactive debuggi
 yarn test:e2e:update-snapshots      # regenerate visual regression baselines
 ```
 
-| Spec                                        | What it covers                                                                                      |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `smoke.spec.ts`                             | App loads, New Game dialog visible, Play Ball starts autoplay                                       |
-| `determinism.spec.ts`                       | Same seed (via seed input field) → identical play-by-play (uses isolated IndexedDB contexts)        |
-| `save-load.spec.ts`                         | Save game, load game, autoplay resumes after load                                                   |
-| `import.spec.ts`                            | Import fixture JSON, save appears in list with Load button                                          |
-| `responsive-smoke.spec.ts`                  | Scoreboard + field + log visible & non-zero sized on all viewports                                  |
-| `visual/*.visual.spec.ts`                   | Pixel-diff snapshots: New Game dialog, in-game scoreboard, saves modal, team editor, decision panel |
-| `manager-mode.spec.ts`                      | Manager Mode toggle + strategy selector visible after game starts                                   |
-| `custom-team-editor.spec.ts`                | Team editor interactions, drag handles present, no up/down buttons                                  |
-| `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                                                    |
-| `import-export-teams.spec.ts`               | Export/import round-trip, legacy file import, tamper detection, dedup skip                          |
-| `substitution.spec.ts`                      | Pinch hitter substitution flow                                                                      |
-| `league.spec.ts`                            | League setup and season flow                                                                        |
-| `broadcast*.spec.ts`                        | 3D Broadcast: full games, Manager Mode, offline use, announcers (`broadcast` project only)          |
+| Spec                                        | What it covers                                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `smoke.spec.ts`                             | App loads, Exhibition Setup page opens, Play Ball starts autoplay                            |
+| `determinism.spec.ts`                       | Same seed (via seed input field) → identical play-by-play (uses isolated IndexedDB contexts) |
+| `save-load.spec.ts`                         | Save game, load game, autoplay resumes after load                                            |
+| `import.spec.ts`                            | Import fixture JSON, save appears in list with Load button                                   |
+| `responsive-smoke.spec.ts`                  | Scoreboard + field + log visible & non-zero sized on all viewports                           |
+| `visual/*.visual.spec.ts`                   | Pixel-diff snapshots: Exhibition Setup, in-game UI, saves, team editor, decision panel       |
+| `manager-mode.spec.ts`                      | Manager Mode toggle + strategy selector visible after game starts                            |
+| `custom-team-editor.spec.ts`                | Three-step create flow, card-based edit flow, drag-and-drop, player screens and validation   |
+| `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                                             |
+| `import-export-teams.spec.ts`               | Export/import round-trip, legacy file import, tamper detection, dedup skip                   |
+| `substitution.spec.ts`                      | Pinch hitter substitution flow                                                               |
+| `league.spec.ts`                            | League setup and season flow                                                                 |
+| `broadcast*.spec.ts`                        | 3D Broadcast: full games, Manager Mode, offline use, announcers (`broadcast` project only)   |
 
 These are the main ones. The full set is in [`e2e/tests/`](e2e/tests).
 
@@ -235,24 +258,24 @@ Consult it before adding or changing any UI element — it covers:
 
 ## Tech stack
 
-| Layer        | Technology                        |
-| ------------ | --------------------------------- |
-| Framework    | React 19 (hooks)                  |
-| Language     | TypeScript 5                      |
-| Styling      | styled-components v6 + SASS       |
-| Bundler      | Vite v7                           |
-| Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (9 projects)           |
-| 3D           | three.js on WebGL 2               |
-| Speech       | Web Speech API, recorded clips    |
-| Audio        | Web Audio API                     |
-| Randomness   | Seeded PRNG (mulberry32)          |
-| Local DB     | RxDB v17 (IndexedDB via Dexie)    |
-| Drag & Drop  | @dnd-kit                          |
-| PWA          | Web App Manifest + Service Worker |
-| Packages     | Yarn workspaces + Turborepo       |
-| Help site    | Astro Starlight                   |
-| Deployment   | Vercel                            |
+| Layer        | Technology                                       |
+| ------------ | ------------------------------------------------ |
+| Framework    | React 19 (hooks)                                 |
+| Language     | TypeScript 5                                     |
+| Styling      | styled-components v6 + SASS                      |
+| Bundler      | Vite v7                                          |
+| Unit testing | Vitest + Testing Library                         |
+| E2E testing  | Playwright (8 normal projects + opt-in projects) |
+| 3D           | three.js on WebGL 2                              |
+| Speech       | Web Speech API, recorded clips                   |
+| Audio        | Web Audio API                                    |
+| Randomness   | Seeded PRNG (mulberry32)                         |
+| Local DB     | RxDB v17 (IndexedDB via Dexie)                   |
+| Drag & Drop  | @dnd-kit                                         |
+| PWA          | Web App Manifest + Service Worker                |
+| Packages     | Yarn workspaces + Turborepo                      |
+| Help site    | Astro Starlight                                  |
+| Deployment   | Vercel                                           |
 
 ---
 

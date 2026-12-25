@@ -1,11 +1,13 @@
 import * as React from "react";
 
+import { playoffGameOf, scheduledTimeOfDay } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import {
@@ -13,13 +15,18 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
+import { playoffGameName, type SeasonLeagues } from "@feat/leagues/utils/playoffNames";
+import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import { problemText } from "@feat/space/problemText";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
+import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
@@ -36,6 +43,8 @@ import {
   GameRowHome,
   GameRowResult,
   GameRowStatus,
+  GameRowTime,
+  GoToDayLink,
   PageTitle,
   ScheduleList,
   SimulateError,
@@ -44,6 +53,16 @@ import {
 const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
 const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
 
+/** What the games of a day are, whose semifinals are at the same game. */
+const headingOf = (season: SeasonLeagues, [game, ...others]: SeasonGameRecord[]): string => {
+  const playoffGame = playoffGameOf(game);
+  if (!playoffGame) return `Day ${game.gameDay + 1}`;
+  if (others.length === 0) return playoffGameName(season, playoffGame);
+  const { round, number } = playoffGame;
+  return `${round.includes("semi") ? "Semifinals" : "League finals"}, game ${number}`;
+};
+
+const dayId = (gameDay: number) => `schedule-day-${gameDay}`;
 const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
 // ---------------------------------------------------------------------------
@@ -75,6 +94,8 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     [seasonTeams],
   );
 
+  const logos = useSeasonLogos(seasonTeams);
+
   // Which season team ID does the user manage (if any)?
   const userSeasonTeamId = React.useMemo(() => {
     if (!season?.userCustomTeamId) return null;
@@ -103,8 +124,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
       else justSimulatedId.current = gameId;
     } catch (err: unknown) {
       appLog.error("[SeasonSchedulePage] simulate error:", err);
-      const message =
-        err instanceof Error ? err.message : "Unable to simulate the game. Please try again.";
+      const message = problemText(err, "Unable to simulate the game. Please try again.");
       setSimulateError({ gameId, message });
     } finally {
       setSimulatingId(null);
@@ -172,6 +192,16 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     );
   }
 
+  const { playoffs } = seasonProgressOf(season);
+
+  // Not left to the browser, because the link would add a page to go back through.
+  const goToCurrentDay = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const header = document.getElementById(dayId(season.currentGameDay));
+    header?.scrollIntoView();
+    header?.focus({ preventScroll: true });
+  };
+
   return (
     <PageContainer ref={pageRef} data-testid="season-schedule">
       <PageHeader>
@@ -184,6 +214,11 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
       <PageTitle>Schedule</PageTitle>
+      {season.status === "active" && season.currentGameDay > 0 && (
+        <GoToDayLink href={`#${dayId(season.currentGameDay)}`} onClick={goToCurrentDay}>
+          Go to {playoffs ? playoffs.toLowerCase() : `day ${season.currentGameDay + 1}`}
+        </GoToDayLink>
+      )}
 
       {byDay.length === 0 ? (
         <EmptyState title="No games scheduled" body="No games have been generated yet." />
@@ -191,14 +226,17 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         <ScheduleList>
           {byDay.map(([day, dayGames]) => (
             <DaySection key={day}>
-              <DayHeader>Day {day + 1}</DayHeader>
+              <DayHeader id={dayId(day)} tabIndex={-1}>
+                {headingOf(season, dayGames)}
+              </DayHeader>
               {dayGames.map((game) => {
                 const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;
                 const home = teamNamesById.get(game.homeSeasonTeamId) ?? UNKNOWN_HOME;
+                const time = TIME_OF_DAY_LABELS[scheduledTimeOfDay(game.derivedSeed)];
                 const finalScore = finalScoreOf(game);
                 if (finalScore) {
                   const { awayScore, homeScore } = finalScore;
-                  const state: GameBreakdownLocationState = { fromSchedule: true };
+                  const state: GameBreakdownLocationState = { openedFrom: "Schedule" };
                   return (
                     <FinishedGameRow
                       key={game.id}
@@ -206,16 +244,19 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       to={gameBreakdownPath(season.id, game.id)}
                       state={state}
                       onClick={(event) => handleOpenBoxScore(event, game.id)}
-                      aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}. Open the box score`}
+                      aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}, ${time.toLowerCase()} game. Open the box score`}
                       data-testid={`game-row-${game.id}`}
                     >
+                      <TeamLogo team={logos.get(game.awaySeasonTeamId)} size={24} />
                       <GameRowAway>
                         <TeamName names={away} />
                       </GameRowAway>
                       <span aria-hidden="true">@</span>
+                      <TeamLogo team={logos.get(game.homeSeasonTeamId)} size={24} />
                       <GameRowHome>
                         <TeamName names={home} />
                       </GameRowHome>
+                      <GameRowTime>{time}</GameRowTime>
                       <GameRowResult>
                         {awayScore}–{homeScore}
                       </GameRowResult>
@@ -232,13 +273,16 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                 const isSimulating = simulatingId === game.id;
                 return (
                   <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
+                    <TeamLogo team={logos.get(game.awaySeasonTeamId)} size={24} />
                     <GameRowAway>
                       <TeamName names={away} />
                     </GameRowAway>
                     <span aria-hidden="true">@</span>
+                    <TeamLogo team={logos.get(game.homeSeasonTeamId)} size={24} />
                     <GameRowHome>
                       <TeamName names={home} />
                     </GameRowHome>
+                    <GameRowTime>{time}</GameRowTime>
                     {isPlayable ? (
                       <>
                         <GameRowStatus $status={game.status}>

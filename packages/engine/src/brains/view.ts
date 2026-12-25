@@ -14,6 +14,7 @@ import {
   ballAt,
   distance,
   fielderTime,
+  isAtFence,
   LEG,
   LONG_THROW,
   REACH,
@@ -33,6 +34,8 @@ export interface FieldView {
   throws: number;
   going: PlayerId | null;
   bunt: boolean;
+  /** Seconds less that the runners want to spare for an extra base, by their team's strategy. */
+  dares: number;
   ball:
     | { mode: "batted" | "loose"; path: Ball }
     | { mode: "thrown"; path: Ball; to: ThrowTo }
@@ -71,7 +74,7 @@ export interface Reading {
   coverIn: (bag: Bag) => number;
 }
 
-const { standing, dive, pitcher } = REACH;
+const { standing, dive, fence, pitcher } = REACH;
 const NEVER = 99;
 /** Seconds a dive can make up. */
 const DIVE_GAIN = 0.2;
@@ -114,7 +117,7 @@ interface Spot {
   landed: boolean;
   height: number;
 }
-/** Where the ball will be low enough to play, from now until it lies still. */
+/** Where the ball will be low enough to play, from now until it lies still or is over the fence. */
 const spotsOf = (view: FieldView, path: Ball): Spot[] => {
   const end = Math.max(view.tick, restTick(path));
   const spots: Spot[] = [];
@@ -122,11 +125,32 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
     const { x, z, height, landed } = ballAt(path, tick);
     // A fly may be low enough for only a tick or two before it hits the wall.
     step = landed ? (tick < 80 ? 2 : 5) : height < 5 ? 1 : 2;
-    if (height < standing.top || tick >= end)
+    const gone = path.leaves !== null && tick >= path.leaves.tick;
+    // Anywhere else a ball too high to catch standing up is on its way down to someone.
+    const leaps = !landed && height >= standing.top && height < fence.top;
+    if (
+      tick >= end ||
+      (height < standing.top && !(gone && !landed)) ||
+      (leaps && !gone && isAtFence([x, z]))
+    )
       spots.push({ at: [x, z], in: (tick - view.tick) / TICKS, landed, height });
     if (!(tick < end)) return spots;
   }
 };
+
+/** Seconds in hand to turn at the wall and jump. */
+const LEAPS_IN = 0.1;
+
+/** Seconds late beyond which nobody, on either team, cares how late. */
+const HOPELESS = 1;
+
+interface Chance {
+  slack: number;
+  leaps: boolean;
+}
+/** A ball that can be caught standing up is never leaped for. */
+const isBetter = (one: Chance, than: Chance): boolean =>
+  one.leaps === than.leaps ? one.slack > than.slack : one.leaps ? than.slack < 0 : one.slack >= 0;
 
 interface Meet {
   f: Fielder;
@@ -163,15 +187,28 @@ const findChaser = (view: FieldView) => {
   let diver: { id: PlayerId; at: GroundSpot } | null = null;
 
   for (const f of view.fielders) {
+    const ready = readyIn(view, f);
     // Whoever has gone for the ball stays with it unless someone else is clearly nearer.
     const going = view.intents[f.id]?.do === "go" ? 0.12 : 0;
     const reach = f.spot === "P" && batted ? pitcher.reach : standing.reach;
-    let air: { slack: number; at: GroundSpot; in: number } | null = null;
+    let air: { slack: number; at: GroundSpot; in: number; leaps: boolean } | null = null;
     let ground: Meet | null = null;
     let miss = { short: NEVER, at: last.at };
     for (const s of spots) {
-      const slack = s.in - travel(view, f, s.at, reach);
-      if (!s.landed && batted && (!air || slack > air.slack)) air = { slack, at: s.at, in: s.in };
+      // Most spots are out of the question even at full speed, and a second late is as good as never.
+      const most = reach + f.speed * Math.max(0, s.in - ready + HOPELESS);
+      const dx = s.at[0] - f.x;
+      const dz = s.at[1] - f.z;
+      if (dx * dx + dz * dz > most * most) continue;
+      const slack = s.in - (ready + fielderTime(f, s.at, reach));
+      const leaps = s.height >= standing.top;
+      // Too late for a leap: no use going for that one, though runners can see it is close.
+      if (leaps && slack < LEAPS_IN) {
+        shortBy = Math.min(shortBy, LEAPS_IN - slack);
+        continue;
+      }
+      if (!s.landed && batted && (!air || isBetter({ slack, leaps }, air)))
+        air = { slack, at: s.at, in: s.in, leaps };
       if (slack >= 0) {
         ground = { f, at: s.at, in: s.in, rank: s.in - going };
         // Anything later is only of use for a fly that lets you settle under it.

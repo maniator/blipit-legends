@@ -1,16 +1,17 @@
 import * as React from "react";
 
-import { track } from "@feat/broadcast/analytics/events";
-import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
-import OfflineSection from "@feat/broadcast/components/OfflineSection";
-import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
-import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
-import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
-import { broadcastSupport } from "@feat/broadcast/support";
+import { track } from "@blipit/broadcast/analytics/events";
+import AnnouncerField from "@blipit/broadcast/components/AnnouncerField";
+import OfflineSection from "@blipit/broadcast/components/OfflineSection";
+import { announcerChoice, useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
+import VoicePackSection from "@blipit/broadcast/components/VoicePackSection";
+import { broadcastSupport } from "@blipit/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import Icon from "@shared/components/Icon";
+import { TIME_OF_DAY_LABELS, TIMES_OF_DAY } from "@shared/utils/timeOfDay";
 import { useNavigate, useOutletContext } from "react-router";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -27,7 +28,7 @@ import {
   SeedHint,
   TeamValidationError,
 } from "../../styles";
-import { BackBtn, PageContainer, PageHeader, PageTitle } from "./styles";
+import { BackBtn, PageContainer, PageHeader, PageTitle, TimeChoices } from "./styles";
 import { useExhibitionSetup } from "./useExhibitionSetup";
 
 /**
@@ -43,6 +44,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     setManaged,
     seedInput,
     setSeedInput,
+    timeOfDay,
+    setTimeOfDay,
     teamValidationError,
     isSameTeam,
     customTeams,
@@ -110,7 +113,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             <Icon name="warning" />{" "}
             {teamValidationError
               ? teamValidationError
-              : "Away and home teams must be different — choose two different teams."}
+              : "Away and home teams must be different. Choose two different teams."}
           </TeamValidationError>
         )}
 
@@ -126,7 +129,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 onChange={() => setManaged(v)}
               />
               {v === "none"
-                ? "None — just watch"
+                ? "None, just watch"
                 : v === "0"
                   ? `Away (${awayLabel})`
                   : `Home (${homeLabel})`}
@@ -142,6 +145,24 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             onSelect={managedSetStarterIdx}
           />
         )}
+
+        <FieldGroup role="radiogroup" aria-labelledby="time-of-day-label">
+          <SectionLabel id="time-of-day-label">Time of day</SectionLabel>
+          <TimeChoices>
+            {TIMES_OF_DAY.map((time) => (
+              <RadioLabel key={time}>
+                <input
+                  type="radio"
+                  name="time-of-day"
+                  value={time}
+                  checked={timeOfDay === time}
+                  onChange={() => setTimeOfDay(time)}
+                />
+                {TIME_OF_DAY_LABELS[time]}
+              </RadioLabel>
+            ))}
+          </TimeChoices>
+        </FieldGroup>
 
         <FieldGroup>
           <SectionLabel>How do you want to watch?</SectionLabel>
@@ -160,8 +181,14 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           {inBroadcast && !onRadio && <OfflineSection />}
         </FieldGroup>
 
+        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
+
+        <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
+          Play Ball!
+        </PlayBallButton>
+
         <FieldGroup>
-          <FieldLabel htmlFor="esp-seed">Seed</FieldLabel>
+          <FieldLabel htmlFor="esp-seed">Seed (optional)</FieldLabel>
           <Input
             id="esp-seed"
             type="text"
@@ -172,14 +199,10 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             autoComplete="off"
             spellCheck={false}
           />
-          <SeedHint>Leave blank for a random game.</SeedHint>
+          <SeedHint>
+            The same seed and teams replay the same game. Leave it as it is for a new one.
+          </SeedHint>
         </FieldGroup>
-
-        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
-
-        <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
-          Play Ball!
-        </PlayBallButton>
       </form>
     </PageContainer>
   );

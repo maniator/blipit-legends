@@ -9,6 +9,7 @@ import {
   insidePark,
   isOnBag,
   LEG,
+  lungeReach,
   onPath,
   REACH,
   relayFrom,
@@ -136,16 +137,19 @@ const lungeFor = (view: FieldView, me: Me): FieldIntent | null => {
   const { ball } = view;
   if (ball.mode !== "batted" || me.lunge || view.tick < me.busyUntil) return null;
   if (me.spot === "C" || me.spot === "P") return null;
-  const { standing, dive, leap } = REACH;
+  const { standing, dive } = REACH;
   let best: { far: number; at: GroundSpot; ahead: number; how: "dive" | "leap" } | null = null;
+  const { leaves } = ball.path;
   for (let ahead = 1; ahead <= SOON + 5; ahead++) {
+    if (leaves && view.tick + ahead >= leaves.tick) break;
     const { x, z, height, landed } = ballAt(ball.path, view.tick + ahead);
     if (landed && isOutfield(me.spot)) break;
     const seconds = ahead / TICKS;
-    const far = distance([me.x + me.vx * seconds, me.z + me.vz * seconds], [x, z]);
+    const then: GroundSpot = [me.x + me.vx * seconds, me.z + me.vz * seconds];
+    const far = distance(then, [x, z]);
     if (height <= standing.top && far <= standing.reach) return null;
     const how = height > standing.top ? "leap" : "dive";
-    const { reach, top } = how === "leap" ? leap : dive;
+    const { reach, top } = lungeReach(how, then);
     if (height > top || far > reach || (how === "leap" && landed)) continue;
     if (!best || far < best.far) best = { far, at: [x, z], ahead, how };
   }

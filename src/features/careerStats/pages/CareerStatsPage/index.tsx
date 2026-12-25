@@ -1,15 +1,29 @@
 import * as React from "react";
 
+import {
+  LONGEST_SEASON,
+  seasonLeaders,
+  totalBattingByPlayer,
+  totalPitchingByPlayer,
+} from "@blipit/league";
 import CareerStatsBattingTable from "@feat/careerStats/components/CareerStatsBattingTable";
 import CareerStatsPitchingTable from "@feat/careerStats/components/CareerStatsPitchingTable";
 import CareerStatsSummaryPanel from "@feat/careerStats/components/CareerStatsSummaryPanel";
+import GamesPicker from "@feat/careerStats/components/GamesPicker";
+import SeasonTable from "@feat/careerStats/components/SeasonTable";
 import type { CareerStatsTab } from "@feat/careerStats/hooks/careerStatsShared";
 import { useCareerStatsData } from "@feat/careerStats/hooks/useCareerStatsData";
 import { useCareerStatsSorting } from "@feat/careerStats/hooks/useCareerStatsSorting";
+import { useGameChoice } from "@feat/careerStats/hooks/useGameChoice";
+import type { PlayerCareerLocationState } from "@feat/careerStats/pages/PlayerCareerPage";
+import { ALL_GAMES, hasChoice, recordOf } from "@feat/careerStats/utils/gameChoices";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import NoGamesYet from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
-import { useNavigate } from "react-router";
+import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
+import { useLocation, useNavigate } from "react-router";
 
 import {
   CareerContainer,
@@ -25,28 +39,42 @@ import {
 
 const CareerStatsPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const [activeTab, setActiveTab] = React.useState<CareerStatsTab>("batting");
 
   const {
-    avgLeader,
-    battingRows,
+    batting,
     customTeams,
     dataLoading,
-    eraLeader,
-    hasCompletedGames,
-    hrLeader,
-    isEmpty,
     noTeams,
-    pitchingRows,
-    rbiLeader,
-    savesLeader,
+    parts,
+    pitching,
     selectTeam,
     selectableTeamIds,
     selectedCustomTeam,
     selectedTeamId,
-    strikeoutsLeader,
-    teamSummary,
   } = useCareerStatsData();
+  const { chosen, choose } = useGameChoice(parts, ALL_GAMES);
+
+  // Tiles, leaders and tables are all worked out from the lines of the picked games.
+  const { battingRows, pitchingRows, leaders, summary, gamesWithoutStats } = React.useMemo(() => {
+    const ids = new Set(chosen.games.map(({ id }) => id));
+    const isChosen = ({ gameId }: { gameId: string }) => ids.has(gameId);
+    const battingLines = batting.filter(isChosen);
+    const pitchingLines = pitching.filter(isChosen);
+    const recorded = new Set([...battingLines, ...pitchingLines].map(({ gameId }) => gameId));
+    return {
+      battingRows: totalBattingByPlayer(battingLines),
+      pitchingRows: totalPitchingByPlayer(pitchingLines),
+      leaders: seasonLeaders(battingLines, pitchingLines, LONGEST_SEASON),
+      summary: recordOf(chosen.games),
+      gamesWithoutStats: chosen.games.filter(({ id, isForfeit }) => !isForfeit && !recorded.has(id))
+        .length,
+    };
+  }, [chosen, batting, pitching]);
+  const isEmpty = battingRows.length === 0 && pitchingRows.length === 0;
+
+  const isBeforeFirstGame = isEmpty && chosen.games.length === 0;
 
   const {
     battingSort,
@@ -59,13 +87,19 @@ const CareerStatsPage: React.FunctionComponent = () => {
     sortedPitchingRows,
   } = useCareerStatsSorting(battingRows, pitchingRows);
 
+  const shirtNumbers = React.useMemo(
+    () => (selectedCustomTeam ? teamShirtNumbers(selectedCustomTeam) : NO_SHIRT_NUMBERS),
+    [selectedCustomTeam],
+  );
+
   const openPlayerCareer = React.useCallback(
     (playerId: string) => {
       navigate(
-        `/stats/${encodeURIComponent(selectedTeamId)}/players/${encodeURIComponent(playerId)}`,
+        `/stats/${encodeURIComponent(selectedTeamId)}/players/${encodeURIComponent(playerId)}${search}`,
+        { state: { isFromTeam: true } satisfies PlayerCareerLocationState },
       );
     },
-    [navigate, selectedTeamId],
+    [navigate, selectedTeamId, search],
   );
 
   return (
@@ -87,6 +121,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
       ) : (
         <>
           <TeamSelectorRow>
+            <TeamLogo team={selectedCustomTeam} size={40} />
             <TeamSelectLabel htmlFor="career-stats-team-select">Team:</TeamSelectLabel>
             <TeamSelect
               id="career-stats-team-select"
@@ -111,68 +146,88 @@ const CareerStatsPage: React.FunctionComponent = () => {
             )}
           </TeamSelectorRow>
 
-          <CareerStatsSummaryPanel
-            avgLeader={avgLeader}
-            dataLoading={dataLoading}
-            eraLeader={eraLeader}
-            hrLeader={hrLeader}
-            onOpenPlayer={openPlayerCareer}
-            rbiLeader={rbiLeader}
-            savesLeader={savesLeader}
-            strikeoutsLeader={strikeoutsLeader}
-            teamSummary={teamSummary}
-          />
-
-          <TabBar>
-            <TabBtn
-              type="button"
-              $active={activeTab === "batting"}
-              onClick={() => setActiveTab("batting")}
-              data-testid="career-stats-batting-tab"
-            >
-              Batting
-            </TabBtn>
-            <TabBtn
-              type="button"
-              $active={activeTab === "pitching"}
-              onClick={() => setActiveTab("pitching")}
-              data-testid="career-stats-pitching-tab"
-            >
-              Pitching
-            </TabBtn>
-          </TabBar>
-
-          {isEmpty && !hasCompletedGames && (
-            <EmptyState data-testid="career-stats-empty-no-games">
-              No completed games yet for this team.
-            </EmptyState>
-          )}
-
-          {isEmpty && hasCompletedGames && (
-            <EmptyState data-testid="career-stats-empty-headless-only">
-              This team&apos;s games so far have no player stats. Every new game, played or
-              simulated, adds them.
-            </EmptyState>
-          )}
-
-          {!isEmpty && activeTab === "batting" && sortedBattingRows.length > 0 && (
-            <CareerStatsBattingTable
-              rows={sortedBattingRows}
-              sort={battingSort}
-              onHeaderClick={handleBattingThClick}
-              onHeaderKeyDown={handleBattingThKeyDown}
-              onPlayerSelect={openPlayerCareer}
+          {dataLoading ? (
+            <EmptyState role="status">Loading stats…</EmptyState>
+          ) : isBeforeFirstGame ? (
+            <NoGamesYet
+              title="No finished games yet"
+              body="Records, leaders and player stats appear here once this team finishes a game."
+              actionLabel="Play a game"
+              onAction={() => navigate("/exhibition/new")}
+              data-testid="career-stats-empty-no-games"
             />
-          )}
+          ) : (
+            <>
+              {hasChoice(parts) && (
+                <>
+                  <SeasonTable
+                    key={selectedTeamId}
+                    parts={parts}
+                    chosen={chosen}
+                    onChoose={choose}
+                  />
+                  <GamesPicker parts={parts} chosen={chosen} onChoose={choose} />
+                </>
+              )}
+              <CareerStatsSummaryPanel
+                gamesName={chosen.fullName}
+                summary={summary}
+                leaders={leaders}
+                gamesWithoutStats={gamesWithoutStats}
+                onOpenPlayer={openPlayerCareer}
+              />
 
-          {!isEmpty && activeTab === "pitching" && sortedPitchingRows.length > 0 && (
-            <CareerStatsPitchingTable
-              rows={sortedPitchingRows}
-              sort={pitchingSort}
-              onHeaderClick={handlePitchingThClick}
-              onHeaderKeyDown={handlePitchingThKeyDown}
-              onPlayerSelect={openPlayerCareer}
-            />
+              <TabBar role="group" aria-label="Batting or pitching">
+                <TabBtn
+                  type="button"
+                  $active={activeTab === "batting"}
+                  aria-pressed={activeTab === "batting"}
+                  onClick={() => setActiveTab("batting")}
+                  data-testid="career-stats-batting-tab"
+                >
+                  Batting
+                </TabBtn>
+                <TabBtn
+                  type="button"
+                  $active={activeTab === "pitching"}
+                  aria-pressed={activeTab === "pitching"}
+                  onClick={() => setActiveTab("pitching")}
+                  data-testid="career-stats-pitching-tab"
+                >
+                  Pitching
+                </TabBtn>
+              </TabBar>
+
+              {isEmpty && chosen.games.length > 0 && (
+                <EmptyState data-testid="career-stats-empty-headless-only">
+                  {chosen.games.every(({ isForfeit }) => isForfeit)
+                    ? "Nobody played in these games: they were forfeits."
+                    : "These games have no player stats. Every new game, played or simulated, adds them."}
+                </EmptyState>
+              )}
+
+              {!isEmpty && activeTab === "batting" && sortedBattingRows.length > 0 && (
+                <CareerStatsBattingTable
+                  rows={sortedBattingRows}
+                  sort={battingSort}
+                  onHeaderClick={handleBattingThClick}
+                  onHeaderKeyDown={handleBattingThKeyDown}
+                  onPlayerSelect={openPlayerCareer}
+                  shirtNumbers={shirtNumbers}
+                />
+              )}
+
+              {!isEmpty && activeTab === "pitching" && sortedPitchingRows.length > 0 && (
+                <CareerStatsPitchingTable
+                  rows={sortedPitchingRows}
+                  sort={pitchingSort}
+                  onHeaderClick={handlePitchingThClick}
+                  onHeaderKeyDown={handlePitchingThKeyDown}
+                  onPlayerSelect={openPlayerCareer}
+                  shirtNumbers={shirtNumbers}
+                />
+              )}
+            </>
           )}
         </>
       )}

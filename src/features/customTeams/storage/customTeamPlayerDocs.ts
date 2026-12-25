@@ -1,3 +1,5 @@
+import { parseLook, playerLooks, shirtNumbersAfterMoves } from "@blipit/league";
+
 import type { BallgameDb } from "@storage/db";
 import type { PlayerRecord, TeamPlayer, TeamRoster } from "@storage/types";
 
@@ -66,6 +68,7 @@ function toPlayerRecord(
     isBenchEligible: player.isBenchEligible,
     isPitcherEligible: player.isPitcherEligible,
     jerseyNumber: player.jerseyNumber,
+    look: player.look,
     fingerprint: player.fingerprint,
     createdAt: now,
     updatedAt: now,
@@ -77,6 +80,7 @@ function toPlayerRecord(
       return {
         ...base,
         role: "batter",
+        ...(player.throwingHand !== undefined && { throwingHand: player.throwingHand }),
         batting: player.batting,
       } as PlayerRecord;
     case "pitcher":
@@ -90,8 +94,27 @@ function toPlayerRecord(
 }
 
 /**
+ * How everyone on a roster looks. A player listed without a look has the one they are saved with,
+ * on whatever team that was.
+ */
+async function looksFor(db: BallgameDb, teamId: string, roster: TeamRoster) {
+  const { lineup, bench = [], pitchers } = roster;
+  const everyone = [...lineup, ...bench, ...pitchers];
+  const saved = await db.players.findByIds(everyone.map(({ id }) => id)).exec();
+  const withSaved = (player: TeamPlayer) => ({
+    ...player,
+    look: parseLook(player.look) ?? saved.get(player.id)?.look,
+  });
+  return playerLooks(teamId, {
+    hitters: [...lineup, ...bench].map(withSaved),
+    pitchers: pitchers.map(withSaved),
+  });
+}
+
+/**
  * Writes all players from a roster into the `players` collection using bulkUpsert.
  * Existing docs with matching IDs are updated; new player IDs are inserted.
+ * Every way onto a team ends here, so this is also where everybody gets a shirt number of their own and a look.
  * Returns the Set of player IDs that were written, for use with removeTeamPlayerRecords.
  */
 export async function writePlayerRecords(
@@ -100,10 +123,27 @@ export async function writePlayerRecords(
   roster: TeamRoster,
 ): Promise<Set<string>> {
   const now = new Date().toISOString();
-  const allRecords: PlayerRecord[] = [
-    ...roster.lineup.map((p, i) => toPlayerRecord(p, teamId, "lineup", i, now)),
-    ...(roster.bench ?? []).map((p, i) => toPlayerRecord(p, teamId, "bench", i, now)),
-    ...roster.pitchers.map((p, i) => toPlayerRecord(p, teamId, "pitchers", i, now)),
+  const { lineup, bench = [], pitchers } = roster;
+  const numbers = shirtNumbersAfterMoves(
+    teamId,
+    [...lineup, ...bench, ...pitchers],
+    await fetchTeamPlayers(db, teamId),
+  );
+  const looks = await looksFor(db, teamId, roster);
+  const toRecords = (players: TeamPlayer[], section: PlayerRecord["section"]): PlayerRecord[] =>
+    players.map((player, i) =>
+      toPlayerRecord(
+        { ...player, jerseyNumber: numbers.get(player.id), look: looks.get(player.id) },
+        teamId,
+        section,
+        i,
+        now,
+      ),
+    );
+  const allRecords = [
+    ...toRecords(lineup, "lineup"),
+    ...toRecords(bench, "bench"),
+    ...toRecords(pitchers, "pitchers"),
   ];
   if (allRecords.length > 0) {
     await db.players.bulkUpsert(allRecords);

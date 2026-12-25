@@ -299,19 +299,19 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     expect(download.requested).toEqual([...STUDIO_FILES]);
   });
 
-  test("\u201cNot now\u201d is remembered, and settings still offer the voices", async ({
+  test("\u201cLater\u201d is remembered, and settings still offer the voices", async ({
     page,
     context,
   }) => {
     const download = await serveStudioVoices(context);
     await open3DNewGame(page);
-    await pressIn(page.getByTestId("broadcast-voices"), "Not now");
+    await pressIn(page.getByTestId("broadcast-voices"), "Later");
     await playBall(page);
     await hearMore(page, 1);
     await expect(page.getByTestId("voice-question")).toHaveCount(0);
     const panel = await openSettings(page);
     await expect(panel.getByRole("button", { name: /^Download \(/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Not now" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Later" })).toHaveCount(0);
     await goToNewGame(page);
     await playBall(page);
     await hearMore(page, 1);
@@ -375,9 +375,9 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
 
   test("a stopped download keeps what arrived", async ({ page, context }) => {
     const { download, panel } = await studioGame(page, context);
-    download.hold("af_heart.bin");
+    download.hold("am_eric.bin");
     await pressIn(panel, /^Download \(/);
-    await expect.poll(() => download.requested.at(-1)).toBe("af_heart.bin");
+    await expect.poll(() => download.requested.at(-1)).toBe("am_eric.bin");
     await pressIn(panel, "Stop download");
     await expect(panel.getByRole("button", { name: /^Download \(/ })).toBeVisible();
     download.release();
@@ -385,11 +385,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     const before = download.requested.length;
     await pressIn(panel, /^Download \(/);
     await voiceInUse(panel, "Studio voices");
-    expect(download.requested.slice(before)).toEqual([
-      "af_heart.bin",
-      "model.part0",
-      "model.part1",
-    ]);
+    expect(download.requested.slice(before)).toEqual(["am_eric.bin", "model.part0", "model.part1"]);
   });
 
   for (const how of ["missing", "damaged"] as const) {
@@ -412,11 +408,11 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     context,
   }) => {
     const download = await serveStudioVoices(context);
-    download.hold("af_heart.bin");
+    download.hold("am_eric.bin");
     await open3DNewGame(page);
     const setup = page.getByTestId("broadcast-voices");
     await pressIn(setup, /^Download/);
-    await expect.poll(() => download.requested.at(-1)).toBe("af_heart.bin");
+    await expect.poll(() => download.requested.at(-1)).toBe("am_eric.bin");
     await pressIn(setup, "Stop download");
     download.release();
     download.breakFile("model.part0", "missing");
@@ -529,7 +525,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
         const { connection } = navigator as unknown as { connection: EventTarget };
         Object.assign(connection, { type: now }).dispatchEvent(new Event("change"));
       }, type);
-    download.hold("af_heart.bin");
+    download.hold("am_eric.bin");
     await connect("wifi");
     await expect(setup.getByRole("progressbar")).toBeVisible();
     await connect("cellular");

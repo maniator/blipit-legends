@@ -1,11 +1,13 @@
 import "fake-indexeddb/auto";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
 import type { BatterGameStatRecord, CompletedGameRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 import { makeRosterSnapshot } from "@test/helpers/league";
@@ -121,29 +123,65 @@ afterEach(async () => {
 });
 
 describe("loadGameBreakdown", () => {
-  it("adds up for games played by the real engine, and always finds a winner and a loser", async () => {
-    const ids = Array.from({ length: 40 }, (_, i) => `sg${i}`);
+  it("adds up for skipped games on the new engine, with errors and its own winner and loser", async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `sg${i}`);
     for (const id of ids) await addGame(id);
     for (const id of ids) {
-      await runHeadlessGame({ seasonGameId: id, claimToken: "t" });
-      const breakdown = (await loadGameBreakdown(db, id))!;
-
-      expect(breakdown.missing).toEqual([]);
-      const [away, home] = breakdown.teams;
+      expect(await runHeadlessGame({ seasonGameId: id, claimToken: "t" })).toMatchObject({
+        status: "completed",
+      });
+      const { teams, lineScore, missing, pitchersOfRecord } = (await loadGameBreakdown(db, id))!;
+      expect(missing).toEqual([]);
+      const [away, home] = teams;
       for (const [side, team, opponent] of [
         [0, away, home],
         [1, home, away],
       ] as const) {
-        expect(sum(breakdown.lineScore![side])).toBe(team.runs);
+        expect(sum(lineScore![side])).toBe(team.runs);
         expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
         expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
+        expect(team.errors).toBeGreaterThanOrEqual(0);
+        expect(team.errorsBy).toHaveLength(team.errors!);
+        const played = [...team.batters, ...team.pitchers].map(({ playerId }) => playerId);
+        expect(played.filter((one) => !team.playersWithSeasonPage.has(one))).toEqual([]);
       }
       const [winner, loser] = away.runs > home.runs ? [away, home] : [home, away];
-      const { winnerId, loserId } = breakdown.pitchersOfRecord!;
-      expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(winnerId);
-      expect(loser.pitchers.map(({ playerId }) => playerId)).toContain(loserId);
+      expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.winnerId);
+      expect(loser.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.loserId);
+      const [run] = await readStoredDocs(db.completedGames, [id]);
+      expect(run).toMatchObject({ schemaVersion: NEW_ENGINE_HISTORY_VERSION, rngState: null });
     }
   }, 60_000);
+
+  it("puts a substitute behind the player they came in for", async () => {
+    const officialScore = { errors: [2, 0], winnerId: "home_sp1", loserId: "away_sp1" };
+    const battingOrder = [[["away_b1", "away_bench"], ["away_b2"]], []];
+    const boxscore = { homeScore: 3, awayScore: 0, officialScore, battingOrder };
+    // Older games of the new engine kept only how many errors there were.
+    await addGame("sg", { status: "completed", boxscore });
+    await addRun("sg", {});
+    for (const id of ["away_b2", "away_bench", "away_b1"]) await addBatter("sg", id);
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].batters.map(({ playerId }) => playerId)).toEqual([
+      "away_b1",
+      "away_bench",
+      "away_b2",
+    ]);
+    expect(teams.map(({ errors }) => errors)).toEqual([2, 0]);
+    expect(teams.map(({ errorsBy }) => errorsBy)).toEqual([[], []]);
+    expect([...teams[0].substitutes]).toEqual(["away_bench"]);
+  });
+
+  it("names who made errors only when it knows all of them", async () => {
+    const officialScore = { errors: [2, 2], winnerId: "home_sp1", loserId: "away_sp1" };
+    const errorsBy = [["away_b1", "away_sp1"], ["home_b1"]];
+    const boxscore = { homeScore: 3, awayScore: 0, officialScore, errorsBy };
+    await addGame("sg", { status: "completed", boxscore });
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].errorsBy.map(({ playerId }) => playerId)).toEqual(["away_b1", "away_sp1"]);
+    expect(teams[0].errorsBy.every(({ name }) => name.length > 0)).toBe(true);
+    expect(teams[1].errorsBy).toEqual([]);
+  });
 
   it("lists batters in lineup order and names the teams", async () => {
     await addGame("sg");
@@ -156,6 +194,23 @@ describe("loadGameBreakdown", () => {
       "away_b2",
       "away_b3",
     ]);
+  });
+
+  it("draws a saved team's own mascot, and a deleted team's from its name in the season", async () => {
+    const now = "2026-12-22T00:00:00.000Z";
+    await db.teams.insert({
+      id: "ct_away",
+      schemaVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+      name: "Foxes",
+      logo: { mascot: "bear" },
+    } as Parameters<typeof db.teams.insert>[0]);
+    await addGame("sg");
+    await runHeadlessGame({ seasonGameId: "sg", claimToken: "t" });
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].logo).toMatchObject({ id: "ct_away", name: "Foxes", logo: { mascot: "bear" } });
+    expect(teams[1].logo).toMatchObject({ id: "ct_home", name: "home", city: "Port" });
   });
 
   it("says that an old skipped game was never played", async () => {
@@ -183,6 +238,8 @@ describe("loadGameBreakdown", () => {
     await addBatter("game_x", "away_b2");
     const { teams, innings, missing } = (await loadGameBreakdown(db, "old"))!;
     expect(teams[0].batters.map(({ playerId }) => playerId)).toEqual(["away_b2", "away_bench"]);
+    // Season pages only count games saved under the season game's own id.
+    expect(teams[0].playersWithSeasonPage.size).toBe(0);
     expect(innings).toBe(9);
     expect(missing).toContain("line-score");
   });

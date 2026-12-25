@@ -14,6 +14,9 @@ const LINER = 1.9;
 /** Metres from the plate inside which the middle infielders are up close. */
 const PLAYED_IN = 34;
 
+/** Metres from the plate beyond which a fly comes down near the wall, or over it. */
+const TO_THE_WALL = 95;
+
 /** Seconds to spare a runner wants before trying for a bag nobody makes them take. */
 const daylight = (view: FieldView, me: Runner, next: Bag): number => {
   const grounder = view.ball.mode === "batted" && !view.caught && me.from !== 0;
@@ -57,6 +60,12 @@ export const runnerBrain = (
     // A high one that comes down near the infield is as good as caught, whoever takes it.
     const down = ballAt(ball.path, ball.path.startTick + ball.path.lands);
     if (hang > 2.4 && since < hang && hypot(down.x, down.z) < 62) return home ? STAY : BACK;
+    if (since < hang && hypot(down.x, down.z) > TO_THE_WALL) {
+      // Nobody knows yet whether it is caught, off the wall or gone. There is time for all three
+      // from third by tagging up, and from first by waiting on the way to second.
+      if (me.from === 3) return home ? STAY : BACK;
+      if (me.from === 1 && read.shortBy < 1) return off < 18 ? GO : off > 21 ? BACK : STAY;
+    }
     if (read.inAir) {
       // It should be caught: tag up when it is deep enough, otherwise wait a few steps off.
       const deep = hypot(read.meetAt[0], read.meetAt[1]);
@@ -106,7 +115,7 @@ export const runnerBrain = (
         };
   if (me.from === 3 && !careful && !view.caught && pairs && upMiddle)
     return go(Math.max(likely, 0.95));
-  const need = daylight(view, me, next);
+  const need = daylight(view, me, next) - view.dares;
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
     return go();

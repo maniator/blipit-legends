@@ -75,7 +75,7 @@ export const handleDecisionsAction = (
     case "set_pinch_hitter_strategy": {
       const ph = action.payload as Strategy;
       const battingTeam = state.teamLabels[state.atBat as 0 | 1];
-      log(`${battingTeam} manager: Pinch hitter in — playing ${ph} strategy.`);
+      log(`${battingTeam} manager: Pinch hitter in, playing ${ph} strategy.`);
       const result = { ...state, pinchHitterStrategy: ph, pendingDecision: null };
       return withDecisionLog(state, result, `${state.pitchKey}:pinch:${ph}`);
     }

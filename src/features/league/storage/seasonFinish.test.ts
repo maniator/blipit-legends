@@ -4,9 +4,12 @@
  */
 import "fake-indexeddb/auto";
 
+import { HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
+import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
+import { sendEvent } from "@shared/utils/analytics";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +20,7 @@ import { makeGameSummary, makeRosterSnapshot } from "@test/helpers/league";
 import { makeLeagueStore } from "./leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "./types";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
@@ -51,10 +55,11 @@ const pendingCount = async () =>
 
 const standingsLeader = async () => {
   const games = await store.getSeasonGames(SEASON_ID, "completed");
-  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C])[0].seasonTeamId;
+  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C], 1)[0].seasonTeamId;
 };
 
 beforeEach(async () => {
+  vi.mocked(sendEvent).mockClear();
   db = await createTestDb(getRxStorageMemory());
   vi.mocked(getDb).mockResolvedValue(db);
   store = makeLeagueStore(() => Promise.resolve(db));
@@ -144,6 +149,11 @@ describe("season finish", () => {
     await applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 1, awayScore: 5 }));
 
     expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: B });
+    // Settling it again, as another tab may, is no second finish.
+    await completeSeasonIfFinished(db, SEASON_ID);
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["league_finished", { teams: 2, games: expect.any(Number) }],
+    ]);
   });
 
   it("crowns a champion for a season already left without one, on the next simulated day", async () => {
@@ -167,6 +177,7 @@ describe("season finish", () => {
     await applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 4, awayScore: 0 }));
 
     expect((await readSeason()).status).toBe("abandoned");
+    expect(sendEvent).not.toHaveBeenCalled();
   });
 
   it("keeps the result when completing the season fails", async () => {
@@ -182,4 +193,30 @@ describe("season finish", () => {
     expect((await db.seasonGames.findOne("sg_1").exec())?.status).toBe("completed");
     vi.restoreAllMocks();
   });
+});
+
+it.each([
+  { rulesetVersion: HEAD_TO_HEAD_RULESET - 1, champion: A, reason: "run differential" },
+  { rulesetVersion: HEAD_TO_HEAD_RULESET, champion: USER, reason: "the game between them" },
+])("settles a tie for the title by $reason (rules $rulesetVersion)", async (rules) => {
+  await (await db.seasons.findOne(SEASON_ID).exec())!.patch({
+    rulesetVersion: rules.rulesetVersion,
+  });
+  await db.seasonGames.find().remove();
+  const results = [
+    ["tie1", USER, 2, 1, A],
+    ["tie2", B, 1, 0, USER],
+    ["tie3", A, 20, 0, B],
+    ["tie4", USER, 1, 0, C],
+    ["tie5", A, 1, 0, C],
+  ] as const;
+  for (const [day, [id, home, homeScore, awayScore, away]] of results.entries()) {
+    await addGame(id, day, home, away);
+    const game = (await db.seasonGames.findOne(id).exec())!;
+    await game.patch({ status: "completed", boxscore: { homeScore, awayScore } });
+  }
+
+  await completeSeasonIfFinished(db, SEASON_ID);
+
+  expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: rules.champion });
 });

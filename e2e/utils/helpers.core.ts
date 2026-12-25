@@ -191,6 +191,10 @@ export interface GameConfig {
   managedTeam?: "0" | "1";
   /** Teams to import and play with. The default pair has no bench and one pitcher each. */
   teamsFixture?: string;
+  /** For a page that can't load the new engine, so the game starts on the earlier one. */
+  withoutNewEngine?: boolean;
+  /** Ids of the visitors and the home team in the default fixture. Without it the screen picks, not always the same way. */
+  teams?: readonly [away: string, home: string];
 }
 
 export async function configureNewGame(page: Page, options: GameConfig = {}): Promise<void> {
@@ -203,6 +207,15 @@ export async function configureNewGame(page: Page, options: GameConfig = {}): Pr
   }
   if (options.managedTeam !== undefined) {
     await page.locator(`input[name="managed"][value="${options.managedTeam}"]`).check();
+  }
+  if (options.teams) {
+    const [away, home] = ["away", "home"].map((side) =>
+      page.getByTestId(`new-game-custom-${side}-team-select`),
+    );
+    // A team can't play itself, so a third one makes room when the two are the wrong way round.
+    await away.selectOption("e2e_summary_team");
+    await home.selectOption(options.teams[1]);
+    await away.selectOption(options.teams[0]);
   }
 }
 
@@ -252,4 +265,14 @@ export function playerRow(page: Page, name: string) {
  */
 export function playerRowButton(page: Page, name: string) {
   return playerRow(page, name).getByRole("button", { name, exact: true });
+}
+
+/** Answers the window that asks before something is deleted. It ignores a tap right after it opens. */
+export async function goAhead(page: Page): Promise<void> {
+  const button = page.getByTestId("confirm-window-go-ahead");
+  await expect(button).toBeVisible();
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 1_000 });
+    await expect(button).toHaveCount(0, { timeout: 200 });
+  }).toPass({ timeout: 10_000 });
 }

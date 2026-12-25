@@ -10,7 +10,7 @@ import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
-export const ENGINE_VERSION = "1";
+export const ENGINE_VERSION = "3";
 
 export const createGame = (setup: Setup): Game => {
   for (const sheet of setup.teams) {
@@ -152,6 +152,7 @@ const finishPlay = (work: Work): void => {
     errors: play?.errors ?? [],
     launch: play?.launch ?? null,
     landing: play?.landing ?? null,
+    ...(play?.robbed && { robbed: play.robbed }),
     fieldedBy: play?.fieldedBy ?? null,
     track: play?.track ?? null,
     after: {

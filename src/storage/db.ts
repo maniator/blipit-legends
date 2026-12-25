@@ -5,6 +5,8 @@ import {
   pitcherGameStatsV1CollectionConfig,
 } from "@feat/careerStats/storage/schemaV1";
 import { restoreTeamsMissingNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+import { fillLooks } from "@feat/customTeams/storage/fillLooks";
+import { fillShirtNumbers } from "@feat/customTeams/storage/fillShirtNumbers";
 import {
   playersV1CollectionConfig,
   teamsV1CollectionConfig,
@@ -39,6 +41,7 @@ import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 // Required for any collection that specifies `migrationStrategies`.
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
+import { watchOpening, watchWrites } from "./deviceSpace";
 import type {
   BatterGameStatRecord,
   CompletedGameRecord,
@@ -84,6 +87,26 @@ async function restoreHiddenTeams(db: BallgameDb): Promise<void> {
     if (restored > 0) appLog.log(`[db] Restored ${restored} team(s) hidden from the team lists.`);
   } catch (err: unknown) {
     appLog.warn("[db] Failed to restore hidden teams; will retry on next load:", err);
+  }
+}
+
+/** Saves a shirt number for players who have none. Like above, a failure waits for the next load. */
+async function giveShirtNumbers(db: BallgameDb): Promise<void> {
+  try {
+    const given = await fillShirtNumbers(db.players);
+    if (given > 0) appLog.log(`[db] Gave ${given} player(s) a shirt number.`);
+  } catch (err: unknown) {
+    appLog.warn("[db] Failed to save shirt numbers; will retry on next load:", err);
+  }
+}
+
+/** Saves how players look who have no look yet. A failure waits for the next load. */
+async function giveLooks(db: BallgameDb): Promise<void> {
+  try {
+    const given = await fillLooks(db.players);
+    if (given > 0) appLog.log(`[db] Saved how ${given} player(s) look.`);
+  } catch (err: unknown) {
+    appLog.warn("[db] Failed to save how players look; will retry on next load:", err);
   }
 }
 
@@ -170,6 +193,8 @@ async function initDb(
     await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
     await upgradeCollections(db);
     await restoreHiddenTeams(db);
+    await giveShirtNumbers(db);
+    await giveLooks(db);
     return db;
   } catch (err) {
     // Best-effort cleanup: close partially initialized instances so retries do
@@ -202,7 +227,7 @@ export const subscribeToDbUpgradeError = (listener: () => void): (() => void) =>
 /**
  * FOR TESTS ONLY — closes the cached singleton DB and resets the promise so
  * the next `getDb()` call creates a fresh database instance. This allows test
- * isolation without full module reloads, keeping OPEN_COLLECTIONS count < 16.
+ * isolation without full module reloads or exceeding RxDB's collection limit.
  */
 export const _resetDbSingletonForTests = async (): Promise<void> => {
   if (dbPromise) {
@@ -242,7 +267,7 @@ const isUpgradeFailure = (err: unknown): boolean => {
  * each other's way. A second tab waits, and then finds the upgrade finished.
  */
 const openAlone = async (): Promise<BallgameDb> => {
-  const open = () => initDb(getRxStorageDexie());
+  const open = () => watchOpening(() => initDb(watchWrites(getRxStorageDexie())));
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   return locks ? await locks.request("ballgame-open-db", open) : open();
 };

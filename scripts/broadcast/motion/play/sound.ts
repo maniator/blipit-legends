@@ -1,6 +1,6 @@
 /** Plays the stadium sound of a planned play at normal speed and records it. */
-import { createStadiumAudio } from "@feat/broadcast/audio";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import { createStadiumAudio } from "@blipit/broadcast/audio";
+import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
 /** Seconds for the clips to load and the crowd to settle before the recording starts. */
 const WARM_UP = 6;

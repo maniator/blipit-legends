@@ -31,12 +31,14 @@ async function createAndSaveTeam(
   });
   await page.getByTestId("custom-team-name-input").fill(name);
   await page.getByTestId("custom-team-save-button").click();
-  await expect(page.getByText(name)).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
+    timeout: 5_000,
+  });
   await page.getByTestId("manage-teams-back-button").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
 
-test.describe("Starting pitcher selector — New Game dialog", { tag: "@desktop-only" }, () => {
+test.describe("Starting pitcher selector — Exhibition Setup page", { tag: "@desktop-only" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
     await disableAnimations(page);
@@ -51,7 +53,7 @@ test.describe("Starting pitcher selector — New Game dialog", { tag: "@desktop-
       page.getByTestId("new-game-custom-away-team-select").locator("option"),
     ).toHaveCount(2, { timeout: 5_000 });
 
-    // "None — just watch" is the default; pitcher selector should not appear
+    // "None, just watch" is the default; pitcher selector should not appear
     await expect(page.getByTestId("starting-pitcher-select")).not.toBeVisible();
   });
 

@@ -86,7 +86,26 @@ export type PitcherLogEntry = {
   walksAllowed: number;
   strikeoutsRecorded: number;
   runsAllowed: number;
+  /**
+   * Whether the other team tied the game or went ahead while this pitcher was in. Absent in games
+   * of today's engine and in older saves.
+   */
+  gaveUpLead?: boolean;
+  /** How many runners were on base when this pitcher came in. Absent in the same games. */
+  runnersOnEntry?: number;
   /** Runs in `runsAllowed` that scored because of errors. Absent in older saves. */
   unearnedRuns?: number;
   homersAllowed: number;
 };
+
+/** One line of the play-by-play: a finished turn at bat, a steal, a run or a new player. */
+export interface PlayLine {
+  inning: number;
+  /** 0 = top (away bats), 1 = bottom (home bats). */
+  half: 0 | 1;
+  /** The scorer's short form, such as "1B" or "K". */
+  tag: string;
+  /** Who did what, by name, without a full stop. */
+  text: string;
+  runs: number;
+}

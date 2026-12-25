@@ -8,7 +8,10 @@ import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
-import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
+import { type HomeLeagues, loadHomeLeagues } from "@feat/leagues/utils/homeLeagues";
+import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { appLog } from "@shared/utils/logger";
 import {
   createBrowserRouter,
@@ -19,7 +22,7 @@ import {
 } from "react-router";
 
 import { getDb } from "@storage/db";
-import type { AppShellOutletContext, SeasonRecord } from "@storage/types";
+import type { AppShellOutletContext } from "@storage/types";
 
 const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerStatsPage"));
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
@@ -46,32 +49,27 @@ function LazyRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** What home showed last, so that coming back doesn't start with an empty card. */
+let shownLeagues: HomeLeagues | undefined;
+
 /** Route element for `/` — reads navigation callbacks from AppShell outlet context. */
 function HomeRoute() {
   const ctx = useOutletContext<AppShellOutletContext>();
   const navigate = useNavigate();
 
-  const [activeSeasonId, setActiveSeasonId] = React.useState<string | null>(null);
-  const [activeSeasonLabel, setActiveSeasonLabel] = React.useState<string | null>(null);
+  const [leagues, setLeagues] = React.useState(shownLeagues);
 
   React.useEffect(() => {
     getDb()
-      .then(async (db) => {
-        const docs = await db.seasons.find({ selector: { status: "active" } }).exec();
-        if (docs.length > 0) {
-          const s = docs[0].toJSON() as unknown as SeasonRecord;
-          setActiveSeasonId(s.id);
-          const totalGameDays = getTotalGameDays(s.preset, s.seasonLength);
-          const displayDay = Math.min(s.currentGameDay + 1, totalGameDays);
-          setActiveSeasonLabel(`${s.name} · day ${displayDay} / ${totalGameDays}`);
-        } else {
-          setActiveSeasonId(null);
-          setActiveSeasonLabel(null);
-        }
+      .then(loadHomeLeagues)
+      .then((found) => {
+        shownLeagues = found;
+        setLeagues(found);
       })
-      .catch(() => {
-        setActiveSeasonId(null);
-        setActiveSeasonLabel(null);
+      .catch((err: unknown) => {
+        appLog.warn("[home] could not read the leagues:", err);
+        // Both ways on stay open.
+        setLeagues({ inPlay: [], hasPastSeasons: true });
       });
   }, []);
 
@@ -84,12 +82,16 @@ function HomeRoute() {
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
       onCareerStats={ctx.hasCareerStats ? ctx.onCareerStats : undefined}
-      activeSeasonId={activeSeasonId}
-      activeSeasonLabel={activeSeasonLabel}
-      onContinueSeason={
-        activeSeasonId !== null ? () => navigate(`/leagues/${activeSeasonId}`) : undefined
-      }
-      onStartLeague={() => navigate("/leagues")}
+      leagues={leagues}
+      onContinueSeason={(id) => {
+        rememberLeagueOpenedFrom("home");
+        navigate(`/leagues/${id}`);
+      }}
+      onOpenLeagues={() => navigate("/leagues")}
+      onStartLeague={() => {
+        rememberLeagueOpenedFrom("home");
+        navigate("/leagues/new");
+      }}
     />
   );
 }
@@ -120,10 +122,18 @@ function GameRoute() {
 const resetStaleGamesLoader = async (): Promise<null> => {
   try {
     // When games are being played nothing is stale, and the page should not wait for them.
+    let isBusy = true;
     await withSeasonLockIfFree(async () => {
+      isBusy = false;
       await resetStaleInProgressGames();
       await settleActiveSeasons(await getDb());
     });
+    const db = await getDb();
+    const counted = countFinishedLeagueGames(db).catch((err: unknown) => {
+      appLog.warn("[leagues loader] could not count finished league games:", err);
+    });
+    if (!isBusy) await counted;
+    await noteKeptEngineGames(db);
   } catch (err) {
     appLog.warn("[leagues loader] could not recover interrupted season games:", err);
   }

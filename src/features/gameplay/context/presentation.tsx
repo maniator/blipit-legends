@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue } from "./gameStateTypes";
 import { GameContext, useAuthoritativeGameContext, usePlayEvents } from "./index";
+import { playLinesOf } from "./playLines";
 
 /**
  * Lets a view that takes real time to show a play (3D Broadcast) hold back what everything
@@ -16,12 +17,16 @@ export interface PresentationSource {
     revealedSeq: number;
     /** Nothing is left to show. */
     settled: boolean;
+    /** Set while the teams are introduced: nothing is on its way that a change could miss. */
+    pregame?: unknown;
   };
 }
 
 export interface PresentationGate {
   /** Everything simulated so far has been shown, so the next pitch may be thrown. */
   ready: boolean;
+  /** The manager's changes count at once: no pitch is on the screen or on its way there. */
+  open: boolean;
   /** Outcomes are settled without being acted out. */
   instant: boolean;
   /** Someone needs the game to stand still between pitches. */
@@ -66,6 +71,8 @@ export const PresentationProvider: React.FunctionComponent<{
   const waiting = shown ? events.find((event) => event.seq > shown.revealedSeq) : undefined;
   const ready = shown !== null && !waiting && shown.settled;
 
+  const open = ready || (shown !== null && !waiting && Boolean(shown.pregame));
+
   // Log lines have no event of their own; hold back whatever was added since the last reveal.
   const publicLog = React.useRef(live.log);
   React.useEffect(() => {
@@ -73,13 +80,20 @@ export const PresentationProvider: React.FunctionComponent<{
   }, [active, waiting, live.log]);
 
   let value: ContextValue = live;
+  // Older saves and new games have no lines yet, and must not show those of the live game.
   if (active && waiting)
-    value = { ...live, ...waiting.before, pendingDecision: null, log: publicLog.current };
+    value = {
+      ...live,
+      ...waiting.before,
+      plays: playLinesOf(waiting.before),
+      pendingDecision: null,
+      log: publicLog.current,
+    };
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
   const gate = React.useMemo(
-    () => (active ? { ready, instant, held, hold, attach } : null),
-    [active, ready, instant, held, hold],
+    () => (active ? { ready, open, instant, held, hold, attach } : null),
+    [active, ready, open, instant, held, hold],
   );
 
   return (

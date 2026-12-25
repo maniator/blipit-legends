@@ -34,18 +34,13 @@ vi.mock("@storage/db", () => ({
   }),
 }));
 
-vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
-  GameHistoryStore: {
-    getTeamCareerBattingStats: async () => [],
-    getTeamCareerPitchingStats: async () => [],
-    getTeamCareerSummary: async () => null,
-    getTeamBattingLeaders: async () => ({ hrLeader: null, avgLeader: null, rbiLeader: null }),
-    getTeamPitchingLeaders: async () => ({
-      eraLeader: null,
-      savesLeader: null,
-      strikeoutsLeader: null,
-    }),
-  },
+vi.mock("@feat/careerStats/storage/careerGames", () => ({
+  loadCareerGames: async (teamIds: string[]) => ({
+    seasons: [],
+    seasonTeams: [],
+    gamesOf: new Map(teamIds.map((id) => [id, []])),
+  }),
+  loadTeamLines: async () => ({ batting: [], pitching: [] }),
 }));
 
 import CareerStatsPage from "@feat/careerStats/pages/CareerStatsPage";

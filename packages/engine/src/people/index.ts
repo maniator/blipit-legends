@@ -12,6 +12,8 @@ import type {
 } from "../contract";
 import { clamp } from "../math";
 
+export { type Arsenal, arsenalOf, kindsOf, PITCH_KINDS, type Weapon } from "./arsenal";
+
 export const FIELD_SPOTS = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;
 export const isOutfield = (spot: string): boolean =>
   spot === "LF" || spot === "CF" || spot === "RF";
@@ -26,7 +28,11 @@ export const playerOf = (setup: Setup, side: Side, id: PlayerId): Player => {
 export const batSide = (batter: Player, pitcher: Player): Hand =>
   batter.bats === "S" ? (pitcher.throws === "R" ? "L" : "R") : batter.bats;
 
-const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
+/** From 0, fresh, to 1. */
+export const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
+
+/** Turns at bat that stamina adds or takes away, at the same points as in Manager Mode's prompt. */
+const staminaSteps = (size: number): number => (size < 1 ? 0 : size < 5 ? 1 : 2);
 
 /**
  * Ratings at the plate. A hitter who starts the day worn out is about 5% worse. From the fourth
@@ -34,7 +40,7 @@ const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1)
  */
 export const battingRatings = (player: Player, turns = 0): Ratings => {
   const { contact, power, stamina } = player.ratings;
-  const fresh = 3 + Math.sign(stamina) * Math.round(Math.abs(stamina) / 10);
+  const fresh = 3 + Math.sign(stamina) * staminaSteps(Math.abs(stamina));
   const long = Math.min(8, Math.max(0, turns - fresh));
   const lost = 4 * tired(player);
   if (lost === 0 && long === 0) return player.ratings;
@@ -59,7 +65,7 @@ export const fieldSpeed = runSpeed;
 
 /** Good gloves stand out more than poor ones, who are still professionals. */
 const glove = ({ ratings: { fielding } }: Player): number =>
-  fielding > 0 ? Math.min(fielding, 20) : Math.max(fielding, -20) * 0.55;
+  fielding > 0 ? Math.min(fielding, 20) * 0.85 : Math.max(fielding, -20) * 0.62;
 
 /** Until players have an arm rating of their own, the spot sets most of it. */
 const ARM: Record<FieldSpot, number> = {

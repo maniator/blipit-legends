@@ -1,5 +1,6 @@
-import { seededRandom } from "../base";
-import { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
+import { seededRandom, shuffle } from "../base";
+import { CITIES, NICKNAMES } from "./nameConstants";
+import { createPlayerNamer } from "./playerNames";
 import { BATTING_POSITIONS } from "./positions";
 import { splitBudgetNatural } from "./splitBudgetNatural";
 import { HITTER_BAT_BUDGET, PITCHER_STAT_CAP } from "./statCaps";
@@ -38,15 +39,6 @@ const seedToNumber = (seed: string | number): number => {
 const pickFrom = <T>(rng: () => number, arr: ReadonlyArray<T>): T =>
   arr[Math.floor(rng() * arr.length)];
 
-/** Fisher-Yates in-place shuffle using the seeded RNG. Returns the same array. */
-const shuffle = <T>(rng: () => number, arr: T[]): T[] => {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-};
-
 export function generateDefaultCustomTeamDraft(seed: string | number): CustomTeamDraft {
   const rng = seededRandom(seedToNumber(seed));
 
@@ -61,21 +53,7 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
     return "S";
   };
 
-  /** Pick a full name that hasn't been used yet; retries on collision. */
-  const usedNames = new Set<string>();
-  const pickUniqueName = (): string => {
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const name = `${pickFrom(rng, FIRST_NAMES)} ${pickFrom(rng, LAST_NAMES)}`;
-      if (!usedNames.has(name.toLowerCase())) {
-        usedNames.add(name.toLowerCase());
-        return name;
-      }
-    }
-    // Fallback: suffix with slot index — practically unreachable with 676 combos and ≤18 players.
-    const name = `${pickFrom(rng, FIRST_NAMES)} ${pickFrom(rng, LAST_NAMES)} ${usedNames.size + 1}`;
-    usedNames.add(name.toLowerCase());
-    return name;
-  };
+  const nextName = createPlayerNamer(String(seedToNumber(seed))).startTeam();
 
   /** Generate batting stats using the full HITTER_BAT_BUDGET budget, distributed naturally. */
   const randBatterStats = (): {
@@ -111,7 +89,7 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
 
   const lineup: GeneratedPlayer[] = Array.from({ length: 9 }, (_, i) => ({
     id: `p_${seed}_L${i}`,
-    name: pickUniqueName(),
+    name: nextName(),
     role: "batter" as const,
     position: shuffledPositions[i] ?? "DH",
     handedness: pickHandedness(),
@@ -123,7 +101,7 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
   const benchPositionPool = shuffle(rng, [...BATTING_POSITIONS]);
   const bench: GeneratedPlayer[] = Array.from({ length: 4 }, (_, i) => ({
     id: `p_${seed}_B${i}`,
-    name: pickUniqueName(),
+    name: nextName(),
     role: "batter" as const,
     position: benchPositionPool[i % benchPositionPool.length],
     handedness: pickHandedness(),
@@ -137,7 +115,7 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
     const pitchingRole: "SP" | "RP" | "SP/RP" = i === 0 ? "SP" : bullpenRoles[i - 1];
     return {
       id: `p_${seed}_P${i}`,
-      name: pickUniqueName(),
+      name: nextName(),
       role: "pitcher" as const,
       position: i === 0 ? "SP" : "RP",
       pitchingRole,
@@ -158,14 +136,14 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
   };
 }
 
-/**
- * Derives a deterministic 2–3 char abbreviation from city + nickname.
- * Strategy:
- * - 3+ word city: first letter of each of the first 3 words.
- * - 2-word city: first letter of each word + first letter of nickname.
- * - Single-word city: first 2 letters of city + first letter of nickname.
- */
-export function makeAbbreviation(city: string, nickname: string): string {
+/** Letters that nobody wants on a cap. */
+const EMBARRASSING = new Set(
+  "ASS BUM CUM DIE FAG FAT FUC FUK GAY HOE JAP KKK NIG PEE PIS POO PUS SEX SHT SOB STD TIT WTF".split(
+    " ",
+  ),
+);
+
+const firstLetters = (city: string, nickname: string): string => {
   const cityWords = city.trim().toUpperCase().split(/\s+/).filter(Boolean);
   const nickChar = nickname.trim().toUpperCase()[0] ?? "X";
   if (cityWords.length >= 3) {
@@ -179,5 +157,26 @@ export function makeAbbreviation(city: string, nickname: string): string {
   }
   // Single-word city: first 2 letters of city + first letter of nickname
   const c = cityWords[0] ?? "X";
-  return (c.slice(0, 2) + nickname.trim().toUpperCase()[0]).slice(0, 3);
+  return (c.slice(0, 2) + nickChar).slice(0, 3);
+};
+
+/** The first letters of one name, without spelling something embarrassing. */
+export const wordAbbreviation = (name: string): string => {
+  const letters = name.toUpperCase().replace(/ /g, "");
+  const start = letters.slice(0, 3);
+  return EMBARRASSING.has(start) ? letters.slice(0, 2) : start;
+};
+
+/**
+ * Derives a deterministic 2–3 char abbreviation from city + nickname.
+ * Strategy:
+ * - 3+ word city: first letter of each of the first 3 words.
+ * - 2-word city: first letter of each word + first letter of nickname.
+ * - Single-word city: first 2 letters of city + first letter of nickname.
+ * - Letters that spell something embarrassing: first 3 letters of nickname.
+ */
+export function makeAbbreviation(city: string, nickname: string): string {
+  const letters = firstLetters(city, nickname);
+  if (!EMBARRASSING.has(letters)) return letters;
+  return wordAbbreviation(nickname + letters);
 }

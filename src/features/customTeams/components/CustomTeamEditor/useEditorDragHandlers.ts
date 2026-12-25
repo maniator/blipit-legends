@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import type { DragEndEvent } from "@dnd-kit/core";
-import { KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
+import { closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
@@ -9,6 +9,19 @@ import type { EditorAction, EditorPlayer } from "./editorState";
 /** Sentinel droppable IDs for empty lineup/bench sections. */
 export const LINEUP_DROPPABLE_ID = "lineup-droppable";
 export const BENCH_DROPPABLE_ID = "bench-droppable";
+
+/** Aims at players. A list itself only counts while nobody is on it. */
+export const closestPlayer: CollisionDetection = (args) => {
+  const { droppableContainers } = args;
+  const isEmpty = (id: string) =>
+    !droppableContainers.some(({ data }) => data.current?.sortable?.containerId === id);
+  return closestCenter({
+    ...args,
+    droppableContainers: droppableContainers.filter(
+      ({ id }) => (id !== LINEUP_DROPPABLE_ID && id !== BENCH_DROPPABLE_ID) || isEmpty(`${id}`),
+    ),
+  });
+};
 
 type Options = {
   lineup: EditorPlayer[];

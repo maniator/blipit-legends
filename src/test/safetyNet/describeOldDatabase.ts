@@ -11,6 +11,14 @@
  * fix the code. If a change renames or replaces a field on purpose, translate the recorded rows here,
  * in the same pull request, and leave the recordings alone.
  */
+import type { PlayerLook } from "@blipit/league";
+import {
+  finalGameNumber,
+  hasPlayoffs,
+  isShirtNumber,
+  parseLook,
+  PLAYER_FACES,
+} from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
@@ -49,12 +57,18 @@ interface RecordedDatabase {
 }
 
 interface Recording {
-  epoch: string;
+  /** The marker that older versions kept beside the database. */
+  epoch?: string;
   databases: RecordedDatabase[];
 }
 
 const RECORDINGS = path.join(__dirname, "databases");
 const TIMEOUT_MS = 60_000;
+/** Every game left in the season is played pitch by pitch, over a minute on a slow GitHub machine. */
+const SEASON_TIMEOUT_MS = 240_000;
+
+/** The app has a place for these, but nothing in it writes them yet. */
+const MAY_BE_EMPTY = ["engineGames", "engineEvents"];
 
 /** Deleted rows stay in the store, marked "1". */
 const STILL_THERE = "0";
@@ -113,13 +127,15 @@ function expectRecorded(file: string, value: unknown): void {
  * Call it from one test file per recording: the database library can't open a database again after
  * closing it in the same process, so the tests below share one, and each file gets its own process.
  */
+type OldLook = Omit<Partial<PlayerLook>, "height" | "beard"> & { height: number; beard: number[] };
+
 export function describeOldDatabase(name: string): void {
   describe(`the database recorded on ${name}`, () => {
     const file = path.join(RECORDINGS, `${name}.json`);
     const recording = JSON.parse(readFileSync(file, "utf8")) as Recording;
 
     beforeAll(async () => {
-      localStorage.setItem("ballgame:schemaEpoch", recording.epoch);
+      if (recording.epoch) localStorage.setItem("ballgame:schemaEpoch", recording.epoch);
       await Promise.all(recording.databases.map(restore));
     });
 
@@ -130,7 +146,8 @@ export function describeOldDatabase(name: string): void {
       async () => {
         const db = await getDb();
         for (const [collection, recorded] of recordedRows(recording)) {
-          expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
+          if (!MAY_BE_EMPTY.includes(collection))
+            expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
           const docs = await db[collection].find().exec();
           const rows = docs.map((doc) => doc.toJSON() as unknown as Row);
           expect(rows.length, collection).toBe(recorded.length);
@@ -174,6 +191,7 @@ export function describeOldDatabase(name: string): void {
           standings: deriveStandings(
             seasonGames,
             seasonTeams.map((team) => team.id),
+            season.rulesetVersion,
           ),
           careers: await Promise.all(
             [...new Set(teamsWithGames)].sort().map(async (id) => ({
@@ -198,27 +216,67 @@ export function describeOldDatabase(name: string): void {
       TIMEOUT_MS,
     );
 
+    it("has a shirt number saved for every player, different within each team", async () => {
+      const players = await (await getDb()).players.find().exec();
+      const shirts = players.map(({ teamId, jerseyNumber }) => `${teamId} ${jerseyNumber}`);
+      expect(players.every(({ jerseyNumber }) => isShirtNumber(jerseyNumber))).toBe(true);
+      expect(new Set(shirts).size).toBe(players.length);
+    });
+
+    it("has a look saved for every player, with a face that no teammate has", async () => {
+      const players = await (await getDb()).players.find().exec();
+      expect(players.every(({ look }) => parseLook(look))).toBe(true);
+      const faces = players.map(({ teamId, look }) => `${teamId} ${look!.face}`);
+      // Only relievers may share one, on a team with more players than there are faces.
+      const teams = new Set(players.map(({ teamId }) => teamId));
+      const crowded = [...teams].reduce((over, id) => {
+        const size = players.filter(({ teamId }) => teamId === id).length;
+        return over + Math.max(0, size - PLAYER_FACES.length);
+      }, 0);
+      expect(new Set(faces).size).toBe(players.length - crowded);
+    });
+
+    const looks = path.join(RECORDINGS, `${name}.looks.json`);
+    it.runIf(existsSync(looks))("keeps the looks that 3D gave before they were saved", async () => {
+      // Worked out by the game as it was before looks were saved (f9696975). Saving rounds to 0.01.
+      const before = JSON.parse(readFileSync(looks, "utf8")) as Record<string, OldLook>;
+      const players = await (await getDb()).players.find().exec();
+      expect(players).toHaveLength(Object.keys(before).length);
+      for (const { id, look } of players) {
+        const { height, beard, ...rest } = before[id];
+        expect(look).toMatchObject(rest);
+        expect(look!.height).toBeCloseTo(height, 1);
+        const { goatee, full, scruff } = look!.beard;
+        [goatee, full, scruff].forEach((is, i) => expect(is).toBeCloseTo(beard[i], 1));
+      }
+    });
+
     // Last, because it changes the database.
     it(
       "can finish its league",
       async () => {
         const { id } = (await LeagueStore.getActiveSeason())!;
-        const games = await LeagueStore.getSeasonGames(id);
-        const days = new Set(games.map((game) => game.gameDay)).size;
-        for (let day = 0; day < days; day++) await LeagueStore.simulateNextDay(id);
+        const planned = await LeagueStore.getSeasonGames(id);
+        await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
 
         const season = await (await getDb()).seasons.findOne(id).exec();
         const finished = await LeagueStore.getSeasonGames(id, "completed");
         const teams = await LeagueStore.getSeasonTeams(id);
+        const finals = finished.filter((game) => finalGameNumber(game) !== null);
+        const decider = finals.sort((a, b) => a.gameDay - b.gameDay).at(-1);
+        // The winner of the final's last game, or first place in seasons without a final.
         const [champion] = deriveStandings(
-          finished,
+          decider ? [{ ...decider, id: "decider" }] : finished,
           teams.map((team) => team.id),
+          season!.rulesetVersion,
         );
+        expect(finals.length > 0, "a final only where one is planned").toBe(hasPlayoffs(season!));
+        expect(finished.length - finals.length).toBeGreaterThanOrEqual(planned.length);
         expect(season?.status).toBe("complete");
         expect(season?.championTeamId).toBe(champion.seasonTeamId);
-        expect(finished).toHaveLength(games.length);
+        expect(finished).toHaveLength((await LeagueStore.getSeasonGames(id)).length);
       },
-      TIMEOUT_MS,
+      SEASON_TIMEOUT_MS,
     );
   });
 }

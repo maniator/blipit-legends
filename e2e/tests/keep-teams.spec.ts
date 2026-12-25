@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createAutogenSeason } from "../utils/helpers";
+import { createAutogenSeason, goAhead } from "../utils/helpers";
 
 /** Teams are there when they should be, and stay when something still needs them. */
 test.describe("Keeping teams", () => {
@@ -25,11 +25,11 @@ test.describe("Keeping teams", () => {
       const teams = page.getByTestId("custom-team-list-item");
       await expect(teams).toHaveCount(8, { timeout: 15_000 });
 
-      page.on("dialog", (dialog) => dialog.accept());
       await teams.last().getByTestId("custom-team-delete-button").click();
+      await goAhead(page);
 
       const reason = teams.last().getByTestId("delete-team-error");
-      await expect(reason).toContainText("playing in your active season");
+      await expect(reason).toContainText("playing in a league right now");
       await expect(reason).toBeInViewport();
       await expect(teams).toHaveCount(8);
     },

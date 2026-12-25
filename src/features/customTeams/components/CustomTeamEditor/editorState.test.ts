@@ -1,18 +1,24 @@
+import { playerLooks } from "@blipit/league";
+import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
 
+import { generatePlayerId } from "@storage/generateId";
+import type { TeamWithRoster } from "@storage/types";
+
+import { makeBlankPitcher } from "./blankPlayers";
 import {
   type EditorPitcherPlayer,
   editorReducer,
   editorStateToCreateInput,
   initEditorState,
-  makePlayerId,
+  listEditorProblems,
   validateEditorState,
 } from "./editorState";
 
 const makePlayer = (name = "Tom Adams", position = "C") => ({
-  id: makePlayerId(),
+  id: generatePlayerId(),
   name,
   position,
   role: "batter" as const,
@@ -27,6 +33,12 @@ const validState = () =>
     name: string;
     lineup: ReturnType<typeof makePlayer>[];
   };
+
+/** Nothing but the pitcher that every team needs. */
+const withPitcher = () => ({
+  ...initEditorState(),
+  pitchers: [{ ...makeBlankPitcher("SP"), name: "Ace" }],
+});
 
 describe("initEditorState", () => {
   it("starts with empty fields for create mode", () => {
@@ -87,6 +99,7 @@ describe("initEditorState", () => {
             batting: { contact: 65, power: 60, speed: 70, stamina: 50 },
             position: "SS",
             handedness: "L" as const,
+            throwingHand: "R" as const,
           },
         ],
         bench: [],
@@ -97,6 +110,11 @@ describe("initEditorState", () => {
     const state = initEditorState(team);
     expect(state.lineup[0].position).toBe("SS");
     expect(state.lineup[0].handedness).toBe("L");
+    expect(state.lineup[0].throwingHand).toBe("R");
+    expect(editorStateToCreateInput(state).roster.lineup[0]).toMatchObject({
+      handedness: "L",
+      throwingHand: "R",
+    });
   });
 
   it("defaults to empty position and R handedness for legacy docs missing those fields", () => {
@@ -167,23 +185,23 @@ describe("validateEditorState", () => {
   });
 
   it("requires abbreviation when name is set", () => {
-    const state = { ...initEditorState(), name: "Eagles", abbreviation: "" };
-    expect(validateEditorState(state)).toContain("abbreviation");
+    const state = { ...withPitcher(), name: "Eagles", abbreviation: "" };
+    expect(validateEditorState(state)).toContain("Short name");
   });
 
   it("rejects abbreviation shorter than 2 chars", () => {
-    const state = { ...initEditorState(), name: "Eagles", abbreviation: "E" };
+    const state = { ...withPitcher(), name: "Eagles", abbreviation: "E" };
     expect(validateEditorState(state)).toContain("2–3");
   });
 
   it("rejects abbreviation longer than 3 chars", () => {
-    const state = { ...initEditorState(), name: "Eagles", abbreviation: "EAGL" };
+    const state = { ...withPitcher(), name: "Eagles", abbreviation: "EAGL" };
     expect(validateEditorState(state)).toContain("2–3");
   });
 
   it("accepts 2-char abbreviation", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EA",
       lineup: [
@@ -202,13 +220,13 @@ describe("validateEditorState", () => {
   });
 
   it("requires at least 1 lineup player", () => {
-    const state = { ...initEditorState(), name: "Eagles", abbreviation: "EAG" };
+    const state = { ...withPitcher(), name: "Eagles", abbreviation: "EAG" };
     expect(validateEditorState(state)).toContain("lineup");
   });
 
   it("requires player names", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [{ ...makePlayer(""), contact: 45, power: 45, speed: 45 }],
@@ -218,7 +236,7 @@ describe("validateEditorState", () => {
 
   it("returns empty string for a valid state with all required positions", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -238,7 +256,7 @@ describe("validateEditorState", () => {
 
   it("blocks save when a required field position is missing from lineup and bench", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       // Has all positions except SS
@@ -255,28 +273,24 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
-    expect(err).toContain("SS");
+    expect(err).toContain("Shortstop");
   });
 
   it("reports all missing positions when multiple are absent", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [makePlayer("P1", "C"), makePlayer("P2", "1B")],
     };
     const err = validateEditorState(state);
-    expect(err).toContain("2B");
-    expect(err).toContain("3B");
-    expect(err).toContain("SS");
-    expect(err).toContain("LF");
-    expect(err).toContain("CF");
-    expect(err).toContain("RF");
+    for (const name of ["Second Base", "Third Base", "Shortstop"]) expect(err).toContain(name);
+    for (const name of ["Left Field", "Center Field", "Right Field"]) expect(err).toContain(name);
   });
 
   it("valid state with full lineup and extra bench players passes", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -297,7 +311,7 @@ describe("validateEditorState", () => {
 
   it("rejects duplicate position in starting lineup", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       // Two catchers, no DH
@@ -315,13 +329,13 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
-    expect(err).toContain("C");
-    expect(err).toContain("duplicate");
+    expect(err).toContain("Catcher");
+    expect(err).toContain("taken twice");
   });
 
   it("reports all duplicate positions when multiple are duplicated in lineup", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -336,15 +350,20 @@ describe("validateEditorState", () => {
         makePlayer("P9", "CF"),
       ],
     };
-    const err = validateEditorState(state);
-    expect(err).toContain("C");
-    expect(err).toContain("SS");
-    expect(err).toContain("duplicate");
+    expect(listEditorProblems(state)).toEqual([
+      { part: "players", playerId: state.lineup[1].id, text: "Catcher is taken twice: P1 and P2." },
+      {
+        part: "players",
+        playerId: state.lineup[3].id,
+        text: "Shortstop is taken twice: P3 and P4.",
+      },
+      { part: "players", text: "Nobody in the lineup plays Right Field, DH." },
+    ]);
   });
 
   it("rejects starting lineup missing a required position", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       // Full 9 players but CF replaced by a second RF (no CF)
@@ -362,13 +381,13 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
-    // RF is duplicated → duplicate error fires first
-    expect(err).toContain("RF");
+    // Right field is taken twice, which comes first
+    expect(err).toContain("Right Field");
   });
 
   it("reports missing positions when lineup has no duplicates but is missing positions", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       // 9 players but DH slot replaced by an extra C (duplicate) is handled above;
@@ -387,12 +406,12 @@ describe("validateEditorState", () => {
     const err = validateEditorState(state);
     expect(err).toBeTruthy();
     expect(err).toContain("DH");
-    expect(err).toContain("missing");
+    expect(err).toContain("Nobody in the lineup plays");
   });
 
   it("hitter within cap passes validation", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -413,7 +432,7 @@ describe("validateEditorState", () => {
   it("hitter over hitter cap is rejected with clear message", () => {
     const overCapPlayer = { ...makePlayer("Big Hitter", "C"), contact: 60, power: 60, speed: 60 };
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -442,7 +461,7 @@ describe("validateEditorState", () => {
       movement: 50,
     };
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -470,7 +489,7 @@ describe("validateEditorState", () => {
       movement: 70,
     };
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -631,7 +650,7 @@ describe("editorStateToCreateInput", () => {
     // A swingman pitcher (no explicit position/pitchingRole) previously produced
     // position: "SP/RP" which is not a valid PITCHER_POSITION_OPTIONS value.
     const swingman = {
-      id: makePlayerId(),
+      id: generatePlayerId(),
       name: "Swing Man",
       role: "pitcher" as const,
       position: "",
@@ -658,7 +677,7 @@ describe("editorStateToCreateInput", () => {
 
   it("keeps explicit SP/RP pitcher position as-is when trimmedPosition is SP or RP", () => {
     const spPitcher = {
-      id: makePlayerId(),
+      id: generatePlayerId(),
       name: "Starter",
       role: "pitcher" as const,
       position: "SP",
@@ -900,6 +919,41 @@ describe("TRANSFER_PLAYER action", () => {
   });
 });
 
+describe("a full lineup", () => {
+  const starters = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"].map((position) =>
+    makePlayer(`Starter ${position}`, position),
+  );
+  const bench = [makePlayer("Benny", "LF"), makePlayer("Sam", "DH")];
+  const state = { ...initEditorState(), lineup: starters, bench };
+  const move = (fromSection: "lineup" | "bench", playerId: string, toIndex: number) =>
+    editorReducer(state, {
+      type: "TRANSFER_PLAYER",
+      fromSection,
+      toSection: fromSection === "lineup" ? "bench" : "lineup",
+      playerId,
+      toIndex,
+    });
+
+  it("trades a starter for whoever on the bench he is dropped on, who takes his position", () => {
+    const next = move("lineup", starters[4].id, 1);
+    expect(next.lineup[4]).toMatchObject({ name: "Sam", position: "SS" });
+    expect(next.bench.map(({ name }) => name)).toEqual(["Benny", "Starter SS"]);
+  });
+
+  it("never takes a tenth player", () => {
+    const next = move("bench", bench[0].id, 4);
+    expect(next.lineup).toHaveLength(9);
+    expect(next.lineup[4]).toMatchObject({ name: "Benny", position: "SS" });
+    expect(next.bench.map(({ name }) => name)).toEqual(["Starter SS", "Sam"]);
+  });
+
+  it("lets a starter go to the end of the bench", () => {
+    const next = move("lineup", starters[4].id, 2);
+    expect(next.lineup).toHaveLength(8);
+    expect(next.bench).toHaveLength(3);
+  });
+});
+
 describe("validateEditorState — player name uniqueness", () => {
   const validLineup = [
     makePlayer("P1", "C"),
@@ -915,7 +969,7 @@ describe("validateEditorState — player name uniqueness", () => {
 
   it("rejects duplicate player names within the lineup", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -930,7 +984,7 @@ describe("validateEditorState — player name uniqueness", () => {
 
   it("rejects a player name that matches a bench player (cross-slot)", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: validLineup,
@@ -942,7 +996,7 @@ describe("validateEditorState — player name uniqueness", () => {
 
   it("is case-insensitive for player name uniqueness", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: [
@@ -956,7 +1010,7 @@ describe("validateEditorState — player name uniqueness", () => {
 
   it("accepts a fully unique roster across all slots", () => {
     const state = {
-      ...initEditorState(),
+      ...withPitcher(),
       name: "Eagles",
       abbreviation: "EAG",
       lineup: validLineup,
@@ -1003,5 +1057,77 @@ describe("fielding ratings", () => {
     expect(withGlove({ fielding: 95 })).toMatch(/over the stat cap \(198 \/ 180\)/);
     expect(withGlove({ fielding: 95, givenFielding: 95 })).toBe("");
     expect(withGlove({ fielding: 95, contact: 32 })).toBe("");
+  });
+});
+
+describe("shirt numbers", () => {
+  const POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
+  const withNumbers = (...numbers: (number | undefined)[]) => ({
+    ...withPitcher(),
+    name: "Eagles",
+    abbreviation: "EAG",
+    lineup: POSITIONS.map((position, i) => ({
+      ...makePlayer(`Player ${i}`, position),
+      jerseyNumber: numbers[i],
+    })),
+  });
+
+  it("must differ, and the message names both players and the number", () => {
+    expect(validateEditorState(withNumbers(5, 24, 24))).toBe(
+      "Player 1 and Player 2 both wear number 24. Give one of them another number.",
+    );
+    expect(validateEditorState(withNumbers(5, 24, 0))).toBe("");
+  });
+
+  it("may be left open for several players", () => {
+    expect(validateEditorState(withNumbers())).toBe("");
+  });
+
+  it("survive opening and saving a team", () => {
+    const { roster } = editorStateToCreateInput(withNumbers(5, 24, 0));
+    const team = { roster: { schemaVersion: 1, ...roster } } as TeamWithRoster;
+    const { lineup } = editorStateToCreateInput(initEditorState(team)).roster;
+    expect(lineup.slice(0, 4).map((p) => p.jerseyNumber)).toEqual([5, 24, 0, undefined]);
+  });
+
+  it("don't cost anybody their look when a team is opened and saved", () => {
+    const { roster } = editorStateToCreateInput(withNumbers(5, 24, 0));
+    const looks = playerLooks("ct_a", { hitters: roster.lineup, pitchers: [] });
+    const lineup = roster.lineup.map((p) => ({ ...p, look: looks.get(p.id) }));
+    const team = { roster: { schemaVersion: 1, ...roster, lineup } } as TeamWithRoster;
+    const saved = editorStateToCreateInput(initEditorState(team)).roster.lineup;
+    expect(saved.map((p) => p.look)).toEqual(lineup.map((p) => p.look));
+  });
+
+  it("count as none when nobody can wear them", () => {
+    const { roster } = editorStateToCreateInput(withNumbers(250));
+    const team = { roster: { schemaVersion: 1, ...roster } } as TeamWithRoster;
+    expect(initEditorState(team).lineup[0].jerseyNumber).toBeUndefined();
+  });
+
+  it("come with a generated team, all different", () => {
+    const draft = generateDefaultCustomTeamDraft("numbers");
+    const { lineup, bench, pitchers } = editorReducer(initEditorState(), {
+      type: "APPLY_DRAFT",
+      draft,
+    });
+    const numbers = [...lineup, ...bench, ...pitchers].map((p) => p.jerseyNumber);
+    expect(numbers.every((n) => n !== undefined)).toBe(true);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it.each([
+    ["their own when the form shows it as free", 24, 60, 24],
+    ["the one saved for them when a teammate wears theirs", 5, 60, 60],
+    ["none when teammates wear both", 5, 7, undefined],
+  ])("of an imported player are %s", (_, jerseyNumber, savedNumber, shown) => {
+    const player = { ...makePlayer("New"), jerseyNumber };
+    const { bench } = editorReducer(withNumbers(5, 7), {
+      type: "ADD_PLAYER",
+      section: "bench",
+      player,
+      savedNumber,
+    });
+    expect(bench[0].jerseyNumber).toBe(shown);
   });
 });

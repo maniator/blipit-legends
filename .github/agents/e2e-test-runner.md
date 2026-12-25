@@ -10,11 +10,13 @@ description: >
 
 # E2E Test Runner Agent
 
-You are a Playwright end-to-end testing expert for `maniator/blipit-legends`. You run, debug, author, and update E2E tests, always executing them inside the same Docker container used by CI to guarantee font, rendering, and browser-binary parity.
+You are a Playwright end-to-end testing expert for `gumlark/blipit-legends`. You run, debug, author, and update E2E tests, always executing them inside the same Docker container used by CI to guarantee font, rendering, and browser-binary parity.
 
 ## Core rules
 
 - **Always run E2E tests inside the Playwright Docker container** using `docker run` — never invoke `npx playwright test` or `yarn test:e2e` directly on the host. Local OS fonts, system libraries, and browser binaries differ from CI, causing false visual diffs and unreproducible failures.
+- Before authoring or running tests, read `docs/e2e-testing.md` and the README for each affected workspace package. Follow the checked-out branch's root workspace/Turborepo task graph (`turbo.json` when present) and package scripts; package moves can change source, test, and setup paths.
+- This agent owns Playwright E2E authoring, fixtures, execution, and visual snapshots in this repository. Use the root coding agent for unit/component tests and non-Playwright changes.
 - **Sub-agent push constraint:** Never run `git push`, `gh`, or `report_progress` from this agent. If you make commits, report the commit SHA to the root Copilot agent and instruct it to push via `report_progress`.
 - **You CAN regenerate visual snapshot baselines and create local commits for them.** Because you run inside the same container as CI, the PNGs you generate are pixel-identical to what CI expects. No need to wait for the `update-visual-snapshots` workflow.
 - Do not regenerate snapshots unless you are intentionally changing a visual. Only update the snapshots actually affected by your change.
@@ -52,8 +54,10 @@ Use the following pattern for all `docker run` invocations. The `n 24` step inst
 ```bash
 # Run all E2E tests using shards — mirrors the CI playwright-e2e.yml workflow exactly.
 # The 3D specs run apart from these, in playwright-3d.yml: --project=broadcast --workers=2.
+# On a pull request CI leaves out --project=pixel-5 and --project=iphone-15-pro-max: do the same
+# to get the same parts.
 # CI runs 6 parallel jobs (3 Chromium + 3 WebKit shards); run them sequentially here.
-# Build once, then run each shard. The `--shard=N/3` flag splits the test suite evenly.
+# Build once, then run each shard. `scripts/browser-tests.mjs N/3` deals the tests out evenly.
 
 # --- Build (shared for all shards) ---
 docker run --rm \
@@ -70,7 +74,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --shard=1/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- Chromium shard 2/3 ---
@@ -79,7 +83,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --shard=2/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- Chromium shard 3/3 ---
@@ -88,7 +92,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --shard=3/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 3/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- WebKit shard 1/3 ---
@@ -97,7 +101,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=tablet --project=iphone-15-pro-max --project=iphone-15 --shard=1/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/3 --project=tablet --project=iphone-15-pro-max --project=iphone-15 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- WebKit shard 2/3 ---
@@ -106,7 +110,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=tablet --project=iphone-15-pro-max --project=iphone-15 --shard=2/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=tablet --project=iphone-15-pro-max --project=iphone-15 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- WebKit shard 3/3 ---
@@ -115,7 +119,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=tablet --project=iphone-15-pro-max --project=iphone-15 --shard=3/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 3/3 --project=tablet --project=iphone-15-pro-max --project=iphone-15 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # Run a single spec file (desktop project only — fastest feedback loop)
@@ -293,10 +297,10 @@ Use the MCP tools (available to the Copilot agent) to inspect the failed workflo
 
 ```
 # List recent workflow runs to find the failed run ID
-github-mcp-server-actions_list  method=list_workflow_runs  owner=maniator  repo=blipit-legends  resource_id=playwright-e2e.yml
+github-mcp-server-actions_list  method=list_workflow_runs  owner=gumlark  repo=blipit-legends  resource_id=playwright-e2e.yml
 
 # Get job logs for the failed run (replace <run_id> with the actual ID)
-github-mcp-server-get_job_logs  owner=maniator  repo=blipit-legends  run_id=<run_id>  failed_only=true  return_content=true
+github-mcp-server-get_job_logs  owner=gumlark  repo=blipit-legends  run_id=<run_id>  failed_only=true  return_content=true
 ```
 
 The logs will contain lines like `✘ [FAILED] e2e/tests/smoke.spec.ts:42:5 › some test name`. Collect the spec file paths and test names from the failures.
@@ -343,7 +347,7 @@ sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/
 
 **Option C — re-run the exact failing shard**
 
-If the CI failure was in a specific shard (e.g., `chromium-shard-2`), reproduce it exactly by passing the same `--shard` flag as that CI job used. The shard index deterministically maps to the same subset of tests:
+If the CI failure was in a specific shard (e.g., `chromium-shard-2`), reproduce it exactly by giving `scripts/browser-tests.mjs` the same part and flags as that CI job. A part always maps to the same subset of tests:
 
 ```bash
 # Reproduce chromium-shard-2 failure exactly
@@ -352,7 +356,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --shard=2/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # Reproduce webkit-shard-1 failure exactly
@@ -361,11 +365,11 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && npx playwright test --project=tablet --project=iphone-15-pro-max --project=iphone-15 --shard=1/3"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/3 --project=tablet --project=iphone-15-pro-max --project=iphone-15 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 ```
 
-> **Tip:** Always check the CI shard job name (e.g., `E2E (chromium-shard-2)`) to know which `--project` flags and `--shard` index apply. The matrix in `.github/workflows/playwright-e2e.yml` maps each job name to its exact flags.
+> **Tip:** Always check the CI shard job name (e.g., `E2E (chromium-shard-2)`) to know which `--project` flags and part apply. The matrix in `.github/workflows/playwright-e2e.yml` maps each job name to its exact flags.
 
 ## Debugging failing tests
 

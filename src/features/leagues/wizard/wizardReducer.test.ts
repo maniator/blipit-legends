@@ -1,10 +1,13 @@
+import { drawDivisionOrder } from "@blipit/league";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   clearWizardState,
   loadWizardState,
   makeInitialState,
+  type ManagedTeam,
   saveWizardState,
+  type WizardAction,
   wizardReducer,
   type WizardState,
 } from "./wizardReducer";
@@ -22,15 +25,12 @@ vi.mock("@storage/generateId", () => ({
 }));
 
 describe("wizardReducer", () => {
-  it("NEXT_STEP advances through [1, 2, 3, 5, 6]", () => {
+  it("NEXT_STEP advances through [1, 2, 5, 6]", () => {
     let state = makeInitialState();
     expect(state.step).toBe(1);
 
     state = wizardReducer(state, { type: "NEXT_STEP" });
     expect(state.step).toBe(2);
-
-    state = wizardReducer(state, { type: "NEXT_STEP" });
-    expect(state.step).toBe(3);
 
     state = wizardReducer(state, { type: "NEXT_STEP" });
     expect(state.step).toBe(5);
@@ -43,7 +43,7 @@ describe("wizardReducer", () => {
     expect(state.step).toBe(6);
   });
 
-  it("PREV_STEP reverses through [6, 5, 3, 2, 1]", () => {
+  it("PREV_STEP reverses through [6, 5, 2, 1]", () => {
     let state: ReturnType<typeof makeInitialState> = {
       ...makeInitialState(),
       step: 6 as WizardState["step"],
@@ -51,9 +51,6 @@ describe("wizardReducer", () => {
 
     state = wizardReducer(state, { type: "PREV_STEP" });
     expect(state.step).toBe(5);
-
-    state = wizardReducer(state, { type: "PREV_STEP" });
-    expect(state.step).toBe(3);
 
     state = wizardReducer(state, { type: "PREV_STEP" });
     expect(state.step).toBe(2);
@@ -92,19 +89,125 @@ describe("wizardReducer", () => {
     void prev; // suppress unused warning
   });
 
-  it("SET_DH updates the correct league index", () => {
-    const state = {
+  describe("the managed team", () => {
+    const own: ManagedTeam = { kind: "own", teamId: "ct_1" };
+    const generated: ManagedTeam = { kind: "generated", index: 6 };
+    const mixed = (managedTeam: ManagedTeam): WizardState => ({
       ...makeInitialState(),
-      leagueCount: 2 as const,
-      leagues: [
-        { id: "league_0", name: "League 1", dhEnabled: true },
-        { id: "league_1", name: "League 2", dhEnabled: true },
-      ],
-    };
+      selectedTeamIds: ["ct_1"],
+      managedTeam,
+    });
+    const after = (managedTeam: ManagedTeam, action: WizardAction) =>
+      wizardReducer(mixed(managedTeam), action).managedTeam;
 
-    const next = wizardReducer(state, { type: "SET_DH", leagueIndex: 1, enabled: false });
-    expect(next.leagues[0].dhEnabled).toBe(true);
-    expect(next.leagues[1].dhEnabled).toBe(false);
+    it.each<[string, ManagedTeam, WizardAction]>([
+      ["an own team is unticked", own, { type: "TOGGLE_TEAM_SELECT", teamId: "ct_1" }],
+      ["all teams become generated", own, { type: "SET_TEAM_MODE", mode: "allAutogen" }],
+      ["none are generated any more", generated, { type: "SET_TEAM_MODE", mode: "handpick" }],
+      ["an own team takes its place", generated, { type: "TOGGLE_TEAM_SELECT", teamId: "ct_2" }],
+      ["the theme changes", generated, { type: "SET_AUTOGEN_THEME", theme: "scifi" }],
+      ["the balance changes", generated, { type: "SET_AUTOGEN_PARITY", parity: 0 }],
+      ["the seed changes", generated, { type: "SET_MASTER_SEED", seed: "other" }],
+    ])("is asked again when %s", (_, managedTeam, action) => {
+      expect(after(managedTeam, action)).toBeNull();
+    });
+
+    it.each<[string, ManagedTeam, WizardAction]>([
+      ["other teams are generated", own, { type: "SET_MASTER_SEED", seed: "other" }],
+      ["the slider moves within Balanced", generated, { type: "SET_AUTOGEN_PARITY", parity: 80 }],
+      ["the season gets a name", generated, { type: "SET_SEASON_NAME", name: "Spring" }],
+      ["just watching", { kind: "nobody" }, { type: "SET_TEAM_MODE", mode: "allAutogen" }],
+    ])("stays when %s", (_, managedTeam, action) => {
+      expect(after(managedTeam, action)).toEqual(managedTeam);
+    });
+  });
+
+  it.each([
+    ["mini", "sprint", "standard", "standard"],
+    ["standard", "standard", "mini", "sprint"],
+  ] as const)(
+    "asks again who to manage when the size changes the names (from %s)",
+    (preset, seasonLength, newPreset, newLength) => {
+      const state: WizardState = {
+        ...makeInitialState(),
+        preset,
+        seasonLength,
+        teamMode: "allAutogen",
+        managedTeam: { kind: "generated", index: 3 },
+      };
+      const next = wizardReducer(state, {
+        type: "SET_FORMAT",
+        preset: newPreset,
+        seasonLength: newLength,
+      });
+      expect(next.managedTeam).toBeNull();
+      const longer = wizardReducer(state, { type: "SET_FORMAT", preset, seasonLength });
+      expect(longer.managedTeam).toEqual(state.managedTeam);
+    },
+  );
+
+  describe("divisions", () => {
+    const sixteen: WizardState = {
+      ...makeInitialState(),
+      preset: "standard",
+      seasonLength: "standard",
+      teamMode: "mixed",
+      selectedTeamIds: ["ct_1", "ct_2"],
+    };
+    const orderOf = (state: WizardState) => state.divisionSetup.order;
+    const swapped = wizardReducer(sixteen, { type: "SWAP_TEAMS", places: [0, 9] });
+
+    it("have a step of their own, only in a season that has them", () => {
+      const atSeed = { ...sixteen, step: 5 as const };
+      const divisions = wizardReducer(atSeed, { type: "NEXT_STEP" });
+      expect(divisions.step).toBe(3);
+      expect(wizardReducer(divisions, { type: "PREV_STEP" }).step).toBe(5);
+      const review = wizardReducer(divisions, { type: "NEXT_STEP" });
+      expect(review.step).toBe(6);
+      expect(wizardReducer(review, { type: "PREV_STEP" }).step).toBe(3);
+    });
+
+    it("change by two teams at a time, from the draw on", () => {
+      const drawn = drawDivisionOrder(16, sixteen.masterSeed);
+      const order = orderOf(swapped)!;
+      expect(order.indexOf(0)).toBe(drawn.indexOf(9));
+      expect(order.indexOf(9)).toBe(drawn.indexOf(0));
+      expect(order.filter((place, i) => place !== drawn[i])).toHaveLength(2);
+      const back = wizardReducer(swapped, { type: "SWAP_TEAMS", places: [9, 0] });
+      expect(orderOf(back)).toEqual(drawn);
+    });
+
+    it("can be drawn again, which keeps the names", () => {
+      const named = wizardReducer(swapped, {
+        type: "SET_DIVISION_NAME",
+        id: "league_east",
+        name: "Coast",
+      });
+      const redrawn = wizardReducer(named, { type: "REDRAW_DIVISIONS" });
+      expect([...orderOf(redrawn)!].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i),
+      );
+      expect(redrawn.divisionSetup.names).toEqual({ league_east: "Coast" });
+    });
+
+    it.each<[string, WizardAction]>([
+      ["an own team leaves", { type: "TOGGLE_TEAM_SELECT", teamId: "ct_1" }],
+      ["an own team joins", { type: "TOGGLE_TEAM_SELECT", teamId: "ct_3" }],
+      ["other teams are generated", { type: "SET_MASTER_SEED", seed: "other" }],
+      ["the size changes", { type: "SET_FORMAT", preset: "mini", seasonLength: "sprint" }],
+    ])("go back to the draw when %s", (_, action) => {
+      const named = wizardReducer(swapped, { type: "SET_DIVISION_NAME", id: "x", name: "Coast" });
+      const next = wizardReducer(named, action);
+      expect(next.divisionSetup).toEqual({ order: null, names: { x: "Coast" } });
+    });
+
+    it.each<[string, WizardAction]>([
+      ["the season gets a name", { type: "SET_SEASON_NAME", name: "Spring" }],
+      ["a team is managed", { type: "SET_MANAGED_TEAM", managedTeam: { kind: "nobody" } }],
+      ["the player goes back", { type: "PREV_STEP" }],
+    ])("stay when %s", (_, action) => {
+      expect(orderOf(wizardReducer(swapped, action))).toEqual(orderOf(swapped));
+    });
   });
 
   it("RESET returns to initial state", () => {
@@ -187,21 +290,27 @@ describe("sessionStorage round-trip", () => {
     const chosen = {
       ...makeInitialState(),
       selectedTeamIds: ["ct_1", "ct_2"],
-      userCustomTeamId: "ct_1",
+      managedTeam: { kind: "own" as const, teamId: "ct_1" },
     };
     const keep = (teamIds: string[]) => wizardReducer(chosen, { type: "KEEP_TEAMS", teamIds });
     expect(keep(["ct_1", "ct_2", "ct_3"])).toBe(chosen);
     expect(keep(["ct_1"])).toMatchObject({
       selectedTeamIds: ["ct_1"],
-      userCustomTeamId: "ct_1",
+      managedTeam: chosen.managedTeam,
     });
-    expect(keep(["ct_2"])).toMatchObject({ selectedTeamIds: ["ct_2"], userCustomTeamId: null });
+    expect(keep(["ct_2"])).toMatchObject({ selectedTeamIds: ["ct_2"], managedTeam: null });
   });
 
   it("gives a setup from before seasons had names an empty one", () => {
     const { seasonName: _, ...older } = makeInitialState();
     sessionStorage.setItem("league_wizard_v1", JSON.stringify(older));
     expect(loadWizardState()?.seasonName).toBe("");
+  });
+
+  it("goes on with a setup that was left on the former designated hitter step", () => {
+    const { managedTeam: _, ...older } = makeInitialState();
+    sessionStorage.setItem("league_wizard_v1", JSON.stringify({ ...older, step: 3 }));
+    expect(loadWizardState()).toMatchObject({ step: 5, managedTeam: null });
   });
 
   it("returns null for missing key", () => {

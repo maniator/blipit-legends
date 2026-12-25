@@ -1,6 +1,7 @@
 import type { FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
+import { isAtFence } from "./field";
 
 /** Metres a second gained every second. A fielder reads the ball while speeding up; a runner just goes. */
 const FIELDER_PICKUP = 4.6;
@@ -30,7 +31,8 @@ type Mover = Pick<FielderNow, "x" | "z" | "vx" | "vz" | "speed">;
 
 /** Seconds a fielder needs to get within `reach` of a spot, from the way they are moving now. */
 export const fielderTime = (f: Mover, to: GroundSpot, reach: number): number => {
-  const [dx, dz] = [to[0] - f.x, to[1] - f.z];
+  const dx = to[0] - f.x;
+  const dz = to[1] - f.z;
   const far = hypot(dx, dz);
   if (far <= reach) return 0;
   const pace = (f.vx * dx + f.vz * dz) / far;
@@ -47,16 +49,20 @@ export const runnerTime = (distance: number, pace: number, top: number): number 
 
 /** One tick toward a spot, or to a stop. */
 export const moveToward = (f: FielderNow, to: GroundSpot | null): void => {
-  const [dx, dz] = to ? [to[0] - f.x, to[1] - f.z] : [0, 0];
+  // Fifty times a second for everyone on the field, so without building any lists.
+  const dx = to ? to[0] - f.x : 0;
+  const dz = to ? to[1] - f.z : 0;
   const far = hypot(dx, dz);
   // There already.
   if (far < 0.05 && hypot(f.vx, f.vz) < 0.2) {
-    [f.vx, f.vz] = [0, 0];
+    f.vx = 0;
+    f.vz = 0;
     return;
   }
   // Full speed until the last steps.
   const want = Math.min(f.speed, far / 0.3);
-  const [ax, az] = far > 0 ? [(dx / far) * want - f.vx, (dz / far) * want - f.vz] : [-f.vx, -f.vz];
+  const ax = far > 0 ? (dx / far) * want - f.vx : -f.vx;
+  const az = far > 0 ? (dz / far) * want - f.vz : -f.vz;
   const change = hypot(ax, az);
   const slows = ax * f.vx + az * f.vz < 0;
   const most = (slows ? FIELDER_BRAKE : FIELDER_PICKUP) / TICKS;
@@ -99,8 +105,13 @@ export const REACH = {
   standing: { reach: 1.05, top: 2.4 },
   dive: { reach: 2.45, top: 1.2 },
   leap: { reach: 1.05, top: 3.05 },
+  /** With a foot against the fence and the glove over it. */
+  fence: { reach: 1.05, top: 3.4 },
   /** A pitcher follows through off balance, so only a ball right at them is theirs. */
   pitcher: { reach: 0.5, top: 2.4 },
 } as const;
+/** How far someone in a dive or a leap reaches from this spot. */
+export const lungeReach = (how: "dive" | "leap", spot: GroundSpot) =>
+  how === "leap" && isAtFence(spot) ? REACH.fence : REACH[how];
 /** Seconds a dive and a leap last. */
 export const LUNGE_LASTS = { dive: 0.35, leap: 0.45 };

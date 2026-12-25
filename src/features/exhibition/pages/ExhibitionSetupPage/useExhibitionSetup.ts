@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import type { TimeOfDay } from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -10,9 +12,11 @@ import {
   customTeamToPlayerOverrides,
   validateCustomTeamForGame,
 } from "@feat/customTeams/adapters/customTeamAdapter";
-import { isNewEngineOn, readableSeed } from "@feat/gameplay/engineAdapter/switch";
+import { readableSeed } from "@feat/gameplay/engineAdapter/seed";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { generateFreshSeed, reinitSeed } from "@shared/utils/rng";
+import { isTimeOfDay } from "@shared/utils/timeOfDay";
+import { useLocalStorage } from "usehooks-ts";
 
 import type { ExhibitionGameSetup } from "@storage/types";
 
@@ -32,19 +36,38 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   // Auto-generates a fresh seed on mount. User edits are preserved since seedInput
   // is normal state — the initializer only runs once per component mount.
   const [seedInput, setSeedInput] = React.useState(() => generateFreshSeed().toString(36));
+  // It was a setting of 3D before, so somebody who had chosen one there starts with that.
+  const [{ timeOfDay: usualTime }] = useBroadcastSettings();
+  const [lastTime, setTimeOfDay] = useLocalStorage<TimeOfDay>("exhibitionTimeOfDay", usualTime);
+  const timeOfDay = isTimeOfDay(lastTime) ? lastTime : usualTime;
   const [teamValidationError, setTeamValidationError] = React.useState<string>("");
 
   const { teams: customTeams } = useCustomTeams();
   const [customAwayId, setCustomAwayId] = React.useState<string>("");
   const [customHomeId, setCustomHomeId] = React.useState<string>("");
 
+  const userHasPicked = React.useRef(false);
+
   React.useEffect(() => {
     if (customTeams.length === 0) return;
     const ids = customTeams.map((t) => t.id);
-    if (!customAwayId || !ids.includes(customAwayId)) setCustomAwayId(customTeams[0].id);
-    if (!customHomeId || !ids.includes(customHomeId))
-      setCustomHomeId(customTeams[customTeams.length > 1 ? 1 : 0].id);
+    const awayId = ids.includes(customAwayId) ? customAwayId : ids[0];
+    // On the first launch the starter teams can arrive one at a time, and the first of them is
+    // then the default for both sides. The home side moves on as soon as there is another team.
+    const keepsHome =
+      ids.includes(customHomeId) && (userHasPicked.current || customHomeId !== awayId);
+    setCustomAwayId(awayId);
+    if (!keepsHome) setCustomHomeId(ids.find((id) => id !== awayId) ?? awayId);
   }, [customTeams, customAwayId, customHomeId]);
+
+  const pickAway = (id: string) => {
+    userHasPicked.current = true;
+    setCustomAwayId(id);
+  };
+  const pickHome = (id: string) => {
+    userHasPicked.current = true;
+    setCustomHomeId(id);
+  };
 
   const awayDoc = customTeams.find((t) => t.id === customAwayId);
   const homeDoc = customTeams.find((t) => t.id === customHomeId);
@@ -77,7 +100,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    reinitSeed(isNewEngineOn() ? readableSeed(seedInput) : seedInput.trim());
+    reinitSeed(readableSeed(seedInput));
     const mt: ManagedTeam = managed === "none" ? null : (Number(managed) as 0 | 1);
 
     if (customTeams.length < 2) {
@@ -93,18 +116,18 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     }
 
     if (customAwayId === customHomeId) {
-      setTeamValidationError("Away and home teams must be different — choose two different teams.");
+      setTeamValidationError("Away and home teams must be different. Choose two different teams.");
       return;
     }
 
     const awayError = validateCustomTeamForGame(awayDoc);
     if (awayError) {
-      setTeamValidationError(`Away team — ${awayError}`);
+      setTeamValidationError(`Away team: ${awayError}`);
       return;
     }
     const homeError = validateCustomTeamForGame(homeDoc);
     if (homeError) {
-      setTeamValidationError(`Home team — ${homeError}`);
+      setTeamValidationError(`Home team: ${homeError}`);
       return;
     }
 
@@ -126,6 +149,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
       homeTeamLabel: homeLabel,
       awayTeamLabel: awayLabel,
       managedTeam: mt,
+      timeOfDay,
       playerOverrides: {
         away: customTeamToPlayerOverrides(awayDoc),
         home: customTeamToPlayerOverrides(homeDoc),
@@ -153,13 +177,15 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     setManaged,
     seedInput,
     setSeedInput,
+    timeOfDay,
+    setTimeOfDay,
     teamValidationError,
     isSameTeam,
     customTeams,
     customAwayId,
-    setCustomAwayId,
+    setCustomAwayId: pickAway,
     customHomeId,
-    setCustomHomeId,
+    setCustomHomeId: pickHome,
     awayDoc,
     homeDoc,
     awaySpPitchers,

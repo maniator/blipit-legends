@@ -39,7 +39,10 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          # A cache hit must not bypass the repository's lockfile/registry gate.
+          validate: "true"
 
       - name: Lint
         run: yarn lint
@@ -47,8 +50,15 @@ jobs:
       - name: Format check
         run: yarn format:check
 
+      # Here because lint always runs: ci.yml skips the unit tests for some of the files this reads.
+      - name: Check the list of what each change needs
+        run: yarn vitest run src/__tests__/what-to-check.test.ts
+
       - name: Check E2E spec sizes
         run: node scripts/check-spec-sizes.mjs
+
+      - name: Check dependency caching
+        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs
 
       - name: Check for circular dependencies
         run: yarn check:circular-deps

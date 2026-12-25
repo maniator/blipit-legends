@@ -1,13 +1,15 @@
 import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
-import TeamColorChip from "@feat/customTeams/components/TeamColorChip";
-import { teamColorsOf } from "@shared/utils/teamColors";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import ConfirmWindow from "@shared/components/ConfirmWindow";
 
 import type { TeamWithRoster } from "@storage/types";
 
+import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
 import {
   ActionBtn,
+  DraftNote,
   ErrorMessage,
   TeamActions,
   TeamInfo,
@@ -15,6 +17,9 @@ import {
   TeamMeta,
   TeamName,
 } from "./styles";
+
+/** The id of the button that opens a team's editor, to give focus back to it. */
+export const editButtonId = (teamId: string): string => `edit-team-${teamId}`;
 
 type Props = {
   team: TeamWithRoster;
@@ -39,22 +44,17 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   const pitcherCount = team.roster.pitchers.length;
   const benchCount = team.roster.bench?.length ?? 0;
 
-  const handleDelete = () => {
-    if (window.confirm(`Delete "${displayName}"? This cannot be undone.`)) {
-      onDelete(team.id);
-    }
-  };
+  const [asking, setAsking] = React.useState(false);
 
   return (
     <TeamListItemCard data-testid="custom-team-list-item">
+      <TeamLogo team={team} size={48} />
       <TeamInfo>
-        <TeamName>
-          <TeamColorChip colors={teamColorsOf(team)} />
-          {displayName}
-        </TeamName>
+        <TeamName>{displayName}</TeamName>
         <TeamMeta>
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
+        {readDraft(team.id, team.updatedAt) && <DraftNote>Has changes you haven’t saved</DraftNote>}
         {deleteError && (
           <ErrorMessage role="alert" data-testid="delete-team-error">
             {deleteError}
@@ -64,30 +64,52 @@ const TeamListItem: React.FunctionComponent<Props> = ({
       <TeamActions>
         <ActionBtn
           type="button"
+          aria-label={`Career Stats of ${displayName}`}
           onClick={() => onCareerStats(team.id)}
           data-testid="custom-team-career-stats-button"
         >
           Career Stats
         </ActionBtn>
         <ActionBtn
+          id={editButtonId(team.id)}
           type="button"
+          aria-label={`Edit ${displayName}`}
           onClick={() => onEdit(team.id)}
           data-testid="custom-team-edit-button"
         >
           Edit
         </ActionBtn>
-        <ActionBtn type="button" onClick={() => onExport(team.id)} data-testid="export-team-button">
+        <ActionBtn
+          type="button"
+          aria-label={`Export ${displayName}`}
+          onClick={() => onExport(team.id)}
+          data-testid="export-team-button"
+        >
           Export
         </ActionBtn>
         <ActionBtn
           type="button"
           $danger
-          onClick={handleDelete}
+          aria-label={`Delete ${displayName}`}
+          onClick={() => setAsking(true)}
           data-testid="custom-team-delete-button"
         >
           Delete
         </ActionBtn>
       </TeamActions>
+      {asking && (
+        <ConfirmWindow
+          title={`Delete ${displayName}?`}
+          goAhead="Delete"
+          onClose={() => setAsking(false)}
+          onGoAhead={() => {
+            setAsking(false);
+            onDelete(team.id);
+          }}
+        >
+          Its players go with it. This can’t be undone.
+        </ConfirmWindow>
+      )}
     </TeamListItemCard>
   );
 };

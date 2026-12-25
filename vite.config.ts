@@ -1,11 +1,20 @@
+import { publicFiles } from "@blipit/scene3d/publicFiles";
 import react from "@vitejs/plugin-react";
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import path from "path";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import { chunkFileName } from "./scripts/broadcast/chunkFileName";
 import { offlineList } from "./scripts/broadcast/offlineList";
+import { buildStamp } from "./scripts/buildStamp";
+import { LongestFirst } from "./scripts/longestFirst";
+import { releasesIn } from "./scripts/release";
+
+// Vite puts these into the game's code and into index.html.
+process.env.VITE_APP_VERSION = buildStamp.version;
+process.env.VITE_APP_SHA = buildStamp.sha;
 
 /** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
 const helpPagesInDev = (): Plugin => ({
@@ -26,27 +35,36 @@ const helpPagesInDev = (): Plugin => ({
   },
 });
 
+/** How many releases an old copy of the game can read about. The help has them all. */
+const RECENT_RELEASES = 10;
+
+/** Says which release an address serves, and what is new in it and the ones before. */
+const versionFile = (): Plugin => ({
+  name: "version-file",
+  apply: "build",
+  generateBundle() {
+    const changelog = readFileSync(path.resolve(__dirname, "CHANGELOG.md"), "utf8");
+    const releases = releasesIn(changelog).slice(0, RECENT_RELEASES);
+    this.emitFile({
+      type: "asset",
+      fileName: "version.json",
+      source: `${JSON.stringify({ ...buildStamp, releases })}\n`,
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
   root: "src",
   publicDir: path.resolve(__dirname, "public"),
   build: {
     outDir: path.resolve(__dirname, "dist"),
     emptyOutDir: true,
+    // PostHog reads these from the live site to show where in the code an error was. The code is
+    // public anyway, and only an open developer console downloads them.
+    sourcemap: true,
     rollupOptions: {
       output: {
-        // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds }) => {
-          const has = (part: RegExp) =>
-            moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
-          if (
-            has(
-              /\/node_modules\/three\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//,
-            )
-          )
-            return "assets/broadcast/[name]-[hash].js";
-          if (has(/\/packages\/engine\/src\//)) return "assets/new-engine/[name]-[hash].js";
-          return "assets/[name]-[hash].js";
-        },
+        chunkFileNames: chunkFileName,
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -90,6 +108,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     helpPagesInDev(),
+    publicFiles(),
+    versionFile(),
     offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",
@@ -108,8 +128,8 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
-          // The new engine is behind a hidden switch for now, so players don't download it.
-          "assets/new-engine/**",
+          // Only for players who say yes to being recorded, and useless offline.
+          "assets/recording/**",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.
@@ -137,9 +157,15 @@ export default defineConfig(({ mode }) => ({
     // There is no server to load the in-game help's frame from.
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,
-    // The usual five seconds are too short for a complete game on GitHub's busy machines.
-    testTimeout: 20_000,
-    setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
+    // The usual five seconds are too short for a complete game on GitHub's busy machines, where many
+    // tests take 15 to 20 seconds and a slow machine twice that.
+    testTimeout: 60_000,
+    sequence: { sequencer: LongestFirst },
+    setupFiles: [
+      "@blipit/testing/setup/react-global",
+      "@blipit/testing/setup/crypto-subtle",
+      "./test/setup.ts",
+    ],
     coverage: {
       provider: "v8",
       // Patterns are relative to the vitest root, which is "src/" (set by

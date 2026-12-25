@@ -102,8 +102,8 @@ export const NumberTh = styled(Th)`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s6};
 `;
 
-export const NameTd = styled(Td)`
-  padding-left: 0;
+export const NameTd = styled(Td)<{ $indented?: boolean }>`
+  padding-left: ${({ theme, $indented }) => ($indented ? theme.spacing.md : 0)};
   white-space: normal;
 `;
 
@@ -118,8 +118,8 @@ export const PitcherMark = styled.span`
   white-space: nowrap;
 `;
 
-/** Extra-base hits and the like, under the batting table. */
-export const HitNotes = styled.p`
+/** Extra-base hits, errors and the like, under the batting table. */
+export const BoxNotes = styled.p`
   color: ${({ theme }) => theme.colors.textBody};
   font-size: ${({ theme }) => theme.fontSizes.base};
   line-height: 1.5;

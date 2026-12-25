@@ -2,7 +2,7 @@
  * Plays one scheduled season game without a screen, for the games a player skips:
  *   1. Claim it: scheduled → in_progress with a claimedBy token.
  *   2. Build the same setup a watched game gets: locked rosters and rotation starters.
- *   3. Play it from its derivedSeed with the real engine (synchronous, restores the PRNG).
+ *   3. Play it from its derivedSeed with the engine of a watched game.
  *   4. Store the players' career stats.
  *   5. Record the result; standings, pitcher rest and the current day follow from it.
  *
@@ -11,9 +11,12 @@
  * rows, which are written only once. That is why stats go first: once a game is 'completed'
  * nobody comes back for them.
  */
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  GameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
-import type { GameSummary } from "@feat/gameplay/sim/headless";
+import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
@@ -45,6 +48,8 @@ export interface RunHeadlessGameInput {
    * Must be cleared (set to null) on completion.
    */
   claimToken: string;
+  /** For a caller that settles the season itself, after several games. */
+  settleLater?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,6 +76,21 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
+/** Where the new engine can't be loaded, or can't play a game, the old one does, as on screen. */
+const playToTheEnd = async (
+  options: HeadlessGameOptions,
+): Promise<HeadlessGame & { onNewEngine: boolean }> => {
+  try {
+    const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+    const game = await runNewEngineGameSim(options);
+    if (game) return { ...game, onNewEngine: true };
+  } catch (err) {
+    // The seed would fail the same way every time, and the season could never go on.
+    appLog.error("[runHeadlessGame] the old engine plays, because the new one failed:", err);
+  }
+  return { ...runHeadlessGameSim(options), onNewEngine: false };
+};
+
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
 const MAX_STATS_ATTEMPTS = 3;
 
@@ -83,6 +103,7 @@ async function playAndRecord(
   game: SeasonGameRecord,
   homeTeam: SeasonTeamRecord,
   awayTeam: SeasonTeamRecord,
+  settleLater: boolean,
 ): Promise<{ homeScore: number; awayScore: number } | null> {
   const rosters = await Promise.all([
     loadSeasonTeamRoster(db, awayTeam),
@@ -90,11 +111,11 @@ async function playAndRecord(
   ]);
   if (!rosters[0] || !rosters[1]) {
     const forfeit = forfeitedBy(rosters[1] ? "away" : "home");
-    return (await applySeasonGameResult(db, game.id, forfeit)) ? forfeit : null;
+    return (await applySeasonGameResult(db, game.id, forfeit, { settleLater })) ? forfeit : null;
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const { finalState, rngState } = runHeadlessGameSim({
+  const { finalState, rngState, onNewEngine } = await playToTheEnd({
     setup: { ...setup, seed: game.derivedSeed },
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
@@ -113,6 +134,7 @@ async function playAndRecord(
     homeScore,
     awayScore,
     innings,
+    ...(onNewEngine && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
   };
   for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
     try {
@@ -124,7 +146,9 @@ async function playAndRecord(
     }
   }
 
-  return (await applySeasonGameResult(db, game.id, summary)) ? { homeScore, awayScore } : null;
+  return (await applySeasonGameResult(db, game.id, summary, { settleLater }))
+    ? { homeScore, awayScore }
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +160,7 @@ async function playAndRecord(
  * Returns the outcome — callers should handle all variants.
  */
 export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<HeadlessGameOutcome> {
-  const { seasonGameId, claimToken } = input;
+  const { seasonGameId, claimToken, settleLater = false } = input;
   const db = await getDb();
   const gameDoc = await db.seasonGames.findOne({ selector: { id: seasonGameId } }).exec();
 
@@ -163,6 +187,7 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
       gameDoc.toJSON() as unknown as SeasonGameRecord,
       homeTeamDoc.toJSON() as unknown as SeasonTeamRecord,
       awayTeamDoc.toJSON() as unknown as SeasonTeamRecord,
+      settleLater,
     );
     if (!score) {
       await release();

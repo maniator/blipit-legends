@@ -4,8 +4,13 @@ import type { ContextValue, GameAction, State } from "./gameStateTypes";
 import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
-import type { NewEngine } from "./newEngine";
-import { NewEngineGameContext, withNewEngine } from "./newEngine";
+import type { NewEngine, PitchNote } from "./newEngine";
+import {
+  NewEngineContext,
+  NewEngineGameContext,
+  PitchNotesContext,
+  withNewEngine,
+} from "./newEngine";
 import type { PlayEvent } from "./playEvents";
 import { withPlayEvents } from "./playEvents";
 import reducer from "./reducer";
@@ -50,13 +55,14 @@ const PlayEventsContext = React.createContext<PlayEvent[]>([]);
 /** Recent typed simulation events, oldest first. Empty outside a GameProviderWrapper. */
 export const usePlayEvents = (): PlayEvent[] => React.useContext(PlayEventsContext);
 
+const NO_NOTES: readonly PitchNote[] = [];
 const initialState: State = createFreshGameState(["A", "B"]);
 
 export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
   onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-  /** The new engine, once loaded. Without it every game is played by today's engine. */
+  /** The new engine, once loaded. Without it the earlier engine plays. */
   newEngine?: NewEngine | null;
 }> = ({ children, onDispatch, announcePreprocessor, newEngine = null }) => {
   const [logState, dispatchLogger] = React.useReducer(logReducer, { announcements: [] });
@@ -115,9 +121,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
     <AuthoritativeGameContext.Provider value={value}>
       <GameContext.Provider value={value}>
         <PlayEventsContext.Provider value={events}>
-          <NewEngineGameContext.Provider value={newGame !== null}>
-            {children}
-          </NewEngineGameContext.Provider>
+          <NewEngineContext.Provider value={newEngine}>
+            <NewEngineGameContext.Provider value={newGame}>
+              <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
+                {children}
+              </PitchNotesContext.Provider>
+            </NewEngineGameContext.Provider>
+          </NewEngineContext.Provider>
         </PlayEventsContext.Provider>
       </GameContext.Provider>
     </AuthoritativeGameContext.Provider>

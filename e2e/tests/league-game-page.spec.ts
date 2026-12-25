@@ -118,56 +118,11 @@ test.describe("League game page", { tag: "@league" }, () => {
     expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
   });
 
-  test("a save of a league game that is over stays a copy over a reload", async ({ page }) => {
-    await openNextGame(page, "watch");
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
-    await page.getByTestId("saves-button").click();
-    await page.getByTestId("save-game-button").click();
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
-    await page.goto("/leagues");
-    await page.getByTestId("abandon-season-button").click();
-    await page.getByTestId("confirm-abandon-season").click();
-    await expect(page.getByTestId("abandon-season-button")).toHaveCount(0);
-
-    await page.goto("/saves");
-    await expect(page.getByTestId("slot-league")).toHaveText("League game");
-    await page.getByTestId("load-save-button").first().click();
-
-    const note = page.getByText("Copy of a league game");
-    await expect(note).toBeVisible();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
-    await page.reload();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
-    await expect(note).toBeVisible();
-  });
-
-  test("a league game loaded from Saves goes on as the league game", async ({ page }) => {
-    await openNextGame(page, "play");
-    const address = page.url();
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
-    await page.getByTestId("saves-button").click();
-    await page.getByTestId("save-game-button").click();
-    // The button changes once the save is stored.
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
-    await page.goto("/saves");
-    // Without what was kept, only the save can bring the game back.
-    await dropKeptGames(page);
-
-    await page.getByTestId("load-save-button").first().click();
-
-    await expect(page).toHaveURL(address);
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
-    await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
-    expect(await pitchesKept(page)).toBeGreaterThan(5);
-  });
-
   test("an address alone never starts a game, nor plays a finished one again", async ({ page }) => {
-    await openNextGame(page, "watch");
-    const address = page.url();
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("season-schedule")).toBeVisible();
-    await dropKeptGames(page);
+    await page.goto(`${page.url()}/schedule`);
+    const watchButton = page.locator('[data-testid^="watch-game-"]').first();
+    const id = (await watchButton.getAttribute("data-testid"))!.slice("watch-game-".length);
+    const address = `/game/league/${id}`;
 
     await page.goto(address);
     const notice = page.getByTestId("league-game-notice");
@@ -185,6 +140,29 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId("scoreboard")).toHaveCount(0);
     await notice.getByRole("button", { name: "Go to the schedule" }).click();
     await expect(page.getByTestId("season-schedule")).toBeVisible();
+  });
+
+  test("a finished game stays finished when the page is reloaded at once", async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem("speed", "0");
+      localStorage.setItem("_e2eNoInningPause", "1");
+    });
+    await openNextGame(page, "watch");
+    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 90_000 });
+    // Runs, hits and errors end each team's line.
+    const runs = (await page.getByTestId("scoreboard").getByRole("row").allInnerTexts())
+      .map((row) => row.trim().split(/\s+/).slice(-3))
+      .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
+      .map(([run]) => run);
+    expect(runs).toHaveLength(2);
+    // A tester who reloaded here on the earlier engine was sent back to the ninth inning.
+    await page.reload();
+
+    await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await page.getByRole("button", { name: "Go to the schedule" }).click();
+    const results = page.getByRole("link", { name: /Open the box score/ });
+    await expect(results.filter({ hasText: runs.join("–") })).not.toHaveCount(0);
   });
 
   test("a tapped manager notification goes to the tab with the game", async ({
@@ -238,5 +216,62 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(heading).toContainText("Harbor Autumn");
     await page.reload();
     await expect(heading).toContainText("Harbor Autumn");
+  });
+});
+
+/**
+ * Only games on the earlier engine have a save of a league game, so the new one is kept from
+ * loading here.
+ */
+test.describe("Saves of league games on the earlier engine", { tag: "@league" }, () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(async ({ page }) => {
+    await page.route(/engineAdapter-.*\.js/, (route) => route.abort());
+    await resetAppState(page);
+    await createMixedManagedSeason(page, { name: "Harbor Summer" });
+  });
+
+  test("a save of a league game that is over stays a copy over a reload", async ({ page }) => {
+    await openNextGame(page, "watch");
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await page.getByTestId("saves-button").click();
+    await page.getByTestId("save-game-button").click();
+    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    await page.goto("/leagues");
+    await page.getByTestId("abandon-season-button").click();
+    await page.getByTestId("confirm-abandon-season").click();
+    await expect(page.getByTestId("abandon-season-button")).toHaveCount(0);
+
+    await page.goto("/saves");
+    await expect(page.getByTestId("slot-league")).toHaveText("League game");
+    await page.getByTestId("load-save-button").first().click();
+
+    const note = page.getByText("Copy of a league game");
+    await expect(note).toBeVisible();
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(note).toBeVisible();
+  });
+
+  test("a league game loaded from Saves goes on as the league game", async ({ page }) => {
+    await openNextGame(page, "play");
+    const address = page.url();
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await page.getByTestId("saves-button").click();
+    await page.getByTestId("save-game-button").click();
+    // The button changes once the save is stored.
+    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    await page.goto("/saves");
+    // Without what was kept, only the save can bring the game back.
+    await dropKeptGames(page);
+
+    await page.getByTestId("load-save-button").first().click();
+
+    await expect(page).toHaveURL(address);
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
+    expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 });

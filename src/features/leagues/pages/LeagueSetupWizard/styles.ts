@@ -32,7 +32,7 @@ export const FieldLabel = styled.label`
 export const RadioRow = styled.div`
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing.md};
+  gap: 0 ${({ theme }) => theme.spacing.md};
   align-items: center;
   flex-wrap: wrap;
 `;
@@ -41,6 +41,7 @@ export const RadioOption = styled.label`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
+  min-height: 40px;
   cursor: pointer;
   font-size: ${({ theme }) => theme.fontSizes.base};
   color: ${({ theme }) => theme.colors.textBody};
@@ -75,19 +76,32 @@ export const SeedInput = styled.input`
   }
 `;
 
-export const FieldSelect = styled.select`
-  width: 100%;
-  background: ${({ theme }) => theme.colors.bgInput};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s10};
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.md};
+export const TeamFieldset = styled.fieldset`
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+`;
 
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 1px;
+export const TeamLegend = styled.legend`
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  color: ${({ theme }) => theme.colors.textHint};
+  padding: 0;
+  margin-bottom: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const TeamGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  column-gap: ${({ theme }) => theme.spacing.md};
+`;
+
+export const TeamOption = styled(RadioOption)`
+  min-width: 0;
+
+  & span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 `;
 
@@ -115,18 +129,6 @@ export const FooterActions = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
 `;
 
-export const DisabledBadge = styled.span`
-  display: inline-block;
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  color: ${({ theme }) => theme.colors.textHint};
-  background: ${({ theme }) => theme.colors.bgInput};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  padding: 2px ${({ theme }) => theme.spacing.xs};
-  margin-left: ${({ theme }) => theme.spacing.xs};
-  vertical-align: middle;
-`;
-
 export const CheckboxRow = styled.label`
   display: flex;
   align-items: center;
@@ -140,6 +142,22 @@ export const CheckboxRow = styled.label`
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     cursor: pointer;
   }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+
+    &,
+    * {
+      color: ${({ theme }) => theme.colors.textMuted};
+    }
+  }
+`;
+
+/** Why a team can't be chosen. */
+export const PlayingIn = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textMuted};
 `;
 
 export const ActionButton = styled.button`
@@ -189,7 +207,7 @@ export const SummaryTable = styled.dl`
   grid-template-columns: max-content 1fr;
   gap: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.lg};
   font-size: ${({ theme }) => theme.fontSizes.base};
-  margin: 0;
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
 `;
 
 export const SummaryKey = styled.dt`
@@ -201,6 +219,8 @@ export const SummaryKey = styled.dt`
 export const SummaryValue = styled.dd`
   color: ${({ theme }) => theme.colors.textBody};
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const RangeInput = styled.input`

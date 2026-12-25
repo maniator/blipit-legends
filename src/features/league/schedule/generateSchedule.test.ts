@@ -1,3 +1,4 @@
+import { CURRENT_RULESET_VERSION } from "@blipit/league";
 import { describe, expect, it } from "vitest";
 
 import { generateSchedule } from "./generateSchedule";
@@ -6,6 +7,7 @@ describe("generateSchedule", () => {
   it("gives every game its own permanent ID", () => {
     const { games } = generateSchedule({
       masterSeed: "seed",
+      rulesetVersion: CURRENT_RULESET_VERSION,
       teamIds: ["ct_a", "ct_b"],
       gamesPerTeam: 4,
       seriesLength: 2,

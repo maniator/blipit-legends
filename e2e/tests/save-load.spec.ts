@@ -2,10 +2,12 @@ import { expect, test } from "@playwright/test";
 import * as fs from "fs";
 
 import {
+  goAhead,
   loadFirstSave,
   openSavesModal,
   resetAppState,
   saveCurrentGame,
+  showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -50,7 +52,8 @@ test.describe("Save / Load", () => {
     await startGameViaPlayBall(page, { seed: "saveme4" });
     await waitForLogLines(page, 3);
     const plateUmpire = page.getByTestId("plate-umpire");
-    const name = await plateUmpire.innerText();
+    // Folded away, so not shown.
+    const name = (await plateUmpire.textContent())!;
     expect(name).not.toBe("");
     await saveCurrentGame(page);
     await page.getByRole("button", { name: /close/i }).click();
@@ -68,10 +71,7 @@ test.describe("Save / Load", () => {
     await loadFirstSave(page);
 
     // Expand the log if collapsed
-    const logToggle = page.getByRole("button", { name: /expand play-by-play/i });
-    if (await logToggle.isVisible()) {
-      await logToggle.click();
-    }
+    await showEveryPitch(page);
 
     // Capture baseline count immediately after load, then assert it grows —
     // this proves autoplay is actually generating new events, not just that
@@ -121,9 +121,8 @@ test.describe("Save / Load", () => {
     //    wipe IndexedDB — so without this step the pre-existing "· Inning" row
     //    would still be present after "reset", making the import assertion a
     //    false positive (Codex review comment).
-    // The save deletion shows a window.confirm — accept it.
-    page.once("dialog", (dialog) => dialog.accept());
     await manualSaveRow.getByRole("button", { name: /delete save/i }).click();
+    await goAhead(page);
     await expect(modal.locator("li").filter({ hasText: "· Inning" })).toHaveCount(0, {
       timeout: 5_000,
     });

@@ -4,11 +4,14 @@
  */
 import "fake-indexeddb/auto";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
+import * as adapter from "@feat/gameplay/engineAdapter";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
 import { seasonTeamsCollectionConfig } from "@feat/league/storage/seasonTeamsSchema";
 import { deriveScheduledGameSeed } from "@feat/league/utils/deriveScheduledGameSeed";
+import { appLog } from "@shared/utils/logger";
 import { createRxDatabase } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +24,8 @@ vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 
 // Mock GameHistoryStore so runHeadlessGame's stats commit does not
 // attempt to open the completedGames collection (not present in makeTestDb).
-vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
+vi.mock("@feat/careerStats/storage/gameHistoryStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@feat/careerStats/storage/gameHistoryStore")>()),
   GameHistoryStore: {
     replaceCompletedGame: vi.fn().mockResolvedValue(undefined),
   },
@@ -159,6 +163,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  localStorage.clear();
+  vi.restoreAllMocks();
   await db.close();
 });
 
@@ -325,7 +331,19 @@ describe("runHeadlessGame — full flow", () => {
     await testDb.close();
   });
 
-  it("completes a scheduled game (happy path)", async () => {
+  it.each([
+    { by: "the new engine", newEngine: null },
+    {
+      by: "the old engine after the new one failed",
+      newEngine: async () => {
+        throw new Error("could not finish");
+      },
+    },
+  ])("completes a scheduled game, played by $by", async ({ newEngine }) => {
+    if (newEngine) {
+      vi.spyOn(adapter, "runNewEngineGameSim").mockImplementation(newEngine);
+      vi.spyOn(appLog, "error").mockImplementation(() => {});
+    }
     const { getDb } = await import("@storage/db");
 
     const testDb = await makeTestDb();
@@ -409,6 +427,8 @@ describe("runHeadlessGame — full flow", () => {
 
     // GameHistoryStore.replaceCompletedGame called with customTeamIds.
     const { GameHistoryStore } = await import("@feat/careerStats/storage/gameHistoryStore");
+    const [, stored] = vi.mocked(GameHistoryStore.replaceCompletedGame).mock.lastCall!;
+    expect(stored.schemaVersion === NEW_ENGINE_HISTORY_VERSION).toBe(newEngine === null);
     expect(GameHistoryStore.replaceCompletedGame).toHaveBeenCalledWith(
       gameId,
       expect.objectContaining({

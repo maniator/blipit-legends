@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { pitchName, pitchStrikeZoneMod } from "@feat/gameplay/constants/pitchTypes";
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
@@ -21,19 +21,19 @@ export const playerStrike = (
   log: (msg: string) => void,
   swung = false,
   foul = false,
-  pitchType?: PitchType,
+  pitchType?: OldPitchType,
 ): State => {
   // Count this pitch before processing its outcome.
   const stateWithPitch = incrementPitchCount(state);
   const newStrikes = stateWithPitch.strikes + 1;
   const pitchKey = (stateWithPitch.pitchKey ?? 0) + 1;
   const msg = (text: string) =>
-    pitchType ? `${pitchName(pitchType)} — ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
+    pitchType ? `${pitchName(pitchType)}, ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
 
   if (newStrikes === 3) {
     log(
       swung
-        ? msg("swing and a miss — strike three! He's out!")
+        ? msg("swing and a miss. Strike three! He's out!")
         : msg("called strike three! He's out!"),
     );
     // Track strikeout for the active pitcher before recording the out.
@@ -50,10 +50,10 @@ export const playerStrike = (
   }
 
   if (foul) {
-    log(msg(`foul ball — strike ${newStrikes}.`));
+    log(msg(`foul ball. Strike ${newStrikes}.`));
   } else {
     log(
-      swung ? msg(`swing and a miss — strike ${newStrikes}.`) : msg(`called strike ${newStrikes}.`),
+      swung ? msg(`swing and a miss. Strike ${newStrikes}.`) : msg(`called strike ${newStrikes}.`),
     );
   }
 
@@ -70,17 +70,17 @@ export const playerStrike = (
 export const playerBall = (
   state: State,
   log: (msg: string) => void,
-  pitchType?: PitchType,
+  pitchType?: OldPitchType,
 ): State => {
   // Count this pitch before processing its outcome.
   const stateWithPitch = incrementPitchCount(state);
   const newBalls = stateWithPitch.balls + 1;
   const pitchKey = (stateWithPitch.pitchKey ?? 0) + 1;
   const msg = (text: string) =>
-    pitchType ? `${pitchName(pitchType)} — ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
+    pitchType ? `${pitchName(pitchType)}, ${text}` : `${text[0].toUpperCase()}${text.slice(1)}`;
 
   if (newBalls === 4) {
-    log(msg("ball four — take your base!"));
+    log(msg("ball four. Take your base!"));
     return hitBall(Hit.Walk, { ...stateWithPitch, pitchKey }, log);
   }
 
@@ -109,7 +109,7 @@ interface ComputeWaitOutcomeOptions {
   strikes: number;
   strategy: Strategy;
   modifier: OnePitchModifier;
-  pitchType?: PitchType;
+  pitchType?: OldPitchType;
   pitcherControlMod?: number;
   pitcherVelocityMod?: number;
   walkRateMultiplier?: number;
@@ -170,7 +170,7 @@ export const playerWait = (
   log: (msg: string) => void,
   strategy: Strategy = "balanced",
   modifier: OnePitchModifier = null,
-  pitchType?: PitchType,
+  pitchType?: OldPitchType,
   { walkRateMultiplier = 1, calledStrikeRateMultiplier = 1 }: PlayerWaitOptions = {},
 ): State => {
   const random = getRandomInt(1000);

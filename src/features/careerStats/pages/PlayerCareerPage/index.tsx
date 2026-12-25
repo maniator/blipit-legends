@@ -2,42 +2,38 @@
  * PlayerCareerPage — /stats/:teamId/players/:playerId
  *
  * Route shell: delegates data-loading to `usePlayerCareerData` and
- * renders layout + the stats tabs.
+ * renders layout + the player's card and games.
  */
 import * as React from "react";
 
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
-import PlayerStatsTabs from "./PlayerStatsTabs";
-import { NavBtn, NavRow, PlayerCareerContainer, PlayerName, PlayerRoleLabel } from "./styles";
+import PlayerRecordView from "./PlayerRecordView";
+import { NavBtn, NavRow, PlayerCareerContainer } from "./styles";
 import { usePlayerCareerData } from "./usePlayerCareerData";
+
+/** `navigate(path, { state })` from the team's career stats. */
+export type PlayerCareerLocationState = { isFromTeam: true } | null;
 
 const PlayerCareerPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { teamId, playerId } = useParams<{ teamId?: string; playerId?: string }>();
 
-  const {
-    loading,
-    battingRows,
-    pitchingRows,
-    playerName,
-    roleLabel,
-    rosterPlayerKeys,
-    rosterRole,
-    prevKey,
-    nextKey,
-    navigateToPlayer,
-  } = usePlayerCareerData(playerId);
+  const { loading, record, player, teamDoc, rosterPlayerKeys, prevKey, nextKey, navigateToPlayer } =
+    usePlayerCareerData(playerId);
+
+  // Opened from the team's stats, Back returns to that visit, with the games picked there.
+  const isFromTeam = (useLocation().state as PlayerCareerLocationState)?.isFromTeam;
+  const goBack = () => {
+    if (isFromTeam) navigate(-1);
+    else navigate(teamId ? `/stats/${encodeURIComponent(teamId)}` : "/stats");
+  };
 
   return (
     <PlayerCareerContainer data-testid="player-career-page">
       <PageHeader>
-        <BackBtn
-          type="button"
-          onClick={() => navigate(teamId ? `/stats/${encodeURIComponent(teamId)}` : "/stats")}
-          aria-label="Go back"
-        >
+        <BackBtn type="button" onClick={goBack} aria-label="Go back">
           ← Back
         </BackBtn>
       </PageHeader>
@@ -66,18 +62,8 @@ const PlayerCareerPage: React.FunctionComponent = () => {
       )}
 
       {!loading && (
-        <>
-          <PlayerName>{playerName}</PlayerName>
-          {roleLabel && <PlayerRoleLabel>{roleLabel}</PlayerRoleLabel>}
-        </>
+        <PlayerRecordView key={playerId} player={player} team={teamDoc} record={record} />
       )}
-
-      <PlayerStatsTabs
-        loading={loading}
-        battingRows={battingRows}
-        pitchingRows={pitchingRows}
-        rosterRole={rosterRole}
-      />
     </PlayerCareerContainer>
   );
 };

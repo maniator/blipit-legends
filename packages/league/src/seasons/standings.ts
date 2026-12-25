@@ -2,40 +2,37 @@
  * Pure season standings derivation — no DB access.
  *
  * Derives per-team standings from completed SeasonGameRecord rows.
- * Aggregates wins, losses, ties, and run differential, then sorts by:
- *   1. winPct DESC (wins + 0.5 × ties) / gamesPlayed
- *   2. runDifferential DESC
- *   3. seasonTeamId ASC (stability)
+ * Aggregates wins, losses, ties, and run differential, then sorts by winPct
+ * (wins + 0.5 × ties) / gamesPlayed. `tieBreaks.ts` settles equal records, by the rules the
+ * season started with.
  *
  * Caller is responsible for loading the completed games from RxDB and passing
  * them here. This function is intentionally a pure transform.
  */
-import type { SeasonGameRecord } from "./types";
-
-interface BoxscoreResult {
-  homeScore: number;
-  awayScore: number;
-}
-
-export interface TeamStandingRow {
-  seasonTeamId: string;
-  wins: number;
-  losses: number;
-  ties: number;
-  /** (wins + 0.5 × ties) / gamesPlayed. 0 when no games played. */
-  winPct: number;
-  runDifferential: number;
-}
+import { finalScoreOf } from "./finalScore";
+import { isPlayoffGame } from "./playoffGames";
+import { rankTiedTeams } from "./tieBreaks";
+import type { SeasonGameRecord, TeamStandingRow, TieBreak } from "./types";
 
 /**
  * Derives sorted standings from a list of completed season games.
  *
  * @param completedGames - Only rows with status === 'completed' contribute.
- *   Games with null/undefined boxscore are skipped.
+ *   Games with null/undefined boxscore are skipped, and so are the games of the final.
  * @param seasonTeamIds - All season team IDs in the league. Teams with no games
  *   appear at the bottom with 0–0 records.
+ * @param rulesetVersion - The one the season started with: older seasons break ties their own way.
  */
 export function deriveStandings(
+  completedGames: SeasonGameRecord[],
+  seasonTeamIds: string[],
+  rulesetVersion: number,
+): TeamStandingRow[] {
+  return rankTeams(countRecords(completedGames, seasonTeamIds), completedGames, rulesetVersion);
+}
+
+/** The record of each team, in the order of the ids. Playoff games don't count. */
+export function countRecords(
   completedGames: SeasonGameRecord[],
   seasonTeamIds: string[],
 ): TeamStandingRow[] {
@@ -46,14 +43,10 @@ export function deriveStandings(
     rows.set(id, { seasonTeamId: id, wins: 0, losses: 0, ties: 0, winPct: 0, runDifferential: 0 });
   }
 
-  for (const game of completedGames) {
-    if (game.status !== "completed") continue;
-    if (!game.boxscore) continue;
-
-    const bs = game.boxscore as unknown as BoxscoreResult;
-    const homeScore = typeof bs.homeScore === "number" ? bs.homeScore : null;
-    const awayScore = typeof bs.awayScore === "number" ? bs.awayScore : null;
-    if (homeScore === null || awayScore === null) continue;
+  for (const game of completedGames.filter((game) => !isPlayoffGame(game))) {
+    const score = finalScoreOf(game);
+    if (!score) continue;
+    const { homeScore, awayScore } = score;
 
     const home = rows.get(game.homeSeasonTeamId);
     const away = rows.get(game.awaySeasonTeamId);
@@ -76,18 +69,59 @@ export function deriveStandings(
     away.runDifferential -= diff;
   }
 
-  // Compute winPct and sort.
-  const result = [...rows.values()].map((row) => {
+  return [...rows.values()].map((row) => {
     const gamesPlayed = row.wins + row.losses + row.ties;
     const winPct = gamesPlayed > 0 ? (row.wins + 0.5 * row.ties) / gamesPlayed : 0;
     return { ...row, winPct };
   });
+}
 
-  result.sort((a, b) => {
-    if (b.winPct !== a.winPct) return b.winPct - a.winPct;
-    if (b.runDifferential !== a.runDifferential) return b.runDifferential - a.runDifferential;
-    return a.seasonTeamId.localeCompare(b.seasonTeamId);
-  });
+/** Puts records in order. Only the teams in `records` are compared when some are level. */
+export function rankTeams(
+  records: TeamStandingRow[],
+  completedGames: SeasonGameRecord[],
+  rulesetVersion: number,
+): TeamStandingRow[] {
+  const regularGames = completedGames.filter((game) => !isPlayoffGame(game));
+  const winPcts = [...new Set(records.map(({ winPct }) => winPct))].sort((a, b) => b - a);
+  return winPcts.flatMap((winPct) =>
+    rankTiedTeams(
+      records.filter((row) => row.winPct === winPct),
+      regularGames,
+      rulesetVersion,
+    ),
+  );
+}
 
-  return result;
+export interface TitleRace {
+  champion: TeamStandingRow;
+  /** Second place, best first: more than one team when they had the same record. */
+  rivals: TeamStandingRow[];
+  gamesAhead: number;
+  /** What put the champion first. */
+  decidedBy: "record" | TieBreak;
+}
+
+/**
+ * How the standings chose the champion. Null when they didn't: the champion isn't first in them, or
+ * there was nobody to beat.
+ *
+ * @param standings - As `deriveStandings` sorted them.
+ */
+export function titleRace(
+  [first, ...others]: TeamStandingRow[],
+  championTeamId: string,
+): TitleRace | null {
+  if (first?.seasonTeamId !== championTeamId || others.length === 0) return null;
+  const [second] = others;
+  // Older seasons don't say what settled a tie. Theirs went by run differential first.
+  const tieBreak =
+    first.wonTieBy ??
+    (first.runDifferential === second.runDifferential ? "coin-flip" : "run-differential");
+  return {
+    champion: first,
+    rivals: others.filter(({ winPct }) => winPct === second.winPct),
+    gamesAhead: (first.wins - second.wins + second.losses - first.losses) / 2,
+    decidedBy: first.winPct === second.winPct ? tieBreak : "record",
+  };
 }

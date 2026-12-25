@@ -10,6 +10,7 @@ import type {
   OutMade,
   PlayerId,
   RunnerNow,
+  Strategy,
 } from "../contract";
 import { clamp } from "../math";
 import {
@@ -54,10 +55,24 @@ const JUMP = 0;
 /** How much the jump differs from one try to the next, in seconds. */
 const JUMP_LUCK = 0.24;
 /** Metres off each base at which a stealing runner starts, and where the others are at contact. */
-const LEAD: Record<1 | 2 | 3, number> = { 1: 5.5, 2: 7.7, 3: 3 };
+export const LEAD: Record<1 | 2 | 3, number> = { 1: 5.5, 2: 7.7, 3: 3 };
 const SECOND_LEAD: Record<1 | 2 | 3, number> = { 1: 5.2, 2: 6.4, 3: 4.2 };
 
-const alignment = (game: Game, from: PlayStart): Alignment => {
+/**
+ * What a team's strategy does on the bases: metres more or less of a lead to steal from, and
+ * seconds less or more that its runners want to spare before they try for an extra base.
+ */
+export const RUNNING: Record<Strategy, { lead: number; dares: number }> = {
+  aggressive: { lead: 0.35, dares: 0.12 },
+  contact: { lead: 0.06, dares: 0.03 },
+  balanced: { lead: 0, dares: 0 },
+  power: { lead: -0.12, dares: -0.03 },
+  patient: { lead: -0.25, dares: -0.08 },
+};
+/** The strategy is the manager's. A pinch hitter's own style is only for their bat. */
+export const runningOf = (game: Game) => RUNNING[game.now.teams[batting(game)].strategy];
+
+const alignment = (game: Game, from: Pick<PlayStart, "start" | "bunt">): Alignment => {
   const { now, setup } = game;
   const batter = playerOf(setup, batting(game), batterId(game));
   const [mine, theirs] = [now.score[batting(game)], now.score[fielding(game)]];
@@ -76,6 +91,15 @@ const alignment = (game: Game, from: PlayStart): Alignment => {
       !race && now.inning >= setup.rules.innings - 2 && (mine === theirs || mine === theirs - 1),
     bunt: from.bunt,
   };
+};
+
+/** Where everyone in the field waits for the next pitch. They come in for a bunt only once they see it. */
+export const readySpots = (game: Game): Record<FieldSpot, readonly [number, number]> => {
+  const by = alignment(game, { start: "contact", bunt: false });
+  return Object.fromEntries(FIELD_SPOTS.map((spot) => [spot, readySpot(spot, by)])) as Record<
+    FieldSpot,
+    readonly [number, number]
+  >;
 };
 
 const spotAt = (spot: FieldSpot, by: Alignment, going: Bag | null): readonly [number, number] => {
@@ -104,10 +128,11 @@ export interface PlayStart {
 export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => {
   const { setup, now } = game;
   const [off, def] = [batting(game), fielding(game)];
+  const style = runningOf(game);
   const runner = (id: PlayerId, base: 0 | 1 | 2 | 3): RunnerNow => {
     const speed = runSpeed(playerOf(setup, off, id)) * (1 + dice.normal("legs", id) * 0.02);
     const goes = id === from.going;
-    let along = base === 0 ? 0 : base * LEG + (goes ? LEAD : SECOND_LEAD)[base];
+    let along = base === 0 ? 0 : base * LEG + (goes ? LEAD[base] + style.lead : SECOND_LEAD[base]);
     let pace = 0;
     if (goes) {
       // Left on the pitcher's first move, after a jump.
@@ -173,6 +198,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
     landing: batted && landingOf(batted),
     foul: batted?.leaves?.how === "foul",
     bunt: from.bunt,
+    ...(style.dares !== 0 && { dares: style.dares }),
     ball: batted
       ? { mode: "batted", path: batted }
       : from.start === "steal"
@@ -239,6 +265,7 @@ const viewOf = (play: LivePlay): FieldView => {
     throws: play.throws,
     going: play.going,
     bunt: play.bunt,
+    dares: play.dares ?? 0,
     // Whether a throw is off line is not something anyone can see yet.
     ball: ball.mode === "thrown" ? { mode: "thrown", path: ball.path, to: ball.to } : ball,
     fielders: play.fielders,

@@ -67,7 +67,12 @@ afterEach(async () => {
 });
 
 describe("loadLeagueGame", () => {
-  const matchup = { seasonId: "s_1", awayName: "away", homeName: "Boise home" };
+  const matchup = {
+    seasonId: "s_1",
+    awayName: "away",
+    homeName: "Boise home",
+    playoff: null,
+  };
 
   it("doesn't know a game that is not on this device", async () => {
     await addSeason();
@@ -118,7 +123,7 @@ describe("loadLeagueGame", () => {
 describe("setUpLeagueGame", () => {
   it("sets the game up from its own seed, linked to the season", async () => {
     await addSeason();
-    expect(await setUpLeagueGame(db, "sg_1", 1)).toMatchObject({
+    expect(await setUpLeagueGame(db, "sg_1", { managedTeam: 1 })).toMatchObject({
       awayTeam: "ct_away",
       homeTeam: "ct_home",
       managedTeam: 1,

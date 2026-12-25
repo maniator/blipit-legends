@@ -1,6 +1,6 @@
-import type { Running, Situation } from "@blipit/engine";
+import { readySpots, type Running, type Situation } from "@blipit/engine";
 import type { OnePitchModifier } from "@feat/gameplay/context/decisionTypes";
-import type { State } from "@feat/gameplay/context/gameStateTypes";
+import type { OfficialScore, State } from "@feat/gameplay/context/gameStateTypes";
 
 import type { Side } from "./teams";
 
@@ -43,6 +43,56 @@ const scoreboard = ({ game, book }: Running): Scoreboard => {
   };
 };
 
+const officialScore = ({ teams }: Running["book"]): OfficialScore => {
+  const pitcherWith = (decision: "win" | "loss") =>
+    teams
+      .flatMap(({ pitchers }) => Object.entries(pitchers))
+      .find(([, line]) => line.decision === decision)?.[0] ?? "";
+  return {
+    errors: [teams[0].errors, teams[1].errors],
+    winnerId: pitcherWith("win"),
+    loserId: pitcherWith("loss"),
+  };
+};
+
+/** Older engine saves had no fielder throwing hands; keep any hands already recorded in the view. */
+export const restoreThrowingSetup = (view: State, setup: Running["game"]["setup"]) => {
+  const teams = both((side) => {
+    const sheet = setup.teams[side];
+    return {
+      ...sheet,
+      players: Object.fromEntries(
+        Object.entries(sheet.players).map(([id, player]) => {
+          const recorded = view.playerOverrides?.[side]?.[id]?.throwingHand;
+          const pitcher = view.rosterPitchers?.[side]?.includes(id);
+          const throws =
+            !pitcher && recorded === undefined && player.bats !== "S" ? player.bats : player.throws;
+          return [id, throws === player.throws ? player : { ...player, throws }];
+        }),
+      ),
+    };
+  });
+  return { ...setup, teams };
+};
+
+export const restoreThrows = (view: State, running: Running): Running => ({
+  ...running,
+  game: { ...running.game, setup: restoreThrowingSetup(view, running.game.setup) },
+});
+
+export const withThrowingHands = (view: State, setup: Running["game"]["setup"]): State => ({
+  ...view,
+  playerOverrides: both((side) => ({
+    ...view.playerOverrides[side],
+    ...Object.fromEntries(
+      Object.values(setup.teams[side].players).map((player) => [
+        player.id,
+        { ...view.playerOverrides[side][player.id], throwingHand: player.throws },
+      ]),
+    ),
+  })),
+});
+
 /** Reads where the engine's game stands into the state that today's screens show. */
 export const show = (view: State, running: Running): State => {
   const { game, book } = running;
@@ -51,8 +101,9 @@ export const show = (view: State, running: Running): State => {
   const pitchers = view.rosterPitchers;
   const { asked } = now;
   return {
-    ...view,
+    ...withThrowingHands(view, game.setup),
     ...board,
+    ...(board.gameOver && { officialScore: officialScore(book) }),
     score: [now.score[0], now.score[1]],
     inningRuns: both((side) => book.teams[side].line),
     batterIndex: both((side) => now.teams[side].up),
@@ -74,6 +125,7 @@ export const show = (view: State, running: Running): State => {
     onePitchModifier: signOf(now.order),
     pinchHitterStrategy: now.style,
     defensiveShift: now.teams[board.atBat === 0 ? 1 : 0].shift,
+    ...(now.inning > 0 && !board.gameOver && { fielderSpots: readySpots(game) }),
     defensiveShiftOffered: asked.includes("half:shift"),
     suppressNextDecision: asked.includes("afterWalk"),
   };

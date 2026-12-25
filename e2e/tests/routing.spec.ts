@@ -17,6 +17,7 @@ import { expect, test } from "@playwright/test";
 import {
   resetAppState,
   saveCurrentGame,
+  showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -209,9 +210,9 @@ test.describe("Routing — teams sub-routes", () => {
 
       // Editor must load with the team name populated (not empty).
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 15_000 });
-      const nameInput = page.getByTestId("custom-team-name-input");
-      await expect(nameInput).toBeVisible({ timeout: 10_000 });
-      await expect(nameInput).not.toHaveValue("");
+      await expect(page.getByTestId("team-card-name")).toContainText("Deep Link Team", {
+        timeout: 10_000,
+      });
     },
   );
 
@@ -354,8 +355,7 @@ test.describe("Routing — autoplay pauses off /game", () => {
       await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
 
       // Expand the log to check.
-      const logToggle = page.getByRole("button", { name: /expand play-by-play/i });
-      if (await logToggle.isVisible()) await logToggle.click();
+      await showEveryPitch(page);
 
       // Entry count must not have grown significantly while we were on Home.
       // Allow 1 extra entry for any in-flight pitch at navigation time.

@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   enter3D,
   fastForward,
+  showEveryPitch,
   SOFTWARE_3D,
   startGameIn3D,
   startGameViaPlayBall,
@@ -29,8 +30,8 @@ interface Watched {
   extras: string[];
 }
 
-/** Game time without any news. The seventh-inning stretch is the longest real wait, under a minute. */
-const LONGEST_QUIET_MS = 100_000;
+/** Game time without any news. The introductions are the longest real wait, a minute and a half. */
+const LONGEST_QUIET_MS = 140_000;
 const STOPPED = "the game stopped moving";
 
 /** Watches the page on every tick, and answers each decision with the next button along. */
@@ -147,16 +148,9 @@ const readLog = (page: Page): Promise<string[]> =>
     .locator("[data-log-index]")
     .evaluateAll((lines) => lines.map((line) => line.textContent ?? ""));
 
-/** Opens the play-by-play if the page starts with it closed. */
-const openLog = async (page: Page): Promise<void> => {
-  const toggle = page.getByRole("button", { name: /(expand|collapse) play-by-play/i });
-  await expect(toggle).toBeVisible();
-  if (/expand/i.test((await toggle.getAttribute("aria-label")) ?? "")) await toggle.click();
-};
-
 /** Plays to the end, or stops at the first problem. Both views end on the same line score. */
 const finishGame = async (page: Page, crashes: string[]) => {
-  await openLog(page);
+  await showEveryPitch(page);
   const readWatched = () =>
     page.evaluate(() => (window as unknown as { watched: Watched }).watched);
   const over = page.getByTestId("game-over-banner");
@@ -185,6 +179,8 @@ const GAMES: {
   busy?: boolean;
   watching?: "seat" | "radio";
 }[] = [
+  // First, because it is the longest of its group in playwright-3d.yml.
+  { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
   { screen: "phone", pacing: "fast", seed: "phone1" },
   { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0" },
   { screen: "tablet", pacing: "brisk", seed: "tablet1" },
@@ -194,7 +190,6 @@ const GAMES: {
   { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0" },
   { screen: "phone", pacing: "fast", seed: "seat1", managedTeam: "1", watching: "seat" },
   { screen: "phone", pacing: "fast", seed: "radio1", managedTeam: "0", watching: "radio" },
-  { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
   { screen: "desktop", pacing: "instant", seed: "desktop3" },
   { screen: "phone", pacing: "realistic", seed: "phone3", managedTeam: "1" },
 ];

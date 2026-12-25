@@ -8,9 +8,11 @@ import type {
   PitchPlan,
   PlayerId,
   Ruling,
+  Setup,
   SwingAnswer,
 } from "../contract";
-import { batSide, pitcherShape, playerOf } from "../people";
+import { keep } from "../math";
+import { arsenalOf, batSide, kindsOf, pitcherShape, playerOf } from "../people";
 import {
   battedPath,
   buntAt,
@@ -19,6 +21,7 @@ import {
   guessArrival,
   hitsBatter,
   isStrike,
+  isSurelyIn,
   swingAt,
   throwPitch,
   umpireSeesStrike,
@@ -28,6 +31,7 @@ import {
   canRunOnStrikeThree,
   countAfter,
   errorsIn,
+  type Hands,
   onlyCount,
   type PlayFact,
   ruleOnPlay,
@@ -65,12 +69,13 @@ export const choosePitch = (work: Work): void => {
   if (!plan) {
     const seat = playerSeat(fielding(game), pitcher.id);
     if (isHeld(game, seat)) {
+      const kinds = kindsOf(pitcher);
       game.open = {
         id: `q${game.nextEvent}`,
         kind: "pitch",
         seat,
-        context: { batter: batterId(game) },
-        ifSilent: { kind: "fastball", target: { x: 0, y: 0 } },
+        context: { batter: batterId(game), kinds },
+        ifSilent: { kind: kinds[0]!, target: { x: 0, y: 0 } },
       };
       emit(work, { type: "asked", question: game.open });
       return;
@@ -85,6 +90,7 @@ export const choosePitch = (work: Work): void => {
         throws: pitcher.throws,
         bats: batSide(batterNow(game), pitcher),
         ratings: pitcher.ratings,
+        arsenal: arsenalOf(pitcher),
       },
       {
         kind: d.chance("kind"),
@@ -186,6 +192,8 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   const side = batSide(batter, pitcher);
   const { balls, strikes } = now;
   let pitch: CalledPitch = { flight, call: "ball", correct: true };
+  const answer = swing.swing === true ? { ...swing, at: keep(swing.at, 4) } : swing;
+  emit(work, { type: "swing", batter: batter.id, answer });
   const say = (call: Call, correct = true) => {
     pitch = { flight, call, correct };
     emit(work, { type: "call", call, count: { balls, strikes }, correct });
@@ -275,12 +283,20 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   dead(onlyCount(now, after.balls, after.strikes));
 };
 
+/** Nobody's hands change during a play, so they are worked out once. */
+const known = new WeakMap<At<"live">["play"], Hands>();
+const handsIn = (game: Game, play: At<"live">["play"]): Hands => {
+  const hands = known.get(play) ?? handsOf(game);
+  known.set(play, hands);
+  return hands;
+};
+
 /** One tick of a live ball, and the ruling once it is over. */
 export const tickLive = (work: Work, phase: At<"live">): void => {
   const { game } = work;
   const { play, decided } = phase;
   const facts: PlayFact[] = [];
-  const over = stepPlay(play, handsOf(game), dice(game), facts, isRunnerHeld(game));
+  const over = stepPlay(play, handsIn(game, play), dice(game), facts, isRunnerHeld(game));
   for (const fact of facts) emit(work, fact);
   if (!over) return;
   const { now, setup } = game;
@@ -312,10 +328,18 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       launch: play.launch,
       landing: play.landing,
+      ...(isRobbed(play, setup) && { robbed: true as const }),
       track: play.track,
     },
   });
 };
+
+/** Would it have gone over the fence if nobody had caught it? */
+const isRobbed = ({ caught, launch, landing }: At<"live">["play"], { weather }: Setup): boolean =>
+  caught &&
+  launch !== null &&
+  !isSurelyIn(...landing!) &&
+  battedPath(launch, 0, weather).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>

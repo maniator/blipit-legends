@@ -5,15 +5,17 @@
  *
  * recordedSeason.txt has one line per saved row. To record it again, see recordedLeagues.test.ts.
  */
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import path from "path";
 import { afterAll, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
 
-vi.mock("@feat/gameplay/sim/headless", async (importActual) => ({
-  ...(await importActual<typeof import("@feat/gameplay/sim/headless")>()),
-  runHeadlessGameSim: (await import("./madeUpGame")).playMadeUpGame,
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => ({
+  ...(await importActual<typeof import("@feat/gameplay/engineAdapter")>()),
+  runNewEngineGameSim: async (options: HeadlessGameOptions) =>
+    (await import("./madeUpGame")).playMadeUpGame(options),
 }));
 
 vi.mock("@storage/generateId", async (importActual) => {
@@ -37,6 +39,8 @@ const COLLECTIONS: (keyof DbCollections)[] = [
   "completedGames",
 ];
 const DAYS_IN_SEASON = 14;
+/** The first one is drawn, which only made-up games can be. */
+const GAMES_IN_FINAL = 3;
 const TIMES = new Set(["createdAt", "updatedAt", "completedAt", "playedAt"]);
 
 async function savedRows(): Promise<string[]> {
@@ -57,12 +61,15 @@ afterAll(_resetDbSingletonForTests);
 
 it("creates, plays and saves the same season", async () => {
   const { id } = await LeagueStore.quickStart({
+    seasonName: "Quick Start Season",
     masterSeed: "recorded-season",
     dhEnabled: true,
     autogenOptions: { count: 8, theme: "classic", parity: "mixed" },
   });
   const created = await savedRows();
   for (let day = 0; day < DAYS_IN_SEASON; day++) await LeagueStore.simulateNextDay(id);
+  const final = await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
+  expect(final.gamesSimulated).toBe(GAMES_IN_FINAL);
   const finished = await savedRows();
 
   const before = new Set(created);

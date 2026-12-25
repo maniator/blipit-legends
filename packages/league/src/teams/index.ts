@@ -1,4 +1,11 @@
 export {
+  type Body,
+  type BodyRatings,
+  drawBody,
+  REFERENCE_BODY_HEIGHT_CM,
+  referenceWeightKg,
+} from "./bodies";
+export {
   buildRoster,
   clampPlayerStats,
   clampStat,
@@ -17,7 +24,18 @@ export {
   validatePlayerStatCaps,
   type ValidatePlayerStatCapsOptions,
 } from "./checkRoster";
-export { parseTeamColors } from "./colors";
+export { pickClubColors } from "./clubColors";
+export { colorsLookAlike, luminance, parseTeamColors } from "./colors";
+export {
+  type Beard,
+  BULLPEN_USE,
+  chooseFace,
+  type FaceLook,
+  finishFace,
+  PLAYER_FACES,
+  type PlayerFace,
+  trait,
+} from "./faces";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
 export {
@@ -25,20 +43,40 @@ export {
   generateDefaultCustomTeamDraft,
   type GeneratedPlayer,
   makeAbbreviation,
+  wordAbbreviation,
 } from "./generateDefaultTeam";
 export {
-  AUTOGEN_VERSION,
   type AutogenMarker,
   type AutogenParity,
   type AutogenTheme,
+  type AutogenVersion,
+  autogenVersionFor,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,
   type RosterMinimums,
 } from "./generateLeagueTeams";
+export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from "./jerseys";
+export { automaticStripes, stripesAt } from "./jerseyStripes";
+export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
+export {
+  drawKit,
+  type LookRoster,
+  type LookWearer,
+  MAX_PLAYER_WEIGHT_KG,
+  MIN_PLAYER_WEIGHT_KG,
+  parseLook,
+  playerLooks,
+} from "./looks";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
-export { isShirtNumber, shirtNumbers, type ShirtWearer } from "./shirtNumbers";
+export {
+  HIGHEST_SHIRT_NUMBER,
+  isShirtNumber,
+  shirtNumbers,
+  shirtNumbersAfterMoves,
+  type ShirtWearer,
+} from "./shirtNumbers";
 export {
   HITTER_BAT_BUDGET,
   HITTER_STAT_CAP,

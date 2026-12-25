@@ -1,6 +1,6 @@
 ---
 title: "3D Broadcast"
-description: "Watch the game like a TV broadcast, and what to do if it won't run."
+description: "Watch baseball in a 3D ballpark in your browser, with announcers, a crowd and replays. The controls, cameras and speeds, and what to do if it won't run."
 ---
 
 import Icon from "../../components/Icon.astro";
@@ -16,7 +16,9 @@ Watch the game in a 3D ballpark, with announcers, a crowd and replays. It is the
 - **Before a game:** pick **3D** under **How do you want to watch?** on the [setup screen](/exhibition/new).
 - **During a game:** use the **Classic** and **3D** switch at the top. Your game carries on where it is.
 
-The score and the play-by-play wait for the play on screen, so they don't give away what happens.
+The score and the play-by-play wait for the play on screen, so they don't give away what happens. Open **Stats and play-by-play** under the picture to see them, with the score by inning and who made errors.
+
+Screen readers hear each play's result once it has been shown.
 
 ## The controls
 
@@ -25,10 +27,11 @@ They hide while you watch. Tap or click the picture to show or hide them yoursel
 | Control                            | What it does                                                                                 |
 | ---------------------------------- | -------------------------------------------------------------------------------------------- |
 | <Icon name="pause" /> Pause        | Stops the game. Press it again to go on.                                                     |
-| <Icon name="skip" /> Skip          | Jumps to the end of this play.                                                               |
+| <Icon name="skip" /> Skip          | Jumps to the end of this play, or past the introductions before the first pitch.             |
 | <Icon name="replay" /> Replay      | Shows the last play again. Drag the bar or pick a speed, and press **Live** to go back.      |
 | Speed and camera                   | Beside the other buttons when there is room. Otherwise, in Settings.                         |
 | <Icon name="manager" /> Manager    | [Manager Mode](/help/manager-mode/), substitutions and Decision Tuning.                      |
+| <Icon name="more" /> More          | Where you watch from: TV, radio, a seat, or as a player or umpire.                           |
 | <Icon name="settings" /> Settings  | Announcers, captions, sound and picture.                                                     |
 | <Icon name="float" /> Pop out      | Keeps the game in a small window over your other tabs and apps. Not every browser offers it. |
 | <Icon name="expand" /> Full screen | Fills the screen. Press it again to go back.                                                 |
@@ -36,6 +39,14 @@ They hide while you watch. Tap or click the picture to show or hide them yoursel
 On an upright phone, Pop out and Full screen are at the top right of the picture. Press the little diamond in the scoreboard to see who is on base. Bigger screens list the names.
 
 In a league game you are only watching, **Manager** is called **Simulation**. It holds [Simulation Style](/help/decision-tuning/#good-to-know), and there is no team to run.
+
+## Before the first pitch
+
+Both teams loosen up on the grass while the announcers welcome you: some play catch, some stretch and some run. Then the home side takes the field, and the screen shows the starting pitchers and both batting orders with positions while the pitcher warms up. At Realistic speed the announcers also read out the batting orders when their voices can, which takes about a minute and a half. Otherwise it takes under a minute.
+
+- Press **Skip intro** to go straight to the first pitch.
+- You can already make substitutions. The new player is introduced with the rest.
+- It is shorter at Brisk and from a stadium seat, Fast shows only the starting pitchers, and Instant leaves it out.
 
 ## Choose a speed
 
@@ -56,6 +67,40 @@ This is separate from the speed in Classic.
 - Double-click or double-tap the field, or press **Reset view**, to start over.
 - Press **Back to broadcast** to let the director take over again.
 
+## Close pitches
+
+When a call could have gone either way, the broadcast shows the strike zone and where the pitch crossed. The big ones get a slow replay while the announcers say whether they agree with the umpire.
+
+- An amber mark touched the zone. A green ring missed it.
+- Brisk speed keeps only the pitches that ended an at-bat, and Fast shows no replay.
+
+## Watch from somewhere else
+
+Open the **More** menu and choose under **Watch from**:
+
+- **TV:** the broadcast cameras, which is how a game starts.
+- **A seat in the park:** sit in the stands and look around.
+- **A player or umpire:** see the game through the eyes of somebody on the field.
+- **Radio:** just listen. The 3D picture is not drawn.
+
+To look through somebody's eyes, pick a place on the field, such as the catcher or the plate umpire, or choose one player by name.
+
+- A place on the field always shows whoever is there, and changes sides with the inning.
+- A player you name takes you with them. When they are next to bat, you stand in the on-deck circle. Otherwise you wait in the dugout. If they leave the game, you go on as the player who came in.
+- Drag to look around, and scroll or pinch to look closer. **Watch the play** turns you back to the action.
+- Press **Change person** to pick somebody else.
+- If your device is set to reduce motion, the picture holds still during each play.
+
+From a seat or through somebody's eyes, you hear the ballpark and no announcers, unless you turn them on in Settings. Replays are shown by the TV cameras, and every manager decision still comes up.
+
+### From a seat
+
+Pick one of the good seats, or any section, row and place.
+
+- Drag to look around. **Watch the play** and **Big screen** bring you back.
+- Pinch or scroll to lean in. Keep going to raise your binoculars, and the other way to put them down.
+- You hear the crowd, the organ and the stadium announcer.
+
 ## Announcers and sound
 
 All of this is in **Settings**.
@@ -65,7 +110,7 @@ All of this is in **Settings**.
 - **Commentary**, **Crowd**, **Field sounds**, **Stadium music** and **PA announcer** (the voice in the stadium) each have their own volume.
 - **Manager alerts** is the chime that tells you a decision is waiting.
 
-Settings also lets you play by day, at sunset or at night, under **Time of day**.
+Whether you see day, sunset or night depends on the game. Pick **Time of day** on the [setup screen](/exhibition/new) before an exhibition game. A league's schedule sets it for each of its games.
 
 ## Decisions in 3D
 
@@ -84,7 +129,7 @@ Closed the final card? **Highlights** is also under **More**, the three dots. It
 | K   | Pause or play                      |
 | N   | Next play, or next highlight       |
 | R   | Replay, or back to the live game   |
-| C   | Next camera                        |
+| C   | Next camera, or next person        |
 | F   | Full screen                        |
 | Esc | Close the panel, or end highlights |
 

@@ -1,9 +1,36 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": ["package.json", "yarn.lock", "tsconfig.json", "packages/*/package.json"],
   "tasks": {
     "test": {
+      "dependsOn": ["^typecheck"],
       "inputs": [
         "src/**",
+        "$TURBO_ROOT$/src/**",
+        "public/**",
+        "$TURBO_ROOT$/public/**",
+        "$TURBO_ROOT$/packages/*/public/**",
+        "$TURBO_ROOT$/packages/*/vite/**",
+        "$TURBO_ROOT$/scripts/**",
+        "package.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "vitest.setup.ts",
+        "takeTurn.ts"
+      ],
+      "env": ["ENGINE_GAMES"],
+      "outputs": []
+    },
+    "test:coverage": {
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/src/**",
+        "public/**",
+        "$TURBO_ROOT$/public/**",
+        "$TURBO_ROOT$/packages/*/public/**",
+        "$TURBO_ROOT$/packages/*/vite/**",
+        "$TURBO_ROOT$/scripts/**",
         "package.json",
         "tsconfig.json",
         "vitest.config.ts",
@@ -14,7 +41,14 @@
       "outputs": ["coverage/**"]
     },
     "typecheck": {
-      "inputs": ["src/**", "package.json", "tsconfig.json"],
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/src/**",
+        "$TURBO_ROOT$/packages/*/vite/**",
+        "package.json",
+        "tsconfig.json"
+      ],
       "outputs": []
     }
   }

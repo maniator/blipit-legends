@@ -24,6 +24,7 @@ import {
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
 import { fnv1a } from "@storage/hash";
+import { readStoredDocs } from "@storage/storedDocs";
 import type {
   BatterGameStatRecord,
   BattingLeader,
@@ -41,6 +42,12 @@ export { MIN_AB_FOR_AVG_LEADER, MIN_OUTS_FOR_ERA_LEADER };
 
 /** Schema version written to every new CompletedGameRecord / stat row. */
 const HISTORY_SCHEMA_VERSION = 1;
+/** The version of games and stat rows that come from the new engine. */
+export const NEW_ENGINE_HISTORY_VERSION = 2;
+
+/** The version of a row from a file. */
+const versionOf = ({ schemaVersion }: { schemaVersion?: number }): number =>
+  schemaVersion === NEW_ENGINE_HISTORY_VERSION ? schemaVersion : HISTORY_SCHEMA_VERSION;
 
 /** Signing key for game-history export bundles. */
 export const GAME_HISTORY_EXPORT_KEY = "ballgame:gameHistory:v1";
@@ -52,26 +59,56 @@ function isConflictError(err: unknown): boolean {
 
 type GetDb = () => Promise<BallgameDb>;
 
+type Result = Pick<
+  CompletedGameRecord,
+  "homeScore" | "awayScore" | "innings" | "rngState" | "committedBySaveId"
+>;
+
+/** Whether two results can be of one game that was played once. */
+const isSameRun = (a: Result, b: Result): boolean =>
+  a.homeScore === b.homeScore &&
+  a.awayScore === b.awayScore &&
+  a.innings === b.innings &&
+  (a.rngState ?? null) === (b.rngState ?? null);
+
+const isSameSave = (a: Result, b: Result): boolean =>
+  !a.committedBySaveId || !b.committedBySaveId || a.committedBySaveId === b.committedBySaveId;
+
+type NewCompletedGame = Omit<CompletedGameRecord, "id" | "schemaVersion"> &
+  Partial<Pick<CompletedGameRecord, "schemaVersion">>;
+
 function buildStore(getDbFn: GetDb) {
   /**
    * Writes one CompletedGameRecord + N BatterGameStatRecord rows + M PitcherGameStatRecord rows for a completed game.
    * Fully idempotent at the game, batting-stat, and pitcher-stat row level.
+   * `gameMeta.schemaVersion` goes for the rows too.
    */
   async function commitCompletedGame(
     gameInstanceId: string,
-    gameMeta: Omit<CompletedGameRecord, "id" | "schemaVersion">,
+    gameMeta: NewCompletedGame,
     statRows: Omit<BatterGameStatRecord, "id" | "schemaVersion" | "createdAt">[],
     pitcherRows: Omit<PitcherGameStatRecord, "id" | "schemaVersion" | "createdAt">[] = [],
   ): Promise<void> {
     const db = await getDbFn();
+    const { schemaVersion = HISTORY_SCHEMA_VERSION } = gameMeta;
 
-    const existing = await db.completedGames.findOne(gameInstanceId).exec();
+    // Of two games that go on from saves of the same one, the first to end counts.
+    const isOfAnother = (counted: CompletedGameRecord | undefined): boolean => {
+      if (!counted) return false;
+      if (versionOf(counted) !== versionOf({ schemaVersion })) return true;
+      if (schemaVersion !== NEW_ENGINE_HISTORY_VERSION) return false;
+      return !isSameRun(counted, gameMeta) || !isSameSave(counted, gameMeta);
+    };
+    const readCounted = async () => (await readStoredDocs(db.completedGames, [gameInstanceId]))[0];
+
+    const existing = await readCounted();
+    if (isOfAnother(existing)) return;
 
     if (!existing) {
       const gameDoc: CompletedGameRecord = {
         id: gameInstanceId,
         ...gameMeta,
-        schemaVersion: HISTORY_SCHEMA_VERSION,
+        schemaVersion,
       };
 
       try {
@@ -80,6 +117,7 @@ function buildStore(getDbFn: GetDb) {
         if (!isConflictError(err)) {
           throw err;
         }
+        if (isOfAnother(await readCounted())) return;
       }
     }
 
@@ -91,7 +129,7 @@ function buildStore(getDbFn: GetDb) {
         ...row,
         id: `${gameInstanceId}:${row.teamId}:${row.playerId}`,
         createdAt: now,
-        schemaVersion: HISTORY_SCHEMA_VERSION,
+        schemaVersion,
       }));
 
       const statIds = statDocs.map((s) => s.id);
@@ -110,7 +148,7 @@ function buildStore(getDbFn: GetDb) {
         ...row,
         id: `${gameInstanceId}:${row.teamId}:${row.playerId}`,
         createdAt: now,
-        schemaVersion: HISTORY_SCHEMA_VERSION,
+        schemaVersion,
       }));
 
       const pitcherIds = pitcherDocs.map((p) => p.id);
@@ -144,11 +182,9 @@ function buildStore(getDbFn: GetDb) {
     const [gameId, gameMeta] = args;
     const db = await getDbFn();
     const earlier = await db.completedGames.findOne(gameId).exec();
-    const isSameRun =
-      earlier?.homeScore === gameMeta.homeScore &&
-      earlier.awayScore === gameMeta.awayScore &&
-      earlier.rngState === gameMeta.rngState;
-    if (earlier && !isSameRun) await removeCompletedGame(gameId);
+    const isAnotherRun =
+      earlier && (!isSameRun(earlier, gameMeta) || versionOf(earlier) !== versionOf(gameMeta));
+    if (isAnotherRun) await removeCompletedGame(gameId);
     await commitCompletedGame(...args);
   }
 
@@ -366,7 +402,7 @@ function buildStore(getDbFn: GetDb) {
 
     if (gamesToInsert.length > 0) {
       const result = await db.completedGames.bulkInsert(
-        gamesToInsert.map((g) => ({ ...g, schemaVersion: HISTORY_SCHEMA_VERSION })),
+        gamesToInsert.map((g) => ({ ...g, schemaVersion: versionOf(g) })),
       );
       gamesCreated = result.success.length;
     }
@@ -385,7 +421,7 @@ function buildStore(getDbFn: GetDb) {
       const result = await db.batterGameStats.bulkInsert(
         statsToInsert.map((s) => ({
           ...s,
-          schemaVersion: HISTORY_SCHEMA_VERSION,
+          schemaVersion: versionOf(s),
         })),
       );
       statsCreated = result.success.length;
@@ -405,7 +441,7 @@ function buildStore(getDbFn: GetDb) {
       const result = await db.pitcherGameStats.bulkInsert(
         pitchersToInsert.map((p) => ({
           ...p,
-          schemaVersion: HISTORY_SCHEMA_VERSION,
+          schemaVersion: versionOf(p),
         })),
       );
       pitcherStatsCreated = result.success.length;

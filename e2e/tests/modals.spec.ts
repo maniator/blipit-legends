@@ -4,6 +4,7 @@ import * as path from "path";
 
 import {
   fillAndDispatchInput,
+  goAhead,
   importSaveFromFixture,
   importTeamsFixture,
   openSavesModal,
@@ -83,25 +84,20 @@ test.describe("Modals", () => {
       await waitForLogLines(page, 5);
       await saveCurrentGame(page);
 
-      // Wait for both the auto-save (created on game start) and the manual save
-      // to appear in the reactive RxDB-backed list before we snapshot the count.
-      // Both are created asynchronously; we need ≥ 2 items so there is always
-      // at least one left after deletion — avoiding a false "still 1" result when
-      // the autosave appears concurrently with (or just after) the deletion.
+      // The save is stored a moment after the click. A game has one.
       const modal = page.getByTestId("saves-modal");
       const listItems = modal.locator("li");
       await expect(async () => {
-        expect(await listItems.count()).toBeGreaterThanOrEqual(2);
+        expect(await listItems.count()).toBeGreaterThanOrEqual(1);
       }).toPass({ timeout: 10_000 });
       const countBefore = await listItems.count();
 
       // Click the delete button on the first save.
-      // The save deletion shows a window.confirm — accept it.
-      page.once("dialog", (dialog) => dialog.accept());
       await listItems
         .first()
         .getByRole("button", { name: /delete save/i })
         .click();
+      await goAhead(page);
 
       // The list should have one fewer item after deletion.
       await expect(async () => {

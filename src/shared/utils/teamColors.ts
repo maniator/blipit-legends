@@ -1,9 +1,9 @@
-import { parseTeamColors } from "@blipit/league";
+import { colorsLookAlike, luminance, parseTeamColors } from "@blipit/league";
 
 import { fnv1a } from "@storage/hash";
 import type { TeamColors, TeamRecord } from "@storage/types";
 
-export { parseTeamColors };
+export { colorsLookAlike, parseTeamColors };
 
 /** Colors offered in the team editor. Every automatic color is one of them. */
 export const TEAM_COLOR_OPTIONS: readonly { name: string; value: string }[] = [
@@ -37,7 +37,10 @@ export const TEAM_COLOR_OPTIONS: readonly { name: string; value: string }[] = [
   { name: "Black", value: "#1d1d1f" },
 ];
 
-/** Order matters: a team's id picks an index, so changing this list repaints existing teams. */
+/**
+ * For teams without saved colors. Order matters: a team's id picks an index, so changing this list
+ * repaints existing teams. New generated teams get theirs from `pickClubColors` instead.
+ */
 const AUTO_COLORS: readonly TeamColors[] = [
   { primary: "#0b2a5b", secondary: "#c8102e" },
   { primary: "#9d1c2b", secondary: "#1d1d1f" },
@@ -50,9 +53,6 @@ const AUTO_COLORS: readonly TeamColors[] = [
   { primary: "#263746", secondary: "#62b5e5" },
   { primary: "#c25a12", secondary: "#12284b" },
 ];
-
-/** Largest OKLab distance at which two caps still look like the same color, such as two navies. */
-const LOOKS_ALIKE = 0.125;
 
 /** Main colors this light can't be told from a white home jersey, so the road jersey goes gray. */
 const PALE_LUMINANCE = 0.3;
@@ -76,38 +76,6 @@ export const autoTeamColors = (teamId: string): TeamColors =>
 
 export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColors =>
   parseTeamColors(team.colors) ?? autoTeamColors(team.id);
-
-const linearRgb = (hex: string): [number, number, number] => {
-  const channel = (start: number) => {
-    const c = parseInt(hex.slice(start, start + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return [channel(1), channel(3), channel(5)];
-};
-
-const luminance = (hex: string): number => {
-  const [r, g, b] = linearRgb(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-/** OKLab, where equal distances look about equally different. */
-const okLab = (hex: string): [number, number, number] => {
-  const [r, g, b] = linearRgb(hex);
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-};
-
-export const colorsLookAlike = (a: string, b: string): boolean => {
-  const from = okLab(a);
-  const to = okLab(b);
-  return Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) < LOOKS_ALIKE;
-};
 
 /**
  * What each team wears when they meet: [away, home]. The home team always keeps its colors. A road
@@ -135,6 +103,16 @@ const readableOn = (background: string, color: string): string => {
   if (contrast(background, color) > 2.2) return color;
   return luminance(background) > 0.35 ? LETTER_BLACK : LETTER_WHITE;
 };
+
+/** White or black, whichever reads best on `background`. */
+export const textOn = (background: string): string =>
+  contrast(background, LETTER_WHITE) >= contrast(background, LETTER_BLACK)
+    ? LETTER_WHITE
+    : LETTER_BLACK;
+
+/** The same for small text, which needs more contrast: at least 4.5 to 1 on any color. */
+export const smallTextOn = (background: string): string =>
+  contrast(background, "#ffffff") >= contrast(background, "#000000") ? "#ffffff" : "#000000";
 
 /** The main color where it reads well, or else the clearer of the two. Same rule as in 3D games. */
 const letterColor = (jersey: string, { primary, secondary }: TeamColors): string => {

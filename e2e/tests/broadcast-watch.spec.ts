@@ -1,6 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { enter3D, loadDecision, SOFTWARE_3D, stage, startGameIn3D } from "../utils/helpers";
+import {
+  enter3D,
+  introButton,
+  loadDecision,
+  skipIntroductions,
+  SOFTWARE_3D,
+  stage,
+  startGameIn3D,
+} from "../utils/helpers";
+import { installVoices } from "../utils/helpers.voices";
 
 /** Ways to follow a game: television, a seat in the stands, and radio without a picture. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -110,6 +119,71 @@ for (const { watching, goesOn } of [
     },
   );
 
+for (const watching of ["tv", "radio"])
+  test(
+    `one tap skips the introductions and not the first pitch (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await enter3D(page, { watching, muted: { booth: true } });
+      await startGameIn3D(page);
+      await expect(introButton(page)).toBeInViewport({ ratio: 1 });
+      await skipIntroductions(page);
+      const pitch = page.getByRole("button", { name: "Skip to the end of this play" });
+      const count = () => page.getByTestId("broadcast-scorebug").textContent();
+      const before = await count();
+      // The pitcher works up to it as on any other pitch, and nothing is given away meanwhile.
+      await expect(pitch).toBeEnabled({ timeout: 30_000 });
+      await page.waitForTimeout(2000);
+      expect(await count()).toBe(before);
+      await expect.poll(count, { timeout: 60_000 }).not.toBe(before);
+      await expect(introButton(page)).toHaveCount(0);
+    },
+  );
+
+test(
+  "a substitution during the introductions is in the lineup at once",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("managerMode", "true"));
+    await enter3D(page, { muted: { booth: true } });
+    await startGameIn3D(page, { managedTeam: "0", teamsFixture: "full-squad-teams.json" });
+    await press(page, "Manager");
+    await press(page, "Substitution");
+    const bench = page.getByLabel("Bench player to bring in");
+    await bench.selectOption({ index: 1 });
+    const change = page.getByRole("button", { name: "Sub In" });
+    await expect(change).toBeEnabled();
+    await change.dispatchEvent("click");
+    await expect(change).toHaveCount(0);
+    // The introductions go on, and nobody acts the change out before them.
+    await expect(introButton(page)).toBeAttached();
+    await expect(page.getByTestId("broadcast-graphic")).toBeVisible();
+  },
+);
+
+test(
+  "a continued game goes on behind another app before anybody has spoken (radio)",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await installVoices(page, undefined, { recordings: true });
+    await enter3D(page, { watching: "radio", commentary: "radio", pacing: "realistic" });
+    // With a decision waiting nobody says a word, and the player has to be there all the same.
+    await loadDecision(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    // Longer than the page waits before it calls the viewer gone.
+    await page.waitForTimeout(3000);
+    const player = () =>
+      page.evaluate(() => [
+        navigator.mediaSession.playbackState,
+        navigator.mediaSession.metadata?.artist,
+      ]);
+    await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
+  },
+);
+
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>
   page.getByTestId("broadcast-stage").evaluate((frame) => {
@@ -129,7 +203,7 @@ const badButtons = (page: Page) =>
   });
 
 const SMALL = [[320, 568], [360, 640], [390, 844], [568, 320], [740, 360]] as const; // prettier-ignore
-for (const watching of ["seat", "radio"] as const)
+for (const watching of ["seat", "eyes", "radio"] as const)
   test(
     `every control fits on small phones (${watching})`,
     { tag: "@desktop-only" },
@@ -143,6 +217,39 @@ for (const watching of ["seat", "radio"] as const)
       }
     },
   );
+
+/** What the picture calls itself to a screen reader: only one view may own it. */
+const picture = (page: Page) => stage(page).locator("canvas:not([hidden])");
+
+test(
+  "the eyes of a player or umpire can be picked, take decisions, and give way to a seat",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page, { watching: "eyes" });
+    await loadDecision(page);
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 60_000 });
+    await decision.getByRole("button").last().dispatchEvent("click");
+    await expect(decision).toHaveCount(0);
+
+    await press(page, "Change person");
+    const picker = page.getByTestId("eyes-picker");
+    await picker.getByRole("button", { name: "Plate umpire" }).dispatchEvent("click");
+    const people = picker.getByRole("combobox", { name: "Player or umpire" });
+    await expect(people).toHaveValue("ump_plate");
+    await people.selectOption({ index: 14 });
+    await expect(picker).toContainText("You stay with this player");
+    await press(page, "Close whose eyes");
+    await expect(picture(page)).toHaveAttribute("aria-label", /somebody's eyes/);
+
+    await press(page, "More");
+    await page.getByRole("combobox", { name: "Watch from" }).selectOption("seat");
+    await expect(page.getByTestId("seat-picker")).toBeVisible();
+    await expect(picture(page)).toHaveAttribute("aria-label", /^Your view of the ballpark/);
+    await expect(picture(page)).toHaveCSS("touch-action", "none");
+  },
+);
 
 const SCREENS = { phone: [390, 844], sideways: [844, 390], desktop: [1280, 800] } as const;
 for (const [screen, [width, height]] of Object.entries(SCREENS))

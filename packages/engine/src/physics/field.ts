@@ -89,12 +89,19 @@ export const intoWall = ([x, z]: GroundSpot): GroundSpot => {
   return length > 0 ? [dx / length, dz / length] : [0, -1];
 };
 
+/** Metres from the fence at which someone with their back to it can climb it. */
+const AT_THE_FENCE = 1.4;
+/** Is this right in front of the fence, where a foot against it helps a leap? */
+export const isAtFence = (spot: GroundSpot): boolean =>
+  isFair(spot) && hypot(...spot) > SURELY_IN - AT_THE_FENCE && roomAt(spot) < AT_THE_FENCE;
+
 /** No fence is this near, so most spots need no look at the wall. */
 const SURELY_IN = 100;
+export const isSurelyIn = (x: number, z: number): boolean =>
+  -z >= Math.abs(x) && x * x + z * z < SURELY_IN * SURELY_IN;
 /** The nearest place inside the wall, with room for a person. */
 export const insidePark = (spot: GroundSpot): GroundSpot => {
-  const [x, z] = spot;
-  if (isFair(spot) && x * x + z * z < SURELY_IN * SURELY_IN) return spot;
+  if (isSurelyIn(spot[0], spot[1])) return spot;
   const over = 0.4 - roomAt(spot);
   if (over <= 0) return spot;
   const [nx, nz] = intoWall(spot);

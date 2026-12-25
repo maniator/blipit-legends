@@ -5,6 +5,15 @@ import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 
+const noLongDashes = [
+  "Literal[value=/[^—]—|—[^—]/]",
+  "TemplateElement[value.raw=/—/]",
+  "JSXText[value=/\\S\\s*—|—\\s*\\S/]",
+].map((text) => ({
+  selector: `${text}:not(CallExpression[callee.object.name=/^(appLog|log|console)$/] *, TaggedTemplateExpression *)`,
+  message: "Players read this: use a period, comma or colon instead of a long dash.",
+}));
+
 export default tseslint.config(
   // Ignore generated and dependency directories
   { ignores: ["dist/**", "node_modules/**", ".vite/**"] },
@@ -80,6 +89,23 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+
+  // Players read no long dashes: a period, comma or colon does it. A lone one marks an empty
+  // cell, and the developers' log is not for players.
+  {
+    files: ["src/**/*.{ts,tsx}", "packages/**/*.{ts,tsx,mts}", "e2e/**/*.ts"],
+    ignores: [
+      "**/*.test.{ts,tsx}",
+      "**/*.spec.ts",
+      "**/*.manual.ts",
+      "src/test/**",
+      "src/sw.ts",
+      "packages/broadcast/src/booth/voice/**",
+    ],
+    rules: {
+      "no-restricted-syntax": ["error", ...noLongDashes],
     },
   },
 
@@ -178,6 +204,7 @@ export default tseslint.config(
           selector: "BinaryExpression[operator='**']",
           message: "Browsers may differ in the last digit of **. Multiply, or use ../math.",
         },
+        ...noLongDashes,
       ],
       "no-console": "error",
     },
@@ -187,7 +214,7 @@ export default tseslint.config(
     contract: ["contract"],
     math: ["contract"],
     random: ["contract", "math"],
-    people: ["contract", "math"],
+    people: ["contract", "math", "random"],
     physics: ["contract", "math", "random", "people"],
     brains: ["contract", "math", "people", "physics"],
     referee: ["contract", "math", "random", "people", "physics"],
@@ -242,6 +269,7 @@ export default tseslint.config(
           selector: "ImportExpression, TSImportType",
           message: "Import at the top of the file, where the import rules can see it.",
         },
+        ...noLongDashes,
       ],
       "no-restricted-globals": [
         "error",
@@ -297,6 +325,37 @@ export default tseslint.config(
       "no-restricted-globals": "off",
       "no-restricted-syntax": "off",
     },
+  },
+
+  // The 3D package: players, ballpark, cameras and movements. It draws what it is told to, and
+  // knows nothing of the app, the state of a game or its random numbers.
+  {
+    files: ["packages/scene3d/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\.|three($|/)|@blipit/league$)|\\.\\./src/",
+              message: "The 3D package imports only its own files, three and @blipit/league.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "Math",
+          property: "random",
+          message: "Use cosmeticFor() from timeline/cosmetic.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/scene3d/src/**/*.{test,testHelper}.ts"],
+    rules: { "no-restricted-imports": "off", "no-restricted-properties": "off" },
   },
 
   // Prettier (must be last – disables all conflicting formatting rules)

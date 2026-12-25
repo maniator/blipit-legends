@@ -1,6 +1,6 @@
 # BlipIt Legends — Project Context
 
-> AI-optimized implementation rules for `maniator/blipit-legends`. Loaded as persistent facts by all bmad agents. Contains unobvious details that LLMs must be reminded of.
+> AI-optimized implementation rules for `gumlark/blipit-legends`. Loaded as persistent facts by BMAD agents and by the repository-specific GDS game developer. Contains unobvious details that LLMs must be reminded of.
 
 ## Project Identity
 
@@ -13,9 +13,10 @@
 
 ### Never Break These
 
-- **Seeded PRNG is sacred.** All randomness flows through `src/shared/utils/rng.ts` (mulberry32). Never use `Math.random()`. Same seed + same teams = identical play-by-play.
+- **Every new game on current `master` uses the engine package in `packages/engine`.** `src/features/gameplay/engineAdapter/` connects it to the app. The earlier engine in `src/features/gameplay/context/` remains for older saves and as a fallback on `master`; the #537 cutover removes that runtime path. Check the checked-out branch's architecture and persistence docs before relying on compatibility behavior.
+- **Determinism is sacred.** Engine-package randomness uses `draw(seed, key)` in `packages/engine/src/random/`: the same seed and key always give the same number, and adding a draw under a new key does not shift other outcomes. The earlier engine uses the sequential PRNG in `src/shared/utils/rng.ts`, where call-order changes can alter later outcomes. Never use `Math.random()` for simulation.
 - **RxDB schema changes MUST bump `version` + add `migrationStrategies`.** Same-version schema changes cause DB6 hash mismatch for all users, blocking app startup.
-- **Module cycle-free order is enforced:** `strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer`. No module may import from a module later in this chain.
+- **Earlier-engine reducer cycle-free order is enforced:** `strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer`. No module may import from a module later in this chain. The engine package has its own layer boundaries; follow its README and lint rules.
 - **Never import `GameContext` directly** — always use the `useGameContext()` hook from `@feat/gameplay/context/index`.
 - **Service worker must NOT use RxDB** — RxDB is window-only.
 
@@ -25,7 +26,9 @@
 - **`@storage/*` alias** — always import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never relative paths across directories.
 - **`generateId.ts` is the only source of DB IDs** — use `generateTeamId()`, `generatePlayerId()`, `generateSaveId()`. Never `Date.now()` or `Math.random()` for IDs.
 - **`fnv1a` hash from `@storage/hash`** — never reimplement it.
+- **Every package has its own README and docs** (`packages/*/README.md`, `packages/*/docs/`, `help-site/README.md`). Read them before you change the package, and update them in the same pull request. A new package gets a README; `yarn lint` fails without one. What goes in it: `CONTRIBUTING.md`, "Package docs".
 - **Rules for teams, stats and seasons live in `packages/league`** (`@blipit/league`). They get IDs and times handed in, and never touch the database. Files in `src/` that only re-export them are old import paths.
+- **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `packages/broadcast` reads the game and tells it what to draw. For future package moves, use `docs/repo-layout.md` and the package README in the checked-out branch.
 - **`announce.ts` is a barrel re-export** — always import from `@feat/gameplay/utils/announce`; never import directly from `tts.ts` or `audio.ts`.
 
 ### Styling Rules
@@ -40,25 +43,28 @@
 
 - **`import * as React from "react"`** — not the default import.
 - **`React.FunctionComponent` with no type param** for zero-prop components (not `React.FunctionComponent<{}>`).
-- **Lazy-loaded components:** `InstructionsModal`, `SavesModal`, `DecisionPanel` use `React.lazy()` in `GameControls/index.tsx`. Do not convert to static imports.
+- **Lazy-loaded in-game components:** `InstructionsModal`, `SavesModal`, `DecisionPanel` use `React.lazy()` in `GameControls/index.tsx`. Do not convert to static imports. The primary saves list and load workflow is the `/saves` route.
 - **Options-hash for new functions with >2 non-`state`/`log` params** — use a named options interface with destructured defaults, not positional magic numbers.
 
 ## Key Files
 
-| Area                 | Key Files                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| Simulation engine    | `src/features/gameplay/context/reducer.ts`, `playerActions.ts`, `hitBall.ts`, `advanceRunners.ts` |
-| PRNG                 | `src/shared/utils/rng.ts`                                                                         |
-| RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                    |
-| Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                             |
-| Routes               | `src/router.tsx`                                                                                  |
-| Styling theme        | `src/shared/theme.ts`, `src/shared/utils/mediaQueries.ts`                                         |
-| E2E helpers          | `e2e/utils/helpers.ts`                                                                            |
-| Baseball rules delta | `docs/agent/baseball-rules-delta.md`                                                              |
-| PM knowledge map     | `docs/agent/pm-agent-knowledge-map.md`                                                            |
-| PRD                  | `_bmad-output/planning-artifacts/prd.md`                                                          |
+| Area                 | Key Files                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| Simulation engine    | `packages/engine` (rules and decisions), `src/features/gameplay/engineAdapter/` (its link to the screens) |
+| Earlier engine       | `src/features/gameplay/context/reducer.ts` and adjacent files: old-save compatibility and load fallback   |
+| PRNG                 | New games: `packages/engine/src/random/`; earlier-engine compatibility: `src/shared/utils/rng.ts`         |
+| RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                            |
+| Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                                     |
+| Routes               | `src/router.tsx`                                                                                          |
+| Styling theme        | `src/shared/theme.ts`, `src/shared/utils/mediaQueries.ts`                                                 |
+| E2E helpers          | `e2e/utils/helpers.ts`                                                                                    |
+| Baseball rules delta | `docs/agent/baseball-rules-delta.md`                                                                      |
+| PM knowledge map     | `docs/agent/pm-agent-knowledge-map.md`                                                                    |
+| PRD                  | `_bmad-output/planning-artifacts/prd.md`                                                                  |
 
 ## Path Aliases (tsconfig)
+
+These are the current mainline aliases. A package move can change them; check the target branch's `tsconfig.json`, `vite.config.ts`, and `docs/repo-layout.md` before applying these paths to a review or implementation.
 
 | Alias        | Resolves to      |
 | ------------ | ---------------- |
@@ -76,6 +82,10 @@ yarn format        # Prettier (run before every commit)
 yarn typecheck     # TypeScript check for src/
 yarn test          # Vitest (unit tests)
 yarn test:coverage # Unit tests with coverage report
+yarn packages:typecheck # Package type-checks through Turborepo
+yarn packages:test # Package tests through Turborepo
+yarn packages:check # Package type-checks + tests through Turborepo
+yarn packages:test:coverage # Optional package coverage pass
 yarn build         # Production build to dist/
 ```
 

@@ -1,11 +1,14 @@
+import { pickClubColors } from "@blipit/league";
 import { describe, expect, it } from "vitest";
 
 import {
   autoTeamColors,
   colorsLookAlike,
   matchupColors,
+  smallTextOn,
   TEAM_COLOR_OPTIONS,
   teamColorsOf,
+  textOn,
   uniformColors,
 } from "./teamColors";
 
@@ -32,6 +35,21 @@ describe("autoTeamColors", () => {
     const offered = TEAM_COLOR_OPTIONS.map((option) => option.value);
     for (let i = 0; i < 200; i++) {
       const { primary, secondary } = autoTeamColors(`ct_${i}`);
+      expect(offered).toContain(primary);
+      expect(offered).toContain(secondary);
+    }
+  });
+});
+
+describe("colors of new generated teams", () => {
+  it("are colors that the editor offers", () => {
+    const offered = TEAM_COLOR_OPTIONS.map((option) => option.value);
+    const teams = Array.from({ length: 80 }, (_, i) => ({
+      city: `City ${i}`,
+      nickname: "Hoppers",
+      autogen: { baseSeed: "s" },
+    }));
+    for (const { primary, secondary } of pickClubColors(teams)) {
       expect(offered).toContain(primary);
       expect(offered).toContain(secondary);
     }
@@ -113,5 +131,23 @@ describe("uniformColors", () => {
     expect(uniformColors({ primary: "#f2f2f2", secondary: "#e8d9b5" }, "home").lettering).toBe(
       "#17181b",
     );
+  });
+});
+
+describe("smallTextOn", () => {
+  it.each([
+    ["#0b2a5b", "#ffffff"],
+    ["#ffd700", "#000000"],
+  ])("writes on %s in %s", (background, ink) => {
+    expect(smallTextOn(background)).toBe(ink);
+  });
+});
+
+describe("textOn", () => {
+  it.each([
+    ["#0b2a5b", "#f5f5f2"],
+    ["#ffd700", "#17181b"],
+  ])("writes on %s in %s", (background, ink) => {
+    expect(textOn(background)).toBe(ink);
   });
 });

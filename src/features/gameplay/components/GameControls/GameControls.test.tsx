@@ -24,6 +24,9 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   announce: vi.fn(),
   cancelAnnouncements: vi.fn(),
   isSpeechPending: vi.fn().mockReturnValue(false),
+  setAnnouncementsSuppressed: vi.fn(),
+  setBoothTalking: vi.fn(),
+  isBoothTalking: vi.fn().mockReturnValue(false),
   canAnnounce: vi.fn().mockReturnValue(true),
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
@@ -337,7 +340,7 @@ describe("GameControls", () => {
 
     it("hands a loaded save to the page instead of replacing the league game", async () => {
       onLoaded.mockClear();
-      const onLoadSave = vi.fn();
+      const onLoadSave = vi.fn(() => true);
       renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
       fireEvent.click(await screen.findByText("Load test save"));
       expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));

@@ -5,6 +5,8 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { onSavesMoved } from "@feat/saves/utils/savesMoved";
+import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
@@ -38,7 +40,7 @@ import {
  */
 const SavesPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
-  const { onLoadSave, hasActiveSession, onResumeCurrent } =
+  const { onLoadSave, onSaveDeleted, hasActiveSession, onResumeCurrent } =
     useOutletContext<AppShellOutletContext>();
   const [saves, setSaves] = React.useState<SaveRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -58,7 +60,6 @@ const SavesPage: React.FunctionComponent = () => {
   });
 
   const loadSaves = React.useCallback(() => {
-    setLoading(true);
     Promise.allSettled([SaveStore.listSaves(), teamsCollection().then((col) => col.find().exec())])
       .then(([saveResult, teamsResult]) => {
         setSaves(saveResult.status === "fulfilled" ? saveResult.value : []);
@@ -73,12 +74,16 @@ const SavesPage: React.FunctionComponent = () => {
 
   React.useEffect(() => {
     loadSaves();
+    return onSavesMoved(loadSaves);
   }, [loadSaves]);
 
   const { handleDelete, handleExport } = useSaveSlotActions({
     deleteSave: (id) => SaveStore.deleteSave(id),
     exportSave: (id) => SaveStore.exportRxdbSave(id),
-    onDeleted: (id) => setSaves((prev) => prev.filter((s) => s.id !== id)),
+    onDeleted: (id) => {
+      setSaves((prev) => prev.filter((s) => s.id !== id));
+      onSaveDeleted();
+    },
   });
 
   return (
@@ -134,14 +139,13 @@ const SavesPage: React.FunctionComponent = () => {
             data-testid="import-save-file-input"
           />
         </div>
-        <div>
-          <ImportSectionTitle>Paste save JSON</ImportSectionTitle>
+        <Fold label="Paste a save as text instead" data-testid="paste-save-fold">
           <PasteTextarea
             value={pasteJson}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
             placeholder='{"version":1,"header":{…},"events":[…],"sig":"…"}'
             data-testid="paste-save-textarea"
-            aria-label="Paste save JSON"
+            aria-label="Save as text"
           />
           <PasteActions>
             <ActionBtn
@@ -163,7 +167,7 @@ const SavesPage: React.FunctionComponent = () => {
               </ActionBtn>
             )}
           </PasteActions>
-        </div>
+        </Fold>
       </ImportSection>
 
       {importError && <ErrorMessage data-testid="import-error">{importError}</ErrorMessage>}

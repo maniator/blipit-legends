@@ -241,6 +241,8 @@ export interface LivePlay {
   /** Hit into foul ground: an out if it is caught, a foul once it isn't. */
   foul: boolean;
   bunt: boolean;
+  /** Seconds less that the runners want to spare for an extra base, by their team's strategy. */
+  dares?: number;
   ball: BallNow;
   fielders: FielderNow[];
   /** Lead runner first; the batter, if running, last. */
@@ -305,6 +307,8 @@ export interface PlaySummary {
   launch: Launch | null;
   /** Where the batted ball came down, or would have had nobody caught it. */
   landing: GroundSpot | null;
+  /** Caught at the wall, on its way out: a home run taken away. */
+  robbed?: true;
   track: Track | null;
 }
 

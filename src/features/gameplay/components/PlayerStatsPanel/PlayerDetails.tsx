@@ -1,10 +1,10 @@
 import * as React from "react";
 
 import Icon from "@shared/components/Icon";
+import ShirtNumber from "@shared/components/ShirtNumber";
 
 import {
   DetailContainer,
-  DetailEmptyState,
   DetailHeadingRow,
   DetailPlayerName,
   DetailSubLabel,
@@ -32,6 +32,7 @@ export type BatterStat = {
 interface Props {
   slot: number | null;
   name: string;
+  shirtNumber?: number;
   teamName: string;
   /** Position abbreviation (e.g. "1B", "SS"). Empty string if unknown. */
   position: string;
@@ -56,24 +57,13 @@ const fmtRate = (value: number): string => {
 const PlayerDetails: React.FunctionComponent<Props> = ({
   slot,
   name,
+  shirtNumber,
   teamName,
   position,
   stats,
   onClear,
 }) => {
-  // Show empty state if no slot or no stats
-  if (slot == null || stats == null) {
-    return (
-      <DetailContainer>
-        <DetailHeadingRow>
-          <span>Player Details</span>
-        </DetailHeadingRow>
-        <DetailEmptyState>
-          Select a batter in Batting Stats to view expanded stats.
-        </DetailEmptyState>
-      </DetailContainer>
-    );
-  }
+  if (slot == null || stats == null) return null;
 
   // Calculate rate stats
   const avg = stats.atBats > 0 ? stats.hits / stats.atBats : 0;
@@ -93,7 +83,10 @@ const PlayerDetails: React.FunctionComponent<Props> = ({
         </DetailToggle>
       </DetailHeadingRow>
 
-      <DetailPlayerName>{name}</DetailPlayerName>
+      <DetailPlayerName>
+        <ShirtNumber value={shirtNumber} />
+        {name}
+      </DetailPlayerName>
       <DetailSubLabel>
         {teamName} · {position ? `${position} · ` : ""}#{slot} in lineup · This game
       </DetailSubLabel>

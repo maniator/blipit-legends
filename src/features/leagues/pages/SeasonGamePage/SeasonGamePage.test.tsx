@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { GameBreakdown, TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,16 +55,24 @@ const pitcher = (
 
 const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => ({
   names: { full: `${key} Club`, short: key },
+  seasonTeamId: `st_${key}`,
   customTeamId: `ct_${key}`,
+  logo: { id: `ct_${key}`, name: `${key} Club` },
+  playersWithSeasonPage: new Set(["h1"]),
   runs: 0,
   hits: 0,
+  errors: null,
+  errorsBy: [],
   batters: [],
+  substitutes: new Set(),
   pitchers: [],
   ...overrides,
 });
 
 const playedGame: GameBreakdown = {
+  playoffGame: null,
   gameDay: 2,
+  timeOfDay: "sunset",
   innings: 9,
   lineScore: [
     [0, 0, 0, 1, 0, 0, 0, 0, 0],
@@ -119,16 +127,16 @@ const cellsOf = (row: HTMLElement) =>
 describe("SeasonGamePage", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows the runs by inning, with an x for the half that wasn't needed", () => {
+  it("shows the runs by inning, with an X for the half that wasn't needed", () => {
     open(playedGame);
     expect(useGameBreakdown).toHaveBeenCalledWith("sg_1");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("AWY Club @ HOM Club");
-    expect(screen.getByText("Day 3 · Final")).toBeInTheDocument();
+    expect(screen.getByText("Day 3 · Final · Sunset game")).toBeInTheDocument();
     const [, away, home] = within(
       screen.getByRole("table", { name: "Runs by inning" }),
     ).getAllByRole("row");
     expect(cellsOf(away).slice(-3)).toEqual(["0", "1", "5"]);
-    expect(cellsOf(home).slice(-3)).toEqual(["x", "3", "7"]);
+    expect(cellsOf(home).slice(-3)).toEqual(["X", "3", "7"]);
   });
 
   it("names the winning, losing and saving pitcher", () => {
@@ -157,15 +165,67 @@ describe("SeasonGamePage", () => {
     expect(screen.getByText("Name a1 2", { selector: "p" })).toHaveTextContent("2B: Name a1 2");
   });
 
-  it("opens a player's stats from their name", () => {
+  it("sets a substitute a little to the right of the player they came in for", () => {
+    const [away, home] = playedGame.teams;
+    open({ ...playedGame, teams: [away, { ...home, substitutes: new Set(["h2"]) }] });
+    const batting = within(screen.getByRole("table", { name: "HOM Club batting" }));
+    const left = (name: string) =>
+      getComputedStyle(batting.getByText(name).closest("td")!).paddingLeft;
+    expect(parseFloat(left("Name h1"))).toBe(0);
+    expect(parseFloat(left("Name h2"))).toBeGreaterThan(0);
+  });
+
+  it("shows errors only for games that kept them", () => {
+    open(playedGame);
+    expect(screen.queryByRole("columnheader", { name: "Errors" })).not.toBeInTheDocument();
+    cleanup();
+    const [away, home] = playedGame.teams;
+    open({
+      ...playedGame,
+      teams: [
+        { ...away, errors: 2 },
+        { ...home, errors: 0 },
+      ],
+    });
+    const lineScore = within(screen.getByRole("table", { name: "Runs by inning" }));
+    expect(lineScore.getByRole("columnheader", { name: "Errors" })).toHaveTextContent("E");
+    expect(cellsOf(lineScore.getByRole("row", { name: /AWY/ })).at(-1)).toBe("2");
+  });
+
+  it("lists who made errors under that team's batting", () => {
+    const [away, home] = playedGame.teams;
+    const [ames, bird] = ["Ann Ames", "Bo Bird"].map((name) => ({ playerId: name, name }));
+    open({
+      ...playedGame,
+      teams: [away, { ...home, errors: 3, errorsBy: [ames, bird, ames] }],
+    });
+    expect(screen.getByRole("region", { name: "HOM Club" })).toHaveTextContent(
+      "E: Ann Ames 2, Bo Bird",
+    );
+    expect(screen.getByRole("region", { name: "AWY Club" })).not.toHaveTextContent("E:");
+  });
+
+  it("opens a player's season stats from their name", () => {
     open(playedGame);
     fireEvent.click(screen.getByRole("button", { name: "Name h1" }));
-    expect(screen.getByRole("status")).toHaveTextContent("/stats/ct_HOM/players/h1");
+    expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/teams/st_HOM/players/h1");
+  });
+
+  it("opens the career of a player whose season page leaves this game out", () => {
+    open(playedGame);
+    fireEvent.click(screen.getByRole("button", { name: "Name h2" }));
+    expect(screen.getByRole("status")).toHaveTextContent("/stats/ct_HOM/players/h2");
+  });
+
+  it("ignores the second tap of a double tap on a name", () => {
+    open(playedGame);
+    fireEvent.click(screen.getByRole("button", { name: "Name h1" }), { detail: 2 });
+    expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/games/sg_1");
   });
 
   it("says how many innings an extra-inning game took", () => {
     open({ ...playedGame, innings: 11 });
-    expect(screen.getByText("Day 3 · Final (11)")).toBeInTheDocument();
+    expect(screen.getByText("Day 3 · Final (11) · Sunset game")).toBeInTheDocument();
   });
 
   it.each([
@@ -198,15 +258,15 @@ describe("SeasonGamePage", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it("goes back to the schedule it was opened from", () => {
-    open(playedGame, { fromSchedule: true });
-    fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+  it("goes back to the page it was opened from", () => {
+    open(playedGame, { openedFrom: "Boise Owls" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to Boise Owls" }));
     expect(screen.getByRole("status")).toHaveTextContent("/before");
   });
 
   it("goes to the season's schedule when it was opened from a link", () => {
     open(playedGame);
-    fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Schedule" }));
     expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/schedule");
   });
 });

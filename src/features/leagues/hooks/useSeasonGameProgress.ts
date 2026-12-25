@@ -1,10 +1,12 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import {
   dropClosedSeasonGames,
   writeSeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
@@ -27,16 +29,21 @@ export const useSeasonGameProgress = (
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { inning, atBat } = gameState;
 
-  const latestRef = React.useRef({ gameState, setup });
-  latestRef.current = { gameState, setup };
+  // Those games are kept by useNewGameKeeper.
+  const isNewEngineGame = useIsNewEngineGame();
 
-  const write = React.useCallback(() => {
+  const latestRef = React.useRef({ gameState, setup, isNewEngineGame });
+  latestRef.current = { gameState, setup, isNewEngineGame };
+
+  /** @returns False when there was a game to keep and it could not be. */
+  const write = React.useCallback((): boolean | void => {
     const seasonGameId = seasonGameIdRef.current;
-    const { gameState: state, setup: latestSetup } = latestRef.current;
+    const { gameState: state, setup: latestSetup, isNewEngineGame: isNew } = latestRef.current;
+    if (isNew) return;
     // While a kept game opens, the state is still the empty one from before it. Writing that would
     // send the game back to its first pitch.
     if (!seasonGameId || state.gameInstanceId !== seasonGameId || state.gameOver) return;
-    writeSeasonGameProgress({
+    return writeSeasonGameProgress({
       seed: currentSeedStr(),
       setup: {
         ...latestSetup,
@@ -65,9 +72,11 @@ export const useSeasonGameProgress = (
       if (document.visibilityState === "hidden") write();
     };
     window.addEventListener("pagehide", write);
+    const stopKeeping = keepGameWhenAsked(write);
     document.addEventListener("visibilitychange", writeIfHidden);
     return () => {
       window.removeEventListener("pagehide", write);
+      stopKeeping();
       document.removeEventListener("visibilitychange", writeIfHidden);
       write();
     };

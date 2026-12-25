@@ -1,3 +1,31 @@
+import type { Body } from "./bodies";
+import type { FaceLook } from "./faces";
+
+/** The color of something that some match to their club, whichever that is. */
+export type KitShade = "club" | "black" | "light";
+
+/** What a player chooses to wear and carry. Colors are "#rrggbb". */
+export interface PlayerKit {
+  highSocks: boolean;
+  longSleeves: boolean;
+  battingGloves: boolean;
+  battingGloveShade: KitShade;
+  shoeShade: KitShade;
+  gloveColor: string;
+  batColor: string;
+}
+
+/**
+ * Everything about how a player looks. It is drawn once, saved with the player, and stays the same
+ * whatever team they are on and however their ratings change.
+ */
+export interface PlayerLook extends FaceLook, Body, PlayerKit {
+  /** Legacy field, retained when reading earlier customization drafts. */
+  heightForGame?: boolean;
+  /** Measured weight in kilograms, absent for players without a chosen weight. */
+  weightKg?: number;
+}
+
 /** Batting statistics for a custom team player. */
 export interface TeamPlayerBatting {
   contact: number;
@@ -30,6 +58,8 @@ interface TeamPlayerBase {
   isBenchEligible?: boolean;
   isPitcherEligible?: boolean;
   jerseyNumber?: number | null;
+  /** Face, body and kit. Saving gives one to whoever has none, and never changes it. */
+  look?: PlayerLook;
   /**
    * Pitcher role eligibility: SP = starter only, RP = reliever only, SP/RP = both (swingman).
    * Only meaningful for pitchers (role === "pitcher").
@@ -52,7 +82,7 @@ interface TeamPlayerBase {
    * FNV-1a integrity signature covering the player's identity fields:
    * `name`, `role`, and the full `batting`/`pitching` blocks (stamina
    * included). Editable fields outside those blocks (`position`,
-   * `handedness`, `jerseyNumber`, `pitchingRole`) and local IDs are
+   * `handedness`, `jerseyNumber`, `look`, `pitchingRole`) and local IDs are
    * intentionally excluded so the sig remains valid after position edits,
    * team moves, or ID remapping. Present only in export bundles; stripped
    * before DB storage.
@@ -62,6 +92,8 @@ interface TeamPlayerBase {
 
 export interface TeamBatterPlayer extends TeamPlayerBase {
   role: "batter";
+  /** Throwing hand, independent of batting handedness. Absent means automatic. */
+  throwingHand?: "L" | "R";
   batting: TeamPlayerBatting;
   pitching?: never;
   pitchingRole?: never;
@@ -92,6 +124,24 @@ export interface TeamColors {
   secondary: string;
 }
 
+/** What a player picked for the team's logo. The rest comes from the team's name, id and colors. */
+export interface TeamLogoChoice {
+  /** Id of the picked mascot, such as "fox". Absent while the team's name decides. */
+  mascot?: string;
+  /** Set when the players wear plain caps and sleeves in 3D. */
+  hiddenOnUniforms?: true;
+}
+
+/** The hat logo is the decorated letter on the team's caps; the short name, its abbreviation. */
+export type JerseyFront = "hatLogo" | "shortName" | "smallMascot" | "bigMascot";
+/** Where the club's color runs along the seams; "front" is down both sides of the buttons. */
+export type JerseyStripes = "front" | "sleeves" | "frontAndSleeves" | "pinstripes" | "none";
+/** What a player picked for the team's jerseys. Anything missing is automatic. */
+export interface TeamJersey {
+  front?: JerseyFront;
+  stripes?: JerseyStripes;
+}
+
 /** Freeform metadata on a custom team document. */
 export interface CustomTeamMetadata {
   notes?: string;
@@ -117,8 +167,12 @@ export interface TeamRecord {
   nickname?: string;
   city?: string;
   slug?: string;
-  /** Chosen colors. Absent until somebody picks some: read them through `teamColorsOf`. */
+  /** Absent on teams that never got any saved: read them through `teamColorsOf`. */
   colors?: TeamColors;
+  /** Absent while nothing about the logo was changed. */
+  logo?: TeamLogoChoice;
+  /** Absent while nothing about the jersey was picked. */
+  jersey?: TeamJersey;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */
   statsProfile?: string;
@@ -158,6 +212,8 @@ interface PlayerRecordBase {
   isBenchEligible?: boolean;
   isPitcherEligible?: boolean;
   jerseyNumber?: number | null;
+  /** Face, body and kit. Saving gives one to whoever has none, and never changes it. */
+  look?: PlayerLook;
   /** Persistent FNV-1a content fingerprint covering immutable identity fields. */
   fingerprint?: string;
   createdAt: string;
@@ -167,6 +223,7 @@ interface PlayerRecordBase {
 
 export interface BatterPlayerRecord extends PlayerRecordBase {
   role: "batter";
+  throwingHand?: "L" | "R";
   batting: TeamPlayerBatting;
   pitching?: never;
   pitchingRole?: never;
@@ -174,6 +231,7 @@ export interface BatterPlayerRecord extends PlayerRecordBase {
 
 export interface PitcherPlayerRecord extends PlayerRecordBase {
   role: "pitcher";
+  throwingHand?: never;
   batting?: never;
   pitching: TeamPlayerPitching;
   pitchingRole?: "SP" | "RP" | "SP/RP";
@@ -197,6 +255,8 @@ export interface CreateCustomTeamInput {
   city?: string;
   slug?: string;
   colors?: TeamColors;
+  logo?: TeamLogoChoice;
+  jersey?: TeamJersey;
   roster: {
     lineup: TeamPlayer[];
     bench?: TeamPlayer[];
@@ -220,6 +280,10 @@ export interface UpdateCustomTeamInput {
   city?: string;
   slug?: string;
   colors?: TeamColors;
+  /** Null goes back to the mascot from the name, worn on uniforms. */
+  logo?: TeamLogoChoice | null;
+  /** Null goes back to the automatic jersey. */
+  jersey?: TeamJersey | null;
   roster?: {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];

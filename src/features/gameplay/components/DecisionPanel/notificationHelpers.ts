@@ -21,14 +21,15 @@ export const getNotificationBody = (d: DecisionType): string => {
     case "bunt":
       return "Sacrifice bunt opportunity";
     case "count30":
-      return "Count is 3-0 — Take or swing?";
+      return "Count is 3-0. Take or swing?";
     case "count02":
-      return "Count is 0-2 — Protect or swing?";
+      return "Count is 0-2. Protect or swing?";
     case "ibb":
       return "Intentional walk opportunity";
     case "ibb_or_steal":
       return `Intentional walk or steal from ${d.base === 0 ? "1st" : "2nd"}? (${d.successPct}% steal success)`;
     case "pinch_hitter": {
+      if (d.candidates.length === 0) return "Nobody is left on the bench. Pick a batting style.";
       const vs = d.pitcherHandedness ? ` vs ${d.pitcherHandedness}HP` : "";
       const edge =
         d.currentBatterMatchupDeltaPct !== undefined

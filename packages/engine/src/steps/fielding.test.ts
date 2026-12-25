@@ -116,6 +116,67 @@ describe("the defense", () => {
     expect(events.some((e) => e.type === "fielded" && e.effort === "dive")).toBe(true);
   });
 
+  it("takes home runs away over the fence, and lets one go that is out of reach", () => {
+    // High and straight to center: 3.1 metres up where it crosses a fence of 2.6.
+    const near: Launch = { speed: 46.75, angle: 38, spray: 0 };
+    const hits = rolls(near);
+    const robbed = hits.filter(({ over }) => over.robbed);
+    expect(share(hits, ({ over }) => over.robbed === true)).toBeGreaterThan(0.2);
+    expect(share(hits, ({ over }) => over.robbed === true)).toBeLessThan(0.8);
+    for (const hit of robbed) {
+      expect(isOut(hit)).toBe(true);
+      expect(hit.events).toContainEqual(
+        expect.objectContaining({ type: "fielded", inAir: true, effort: "leap" }),
+      );
+    }
+    // A ball that goes off the glove is gone.
+    const missed = hits.filter(({ events }) => events.some((e) => e.type === "missed"));
+    expect(missed.length).toBeGreaterThan(0);
+    expect(missed.every(({ over }) => over.ruling.batter === "homeRun")).toBe(true);
+
+    const far = rolls({ ...near, speed: 48 });
+    expect(share(far, ({ over }) => over.ruling.batter === "homeRun")).toBe(1);
+    expect(far.some(({ events }) => events.some((e) => e.type === "missed"))).toBe(false);
+  });
+
+  it("calls no other catch a home run taken away", () => {
+    const deep = rolls({ speed: 43, angle: 34, spray: 0 });
+    expect(share(deep, isOut)).toBeGreaterThan(0.9);
+    expect(deep.some(({ over }) => over.robbed)).toBe(false);
+  });
+
+  it("stays on the ground for a fly it can catch standing up at the wall", () => {
+    const hits = rolls({ speed: 44.83, angle: 35.7, spray: -17.8 });
+    expect(share(hits, isOut)).toBeGreaterThan(0.85);
+    expect(hits.some(({ events }) => events.some((e) => e.type === "missed"))).toBe(false);
+  });
+
+  it("goes by where the ball leaves the park, not by where the wind takes it afterwards", () => {
+    // Over the wall in foul ground, and then blown back into fair ground.
+    const foul: Launch = { speed: 43.2, angle: 38, spray: 49.8 };
+    const windy: Setup = { ...setup, weather: { wind: [-6, 0], celsius: 22 } };
+    const hits = rolls(foul, {}, windy);
+    expect(hits.some(isOut)).toBe(true);
+    expect(hits.some(({ over }) => over.robbed)).toBe(false);
+  });
+
+  it("finds the runners ready for a home run that is taken away", () => {
+    // Balls that an outfielder only just gets to, so nobody can tell until the end.
+    const flies = [
+      { speed: 45.95, angle: 30, spray: 8 },
+      { speed: 46, angle: 30, spray: -8 },
+      { speed: 44.66, angle: 30, spray: 22 },
+    ];
+    const caught = (on: [boolean, boolean, boolean]) =>
+      flies.flatMap((fly) => rolls(fly, { on })).filter(({ over }) => over.robbed);
+    const third = caught([false, false, true]);
+    expect(third.length).toBeGreaterThan(20);
+    expect(share(third, (hit) => scored(hit, 3))).toBeGreaterThan(0.95);
+    const first = caught([true, false, false]);
+    expect(first.length).toBeGreaterThan(20);
+    expect(share(first, ({ over }) => over.ruling.outs.length === 1)).toBeGreaterThan(0.95);
+  });
+
   it("passes on a long throw through a middle infielder", () => {
     const gap: Launch = { speed: 47, angle: 23, spray: 20 };
     const hits = rolls(gap, { on: [true, false, false] });
@@ -243,6 +304,7 @@ describe("what the reviews of piece 3 found", () => {
     const [ahead, batter] = [play.runners[0]!, play.runners[1]!];
     const wants = (along: number, touched: 1 | 2) => {
       const view: FieldView = {
+        dares: 0,
         ...{ tick: 300, outs: 0, caught: false, throws: 0, going: null, forced: {}, intents: {} },
         ...{ fielders: play.fielders, bunt: false },
         // Lying in the corner, a long way from everyone.
@@ -298,7 +360,7 @@ describe("what the reviews of piece 3 found", () => {
     const grounders = [24, 28, 30, 32, 34, 38].flatMap((speed) =>
       [-30, -20, -10, 10, 20, 30].map((spray): Launch => ({ speed, angle: -8, spray })),
     );
-    const hits = sweep(grounders, { on: [false, false, true] });
+    const hits = sweep(grounders, { on: [false, false, true] }, 20);
     const went = hits.filter((h) => scored(h, 3) && isOut(h));
     expect(went.length).toBeGreaterThan(0);
     const out = hits.filter((h) => h.over.ruling.outs.some((o) => o.id === h.mates[5]));
@@ -348,6 +410,7 @@ describe("what the reviews of piece 3 found", () => {
       Object.assign(first, { x: x - away, z, vx: 0, vz: 0, busyUntil: 0 });
       const batter = { ...live.runners[0]!, along, pace: 8, starts: 0 };
       const view: FieldView = {
+        dares: 0,
         ...{ tick: 200, outs: 0, caught: false, throws: 0, going: null, bunt: false, intents: {} },
         ...{ fielders: live.fielders, runners: [batter], forced: { [batter.id]: 1 } },
         ball: { mode: "held", by: first.id, since: 150 },

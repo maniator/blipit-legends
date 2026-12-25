@@ -4,6 +4,7 @@ import {
   assertFieldAndLogVisible,
   loadFixture,
   resetAppState,
+  showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
   waitForNewGameDialog,
@@ -40,10 +41,7 @@ test.describe("Smoke", () => {
   test("play-by-play log updates automatically (autoplay)", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "abc123" });
     // Expand the play-by-play log
-    const logToggle = page.getByRole("button", { name: /expand play-by-play/i });
-    if (await logToggle.isVisible()) {
-      await logToggle.click();
-    }
+    await showEveryPitch(page);
     // The log should populate without any user interaction (autoplay is always on)
     await expect(async () => {
       const entries = page.getByTestId("play-by-play-log").locator("[data-log-index]");
@@ -53,7 +51,7 @@ test.describe("Smoke", () => {
 
   // ---------------------------------------------------------------------------
   // Game-start gating: the simulation must not produce events until the user
-  // submits the New Game dialog ("Play Ball!").
+  // submits the Exhibition Setup page ("Play Ball!").
   // ---------------------------------------------------------------------------
 
   test("game does not start (no log entries) before Play Ball is clicked", async ({ page }) => {

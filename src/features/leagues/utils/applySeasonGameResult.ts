@@ -61,11 +61,17 @@ async function computePitcherRest(
   );
 }
 
+interface ApplyOptions {
+  /** For a caller that settles the season itself, after several games. */
+  settleLater?: boolean;
+}
+
 /** @returns Whether the game counts, which is false when its season is over. */
 export async function applySeasonGameResult(
   db: BallgameDb,
   seasonGameId: string,
   result: GameSummary,
+  { settleLater = false }: ApplyOptions = {},
 ): Promise<boolean> {
   const gameDoc = await db.seasonGames.findOne({ selector: { id: seasonGameId } }).exec();
   if (!gameDoc) {
@@ -93,6 +99,7 @@ export async function applySeasonGameResult(
   };
   await patchStored(gameDoc, completed, ({ status }) => status !== "completed");
 
+  if (settleLater) return true;
   try {
     await settleSeason(db, gameDoc.seasonId);
   } catch (err) {
