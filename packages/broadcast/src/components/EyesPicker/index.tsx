@@ -74,8 +74,8 @@ const EyesPicker: React.FunctionComponent<Props> = ({ state, eyes, onChoose }) =
               : "Always whoever has this job right now, for either team."}
       </Hint>
       <Hint>
-        You hear the ballpark, and the announcers only if you turn them on in Settings. Drag the
-        picture to look around, and pinch or scroll to zoom in.
+        You hear the ballpark, and the announcers only if you turn them on in Settings. The view
+        stays on what they look at. To look around yourself, take a seat in the park.
       </Hint>
     </div>
   );

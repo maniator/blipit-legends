@@ -3,16 +3,13 @@ import type { PerspectiveCamera } from "three";
 import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import type { PlayScript } from "../../timeline/types";
-import { aboveCover, ease, type Gaze, gazeAt, type Lens, zoomed } from "../seat/gaze";
-import { LookControls } from "../seat/LookControls";
-import { liveFrom, lookOf } from "./attention";
+import { aboveCover, ease, type Gaze, gazeAt, type Lens } from "../seat/gaze";
+import { BETWEEN, liveFrom, lookOf } from "./attention";
 import { glide, type Gliding } from "./glide";
 import { headOf, type HeadPlace } from "./head";
 import { type OwnBody, personAt, railSpot } from "./person";
 import type { EyesChoice } from "./roles";
-
-/** Following the play, or looking wherever the viewer turned to. */
-export type EyesAttention = "play" | "own";
+import { TurnAttempts } from "./TurnAttempts";
 
 /** Eyes above and in front of the joint that a head turns on, in metres. */
 const EYES = { up: 0.09, ahead: 0.1 };
@@ -42,8 +39,6 @@ const LENS = { wide: 44, far: 24, live: 56, upright: 58, uprightFar: 34, upright
 const BALL_HIGH = 0.3;
 const LEAN = { from: 22, to: 85 };
 const UPRIGHT = 1.05;
-const MAX_ZOOM = 7;
-const TIPPED = { down: -1.2, up: 1.2 };
 /** Stages up to this wide have a panel over the lower half (`cq.narrow`). */
 const NARROW = 640;
 /** Standing at the dugout rail. */
@@ -57,8 +52,7 @@ const MOVED = 0.6;
  * picture. A shoulder brushing past a view that stands still would fill it.
  */
 const CLEAR = 1.4;
-const KEYS_HELP =
-  "The game through somebody's eyes. Arrow keys look around, plus and minus zoom, Home goes back to the play.";
+const LABEL = "The game through somebody's eyes. The view follows what they look at.";
 
 const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(...a.map((v, i) => v - b[i]));
@@ -72,6 +66,7 @@ const railHead = (team: 0 | 1): HeadPlace => {
     facing: yaw,
     feet: [at[0], ground, at[1]],
     moving: still,
+    walks: false,
   };
 };
 
@@ -87,9 +82,9 @@ export const lensAt = (metres: number, aspect: number, live: boolean): number =>
 
 const shortest = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-const nearEdge = (eye: Vec3, gaze: Gaze, ball: Vec3, { fov, aspect, zoom }: Lens): boolean => {
+const nearEdge = (eye: Vec3, gaze: Gaze, ball: Vec3, { fov, aspect }: Lens): boolean => {
   const at = gazeAt(eye, ball);
-  const half = (zoomed(fov, zoom) * Math.PI) / 360;
+  const half = (fov * Math.PI) / 360;
   const across = Math.atan(Math.tan(half) * aspect);
   return (
     Math.abs(shortest(at.yaw - gaze.yaw)) > across * NEAR_EDGE ||
@@ -108,10 +103,13 @@ interface Moment {
   time: number;
 }
 
-/** The game through the eyes of a player or an umpire. Nothing exists until one is chosen. */
+/**
+ * The game through the eyes of a player or an umpire. Nothing exists until one is chosen. Where
+ * they look is up to them: the viewer has no eyes of their own here, and can turn or zoom nothing.
+ */
 export class EyesView {
   private choice: EyesChoice | null = null;
-  private controls: LookControls | null = null;
+  private attempts: TurnAttempts | null = null;
   private listeners = new Set<() => void>();
   private active = false;
   private disposed = false;
@@ -127,16 +125,14 @@ export class EyesView {
   private gaze: Gaze = { yaw: 0, pitch: 0 };
   private turning: Gaze = { yaw: 0, pitch: 0 };
   private lens = 0;
-  private zoom = 1;
   private jump = true;
   /** Seconds the person has been standing still. */
   private resting = 0;
   /** With motion turned off: the picture suits where the person is now. */
   private settled = false;
-  /** With motion turned off: the viewer did something that needs another picture. */
+  /** With motion turned off: something else needs another picture. */
   private refit = false;
   private who: string | null = null;
-  private looking: EyesAttention = "play";
   /** Whose head the camera is in right now; it must not fill the picture. */
   own: OwnBody | null = null;
 
@@ -155,25 +151,20 @@ export class EyesView {
   /** Null leaves. */
   choose(choice: EyesChoice | null): void {
     if (this.disposed) return;
-    if (choice && !this.controls) {
+    if (choice && !this.attempts) {
       // First, so that whoever had the canvas gives it back.
       this.onTake();
-      this.controls = new LookControls(this.canvas, KEYS_HELP, {
-        onTurn: (yaw, pitch) => this.turn(yaw, pitch),
-        onZoom: (factor) => (this.zoom = clamp(this.zoom * factor, 1, MAX_ZOOM)),
-        onHome: () => this.look("play"),
-        lens: () => ({ fov: this.camera.fov, zoom: this.zoom }),
-      });
+      this.attempts = new TurnAttempts(this.canvas, LABEL, () =>
+        this.listeners.forEach((listener) => listener()),
+      );
     }
     if (!choice && this.choice) {
       this.setActive(false);
-      this.controls?.dispose();
-      this.controls = null;
+      this.attempts?.dispose();
+      this.attempts = null;
     }
     this.choice = choice;
     this.jump = true;
-    this.zoom = 1;
-    this.look("play");
   }
 
   /** Motion that would bother this viewer: the view waits for a person to arrive, then cuts. */
@@ -183,7 +174,7 @@ export class EyesView {
 
   /** False while a replay has the picture. */
   setActive(active: boolean): void {
-    this.controls?.setActive(active);
+    this.attempts?.setActive(active);
     if (active === this.active) return;
     this.active = active;
     this.camera.near = active ? EYES_NEAR : this.usualNear;
@@ -197,30 +188,13 @@ export class EyesView {
     this.covered = covered;
   }
 
-  look(attention: EyesAttention): void {
-    if (attention === "play") this.refit = true;
-    if (attention === this.looking) return;
-    this.looking = attention;
-    this.listeners.forEach((listener) => listener());
-  }
-
-  attention = (): EyesAttention => this.looking;
-
-  subscribe = (listener: () => void): (() => void) => {
+  /** Calls back whenever the viewer tries to turn or zoom the view, which it does not do. */
+  onAttempt = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
 
-  private turn(yaw: number, pitch: number): void {
-    this.look("own");
-    this.turning = { yaw: 0, pitch: 0 };
-    this.gaze = {
-      yaw: this.gaze.yaw + yaw,
-      pitch: clamp(this.gaze.pitch + pitch, TIPPED.down, TIPPED.up),
-    };
-  }
-
-  /** `dt` is zero while the broadcast is paused, but a head can still turn then. */
+  /** `dt` is zero while the broadcast is paused, but a head still finishes its turn then. */
   update({ script, time }: Moment, dt: number): void {
     if (!this.choice) return;
     const now = performance.now();
@@ -229,8 +203,12 @@ export class EyesView {
 
     const track = personAt(script, time, this.choice);
     if (!track && this.choice.kind === "role" && this.joint && !this.jump) {
-      // Between two people with this job, the view stays where the last one left it.
+      // Between two people with this job, the view stays where the last one was, but not with its
+      // face to the dugout wall.
       this.own = null;
+      const field = gazeAt(this.eyeAt(this.joint, this.gaze.yaw), BETWEEN);
+      if (this.still) this.gaze = field;
+      else this.turnTo(field, { ...CALM, dt: seconds });
       this.aim(this.eyeAt(this.joint, this.gaze.yaw));
       return;
     }
@@ -245,8 +223,6 @@ export class EyesView {
     this.jump = false;
 
     const live = time >= liveFrom(script);
-    // Whoever looked away from the last person starts out with the play again.
-    if (cut) this.look("play");
     // With motion turned off: one steady picture until the person stands still somewhere else.
     this.resting = Math.hypot(...head.moving) < AT_REST.speed ? this.resting + seconds : 0;
     const arrived = this.resting > AT_REST.seconds && !live;
@@ -264,20 +240,18 @@ export class EyesView {
     const metres = Math.hypot(joint[0], joint[2]);
     const fov = lensAt(metres, aspect, live && !this.still);
     this.lens = cut || this.still ? fov : ease(this.lens, fov, seconds / 2);
-    const picture = { fov: this.lens, aspect, zoom: this.zoom };
-    if (this.looking === "play") {
-      const wanted =
-        this.covered && this.canvas.clientWidth <= NARROW
-          ? aboveCover(gaze, picture)
-          : keepGround(gaze, zoomed(this.lens, this.zoom));
-      if (cut) {
-        this.gaze = wanted;
-        this.turning = { yaw: 0, pitch: 0 };
-      } else if (!this.still) {
-        const pace = ball && nearEdge(from, this.gaze, ball, picture) ? HURRY : CALM;
-        this.turnTo(wanted, { ...pace, dt: seconds });
-      } else if (placed || this.refit) this.gaze = wanted;
-    }
+    const picture = { fov: this.lens, aspect, zoom: 1 };
+    const wanted =
+      this.covered && this.canvas.clientWidth <= NARROW
+        ? aboveCover(gaze, picture)
+        : keepGround(gaze, this.lens);
+    if (cut) {
+      this.gaze = wanted;
+      this.turning = { yaw: 0, pitch: 0 };
+    } else if (!this.still) {
+      const pace = ball && nearEdge(from, this.gaze, ball, picture) ? HURRY : CALM;
+      this.turnTo(wanted, { ...pace, dt: seconds });
+    } else if (placed || this.refit) this.gaze = wanted;
     this.refit = false;
     this.aim(this.eyeAt(joint, this.gaze.yaw));
     const near = !this.still || apart(joint, head.at) < CLEAR;
@@ -325,14 +299,14 @@ export class EyesView {
     const flat = Math.cos(pitch);
     camera.position.set(x, y, z);
     camera.lookAt(x + Math.sin(yaw) * flat, y + Math.sin(pitch), z + Math.cos(yaw) * flat);
-    camera.fov = zoomed(this.lens, this.zoom);
+    camera.fov = this.lens;
     camera.updateProjectionMatrix();
   }
 
   dispose(): void {
     this.disposed = true;
-    this.controls?.dispose();
-    this.controls = null;
+    this.attempts?.dispose();
+    this.attempts = null;
     this.choice = null;
     this.listeners.clear();
   }

@@ -29,7 +29,7 @@ import { pitchReading, scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
 import SeatPicker from "../SeatPicker";
-import { nextCamera } from "../settings";
+import { chooseWatching, nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
 import StationLogo from "../StationLogo";
@@ -412,6 +412,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             idle={controlsIdle}
             dismissed={dismissed}
             onChangePerson={() => togglePanel("eyes")}
+            onTakeSeat={() => {
+              onSettingsChange(chooseWatching(settings, "seat"));
+              goOnTo("seat");
+            }}
           />
         )}
       </Frame>

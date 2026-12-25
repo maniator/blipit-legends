@@ -519,10 +519,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               inside
                 ? {
                     onCover: (covered) => status.scene.eyes.setCovered(covered),
-                    onFollow: () => status.scene.eyes.look("play"),
-                    attention: status.scene.eyes.attention,
                     choice: standIn,
-                    subscribe: status.scene.eyes.subscribe,
+                    onAttempt: status.scene.eyes.onAttempt,
                   }
                 : null
             }

@@ -687,10 +687,20 @@ describe("through somebody's eyes", () => {
   };
   const eyes = () => ({
     onCover: vi.fn(),
-    onFollow: vi.fn(),
-    attention: () => "play" as const,
     choice: { kind: "role", role: "C" } as const,
-    subscribe: () => () => {},
+    onAttempt: vi.fn<(tried: () => void) => () => void>(() => () => {}),
+  });
+
+  it("leads whoever tries to look around to a seat, with the seat map open", () => {
+    const view = eyes();
+    const { props } = setup({}, { settings, eyes: view });
+    act(() => view.onAttempt.mock.lastCall![0]());
+    expect(screen.getByTestId("eyes-locked")).toHaveTextContent("take a seat");
+    press("Take a seat");
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ watching: "seat" }),
+    );
+    expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
   });
 
   it("opens the list of people, clear of the picture, and goes to the next with C", () => {
