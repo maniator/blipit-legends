@@ -501,6 +501,17 @@ describe("the call", () => {
     );
   });
 
+  it("says that a ball got past whoever dived for it", () => {
+    const missed = playMany({}, CONTACTS, 1500).find(
+      (p) => p.fielded?.missedDive && p.hit === Hit.Double && !p.groundRule,
+    )!;
+    const [call] = describePlay(missed, nameOf);
+    expect(call).toContain(
+      `${nameOf(missed.fielded!.missedDive!.playerId)} dives, but it gets past him.`,
+    );
+    expect(call).not.toMatch(/misses/);
+  });
+
   it("calls a ball what a fan would", () => {
     const plays = playMany({}, CONTACTS, 6000);
     const say = (wanted: (p: PlayResult) => boolean) =>

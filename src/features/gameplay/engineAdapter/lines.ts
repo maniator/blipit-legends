@@ -157,7 +157,7 @@ const hitLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string
     return `Deep to ${direction}, it hops the wall. Ground-rule double.`;
   const bases = { [Hit.Single]: "single", [Hit.Double]: "double", [Hit.Triple]: "triple" }[hit];
   if (diver && spot && isOutfielder(spot))
-    return `${ball}! ${diver} dives and misses. That's a ${bases}.`;
+    return `${ball}! ${diver} dives, but it gets past him. That's a ${bases}.`;
   if (hit !== Hit.Single)
     return grounded
       ? `${ball} gets through to ${direction}. That's a ${bases}!`

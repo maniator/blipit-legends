@@ -109,7 +109,7 @@ describe("how an out is told", () => {
         const text = lines.join(" / ");
         told.push(text);
         expect(text).toMatch(
-          /\b(left|center|right|short|first|second|third|mound|catcher|infield|everyone is safe|Diving stop|dives and misses|taken away)\b/,
+          /\b(left|center|right|short|first|second|third|mound|catcher|infield|everyone is safe|Diving stop|gets past|taken away)\b/,
         );
         expect(text).not.toMatch(/undefined|the defense|into the outfield|Into the gap/);
         if (/_out$/.test(event.result ?? "") && event.result !== "ground_out")

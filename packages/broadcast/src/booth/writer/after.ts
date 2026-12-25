@@ -49,10 +49,19 @@ const TALKED_ABOUT: Partial<Record<NonNullable<PitchEvent["result"]>, Moment>> =
 };
 
 const steal = (booth: Booth, event: StealEvent): BoothLine[] => {
-  if (booth.deck.roll("steal") > 0.6) return [];
+  const home =
+    !event.success &&
+    event.moves.some(
+      (move) => move.to === "out" && (move.outAt === 3 || (move.from === 2 && move.outAt == null)),
+    );
+  if (!home && !event.endsHalf && booth.deck.roll("steal") > 0.6) return [];
   const talk = react(booth, event.success ? "after_steal" : "after_caught_stealing");
   if (talk.length) return talk;
-  const bank = event.success ? REACT.STEAL_REACTION.safe : REACT.STEAL_REACTION.out;
+  const bank = event.success
+    ? REACT.STEAL_REACTION.safe
+    : home
+      ? REACT.STEAL_REACTION.home
+      : REACT.STEAL_REACTION.out;
   const text = booth.deck.draw(bank, viewTokens(buildView(settledState(event))), {
     maxSeconds: booth.available,
     strict: true,
@@ -115,7 +124,8 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
   }
   const threat = before.baseLayout[1] || before.baseLayout[2];
   if (event.endsHalf && event.runs === 0 && threat && close) return say(REACT.STRANDED_REACTION);
-  if (event.outcome === "intentional_walk" || event.recorded?.call === "hitBatter") return [];
+  if (event.outcome === "intentional_walk") return [];
+  if (event.recorded?.call === "hitBatter") return say(REACT.HIT_BY_PITCH_REACTION);
   const moment = TALKED_ABOUT[event.result];
   const batter = spokenPlayer(before, team, event.batterId);
   const talk = moment

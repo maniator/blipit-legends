@@ -109,7 +109,7 @@ describe("the recorded announcers in Classic", () => {
       const said = lines.flatMap(({ text }) => sentencesOf(text));
       expect(new Set(said).size, said.join(" ")).toBe(said.length);
     }
-    expect(lines.filter(({ clips }) => !clips?.length)).toEqual([]);
+    expect(lines.filter(({ clips, unrecorded }) => !clips?.length && !unrecorded)).toEqual([]);
     expect(text(opening)).toMatch(/Jim Calder/);
     expect(calls.filter((call) => isPlay(call.event) && call.lines.length === 0)).toEqual([]);
     // A pitch without a play holds up the game for one short sentence, unless they get talking.

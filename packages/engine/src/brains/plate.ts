@@ -182,6 +182,8 @@ export const batterBrain = (
 ): SwingAnswer => {
   const { seen, sign } = sees;
   if (sign === "take") return { swing: false };
+  // Swing away means swing. A 3-0 take sign is the other button.
+  if (sign === "swing") return { swing: true, at: timing, aim: { x: seen.x, y: seen.y } };
   const far = Math.max(Math.abs(seen.x), Math.abs(seen.y));
   // Told to bunt, but not at one far outside or at the eyes.
   if (sign === "bunt") return far > 1.4 || seen.y > 1.1 ? { swing: false } : { swing: "bunt" };
@@ -189,7 +191,6 @@ export const batterBrain = (
   let goes = at(GOES, sees) * temper.goes;
   // A good hitter picks his pitch, but with two strikes he fights off what is close.
   let limit = at(LIMIT, sees) + temper.limit - contact * (sees.strikes === 2 ? 0 : 0.004);
-  if (sign === "swing") [goes, limit] = [0.95, 0.75];
   if (sign === "protect") [goes, limit] = [1, limit + 0.12];
   const chance = Math.min(goes, 1) / (1 + exp((far - limit) / FALLS));
   if (mood >= chance) return { swing: false };

@@ -146,7 +146,7 @@ export const describePlay = (
     lines.push(`Deep to ${direction}, it hops the wall. Ground-rule double.`);
   } else if (missedDive) {
     const diver = nameOf(missedDive.playerId) ?? POSITION_NAMES[missedDive.position];
-    lines.push(`${ball}! ${diver} dives and misses. That's a ${HIT_WORDS[bases]}.`);
+    lines.push(`${ball}! ${diver} dives, but it gets past him. That's a ${HIT_WORDS[bases]}.`);
   } else if (fielded.fielder.position.endsWith("F")) {
     if (flight.hitsWall) {
       lines.push(`Deep to ${direction}, off the wall! That's a ${HIT_WORDS[bases]}.`);
