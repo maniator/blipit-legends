@@ -16,7 +16,9 @@ const dropKeptGames = (page: Page) =>
 const storeAsEarlierSave = (page: Page) =>
   page.evaluate(async () => {
     const key = `seasonGameInProgress:${localStorage.getItem("seasonGameWasLast")}`;
-    const { seed, setup, stateSnapshot } = JSON.parse(localStorage.getItem(key) ?? "null");
+    const { seed, setup: kept, stateSnapshot } = JSON.parse(localStorage.getItem(key) ?? "null");
+    // Such a save knows its league game only by the id in its state, not from its setup.
+    const setup = { ...kept, seasonGameId: undefined };
     const now = Date.now();
     const save = {
       id: "save_from_an_earlier_version",
