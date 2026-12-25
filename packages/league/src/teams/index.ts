@@ -25,7 +25,7 @@ export {
   type ValidatePlayerStatCapsOptions,
 } from "./checkRoster";
 export { pickClubColors } from "./clubColors";
-export { colorsLookAlike, luminance, parseTeamColors } from "./colors";
+export { colorsLookAlike, HOME_WHITE, luminance, parseTeamColors, ROAD_GRAY } from "./colors";
 export {
   type Beard,
   BULLPEN_USE,

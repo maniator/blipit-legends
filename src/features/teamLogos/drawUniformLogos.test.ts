@@ -43,9 +43,9 @@ describe("drawUniformLogos", () => {
     expect(home.chest!.size).toBe("small");
     expect(road.chest!.size).toBe("small");
     expect(home.letter).toBe(road.letter);
-    // Green reads on white. On gray it does not, so the chest takes the red accent.
+    // Green reads on white. Neither green nor red clears 3:1 on gray, so those letters are black.
     expect(home.chest!.picture).toContain(field.primary);
-    expect(road.chest!.picture).toContain(field.secondary);
+    expect(road.chest!.picture).toContain("#17181b");
     expect(road.chest!.picture).not.toBe(road.letter);
   });
 

@@ -1,4 +1,10 @@
-import { automaticStripes, type JerseyStripes, stripesAt } from "@blipit/league";
+import {
+  automaticStripes,
+  HOME_WHITE as HOME_WHITE_HEX,
+  type JerseyStripes,
+  ROAD_GRAY as ROAD_GRAY_HEX,
+  stripesAt,
+} from "@blipit/league";
 import { Color } from "three";
 
 import type { CharacterSpec, TeamLook } from "../types";
@@ -43,8 +49,9 @@ const TRIMMINGS: Record<JerseyStripes, Trimming> = {
 export const trimmingOf = (look: TeamLook): Trimming =>
   TRIMMINGS[stripesAt(look.logo?.jersey?.stripes ?? automaticStripes(look), look.home)];
 
-const HOME_WHITE = 0xe9e8e4;
-const ROAD_GRAY = 0x5a5f64;
+const fromHex = (value: string): number => parseInt(value.slice(1), 16);
+const HOME_WHITE = fromHex(HOME_WHITE_HEX);
+const ROAD_GRAY = fromHex(ROAD_GRAY_HEX);
 const UMPIRE_SHIRT = 0x1c2230;
 const UMPIRE_SLACKS = 0x4b4e54;
 const BLACK = 0x17181b;
@@ -68,11 +75,15 @@ export const contrasting = (background: number, ...candidates: number[]): number
   candidates.find((c) => contrast(background, c) > LEGIBLE) ??
   (luminance(background) > 0.35 ? BLACK : 0xf5f5f2);
 
-/** Letters take the club's first color where it reads well, or else the clearer of its two. */
+const LETTER_WHITE = 0xf5f5f2;
+/** Large lettering has to clear WCAG AA for large text, 3 to 1. */
+const TEXT = 3;
+
+/** Letters take a club color only when it clears 3:1, or else black or white. */
 export const letterColor = (jersey: number, primary: number, secondary: number): number => {
-  if (contrast(jersey, primary) >= 3) return primary;
-  const clearer = contrast(jersey, primary) > contrast(jersey, secondary) ? primary : secondary;
-  return contrasting(jersey, clearer);
+  if (contrast(jersey, primary) >= TEXT) return primary;
+  if (contrast(jersey, secondary) >= TEXT) return secondary;
+  return contrast(jersey, LETTER_WHITE) >= contrast(jersey, BLACK) ? LETTER_WHITE : BLACK;
 };
 
 const pair = (part: string): Piece[] => [{ part }, { part, mirrored: true }];

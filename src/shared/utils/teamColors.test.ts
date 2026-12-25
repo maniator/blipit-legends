@@ -1,4 +1,4 @@
-import { pickClubColors } from "@blipit/league";
+import { luminance, pickClubColors } from "@blipit/league";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -67,7 +67,7 @@ describe("uniformColors", () => {
   it("dresses the home team in white with team-color lettering", () => {
     const home = uniformColors(NAVY_RED, "home");
     expect(home.jersey).toBe(home.pants);
-    expect(home).toMatchObject({ cap: "#0b2a5b", capLetter: "#c8102e", lettering: "#0b2a5b" });
+    expect(home).toMatchObject({ cap: "#0b2a5b", capLetter: "#f5f5f2", lettering: "#0b2a5b" });
   });
 
   it("dresses the road team in gray with team-color lettering", () => {
@@ -75,6 +75,7 @@ describe("uniformColors", () => {
     expect(road.jersey).toBe("#9ea2a7");
     expect(road.pants).toBe("#9ea2a7");
     expect(road.cap).toBe("#0b2a5b");
+    expect(road.lettering).toBe("#0b2a5b");
   });
 
   it("takes the clearer accent for letters when the main color is weak on the jersey", () => {
@@ -89,6 +90,22 @@ describe("uniformColors", () => {
     expect(uniformColors({ primary: "#f2f2f2", secondary: "#e8d9b5" }, "home").lettering).toBe(
       "#17181b",
     );
+  });
+
+  it("keeps letters at a 3:1 contrast on the cap and both jerseys", () => {
+    const ratio = (a: string, b: string) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+    for (const { value: primary } of TEAM_COLOR_OPTIONS) {
+      for (const { value: secondary } of TEAM_COLOR_OPTIONS) {
+        for (const site of ["home", "road"] as const) {
+          const uniform = uniformColors({ primary, secondary }, site);
+          expect(ratio(uniform.jersey, uniform.lettering)).toBeGreaterThanOrEqual(3);
+          expect(ratio(uniform.cap, uniform.capLetter)).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
   });
 });
 

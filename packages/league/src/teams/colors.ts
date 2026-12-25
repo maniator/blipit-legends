@@ -12,6 +12,11 @@ export const parseTeamColors = (value: unknown): TeamColors | undefined => {
   return main && accent ? { primary: main, secondary: accent } : undefined;
 };
 
+/** Home jersey cloth. The editor and the 3D outfits share this white. */
+export const HOME_WHITE = "#e9e8e4";
+/** Road jersey cloth. The editor and the 3D outfits share this gray. */
+export const ROAD_GRAY = "#9ea2a7";
+
 /** Largest OKLab distance at which two caps still look like the same color, such as two navies. */
 const LOOKS_ALIKE = 0.125;
 
