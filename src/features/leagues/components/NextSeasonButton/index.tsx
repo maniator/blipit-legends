@@ -14,7 +14,7 @@ type Props = {
 
 /** Goes on with the same league. */
 const NextSeasonButton: React.FunctionComponent<Props> = ({ season, isQuiet = false }) => {
-  const { next, starting, problem, start } = useNextSeason(season);
+  const { next, starting, problem, start, question } = useNextSeason(season);
   if (!next) return null;
   const Button = isQuiet ? QuietPlayButton : PlayButton;
 
@@ -31,6 +31,7 @@ const NextSeasonButton: React.FunctionComponent<Props> = ({ season, isQuiet = fa
         {starting ? "Starting…" : next.action}
       </Button>
       {problem && <Problem>{problem}</Problem>}
+      {question}
     </>
   );
 };

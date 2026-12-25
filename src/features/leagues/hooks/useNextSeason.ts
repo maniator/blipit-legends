@@ -9,19 +9,22 @@ import { problemText } from "@feat/space/problemText";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate } from "react-router";
 
+import { useShortRosters } from "./useShortRosters";
 import { useStoredRecords } from "./useStoredRecords";
 
 const ALL_SEASONS = { selector: {} };
 
 /**
  * The season that comes after `season` in its league, and how to start and open it. `next` is null
- * when there is none to start, also while the league is playing one.
+ * when there is none to start, also while the league is playing one. Render `question` beside what
+ * starts it: it asks about teams with too few players.
  */
 export function useNextSeason(season: Pick<SeasonRecord, "id" | "featureFlags">) {
   const navigate = useNavigate();
   const { records: seasons } = useStoredRecords<SeasonRecord>("seasons", ALL_SEASONS);
   const [starting, setStarting] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
+  const { askAboutRosters, question } = useShortRosters();
 
   const following = nextInLine(season, seasons);
   // The new season is active before it opens, so the button stays until then.
@@ -44,9 +47,12 @@ export function useNextSeason(season: Pick<SeasonRecord, "id" | "featureFlags">)
     setStarting(true);
     setProblem(null);
     try {
-      const started = await playNextSeason(season.id);
-      reportLeagueStarted(started, "next");
-      navigate(`/leagues/${started.id}`);
+      const teamIds = following?.after.leagues.flatMap((league) => league.teamIds) ?? [];
+      if (await askAboutRosters(teamIds, next?.action ?? "Play")) {
+        const started = await playNextSeason(season.id);
+        reportLeagueStarted(started, "next");
+        navigate(`/leagues/${started.id}`);
+      }
     } catch (err) {
       appLog.error("[useNextSeason] could not start the season:", err);
       setProblem(problemText(err, "Something went wrong. Please try again."));
@@ -54,5 +60,5 @@ export function useNextSeason(season: Pick<SeasonRecord, "id" | "featureFlags">)
     setStarting(false);
   };
 
-  return { next, starting, problem, start };
+  return { next, starting, problem, start, question };
 }
