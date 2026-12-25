@@ -21,6 +21,7 @@ import {
 } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { SaveStore } from "@feat/saves/storage/saveStore";
@@ -67,8 +68,9 @@ const TIMEOUT_MS = 60_000;
 /** Every game left in the season is played pitch by pitch, over a minute on a slow GitHub machine. */
 const SEASON_TIMEOUT_MS = 240_000;
 
-/** The app has a place for these, but nothing in it writes them yet. */
-const MAY_BE_EMPTY = ["engineGames", "engineEvents"];
+/** Where an app keeps the games it plays on the old engine, and on the new one. */
+const OLD_ENGINE_GAMES = ["saves", "events"];
+const NEW_ENGINE_GAMES = ["engineGames", "engineEvents"];
 
 /** Deleted rows stay in the store, marked "1". */
 const STILL_THERE = "0";
@@ -145,8 +147,12 @@ export function describeOldDatabase(name: string): void {
       "opens with no saved field lost or changed",
       async () => {
         const db = await getDb();
-        for (const [collection, recorded] of recordedRows(recording)) {
-          if (!MAY_BE_EMPTY.includes(collection))
+        const rowsBefore = recordedRows(recording);
+        const mayBeEmpty = rowsBefore.get("engineGames")?.length
+          ? OLD_ENGINE_GAMES
+          : NEW_ENGINE_GAMES;
+        for (const [collection, recorded] of rowsBefore) {
+          if (!mayBeEmpty.includes(collection))
             expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
           const docs = await db[collection].find().exec();
           const rows = docs.map((doc) => doc.toJSON() as unknown as Row);
@@ -215,6 +221,15 @@ export function describeOldDatabase(name: string): void {
       },
       TIMEOUT_MS,
     );
+
+    it("opens every game that was left unfinished on the new engine", async () => {
+      const games = recordedRows(recording).get("engineGames") ?? [];
+      for (const { id, seasonGameId } of games.filter(({ status }) => status === "live"))
+        expect(await EngineGameStore.open(id)).toMatchObject({
+          ok: true,
+          seasonGameId: seasonGameId || null,
+        });
+    });
 
     it("has a shirt number saved for every player, different within each team", async () => {
       const players = await (await getDb()).players.find().exec();

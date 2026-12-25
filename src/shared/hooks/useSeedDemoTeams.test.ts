@@ -1,14 +1,18 @@
 import * as React from "react";
 
 import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
+import { assembleRoster } from "@feat/customTeams/storage/customTeamPlayerDocs";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { oldDemoTeams } from "@test/helpers/demoTeams";
 
 // Mock the CustomTeamStore and logger before importing the hook so they are
 // intercepted before any module-level code runs.
 vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
   CustomTeamStore: {
     listCustomTeams: vi.fn(),
+    getCustomTeam: vi.fn(),
     createCustomTeam: vi.fn(),
     updateCustomTeam: vi.fn(),
   },
@@ -27,6 +31,7 @@ import { appLog } from "@shared/utils/logger";
 
 const mockStore = CustomTeamStore as unknown as {
   listCustomTeams: ReturnType<typeof vi.fn>;
+  getCustomTeam: ReturnType<typeof vi.fn>;
   createCustomTeam: ReturnType<typeof vi.fn>;
   updateCustomTeam: ReturnType<typeof vi.fn>;
 };
@@ -46,7 +51,8 @@ beforeEach(async () => {
   useSeedDemoTeamsFn = mod.useSeedDemoTeams;
   onDemoTeamsSeeded = mod.onDemoTeamsSeeded;
   demoSeedDoneKey = mod.DEMO_SEED_DONE_KEY;
-  localStorage.removeItem(demoSeedDoneKey);
+  localStorage.clear();
+  mockStore.getCustomTeam.mockResolvedValue(null);
   mockStore.createCustomTeam.mockResolvedValue("ct_some_id");
 });
 
@@ -296,6 +302,27 @@ describe("useSeedDemoTeams", () => {
     await waitFor(() => expect(listener).toHaveBeenCalledOnce());
     expect(mockStore.createCustomTeam).toHaveBeenCalledTimes(DEMO_TEAMS.length);
     expect(stopped).not.toHaveBeenCalled();
+  });
+
+  it("brings the teams of an earlier version up to date, and tells open team lists", async () => {
+    localStorage.setItem(demoSeedDoneKey, "1");
+    const { teams, players } = oldDemoTeams();
+    mockStore.getCustomTeam.mockImplementation((id: string) =>
+      Promise.resolve({
+        ...teams.find((team) => team.id === id),
+        roster: assembleRoster(players.filter(({ teamId }) => teamId === id)),
+      }),
+    );
+    const listener = vi.fn();
+    onDemoTeamsSeeded(listener);
+
+    renderHook(() => useSeedDemoTeamsFn());
+
+    await waitFor(() => expect(listener).toHaveBeenCalledOnce());
+    expect(mockStore.createCustomTeam).not.toHaveBeenCalled();
+    expect(mockStore.updateCustomTeam.mock.calls.map(([id]) => id)).toEqual(
+      DEMO_TEAMS.map(({ demoId }) => demoId),
+    );
   });
 
   it("clears the in-flight promise on transient listCustomTeams failure so the next mount retries", async () => {

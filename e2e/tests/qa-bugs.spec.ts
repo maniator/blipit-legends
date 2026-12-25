@@ -139,50 +139,6 @@ test.describe("Speed constants — Fast speed is ≤ 200 ms (Bug 5)", () => {
   );
 });
 
-// ─── 5. Import error message is user-friendly ────────────────────────────────
-
-test.describe(
-  "Team import — user-friendly error message for invalid format (Bug 5b)",
-  { tag: "@desktop-only" },
-  () => {
-    test("importing JSON with no formatVersion shows user-friendly error", async ({ page }) => {
-      await resetAppState(page);
-      await page.goto("/teams");
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
-
-      // Paste JSON that is structurally valid but missing formatVersion.
-      const badJson = JSON.stringify({ type: "customTeams", payload: { teams: [] } });
-      await page.getByTestId("import-teams-paste-fold").locator("summary").click();
-      await page.getByTestId("import-teams-paste-textarea").fill(badJson);
-      await page.getByTestId("import-teams-paste-button").click();
-
-      const errorEl = page.getByTestId("import-teams-error");
-      await expect(errorEl).toBeVisible({ timeout: 5_000 });
-
-      const errorText = await errorEl.textContent();
-      // Must include user-friendly guidance pointing to the Ballgame export buttons.
-      expect(errorText).toMatch(/Make sure to export using/i);
-      // Must NOT be the bare old technical message that contained nothing helpful.
-      expect(errorText).not.toMatch(/^Unsupported custom teams format version/i);
-    });
-
-    test("importing plain text (not JSON) shows a clear error", async ({ page }) => {
-      await resetAppState(page);
-      await page.goto("/teams");
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
-
-      await page.getByTestId("import-teams-paste-fold").locator("summary").click();
-      await page.getByTestId("import-teams-paste-textarea").fill("this is not json at all");
-      await page.getByTestId("import-teams-paste-button").click();
-
-      const errorEl = page.getByTestId("import-teams-error");
-      await expect(errorEl).toBeVisible({ timeout: 5_000 });
-      // Should show a parse error, not crash silently.
-      await expect(errorEl).not.toBeEmpty();
-    });
-  },
-);
-
 // ─── 6. Help page documents Protect swing ────────────────────────────────────
 
 test.describe("Help page — Protect swing documented (Bug 6)", () => {

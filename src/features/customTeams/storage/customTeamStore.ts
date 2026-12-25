@@ -319,6 +319,11 @@ function buildStore(getDbFn: GetDb) {
       return docs.map((d) => d.toJSON() as PlayerRecord);
     },
 
+    /** Whether the team is in a season now, so that only its colors, logo and jersey can change. */
+    async isTeamLocked(id: string): Promise<boolean> {
+      return (await getLockedTeamIds(await getDbFn())).has(id);
+    },
+
     /** The saved looks of these players, by player id, whatever team they are on now. */
     async listPlayerLooks(ids: readonly string[]): Promise<Record<string, PlayerLook>> {
       const db = await getDbFn();

@@ -1,61 +1,52 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+/** As high as the screen up to a tablet, with its buttons always in view. */
 export const EditorContainer = styled.div`
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0;
-  max-width: 1240px;
-  margin: 0 auto;
   width: 100%;
-  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xxl}
-    ${({ theme }) => theme.spacing.xxl};
+  min-height: 0;
 
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-  }
-
-  /* A phone held sideways has no height to spare. */
-  ${mq.phoneLandscape} {
-    padding-bottom: 0;
+  ${mq.desktop} {
+    flex: none;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xxl}
+      ${({ theme }) => theme.spacing.xxl};
   }
 `;
 
 export const EditorTitle = styled.h1`
   color: ${({ theme }) => theme.colors.textPrimary};
-  font-size: ${({ theme }) => theme.fontSizes.xxl};
+  font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+  line-height: 1.15;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  ${mq.desktop} {
+    font-size: ${({ theme }) => theme.fontSizes.xxl};
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 
   &:focus {
     outline: none;
   }
 `;
 
+/** Under the title: what this is, and where in the team. */
 export const EditorKicker = styled.p`
-  color: ${({ theme }) => theme.colors.accentPrimary};
+  color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.base};
+  line-height: 1.2;
   margin: 0;
-
-  ${mq.phoneLandscape} {
-    display: none;
-  }
-`;
-
-export const BackLink = styled.button`
-  align-self: flex-start;
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  padding: 0;
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  background: transparent;
-  border: none;
-  font: inherit;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 export const FormSection = styled.section`
@@ -105,7 +96,8 @@ export const TextInput = styled.input`
   border-radius: ${({ theme }) => theme.radii.md};
   padding: ${({ theme }) => theme.spacing.s7} ${({ theme }) => theme.spacing.s10};
   font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.md};
+  /* Anything smaller makes an iPhone zoom in when it is tapped. */
+  font-size: ${({ theme }) => theme.fontSizes.display};
   width: 100%;
   min-height: ${({ theme }) => theme.sizes.btnLg};
 
@@ -148,13 +140,17 @@ export const StatRow = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   width: 100%;
-  min-height: ${({ theme }) => theme.spacing.s28};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+
+  &[data-testid^="locked-"] {
+    min-height: ${({ theme }) => theme.sizes.btnMd};
+  }
 `;
 
 export const StatLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textHint};
-  width: 56px;
+  color: ${({ theme }) => theme.colors.textMuted};
+  width: 60px;
   flex-shrink: 0;
 `;
 
@@ -255,7 +251,7 @@ export const SelectInput = styled.select`
   border-radius: ${({ theme }) => theme.radii.md};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm};
   font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.base};
+  font-size: ${({ theme }) => theme.fontSizes.display};
   cursor: pointer;
   min-height: ${({ theme }) => theme.sizes.btnLg};
 
@@ -321,25 +317,22 @@ export const ButtonRow = styled.div<{ $toEnd?: boolean }>`
 /** Save stays in reach however long the roster is. The app's volume bar and the
     notice of a new version sit below it. */
 export const SaveBar = styled.div`
-  position: sticky;
-  bottom: calc(
-    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
-      env(safe-area-inset-bottom, 0px)
-  );
+  position: relative;
   z-index: 10;
-
-  ${mq.mobile} {
-    /* The page scrolls inside a box there, and its bottom padding already lifts the bar. */
-    bottom: calc(
-      ${({ theme }) => theme.sizes.volumeBar} - ${({ theme }) => theme.sizes.bottomBar} +
-        env(safe-area-inset-bottom, 0px)
-    );
-  }
-
-  margin-top: ${({ theme }) => theme.spacing.xl};
-  padding: ${({ theme }) => theme.spacing.s10} 0;
+  flex: none;
+  padding: ${({ theme }) => theme.spacing.s7} ${({ theme }) => theme.spacing.md};
   background: ${({ theme }) => theme.colors.bgGame};
   border-top: 1px solid ${({ theme }) => theme.colors.borderDark};
+
+  ${mq.desktop} {
+    position: sticky;
+    bottom: calc(
+      ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
+        env(safe-area-inset-bottom, 0px)
+    );
+    margin-top: ${({ theme }) => theme.spacing.xl};
+    padding: ${({ theme }) => theme.spacing.s10} 0;
+  }
 `;
 
 export const KeptNote = styled.div`
@@ -385,6 +378,7 @@ export const ProblemLink = styled.button`
 
 /** Quiet while another button is the one to press next. */
 export const SaveBtn = styled.button<{ $quiet?: boolean }>`
+  touch-action: manipulation;
   background: ${({ theme, $quiet }) => ($quiet ? "transparent" : theme.colors.accentPrimary)};
   color: ${({ theme, $quiet }) =>
     $quiet ? theme.colors.accentPrimary : theme.colors.btnPrimaryText};
@@ -475,12 +469,6 @@ export const FieldHint = styled.p`
   line-height: 1.3;
 `;
 
-export const SaveBarHint = styled(FieldHint)`
-  color: ${({ theme }) => theme.colors.textWarn};
-  font-size: ${({ theme }) => theme.fontSizes.base};
-  margin: 0 0 ${({ theme }) => theme.spacing.sm};
-`;
-
 /** Says what a roster section is for, under its heading. */
 export const SectionHint = styled(FieldHint)`
   margin: 0 0 ${({ theme }) => theme.spacing.s10};
@@ -502,36 +490,46 @@ export const StaminaSectionLabel = styled.p`
   margin: 0 0 ${({ theme }) => theme.spacing.xxs};
 `;
 
-/** Import-player button — ghost blue style, mirrors AddPlayerBtn. */
-export const ImportPlayerBtn = styled(AddPlayerBtn)`
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  border-color: ${({ theme }) => theme.colors.borderForm};
-  margin-top: ${({ theme }) => theme.spacing.xs};
+/** The way to the next player, with their name. It takes the room that is left. */
+export const NextBtn = styled(SaveBtn)`
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  padding-block: 0;
+  line-height: 1.1;
 
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.textSecondaryLink};
-    color: ${({ theme }) => theme.colors.textLink};
+  > small {
+    display: block;
+    overflow: hidden;
+    font-size: ${({ theme }) => theme.fontSizes.sm};
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 `;
 
-/** Warning banner shown when an imported player matches an existing one. */
-export const PlayerDuplicateBanner = styled.div`
-  background: ${({ theme }) => theme.colors.bgWarnSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderWarn};
-  border-radius: ${({ theme }) => theme.radii.md};
-  padding: 10px ${({ theme }) => theme.spacing.md};
-  margin-top: ${({ theme }) => theme.spacing.xs};
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textWarnSubtle};
+export const SquareBtn = styled(CancelBtn)`
+  flex: none;
+  width: ${({ theme }) => theme.sizes.btnLg};
+  && {
+    padding: 0;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 `;
 
-export const PlayerDuplicateActions = styled.div`
+/** Done, and the way through all players. */
+export const PlayerBar = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-
-  > button {
-    min-height: ${({ theme }) => theme.sizes.btnLg};
-  }
-  margin-top: ${({ theme }) => theme.spacing.sm};
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing.sm};
 `;

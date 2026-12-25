@@ -56,6 +56,17 @@ const PLACES = {
     { x: 0.62, yaw: -0.25 },
   ],
 } as const;
+/** What one player's picture is about, like their face while a face is picked. */
+export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
+
+/** How high to look and how much height to show, in metres, for somebody of average height. */
+const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
+  whole: { at: 0.98, tall: 2.2, wide: 0.9 },
+  waist: { at: 1.42, tall: 1.15, wide: 0.9 },
+  face: { at: 1.695, tall: 0.44, wide: 0.34 },
+  legs: { at: 0.42, tall: 1.05, wide: 0.7 },
+  hands: { at: 1.05, tall: 1.25, wide: 0.9 },
+};
 const FIELD_OF_VIEW = 20;
 /** Metres of height in the picture for every metre of distance. */
 const VIEW = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
@@ -78,7 +89,7 @@ export class UniformScene {
   /** Counts what was asked for, so that a face that arrives late can't bring back somebody else. */
   private asked = 0;
   private turned = 0;
-  private faceZoom = false;
+  private shot: UniformShot | undefined;
   private frame = 0;
 
   private constructor(
@@ -170,9 +181,10 @@ export class UniformScene {
     this.draw();
   }
 
-  /** Switches between the normal framing and a close-up of one player's face. */
-  zoomFace(enabled: boolean): void {
-    this.faceZoom = enabled;
+  /** Moves the camera to one part of a player who is alone. Without a shot, it fits the picture. */
+  frameOn(shot: UniformShot | undefined): void {
+    if (shot === this.shot) return;
+    this.shot = shot;
     this.aim();
     this.draw();
   }
@@ -190,10 +202,12 @@ export class UniformScene {
   private aim(): void {
     const { camera } = this;
     const { aspect } = camera;
-    if (this.faceZoom && this.places.length === 1) {
-      const scale = this.cast[0]?.scale ?? 1;
-      const height = 1.73 * scale;
-      camera.position.set(0, height, (Math.max(0.58, 0.4 / aspect) * scale) / VIEW);
+    if (this.shot && this.places.length === 1) {
+      const { at, tall, wide } = SHOTS[this.shot];
+      // The whole body stays in one frame, so that somebody taller looks taller.
+      const scale = this.shot === "whole" ? 1 : (this.cast[0]?.scale ?? 1);
+      const height = at * scale;
+      camera.position.set(0, height, (Math.max(tall, wide / aspect) * scale) / VIEW);
       camera.lookAt(0, height, 0);
     } else if (this.places.length > 1) {
       camera.position.set(0, 1.35, Math.max(5.9, 6.6 / aspect));

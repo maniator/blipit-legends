@@ -140,6 +140,76 @@
     "bearded": false
   },
   {
+    "face": "business-male-01",
+    "tone": [0.6584, 0.3185, 0.2086],
+    "hair": [0.0242, 0.0123, 0.008],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "business-male-04",
+    "tone": [0.5395, 0.2346, 0.1413],
+    "hair": [0.5583, 0.2789, 0.1746],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-04",
+    "tone": [0.2789, 0.1274, 0.0578],
+    "hair": [0.016, 0.0103, 0.0075],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "male-adult-15",
+    "tone": [0.4452, 0.1946, 0.0782],
+    "hair": [0.0, 0.0, 0.0],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "military-male-04",
+    "tone": [0.3712, 0.1413, 0.0595],
+    "hair": [0.159, 0.0782, 0.0395],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "military-male-05",
+    "tone": [0.6308, 0.2747, 0.1413],
+    "hair": [0.0176, 0.0137, 0.0086],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "pilot-male-02",
+    "tone": [0.5972, 0.2705, 0.1683],
+    "hair": [0.0, 0.0, 0.0],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "pilot-male-03",
+    "tone": [0.5972, 0.2384, 0.1329],
+    "hair": [0.0168, 0.0097, 0.006],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "police-male-06",
+    "tone": [0.5776, 0.3185, 0.2122],
+    "hair": [0.0176, 0.0097, 0.006],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "sports-male-03",
+    "tone": [0.5583, 0.2542, 0.117],
+    "hair": [0.0044, 0.0027, 0.0018],
+    "veteran": false,
+    "bearded": false
+  },
+  {
     "face": "male-adult-03",
     "tone": [0.5333, 0.2423, 0.147],
     "hair": [0.1845, 0.0999, 0.0666],

@@ -15,7 +15,6 @@ import SaveSlotList from "./index";
 const defaultProps = {
   saves: [makeSaveDoc()],
   onLoad: vi.fn(),
-  onExport: vi.fn(),
   onDelete: vi.fn(),
 };
 
@@ -38,6 +37,13 @@ describe("SaveSlotList", () => {
   it("shows a delete button for each save", () => {
     render(<SaveSlotList {...defaultProps} />);
     expect(screen.getByTestId("delete-save-button")).toBeInTheDocument();
+  });
+
+  it("keeps local load and delete actions without a JSON export action", () => {
+    render(<SaveSlotList {...defaultProps} />);
+    expect(screen.getByTestId("load-save-button")).toBeInTheDocument();
+    expect(screen.getByTestId("delete-save-button")).toBeInTheDocument();
+    expect(screen.queryByTestId("export-save-button")).not.toBeInTheDocument();
   });
 
   it("deletes a save only after its question, which names it, is answered", () => {
@@ -63,7 +69,6 @@ describe("SaveSlotList", () => {
   it("uses pseudo-element hit expansion on save action buttons", () => {
     render(<SaveSlotList {...defaultProps} />);
     expectPseudoInset(screen.getByTestId("load-save-button"), 6);
-    expectPseudoInset(screen.getByTestId("export-save-button"), 6);
     expectPseudoInset(screen.getByTestId("delete-save-button"), 6);
   });
 });

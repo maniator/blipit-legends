@@ -1,4 +1,5 @@
 import { seededRandom, shuffle } from "../base";
+import { FULL_ROSTER } from "./generateLeagueTeams";
 import { CITIES, NICKNAMES } from "./nameConstants";
 import { createPlayerNamer } from "./playerNames";
 import { BATTING_POSITIONS } from "./positions";
@@ -97,27 +98,37 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
     batting: randBatterStats(),
   }));
 
-  // Shuffle a copy of all batting positions for bench assignments so bench composition varies per seed.
-  const benchPositionPool = shuffle(rng, [...BATTING_POSITIONS]);
-  const bench: GeneratedPlayer[] = Array.from({ length: 4 }, (_, i) => ({
+  // Always a catcher, a middle infielder and a center fielder, so that somebody can take over
+  // everywhere. The fourth is one more bat, and the order varies per seed.
+  const benchPositions = shuffle(rng, [
+    "C",
+    pickFrom(rng, ["SS", "2B"]),
+    "CF",
+    pickFrom(rng, ["1B", "3B", "LF", "RF"]),
+  ]);
+  const bench: GeneratedPlayer[] = benchPositions.map((position, i) => ({
     id: `p_${seed}_B${i}`,
     name: nextName(),
     role: "batter" as const,
-    position: benchPositionPool[i % benchPositionPool.length],
+    position,
     handedness: pickHandedness(),
     // Distribute the hitter budget naturally: each stat ≥ 20, total = HITTER_BAT_BUDGET exactly.
     batting: randBatterStats(),
   }));
 
-  // Shuffle bullpen roles: always 1 SP starter, then 4 relievers with varied SP/RP composition.
-  const bullpenRoles = shuffle(rng, ["RP", "RP", "RP", "SP/RP"] as ("RP" | "SP/RP")[]);
-  const pitchers: GeneratedPlayer[] = Array.from({ length: 5 }, (_, i) => {
-    const pitchingRole: "SP" | "RP" | "SP/RP" = i === 0 ? "SP" : bullpenRoles[i - 1];
+  // Five starters, then eight relievers, one of whom can also start.
+  const { startingPitchers, reliefPitchers } = FULL_ROSTER;
+  const bullpenRoles = shuffle(
+    rng,
+    Array.from({ length: reliefPitchers }, (_, i) => (i === 0 ? ("SP/RP" as const) : "RP")),
+  );
+  const roles = [...Array.from({ length: startingPitchers }, () => "SP" as const), ...bullpenRoles];
+  const pitchers: GeneratedPlayer[] = roles.map((pitchingRole, i) => {
     return {
       id: `p_${seed}_P${i}`,
       name: nextName(),
       role: "pitcher" as const,
-      position: i === 0 ? "SP" : "RP",
+      position: pitchingRole === "SP" ? "SP" : "RP",
       pitchingRole,
       handedness: pickHandedness(),
       // Distribute the hitter budget naturally: each stat ≥ 20, total = HITTER_BAT_BUDGET exactly.

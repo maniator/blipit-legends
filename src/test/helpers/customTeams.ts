@@ -1,8 +1,12 @@
+import { demoRoster } from "@feat/customTeams/generation/demoRoster";
+import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
+
 import { generatePlayerId, generateTeamId } from "@storage/generateId";
 import type {
   TeamBatterPlayer,
   TeamPitcherPlayer,
   TeamPlayer,
+  TeamRoster,
   TeamWithRoster,
 } from "@storage/types";
 
@@ -74,3 +78,20 @@ export const makeTeam = (overrides: Partial<TeamWithRoster> = {}): TeamWithRoste
   metadata: { archived: false },
   ...overrides,
 });
+
+/**
+ * The players of a whole team of 26, all with ids of `teamId`. Fewer `pitchers` make it short, and
+ * fewer `hitters` one that can't play.
+ */
+export const rosterOf = (teamId: string, pitchers = 13, hitters = 13): TeamRoster => {
+  const roster = demoRoster(DEMO_TEAMS[0]);
+  const withIds = (players: TeamPlayer[], section: string) =>
+    players.map((player, i) => ({ ...player, id: `${teamId}_${section}${i}` }));
+  const lineup = withIds(roster.lineup, "l").slice(0, hitters);
+  return {
+    schemaVersion: 1,
+    lineup,
+    bench: withIds(roster.bench, "b").slice(0, hitters - lineup.length),
+    pitchers: withIds(roster.pitchers, "p").slice(0, pitchers),
+  };
+};

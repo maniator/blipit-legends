@@ -40,12 +40,33 @@ def bone_of(name):
     return "head"
 
 
+def find(folder, avatar):
+    """An avatar's model: a .glb file of its name, or the .fbx file with face shapes in Microsoft's own repository."""
+    glb = Path(folder) / f"{avatar}.glb"
+    if glb.exists():
+        return glb
+    name = "_".join(word.capitalize() for word in avatar.split("-"))
+    return next(Path(folder).glob(f"Assets/Avatars/*/{name}/Export/{name}_facial.fbx"))
+
+
+def photos(path, materials):
+    """The pictures that lie beside an .fbx file, as float images. A folder can hold those of another avatar too."""
+    images = {}
+    for part in ("head", "body"):
+        owner = next(m for m in materials if m.endswith(f"_{part}"))
+        for kind in ("color", "normal"):
+            for file in (path.parents[1] / "Textures").glob(f"{owner}_{kind}*.tga"):
+                images[f"{part}_{kind}"] = np.asarray(Image.open(file).convert("RGB"), np.float32) / 255
+    return images
+
+
 def load(path):
     """Plain arrays of an avatar's mesh, y up, in metres. Textures come as float images."""
     import bpy
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=str(path))
+    fbx = path.suffix == ".fbx"
+    (bpy.ops.import_scene.fbx if fbx else bpy.ops.import_scene.gltf)(filepath=str(path))
     item = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     mesh, world = item.data, np.array(item.matrix_world)
@@ -71,8 +92,8 @@ def load(path):
             blend += amount * (moved - still).reshape(-1, 3)
         shapes[name] = upright(blend @ world[:3, :3].T)
     mesh.calc_loop_triangles()
-    images = {}
-    for image in bpy.data.images:
+    images = photos(path, [m.name for m in mesh.materials]) if fbx else {}
+    for image in () if fbx else bpy.data.images:
         kind = next((k for k in ("head_color", "head_normal", "body_color", "body_normal") if k in image.name), None)
         if kind and image.size[0]:
             pixels = np.empty(image.size[0] * image.size[1] * 4, np.float32)

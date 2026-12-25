@@ -12,11 +12,12 @@ import {
   captureGameSignature,
   createMixedManagedSeason,
   goAhead,
-  importSaveFromFixture,
   importTeamsFixture,
+  loadLocalSaveByName,
   openSavesModal,
   pitchesKept,
   resetAppState,
+  seedSaveFixture,
   showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
@@ -385,7 +386,7 @@ test.describe("Games that were started on the old engine", () => {
       return docs.filter((doc) => !Number(doc._deleted)).length;
     });
 
-  const EIGHTH_OR_LATER = /Boston Pioneers vs Portland Dynamo · Inning (8|9|1\d)/;
+  const LEGACY_FIXTURE_NAME = "E2E inning eight legacy fixture";
 
   /** An old save of the eighth inning, with 3 to 4 on the scoreboard. */
   const expectSavedGameGoesOn = async (page: Page) => {
@@ -407,21 +408,35 @@ test.describe("Games that were started on the old engine", () => {
     await resetAppState(page);
   });
 
-  test("an old save from a file goes on here, and stays one save", async ({ page }) => {
+  test("a locally stored old save goes on here, and stays one save", async ({ page }) => {
     await importTeamsFixture(page, "pr-regression-teams.json");
+    const saveName = await seedSaveFixture(
+      page,
+      "pr-regression-inning8-save.json",
+      ({ header }) => {
+        header["name"] = "E2E inning eight legacy fixture";
+      },
+    );
     await startGameViaPlayBall(page, { seed: "before-import" });
-    await importSaveFromFixture(page, "pr-regression-inning8-save.json");
+    await loadLocalSaveByName(page, saveName);
     await expectSavedGameGoesOn(page);
 
     await page.goto("/saves");
-    await expect(page.getByText(EIGHTH_OR_LATER)).toHaveCount(1);
+    await expect(page.getByText(LEGACY_FIXTURE_NAME)).toHaveCount(1);
   });
 
   test("a save moves by itself when the app was updated", async ({ page }) => {
     await loseNewEngine(page);
     await importTeamsFixture(page, "pr-regression-teams.json");
+    const saveName = await seedSaveFixture(
+      page,
+      "pr-regression-inning8-save.json",
+      ({ header }) => {
+        header["name"] = "E2E inning eight legacy fixture";
+      },
+    );
     await startGameViaPlayBall(page, { seed: "before-import", withoutNewEngine: true });
-    await importSaveFromFixture(page, "pr-regression-inning8-save.json");
+    await loadLocalSaveByName(page, saveName);
     await expect.poll(async () => (await gameNow(page))?.stateSnapshot.state.inning).toBe(8);
     expect((await gameNow(page))?.engineGame).toBeUndefined();
     expect(await oldSavesLeft(page)).toBeGreaterThan(0);
@@ -434,7 +449,7 @@ test.describe("Games that were started on the old engine", () => {
     await page.reload();
     await expect.poll(() => oldSavesLeft(page), { timeout: 15_000 }).toBe(0);
     await page.reload();
-    const row = page.getByRole("listitem").filter({ hasText: EIGHTH_OR_LATER });
+    const row = page.getByRole("listitem").filter({ hasText: LEGACY_FIXTURE_NAME });
     await row.getByTestId("load-save-button").click();
     await expectSavedGameGoesOn(page);
   });

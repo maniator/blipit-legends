@@ -5,8 +5,7 @@ import { PageContainer } from "@shared/components/PageLayout/styles";
 import { DEMO_SEED_DONE_KEY } from "@shared/hooks/useSeedDemoTeams";
 import { appLog } from "@shared/utils/logger";
 
-import { deleteRawDatabases, readRawBackup } from "@storage/rawIndexedDb";
-import { downloadJson } from "@storage/saveIO";
+import { deleteRawDatabases } from "@storage/rawIndexedDb";
 
 import { ActionButton, Actions, Details, Text, Title } from "./styles";
 
@@ -16,12 +15,10 @@ interface Props {
   onUpdate: () => void;
 }
 
-type Notice = "still-failing" | "copied" | "copy-failed" | "erase-failed";
+type Notice = "still-failing" | "erase-failed";
 
 const NOTICES: Record<Notice, string> = {
   "still-failing": "It still can't be opened. Your data hasn't changed.",
-  copied: "The copy was sent to your downloads. Keep it in case it is needed to help you.",
-  "copy-failed": "The copy could not be made. Your data is still here, untouched.",
   "erase-failed":
     "Not everything could be erased. Close other tabs with the game open and try again.",
 };
@@ -75,21 +72,6 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
     else reload();
   };
 
-  const handleDownload = async () => {
-    setBusy(true);
-    try {
-      const backup = await readRawBackup();
-      const day = backup.createdAt.slice(0, 10);
-      downloadJson(JSON.stringify(backup), `ballgame-data-${day}.json`);
-      setNotice("copied");
-    } catch (err: unknown) {
-      appLog.error("[DataUpgradeFailed] could not copy the data:", err);
-      setNotice("copy-failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleKeep = () => {
     flushSync(() => setConfirmingErase(false));
     eraseButtonRef.current?.focus();
@@ -128,22 +110,13 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
           >
             Try again
           </ActionButton>
-          <ActionButton
-            type="button"
-            $variant="secondary"
-            onClick={() => void handleDownload()}
-            disabled={busy}
-            data-testid="download-data-copy"
-          >
-            Download a copy of my data
-          </ActionButton>
         </Actions>
         <Text role="status">{notice && NOTICES[notice]}</Text>
         {confirmingErase ? (
           <>
             <Text role="alert">
               This permanently deletes every team, save, season and stat on this device. It
-              can&apos;t be undone, and the game can&apos;t load a downloaded copy back in yet.
+              can&apos;t be undone.
             </Text>
             <Actions>
               <ActionButton

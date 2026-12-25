@@ -1,13 +1,14 @@
 import { type BrowserContext, expect, type Locator, type Page } from "@playwright/test";
-import path from "path";
 
 import {
   enter3D,
   fastForward,
   importTeamsFixture,
   loadFixture,
+  loadLocalSaveByName,
   pauseGame,
   resetAppState,
+  seedSaveFixture,
   SOFTWARE_3D,
   waitForLogLines,
   waitForPicture as picture,
@@ -177,13 +178,10 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await startGame(page);
     await picture(page);
     await expect(await openSettings(page)).toContainText(SAVED, { timeout: 60_000 });
+    const saveName = await seedSaveFixture(page, "mid-game-with-rbi.json");
     await goOffline(page, context, cable);
-    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     const missing = watchMissing(page);
-    await page.getByTestId("home-load-saves-button").click();
-    await page
-      .getByTestId("import-save-file-input")
-      .setInputFiles(path.resolve(__dirname, "../fixtures/mid-game-with-rbi.json"));
+    await loadLocalSaveByName(page, saveName);
     await picture(page);
     await expect(page.getByTestId("bug-inning")).toHaveText("5");
     await waitForLogLines(page, 3, 90_000);

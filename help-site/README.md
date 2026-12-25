@@ -2,6 +2,8 @@
 
 How to Play, at `/help/`: plain pages written in Markdown, with a side menu and a search. It is a [Starlight](https://starlight.astro.build) site, separate from the app, and is not a workspace package: its libraries are in the root `package.json`.
 
+The saves and teams pages describe local storage; the app currently has no file or text import/export for player data.
+
 ## Writing
 
 ```bash

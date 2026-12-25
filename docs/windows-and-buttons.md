@@ -1,6 +1,6 @@
 # Windows and buttons
 
-How every question, window and pair of buttons in the game works, so that a player learns it once. Use `ConfirmWindow` (`src/shared/components/ConfirmWindow`) for a question before something is deleted or thrown away: it follows all of this.
+How every question, window and pair of buttons in the game works, so that a player learns it once. Use `ConfirmWindow` (`src/shared/components/ConfirmWindow`) for a question before something is deleted or thrown away: it follows all of this. A window with other buttons gets the same from `useQuestionWindow` beside it, as `ShortRosters` does.
 
 ## Order and words
 

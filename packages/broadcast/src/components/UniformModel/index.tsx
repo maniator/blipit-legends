@@ -3,6 +3,7 @@ import * as React from "react";
 import {
   type UniformPlayer,
   type UniformScene,
+  type UniformShot,
   type UniformTeam,
 } from "@blipit/scene3d/renderer/UniformScene";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
@@ -12,12 +13,9 @@ import { appLog } from "@shared/utils/logger";
 import { QuietButton } from "../shared.styles";
 import {
   CanvasHolder,
-  EquipmentButton,
-  FaceButton,
   ModelFrame,
   ModelNote,
   ModelPicture,
-  PreviewActions,
   StandIn,
   TurnButton,
   TurnButtons,
@@ -33,9 +31,8 @@ type Props = UniformTeam & {
   players?: readonly UniformPlayer[];
   /** Says who is in the picture, for everyone who can't see it. */
   label: string;
-  /** Offer a close-up when editing one player's appearance. */
-  allowFaceZoom?: boolean;
-  equipmentAction?: { label: string; onClick: () => void };
+  /** The part of a single player that the picture is about. */
+  shot?: UniformShot;
   /** A drawing to look at while the players load, or if they can't. */
   children?: React.ReactNode;
 };
@@ -48,8 +45,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   logo,
   players,
   label,
-  allowFaceZoom = false,
-  equipmentAction,
+  shot,
   children,
   onRetry,
 }) => {
@@ -57,7 +53,6 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const [scene, setScene] = React.useState<UniformScene | null>(null);
   const [status, setStatus] = React.useState<Status>("loading");
   const [degrees, setDegrees] = React.useState(0);
-  const [faceZoom, setFaceZoom] = React.useState(false);
   const { primary, secondary } = colors;
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
@@ -139,10 +134,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [scene, primary, secondary, abbreviation, logoText, playersText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
-  React.useEffect(() => {
-    if (!allowFaceZoom) setFaceZoom(false);
-    scene?.zoomFace(allowFaceZoom && faceZoom);
-  }, [scene, allowFaceZoom, faceZoom]);
+  React.useEffect(() => scene?.frameOn(shot), [scene, shot]);
 
   const turn = (by: number) =>
     setDegrees((before) => ((((before + by + 180) % 360) + 360) % 360) - 180);
@@ -179,20 +171,6 @@ const Players: React.FunctionComponent<PlayersProps> = ({
           </ModelNote>
         )}
       </ModelPicture>
-      {status === "ready" && (allowFaceZoom || equipmentAction) && (
-        <PreviewActions>
-          {allowFaceZoom && (
-            <FaceButton type="button" onClick={() => setFaceZoom(!faceZoom)}>
-              {faceZoom ? "Zoom out" : "Zoom in on face"}
-            </FaceButton>
-          )}
-          {equipmentAction && (
-            <EquipmentButton type="button" onClick={equipmentAction.onClick}>
-              {equipmentAction.label}
-            </EquipmentButton>
-          )}
-        </PreviewActions>
-      )}
     </ModelFrame>
   );
 };

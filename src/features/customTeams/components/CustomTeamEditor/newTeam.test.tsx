@@ -2,7 +2,15 @@ import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/gen
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { click, openLook, openPart, renderEditor, rows } from "@test/helpers/teamEditor";
+import {
+  click,
+  openList,
+  openLook,
+  openPart,
+  openTab,
+  renderEditor,
+  rows,
+} from "@test/helpers/teamEditor";
 
 import { makeBlankBatter, makeBlankPitcher } from "./blankPlayers";
 import { editorReducer, initEditorState, listEditorProblems, openSpots } from "./editorState";
@@ -59,7 +67,7 @@ describe("starting a team", () => {
     });
     state = editorReducer(state, { type: "FILL_ROSTER", draft });
     expect(state.lineup[0].name).toBe("My Star");
-    expect(openSpots(state)).toEqual({ lineup: [], bench: 0, pitchers: 0 });
+    expect(openSpots(state)).toEqual({ lineup: [], bench: [], pitchers: [] });
     expect(listEditorProblems(state)).toEqual([]);
   });
 
@@ -227,6 +235,7 @@ describe("the form of a new team", () => {
   it("gives a player made by hand a number and an even start, and offers another", () => {
     open();
     openPart("players");
+    openList("pitchers");
     click("custom-team-add-pitcher-button");
     const number = () => screen.getByTestId<HTMLInputElement>("custom-team-player-number-input");
     const first = number().value;
@@ -236,7 +245,9 @@ describe("the form of a new team", () => {
     expect(number().value).toMatch(/^\d+$/);
     expect(number().value).not.toBe(first);
     click("custom-team-player-done");
+    openList("bench");
     click("custom-team-add-bench-player-button");
+    openTab("ratings");
     expect(screen.getByText(/= 180 \/ 180/)).toBeInTheDocument();
   });
 
@@ -258,7 +269,11 @@ describe("the form of a new team", () => {
     click("custom-team-next-step");
     expect(screen.queryByTestId("custom-team-next-step")).toBeNull();
     click("custom-team-fill-roster-button");
-    expect(rows()).toHaveLength(18);
+    const counts = (["lineup", "bench", "pitchers"] as const).map((section) => {
+      openList(section);
+      return rows().length;
+    });
+    expect(counts).toEqual([9, 4, 13]);
     click("custom-team-previous-step");
     openPart("name");
     fireEvent.change(screen.getByTestId("custom-team-name-input"), {
@@ -267,12 +282,13 @@ describe("the form of a new team", () => {
     expect(screen.getByTestId("custom-team-save-button")).toBeInTheDocument();
   });
 
-  it("says before saving what can't change afterwards", () => {
+  it("asks before saving, because main ratings can't change afterwards", () => {
     open();
-    openPart("players");
-    expect(screen.getByTestId("custom-team-lock-warning")).toHaveTextContent(
-      /locks players’ main ratings/,
-    );
+    click("custom-team-regenerate-defaults-button");
+    click("custom-team-save-button");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/main ratings can’t change/);
+    click("confirm-window-way-out");
+    expect(createTeam).not.toHaveBeenCalled();
   });
 
   it("brings back unsaved work after the page went away, and can start over", () => {
@@ -304,7 +320,7 @@ describe("the form of a new team", () => {
       const { unmount } = open();
       click("custom-team-regenerate-defaults-button");
       click(button);
-      if (button === "custom-team-cancel-button") click("confirm-window-go-ahead");
+      click("confirm-window-go-ahead");
       await vi.waitFor(() => expect(sessionStorage).toHaveLength(0));
       unmount();
       open();
@@ -335,9 +351,10 @@ describe("the form of a new team", () => {
     open();
     click("custom-team-regenerate-defaults-button");
     openPart("players");
-    expect(rows()).toHaveLength(18);
+    expect(rows()).toHaveLength(9);
     expect(rows()[0]).toHaveTextContent(/Contact \d+ · Power \d+ · Speed \d+/);
     fireEvent.click(rows()[0]);
+    openTab("ratings");
     for (const name of ["Contact", "Power", "Speed", "Fielding", "Stamina"]) {
       expect(screen.getByRole("slider", { name })).toBeInTheDocument();
     }

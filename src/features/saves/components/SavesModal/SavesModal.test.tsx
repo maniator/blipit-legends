@@ -7,7 +7,6 @@ import { NewEngineGameContext, SaveNewGameContext } from "@feat/gameplay/context
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { downloadJson } from "@storage/saveIO";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import { someNewGame } from "@test/helpers/newEngine";
 import { makeSaveDoc } from "@test/helpers/saves";
@@ -79,14 +78,6 @@ vi.mock("@shared/utils/rng", async (importOriginal) => {
 vi.mock("@shared/utils/saves", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/utils/saves")>();
   return { ...actual, currentSeedStr: vi.fn().mockReturnValue("abc") };
-});
-
-vi.mock("@storage/saveIO", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@storage/saveIO")>();
-  return {
-    ...actual,
-    downloadJson: vi.fn(),
-  };
 });
 
 const noop = vi.fn();
@@ -196,6 +187,24 @@ describe("SavesModal", () => {
     expect(screen.getByText("Test save")).toBeInTheDocument();
   });
 
+  it("keeps local load controls without save or career-history JSON transfer controls", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const slot = makeSaveDoc({
+      ...slotBase,
+      stateSnapshot: { state: makeState(), rngState: null },
+    });
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves: [slot] }));
+    renderModal();
+    await openPanel();
+
+    expect(screen.getByRole("button", { name: /^load$/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("export-save-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("import-save-file-input")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("import-save-textarea")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("export-history-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("import-history-file-input")).not.toBeInTheDocument();
+  });
+
   it("calls onLoadSave and onSaveIdChange when Load is clicked", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const slot = makeSaveDoc({ ...slotBase, stateSnapshot: { state: makeState(), rngState: 42 } });
@@ -296,61 +305,6 @@ describe("SavesModal", () => {
     expect(mockDeleteSave).toHaveBeenCalledWith("save_1");
   });
 
-  it("shows an error message when import text is invalid", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue(
-      makeMockStore({
-        importRxdbSave: vi.fn().mockRejectedValue(new Error("Invalid JSON")),
-      }),
-    );
-    renderModal();
-    await openPanel();
-    fireEvent.change(screen.getByRole("textbox", { name: /import save json/i }), {
-      target: { value: "not-json" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
-    });
-    expect(screen.getByText("Invalid JSON")).toBeInTheDocument();
-  });
-
-  it("calls importRxdbSave on successful paste import", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const mockImport = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ importRxdbSave: mockImport }));
-    renderModal();
-    await openPanel();
-    fireEvent.change(screen.getByRole("textbox", { name: /import save json/i }), {
-      target: { value: '{"valid":"json"}' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
-    });
-    expect(mockImport).toHaveBeenCalledWith('{"valid":"json"}');
-  });
-
-  it("shows 'Failed to read file' when FileReader errors", async () => {
-    const mockReader = {
-      onload: null as ((e: ProgressEvent) => void) | null,
-      onerror: null as (() => void) | null,
-      readAsText: vi.fn().mockImplementation(function (this: typeof mockReader) {
-        this.onerror?.();
-      }),
-    };
-    vi.spyOn(global, "FileReader").mockImplementation(() => mockReader as unknown as FileReader);
-
-    const { container } = renderModal();
-    await openPanel();
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(fileInput, "files", {
-      value: [new File(["bad"], "bad.json", { type: "application/json" })],
-    });
-    await act(async () => {
-      fireEvent.change(fileInput);
-    });
-    expect(screen.getByText(/failed to read file/i)).toBeInTheDocument();
-  });
-
   it("calls onSaveIdChange(null) when the current save is deleted", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const mockDeleteSave = vi.fn().mockResolvedValue(undefined);
@@ -369,24 +323,6 @@ describe("SavesModal", () => {
     expect(onSaveIdChange).toHaveBeenCalledWith(null);
   });
 
-  it("calls exportRxdbSave and downloadJson when Export is clicked", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const slot = makeSaveDoc({ ...slotBase });
-    const mockExport = vi
-      .fn()
-      .mockResolvedValue('{"version":1,"sig":"abc","header":{},"events":[]}');
-    vi.mocked(useSaveStore).mockReturnValue(
-      makeMockStore({ saves: [slot], exportRxdbSave: mockExport }),
-    );
-    renderModal();
-    await openPanel();
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: /^export$/i })[0]);
-      await vi.waitFor(() => expect(downloadJson).toHaveBeenCalled());
-    });
-    expect(mockExport).toHaveBeenCalledWith(slot.id);
-  });
-
   it("calls onLoadSave with the full slot when Load is clicked", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const slot = makeSaveDoc({
@@ -399,61 +335,6 @@ describe("SavesModal", () => {
     await openPanel();
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
     expect(onLoadSave).toHaveBeenCalledWith(slot, expect.any(Function));
-  });
-
-  it("auto-loads imported save after successful paste import", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const importedSlot = makeSaveDoc({
-      ...slotBase,
-      id: "imported_1",
-      stateSnapshot: { state: makeState({ inning: 6 }), rngState: null },
-    });
-    const mockImport = vi.fn().mockResolvedValue(importedSlot);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ importRxdbSave: mockImport }));
-    const onLoadSave = vi.fn();
-    renderModal({ onLoadSave });
-    await openPanel();
-    fireEvent.change(screen.getByRole("textbox", { name: /import save json/i }), {
-      target: { value: '{"valid":"json"}' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
-      await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
-    });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
-  });
-
-  it("auto-loads imported save after successful file import", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const importedSlot = makeSaveDoc({
-      ...slotBase,
-      id: "imported_2",
-      stateSnapshot: { state: makeState({ inning: 7 }), rngState: null },
-    });
-    const mockImport = vi.fn().mockResolvedValue(importedSlot);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ importRxdbSave: mockImport }));
-
-    const mockReader = {
-      onload: null as ((e: ProgressEvent) => void) | null,
-      onerror: null as (() => void) | null,
-      readAsText: vi.fn().mockImplementation(function (this: typeof mockReader) {
-        this.onload?.({ target: { result: '{"valid":"json"}' } } as unknown as ProgressEvent);
-      }),
-    };
-    vi.spyOn(global, "FileReader").mockImplementation(() => mockReader as unknown as FileReader);
-
-    const onLoadSave = vi.fn();
-    const { container } = renderModal({ onLoadSave });
-    await openPanel();
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(fileInput, "files", {
-      value: [new File(['{"valid":"json"}'], "import.json", { type: "application/json" })],
-    });
-    await act(async () => {
-      fireEvent.change(fileInput);
-      await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
-    });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
   });
 
   it("defaults close button label to 'Close'", async () => {

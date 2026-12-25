@@ -138,6 +138,17 @@ export const DraftNote = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.label};
 `;
 
+/** What a team is short of, and the button that brings it in. Wraps on a phone. */
+export const ShortRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-top: ${({ theme }) => theme.spacing.s6};
+  color: ${({ theme }) => theme.colors.textSecondaryLink};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+`;
+
 export const TeamActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -178,19 +189,26 @@ export const EmptyState = styled.p`
 `;
 
 /** Wrapper for the inline editor view — provides its own scroll on mobile. */
+/** Up to a tablet, the editor is exactly as high as what the bars leave of the screen. */
 export const EditorShell = styled.main`
   display: flex;
   flex-direction: column;
   max-width: 1240px;
+  height: 100dvh;
   margin: 0 auto;
   width: 100%;
-  min-height: 100dvh;
-  padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
+  padding-bottom: calc(
+    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
+      env(safe-area-inset-bottom, 0px)
+  );
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 
-  ${mq.mobile} {
-    height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+  ${mq.desktop} {
+    height: auto;
+    min-height: 100dvh;
+    padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
+    overflow: visible;
   }
 `;
 
@@ -203,12 +221,6 @@ export const EditorShellHeader = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.lg} 0;
   }
-`;
-
-export const HeaderActions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  margin-left: auto;
 `;
 
 export const EditorLoading = styled.p`
@@ -238,20 +250,6 @@ export const TeamListLink = styled.button`
   }
 `;
 
-export const ImportExportSection = styled.div`
-  border-top: 1px solid ${({ theme }) => theme.colors.borderForm};
-  margin-top: ${({ theme }) => theme.spacing.xxl};
-  padding-top: ${({ theme }) => theme.spacing.xl};
-`;
-
-export const ImportExportTitle = styled.p`
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.textHint};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  letter-spacing: ${({ theme }) => theme.letterSpacing.tight};
-  margin: 0 0 ${({ theme }) => theme.spacing.sm};
-`;
-
 export const SuccessMessage = styled.p`
   color: ${({ theme }) => theme.colors.accentPrimary};
   background: ${({ theme }) => theme.colors.bgSuccess};
@@ -267,18 +265,7 @@ export const PlayRow = styled.div`
   margin: ${({ theme }) => theme.spacing.sm} 0 ${({ theme }) => theme.spacing.md};
 `;
 
-export const FileInput = styled.input`
-  display: none;
-`;
-
-export const ImportExportRow = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  flex-wrap: wrap;
-  align-items: center;
-`;
-
-export const ImportExportBtn = styled.button`
+export const ManageTeamsActionBtn = styled.button`
   background: transparent;
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
@@ -309,77 +296,4 @@ export const ErrorMessage = styled.p`
   color: ${({ theme }) => theme.colors.textWarnStrong};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin-top: ${({ theme }) => theme.spacing.sm};
-`;
-
-export const PasteTextarea = styled.textarea`
-  width: 100%;
-  min-height: ${({ theme }) => theme.sizes.pasteTextarea};
-  background: ${({ theme }) => theme.colors.bgImport};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.md};
-  color: ${({ theme }) => theme.colors.textBody};
-  font-family: monospace;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s10};
-  resize: vertical;
-  box-sizing: border-box;
-  margin-top: ${({ theme }) => theme.spacing.s10};
-
-  &::placeholder {
-    color: ${({ theme }) => theme.colors.textNavFaint};
-  }
-
-  &:focus {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-color: transparent;
-  }
-`;
-
-export const PasteActions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: ${({ theme }) => theme.spacing.s6};
-`;
-
-/** Banner shown when a team import is blocked due to duplicate players. */
-export const DuplicateConfirmBanner = styled.div`
-  background: ${({ theme }) => theme.colors.bgWarnSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderWarn};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.s14};
-  margin-top: ${({ theme }) => theme.spacing.s10};
-  font-size: ${({ theme }) => theme.fontSizes.base};
-  color: ${({ theme }) => theme.colors.textWarnSubtle};
-`;
-
-export const DuplicateConfirmTitle = styled.p`
-  margin: 0 0 ${({ theme }) => theme.spacing.sm};
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.textWarnBold};
-`;
-
-export const DuplicateConfirmList = styled.ul`
-  margin: 0 0 ${({ theme }) => theme.spacing.s10};
-  padding-left: ${({ theme }) => theme.spacing.lg};
-  color: ${({ theme }) => theme.colors.textWarnSubtle};
-`;
-
-export const DuplicateConfirmActions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-
-  > button {
-    min-height: ${({ theme }) => theme.sizes.btnLg};
-  }
-  flex-wrap: wrap;
-  margin-top: ${({ theme }) => theme.spacing.sm};
-`;
-
-export const DuplicateConfirmNote = styled.p`
-  margin: 0 0 ${({ theme }) => theme.spacing.sm};
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textTeamInfo};
 `;

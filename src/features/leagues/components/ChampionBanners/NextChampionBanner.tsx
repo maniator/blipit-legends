@@ -15,7 +15,7 @@ type Props = {
 
 /** The empty spot in the rafters: starts the league's next season. */
 const NextChampionBanner: React.FunctionComponent<Props> = ({ season, namesLeague }) => {
-  const { next, starting, problem, start } = useNextSeason(season);
+  const { next, starting, problem, start, question } = useNextSeason(season);
   if (!next) return null;
 
   return (
@@ -34,6 +34,7 @@ const NextChampionBanner: React.FunctionComponent<Props> = ({ season, namesLeagu
           <BannerSeason as="span">{starting ? "Starting…" : next.action}</BannerSeason>
           {namesLeague && <BannerDate as="span">{next.name}</BannerDate>}
         </NextBannerButton>
+        {question}
       </li>
       {problem && (
         <ProblemRow>

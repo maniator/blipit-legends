@@ -1,6 +1,9 @@
 import {
   isShirtNumber,
   makeAbbreviation,
+  type MissingPlayers,
+  missingPlayers,
+  newcomersFrom,
   shirtNumbers,
   type TeamJersey,
   type TeamLogoChoice,
@@ -27,6 +30,7 @@ import type {
 } from "@storage/types";
 
 import { DEFAULT_LINEUP_POSITIONS, positionName } from "./playerConstants";
+import type { LookPart, PlayerTab } from "./playerParts";
 import {
   HITTER_STAT_CAP,
   hitterStatTotal,
@@ -123,6 +127,8 @@ export interface EditorState {
   typed?: Partial<Record<TeamField, true>>;
   /** Rosters that generated players replaced, the latest one last, so that they can be put back. */
   replacedRosters?: Pick<EditorState, "lineup" | "bench" | "pitchers">[];
+  /** The parts of a look that were picked by hand, by player id. New looks for many leave them out. */
+  handPicked?: Readonly<Record<string, readonly LookPart[]>>;
   /** Set while the roster is a random one that nobody has touched: no loss when it goes. */
   isRandomRoster?: boolean;
   /** What went wrong while saving or importing. What still has to be fixed is worked out live. */
@@ -140,6 +146,8 @@ export type EditorAction =
       section: RosterSection;
       index: number;
       player: EditorPlayerPatch;
+      /** The part of their look that was picked by hand. */
+      picked?: LookPart;
     }
   | {
       type: "ADD_PLAYER";
@@ -170,6 +178,17 @@ export type EditorAction =
       savedNumbers?: ReadonlyMap<string, number>;
     }
   | { type: "UNDO_DRAFT" }
+  /** New looks for several players, by their ids. */
+  | {
+      type: "SET_LOOKS";
+      looks: Readonly<Record<string, PlayerLook>>;
+      /** What it is called when it is taken back. */
+      what: string;
+      /** Somebody whose look is no longer one that was picked by hand. */
+      unpicked?: string;
+    }
+  /** Everything about the team as it first was. */
+  | { type: "RESTORE_TEAM"; state: EditorState }
   | { type: "RESET"; state: EditorState }
   | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_MASCOT"; mascot: string | undefined }
@@ -211,9 +230,6 @@ const setField = (state: EditorState, field: TeamField, value: string): EditorSt
   return field === "abbreviation" ? next : withSuggestedAbbreviation(next);
 };
 
-const BENCH_SIZE = 4;
-const PITCHING_STAFF_SIZE = 5;
-
 export const openPositions = (lineup: readonly EditorBatterPlayer[]) =>
   DEFAULT_LINEUP_POSITIONS.filter(
     (position) => !lineup.some((player) => player.position === position),
@@ -229,15 +245,9 @@ const withPositions = (lineup: EditorBatterPlayer[]): EditorBatterPlayer[] => {
 
 type Roster = Pick<EditorState, "lineup" | "bench" | "pitchers">;
 
-/** What a team still needs before it is as complete as a generated one. */
-export const openSpots = ({ lineup, bench, pitchers }: EditorState) => ({
-  lineup: openPositions(withPositions(lineup)).slice(
-    0,
-    Math.max(0, DEFAULT_LINEUP_POSITIONS.length - lineup.length),
-  ),
-  bench: Math.max(0, BENCH_SIZE - bench.length),
-  pitchers: Math.max(0, PITCHING_STAFF_SIZE - pitchers.length),
-});
+/** Who a team still needs before it is as complete as a generated one, with 26 players. */
+export const openSpots = ({ lineup, bench, pitchers }: Roster): MissingPlayers =>
+  missingPlayers({ lineup: withPositions(lineup), bench, pitchers });
 
 const rosterOf = ({ lineup, bench, pitchers }: Roster) => ({ lineup, bench, pitchers });
 
@@ -265,26 +275,12 @@ const fillRoster = (
   draft: CustomTeamDraft,
   savedNumbers?: ReadonlyMap<string, number>,
 ): EditorState => {
-  const nameOf = ({ name }: { name: string }) => name.trim().toLowerCase();
-  const current = everyoneOn(state);
-  const taken = new Set(current.map(nameOf));
-  const isNew = (player: GeneratedPlayer) => !taken.has(nameOf(player));
-  const open = openSpots(state);
-  const { lineup, bench, pitchers } = draft.roster;
-  const hasStarter = state.pitchers.some(
-    ({ position, pitchingRole }) => position === "SP" || pitchingRole === "SP/RP",
-  );
-  // The draft's one starter comes first, and a staff that has a starter needs relievers more.
-  const staff = hasStarter ? [...pitchers.slice(1), pitchers[0]] : pitchers;
-  // Two draft players never share a name, so only the ones already here can clash.
-  const spare = bench.filter(isNew);
+  const lineup = withPositions(state.lineup);
+  const newcomers = newcomersFrom(draft, state, openSpots(state));
   const picked = {
-    lineup: open.lineup.flatMap((position) => {
-      const player = lineup.find((one) => one.position === position && isNew(one)) ?? spare.shift();
-      return player ? [{ ...draftBatterToEditor(player), position }] : [];
-    }),
-    bench: spare.slice(0, open.bench).map(draftBatterToEditor),
-    pitchers: staff.filter(isNew).slice(0, open.pitchers).map(draftPitcherToEditor),
+    lineup: newcomers.lineup.map(draftBatterToEditor),
+    bench: newcomers.bench.map(draftBatterToEditor),
+    pitchers: newcomers.pitchers.map(draftPitcherToEditor),
   };
   const numbers = numbersForNew(state, everyoneOn(picked), savedNumbers);
   const numbered = <T extends EditorPlayer>(player: T): T => ({
@@ -299,7 +295,7 @@ const fillRoster = (
   return {
     ...state,
     replacedRosters: [...(state.replacedRosters ?? []), rosterOf(state)],
-    lineup: [...withPositions(state.lineup), ...added.lineup],
+    lineup: [...lineup, ...added.lineup],
     bench: [...state.bench, ...added.bench],
     pitchers: [...state.pitchers, ...added.pitchers],
     playerAdded: true,
@@ -323,7 +319,22 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "FILL_ROSTER":
       return fillRoster(state, action.draft, action.savedNumbers);
     case "RESET":
+    case "RESTORE_TEAM":
       return action.state;
+    case "SET_LOOKS": {
+      const dressed = <T extends EditorPlayer>(player: T): T =>
+        action.looks[player.id] ? { ...player, look: action.looks[player.id] } : player;
+      return {
+        ...state,
+        lineup: state.lineup.map(dressed),
+        bench: state.bench.map(dressed),
+        pitchers: state.pitchers.map(dressed),
+        ...(action.unpicked && {
+          handPicked: { ...state.handPicked, [action.unpicked]: [] },
+        }),
+        error: "",
+      };
+    }
     case "UNDO_DRAFT": {
       const earlier = [...(state.replacedRosters ?? [])];
       const last = earlier.pop();
@@ -346,7 +357,17 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         updated.pitchingRole = updated.position;
       }
       list[action.index] = updated;
-      return { ...state, [action.section]: list, error: "" };
+      return {
+        ...state,
+        [action.section]: list,
+        ...(action.picked && {
+          handPicked: {
+            ...state.handPicked,
+            [current.id]: [...new Set([...(state.handPicked?.[current.id] ?? []), action.picked])],
+          },
+        }),
+        error: "",
+      };
     }
     case "ADD_PLAYER": {
       const { section, player, savedNumber } = action;
@@ -598,6 +619,8 @@ export interface EditorProblem {
   field?: "ct-name" | "ct-abbrev";
   /** The one to open, when it is about somebody. */
   playerId?: string;
+  /** Where on their page, when it isn't their info. */
+  tab?: PlayerTab;
   /** The list to go to, when it is about one other than the lineup. */
   list?: RosterSection;
 }
@@ -638,8 +661,13 @@ export function listEditorProblems(state: EditorState): EditorProblem[] {
   const { lineup, bench, pitchers } = state;
   const everyone = everyoneOn(state);
   const problems = listTeamInfoProblems(state);
-  const add = (text: string, player?: EditorPlayer) =>
-    problems.push({ text, part: "players", ...(player && { playerId: player.id }) });
+  const add = (text: string, player?: EditorPlayer, tab?: PlayerTab) =>
+    problems.push({
+      text,
+      part: "players",
+      ...(player && { playerId: player.id }),
+      ...(tab && { tab }),
+    });
 
   if (lineup.length === 0)
     add("The lineup is empty. It needs nine hitters, one for each position.");
@@ -710,13 +738,14 @@ export function listEditorProblems(state: EditorState): EditorProblem[] {
       add(
         `${player.name || "A hitter"} is over the stat cap (${hitterStatTotal(stats)} / ${HITTER_STAT_CAP}).`,
         player,
+        "ratings",
       );
   }
 
   for (const player of pitchers) {
     const { velocity, control, movement } = player;
     if (velocity === undefined || control === undefined || movement === undefined) {
-      add(`${player.name || "A pitcher"} is missing pitching stats.`, player);
+      add(`${player.name || "A pitcher"} is missing pitching stats.`, player, "ratings");
       continue;
     }
     const total = pitcherStatTotal(velocity, control, movement);
@@ -724,6 +753,7 @@ export function listEditorProblems(state: EditorState): EditorProblem[] {
       add(
         `${player.name || "A pitcher"} is over the stat cap (${total} / ${PITCHER_STAT_CAP}).`,
         player,
+        "ratings",
       );
   }
 

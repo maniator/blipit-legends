@@ -42,7 +42,7 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     // Step 8: The help is a separate static site, saved by the same service worker,
     // including its search index.
     await page.goto("/help/saves/?ref=shared");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Saves and backups");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Saves");
     await page.getByRole("button", { name: "Search" }).click();
     await page.getByRole("textbox", { name: "Search" }).fill("shortstop");
     await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible();

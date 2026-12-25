@@ -5,14 +5,17 @@ import { CSS } from "@dnd-kit/utilities";
 import Icon from "@shared/components/Icon";
 
 import type { EditorPlayer } from "./editorState";
+import { facePosition } from "./faceCatalog";
 import { positionName } from "./playerConstants";
+import { ChangedDot } from "./playerStyles";
 import { isOverCap, playerSummary } from "./playerSummary";
 import {
-  CardDetail,
   Chevron,
   DragHandle,
   Grip,
   OpenRow,
+  RowDetail,
+  RowFace,
   RowItem,
   RowName,
   RowNumber,
@@ -27,6 +30,10 @@ type Props = {
   order?: number;
   number?: number;
   needsFixing: boolean;
+  /** The face they have. */
+  face?: string;
+  /** Something about their look was picked by hand. */
+  isChanged: boolean;
   onOpen: () => void;
 };
 
@@ -39,6 +46,8 @@ const PlayerRow: React.FunctionComponent<Props> = ({
   order,
   number,
   needsFixing,
+  face,
+  isChanged,
   onOpen,
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -63,6 +72,7 @@ const PlayerRow: React.FunctionComponent<Props> = ({
         onClick={onOpen}
         data-testid="custom-team-open-player"
       >
+        {face && <RowFace $at={facePosition(face)} />}
         <RowPosition>
           <span aria-hidden="true">{player.position || "–"}</span>
           <SrOnly>{positionName(player.position) || "No position"}, </SrOnly>
@@ -76,7 +86,13 @@ const PlayerRow: React.FunctionComponent<Props> = ({
               <SrOnly>, needs fixing</SrOnly>
             </RowProblem>
           )}
-          <CardDetail>{playerSummary(player)}</CardDetail>
+          {isChanged && (
+            <>
+              <ChangedDot />
+              <SrOnly>, look changed</SrOnly>
+            </>
+          )}
+          <RowDetail>{playerSummary(player)}</RowDetail>
         </RowName>
         <RowNumber>
           {number !== undefined && (

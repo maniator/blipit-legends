@@ -31,12 +31,15 @@ export {
   BULLPEN_USE,
   chooseFace,
   type FaceLook,
+  facesAsBefore,
   finishFace,
+  FIRST_FACES,
   PLAYER_FACES,
   type PlayerFace,
   trait,
 } from "./faces";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
+export { fillRoster, newcomersFrom } from "./fillRoster";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
 export {
   type CustomTeamDraft,
@@ -51,6 +54,7 @@ export {
   type AutogenTheme,
   type AutogenVersion,
   autogenVersionFor,
+  FULL_ROSTER,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,
@@ -68,6 +72,15 @@ export {
   parseLook,
   playerLooks,
 } from "./looks";
+export {
+  countMissing,
+  FULL_ROSTER_SIZE,
+  hasBackupCatcher,
+  type MissingPlayers,
+  missingPlayers,
+  type PlayersSoFar,
+  rosterSize,
+} from "./missingPlayers";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

@@ -7,6 +7,7 @@ import {
 import Icon from "@shared/components/Icon";
 import { estimatedFielding } from "@shared/utils/fielding";
 
+import { Slider, StepperButton } from "./controlStyles";
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
 import { hitterBudgetOf } from "./editorState";
 import {
@@ -21,13 +22,9 @@ import {
   FieldHint,
   IdentityLockHint,
   LockedBar,
-  StaminaSectionDivider,
-  StaminaSectionLabel,
   StatBudgetRow,
-  StatInput,
   StatLabel,
   StatRow,
-  StatsGrid,
   StatValue,
 } from "./styles";
 
@@ -75,26 +72,31 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
     hitterStatTotal({ ...hitter.stats, fielding: hitter.given }) > cap;
   const totalId = `stat-total-${player.id}`;
 
-  // Shared row renderer for all stat sliders. The only difference between a
-  // core-stat row and a stamina row is the `locked` flag: core stats are
-  // identity-locked after player creation; stamina (conditioning) stays editable.
+  // Core stats are locked once a player is saved. Stamina and fielding stay editable.
   const renderRow = (
     label: string,
     val: number,
     htmlFor: string,
     toPatch: (n: number) => EditorPlayerPatch,
     locked: boolean,
-  ) =>
-    locked ? (
-      <StatRow key={`stat-${htmlFor}`} data-testid={`locked-${label.toLowerCase()}`}>
-        <StatLabel as="span">{label}</StatLabel>
-        <LockedBar aria-hidden="true" $value={val} />
-        <StatValue>{val}</StatValue>
-      </StatRow>
-    ) : (
+  ) => {
+    if (locked)
+      return (
+        <StatRow key={`stat-${htmlFor}`} data-testid={`locked-${label.toLowerCase()}`}>
+          <StatLabel as="span">{label}</StatLabel>
+          <LockedBar aria-hidden="true" $value={val} />
+          <StatValue>{val}</StatValue>
+        </StatRow>
+      );
+    const by = (amount: 1 | -1) => () =>
+      onChange(toPatch(Math.max(0, Math.min(100, val + amount))));
+    return (
       <StatRow key={`stat-${htmlFor}`}>
         <StatLabel htmlFor={htmlFor}>{label}</StatLabel>
-        <StatInput
+        <StepperButton type="button" aria-label={`${label} down`} onClick={by(-1)}>
+          −
+        </StepperButton>
+        <Slider
           id={htmlFor}
           type="range"
           min={0}
@@ -105,9 +107,13 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             onChange(toPatch(Number(e.target.value)))
           }
         />
+        <StepperButton type="button" aria-label={`${label} up`} onClick={by(1)}>
+          +
+        </StepperButton>
         <StatValue>{val}</StatValue>
       </StatRow>
     );
+  };
 
   const statRow = (
     label: string,
@@ -116,14 +122,10 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
     toPatch: (n: number) => EditorPlayerPatch,
   ) => renderRow(label, val, htmlFor, toPatch, isExistingPlayer);
 
-  // Stamina is conditioning, not innate talent — editable even after player creation.
-  const staminaRow = (
-    label: string,
-    val: number,
-    htmlFor: string,
-    toPatch: (n: number) => EditorPlayerPatch,
-  ) => renderRow(label, val, htmlFor, toPatch, false);
-
+  const stamina =
+    player.stamina ?? (isPitcher ? DEFAULT_PITCHING_STAMINA : DEFAULT_BATTING_STAMINA);
+  const staminaId = `${isPitcher ? "pitching" : "batting"}-stamina-${player.id}`;
+  const staminaRow = renderRow("Stamina", stamina, staminaId, (n) => ({ stamina: n }), false);
   const fieldingRow = renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false);
   const fieldingHint = (
     <FieldHint>
@@ -137,29 +139,23 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
 
   return (
     <>
-      <FieldHint>
-        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
-          What each stat does (new tab)
-        </a>
-      </FieldHint>
-      <StatsGrid>
-        {isPitcher ? (
-          <>
-            {statRow("Velocity", vel, `velocity-${player.id}`, (n) => ({ velocity: n }))}
-            {statRow("Control", ctrl, `control-${player.id}`, (n) => ({ control: n }))}
-            {statRow("Movement", mov, `movement-${player.id}`, (n) => ({ movement: n }))}
-          </>
-        ) : (
-          <>
-            {statRow("Contact", asBatter?.contact ?? 0, `contact-${player.id}`, (n) => ({
-              contact: n,
-            }))}
-            {statRow("Power", asBatter?.power ?? 0, `power-${player.id}`, (n) => ({ power: n }))}
-            {statRow("Speed", asBatter?.speed ?? 0, `speed-${player.id}`, (n) => ({ speed: n }))}
-            {fieldingRow}
-          </>
-        )}
-      </StatsGrid>
+      {isPitcher ? (
+        <>
+          {statRow("Velocity", vel, `velocity-${player.id}`, (n) => ({ velocity: n }))}
+          {statRow("Control", ctrl, `control-${player.id}`, (n) => ({ control: n }))}
+          {statRow("Movement", mov, `movement-${player.id}`, (n) => ({ movement: n }))}
+        </>
+      ) : (
+        <>
+          {statRow("Contact", asBatter?.contact ?? 0, `contact-${player.id}`, (n) => ({
+            contact: n,
+          }))}
+          {statRow("Power", asBatter?.power ?? 0, `power-${player.id}`, (n) => ({ power: n }))}
+          {statRow("Speed", asBatter?.speed ?? 0, `speed-${player.id}`, (n) => ({ speed: n }))}
+        </>
+      )}
+      {fieldingRow}
+      {staminaRow}
       <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
         {shouldShowOverCapWarning && <Icon name="warning" />}
         {shouldShowOverCapWarning
@@ -177,30 +173,12 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
           ? "Main ratings are locked. Stamina and fielding can still change."
           : "Once you save the team, main ratings are locked. Stamina and fielding can still change."}
       </IdentityLockHint>
-      {!isPitcher && fieldingHint}
-      <StaminaSectionDivider />
-      <StaminaSectionLabel>Durability</StaminaSectionLabel>
-      {isPitcher
-        ? staminaRow(
-            "Stamina",
-            asPitcher?.stamina ?? DEFAULT_PITCHING_STAMINA,
-            `pitching-stamina-${player.id}`,
-            (n) => ({ stamina: n }),
-          )
-        : staminaRow(
-            "Stamina",
-            asBatter?.stamina ?? DEFAULT_BATTING_STAMINA,
-            `batting-stamina-${player.id}`,
-            (n) => ({ stamina: n }),
-          )}
-      {isPitcher && (
-        <>
-          <StaminaSectionDivider />
-          <StaminaSectionLabel>In the field</StaminaSectionLabel>
-          {fieldingRow}
-          {fieldingHint}
-        </>
-      )}
+      {fieldingHint}
+      <FieldHint>
+        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
+          What each stat does (new tab)
+        </a>
+      </FieldHint>
     </>
   );
 };

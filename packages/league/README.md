@@ -22,8 +22,10 @@ Functions take records and return new values. Reading and writing them is up to 
 
 ```ts
 import {
+  autogenVersionFor,
   CURRENT_RULESET_VERSION,
   deriveStandings,
+  FULL_ROSTER,
   generateLeagueTeams,
   generateSchedule,
   type SeasonGameRecord,
@@ -35,7 +37,8 @@ const teams = generateLeagueTeams({
   parity: "balanced",
   masterSeed: "spring",
   autogenSubSeed: "1",
-  rosterMinimums: { lineup: 9, bench: 3, startingPitchers: 5, reliefPitchers: 3 },
+  version: autogenVersionFor(8),
+  rosterMinimums: FULL_ROSTER,
 });
 const teamIds = teams.map(({ id }) => id);
 

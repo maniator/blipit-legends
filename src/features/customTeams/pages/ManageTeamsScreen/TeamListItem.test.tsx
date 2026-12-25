@@ -39,7 +39,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     expect(screen.getByText("Test Team")).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     expect(screen.getByText(/8 batters/i)).toBeInTheDocument();
@@ -68,26 +68,11 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={onEdit}
         onDelete={vi.fn()}
-        onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-edit-button"));
     expect(onEdit).toHaveBeenCalledWith("ct_test1");
-  });
-
-  it("calls onExport with team id when Export is clicked", () => {
-    const onExport = vi.fn();
-    render(
-      <TeamListItem
-        team={makeTeam()}
-        onCareerStats={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onExport={onExport}
-      />,
-    );
-    fireEvent.click(screen.getByTestId("export-team-button"));
-    expect(onExport).toHaveBeenCalledWith("ct_test1");
   });
 
   it("calls onDelete once the question about deleting is answered", () => {
@@ -98,7 +83,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={onDelete}
-        onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
@@ -116,7 +101,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={onDelete}
-        onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
