@@ -108,7 +108,7 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
     <FormSection data-testid="team-colors-section">
       <RoadHint>
         Home jerseys are white. Road jerseys are your main color. Teams can pick the same colors,
-        but when a game starts the road team changes so the two sides don't match.
+        but when a game starts the road team changes so the two sides do not match.
       </RoadHint>
       <ColorField
         id="ct-color-main"
