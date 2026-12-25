@@ -3,6 +3,7 @@ import { Color } from "three";
 import type { QualityLevel, TeamLook } from "../../types";
 import { type Seat, SECTIONS } from "../stands";
 import { between, choose, chooseWeighted, pick } from "../variety";
+import { type Build, buildOf } from "./builds";
 
 /** Decides who sits where and what they look like. Everything follows from the park's identity. */
 
@@ -37,11 +38,15 @@ export interface Person {
   pattern: number;
   scale: number;
   headWidth: number;
+  build: Build;
   colors: { shirt: Color; trim: Color; cap: Color };
 }
 
 /** Bodies in `crowd.bin`, in order. */
 export const BODIES = { man: [0, 1, 2, 3, 4, 5, 6], oldMan: 7, woman: [8, 9, 10, 11, 12, 13], oldWoman: 14, teenBoy: [4, 5, 6], teenGirl: [8, 10, 11], boy: 15, girl: 16, vendor: 2 } as const; // prettier-ignore
+const isChild = (body: number): boolean => body === BODIES.boy || body === BODIES.girl;
+const isWoman = (body: number): boolean =>
+  body === BODIES.oldWoman || (BODIES.woman as readonly number[]).includes(body);
 /** Bodies whose hair fits under a cap. */
 export const CAPPED: ReadonlySet<number> = new Set([2, 3, 4, 7, 15]);
 
@@ -205,6 +210,7 @@ export const seatCrowd = (
       if (!seat || seat.section !== first.section || seat.row !== first.row) break;
       const body = unlike(member, seat, people);
       const p = (channel: number): number => pick(seed, i, channel);
+      const build = buildOf(seed, i, { child: isChild(body), woman: isWoman(body) });
       people.push({
         seat,
         body,
@@ -216,7 +222,9 @@ export const seatCrowd = (
           Math.max(0, between(0.1, 1, p(33)) * 0.7 + pick(seed, party, 34) * 0.35),
         ),
         scale: between(0.97, 1.03, p(35)),
-        headWidth: between(0.94, 1.06, p(36)),
+        // A heavier person has a rounder face too.
+        headWidth: between(0.95, 1.05, p(36)) + 0.03 * build.girth,
+        build,
         ...dress(seed, i, body, supports, teams),
       });
       i++;

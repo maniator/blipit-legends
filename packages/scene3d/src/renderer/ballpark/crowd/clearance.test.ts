@@ -4,7 +4,7 @@ import { eyeAt } from "../../seat/seats";
 import { buildSeats, type Seat, SECTIONS } from "../stands";
 import { blocks, brushesPast, leftAlone, mayScramble } from "./clearance";
 import { PROP_PART, TRAY_PART } from "./clips";
-import { bodyAt, readLibrary } from "./posing.testHelper";
+import { bodyAt, BUILDS, readLibrary } from "./posing.testHelper";
 import { createWalkers, stepOf } from "./walkers";
 
 vi.setConfig({ testTimeout: 300_000 });
@@ -50,12 +50,14 @@ const tooClose = (wanted: (pose: string) => boolean, hidden: ReadonlySet<number>
   const fill = (x: number, y: number, z: number) => body.add(cellOf(x, y, z));
   for (const library of libraries)
     library.bodies.forEach((b, i) => {
-      const model = bodyAt(library, i, Math.min(1, b.levels.length - 1));
-      for (const pose of library.header.poses.filter(wanted))
-        model.pose(pose).forEach(([x, y, z], k) => {
-          if (hidden.has(model.part[k]!)) return;
-          fill(x * LARGEST, y * LARGEST, z * LARGEST);
-        });
+      for (const build of [BUILDS.slim, BUILDS.heavy]) {
+        const model = bodyAt(library, i, Math.min(1, b.levels.length - 1), build);
+        for (const pose of library.header.poses.filter(wanted))
+          model.pose(pose).forEach(([x, y, z], k) => {
+            if (hidden.has(model.part[k]!)) return;
+            fill(x * LARGEST, y * LARGEST, z * LARGEST);
+          });
+      }
     });
   const cells = new Uint8Array(SIDE ** 3);
   for (const cell of body) for (const by of BALL) cells[cell + by] = 1;

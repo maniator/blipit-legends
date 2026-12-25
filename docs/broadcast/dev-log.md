@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-24 — Fans of every build
+
+- Asked by the owner: "Vary the fans' builds". The seventeen photographed bodies, and the seventeen near a seat, are nearly all slim, so the stands looked like one family.
+- `ballpark/crowd/builds.ts` gives every point of a body a move towards somebody heavier. Each person takes a share of it in the shader: about a quarter are slimmer than the model, a third close to it and the rest heavier, some with a belly. Children only differ a little and never have one. It follows from the park's identity like everything else about the crowd, and the rest of each person's look is as it was.
+- Backs, hands, eyes and caps don't move, so chairs, claps, cups and sunglasses fit as before. Hands beside a wider waist go a little farther out.
+- Nothing is downloaded. Reading the crowd takes about 40 ms longer on a desktop, and it holds 0.5 MB more. On an RTX 3060 in Chrome at 1280 × 720 the graphics card needs 6.13 ms instead of 5.91 ms a frame for the pitching camera at high quality, and the same as before, 1.3 ms, at low. Not measured on a phone.
+- Seen in Chrome before and after, by day and at night: pitching camera, close by and from a seat. `seated`, `clearance` and `joined` now measure the slimmest and the heaviest of all 34 people, and `builds.test.ts` fails if everybody is built alike, children get bellies or anybody grows into their chair.
+- Left: on a few heavy people in open jackets the shirt shows through at the hem for a finger's width.
+
 ## 2026-12-23 — Joke commercials on the big screen
 
 The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.
