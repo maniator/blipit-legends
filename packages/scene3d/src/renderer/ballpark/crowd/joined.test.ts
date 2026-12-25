@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { SECTIONS } from "../stands";
-import { bodyAt, gap, PART, type Point, readLibrary } from "./posing.testHelper";
+import { bodyAt, BUILDS, gap, PART, type Point, readLibrary } from "./posing.testHelper";
 import { createWalkers, FOOTING, stepOf } from "./walkers";
 
 vi.setConfig({ testTimeout: 300_000 });
@@ -37,10 +37,11 @@ const twins = (rest: readonly Point[]): [number, number][] => {
 };
 
 describe("bodies stay in one piece", () => {
-  it.each([0, 1])("keeps every seam shut at level %i, in every pose", (level) => {
+  const BOTH = [0, 1].flatMap((level) => (["slim", "heavy"] as const).map((b) => [level, b] as const)); // prettier-ignore
+  it.each(BOTH)("keeps every seam shut at level %i on the %s, in every pose", (level, build) => {
     const loose: string[] = [];
     library.bodies.forEach((b, i) => {
-      const body = bodyAt(library, i, level);
+      const body = bodyAt(library, i, level, BUILDS[build]);
       const pairs = twins(body.rest).filter(([p, q]) => body.part[p]! >= PART.head && body.part[q]! >= PART.head); // prettier-ignore
       expect(pairs.length, b.name).toBeGreaterThan(20);
       for (const [name, at] of everyPose(body))
@@ -54,7 +55,7 @@ describe("bodies stay in one piece", () => {
 
   it.each([0, 1, 2, 3])("stretches no cloth or skin into spikes at level %i", (level) => {
     library.bodies.forEach((b, i) => {
-      const body = bodyAt(library, i, level);
+      const body = bodyAt(library, i, level, BUILDS.heavy);
       const index = [...b.levels[level]!.index!.array];
       for (const pose of ["stand", "stand_clap_shut", "arms_up", "sit"]) {
         const at = body.pose(pose);
@@ -72,7 +73,7 @@ describe("bodies stay in one piece", () => {
 
   it("brings both hands together in a clap and apart again", () => {
     library.bodies.forEach((b, i) => {
-      const body = bodyAt(library, i, 1);
+      const body = bodyAt(library, i, 1, BUILDS.heavy);
       const hand = (side: number): number[] =>
         body.along.flatMap((a, k) => (a > 0.97 && body.part[k] === PART.body && body.rest[k]![0] * side > 0.25 * b.stature ? [k] : [])); // prettier-ignore
       const [left, right] = [hand(1), hand(-1)];

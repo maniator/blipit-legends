@@ -1,19 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CHAIR } from "../seats";
-import { bodyAt, gap, PART, type Point, readLibrary } from "./posing.testHelper";
+import { bodyAt, BUILDS, gap, PART, type Point, readLibrary } from "./posing.testHelper";
 
 vi.setConfig({ testTimeout: 300_000 });
 
-/** Every person in every pose they have in a seat, measured against the chairs round them. */
+/** Every person, slim and heavy, in every pose they have in a seat, measured against the chairs round them. */
 
 const libraries = [await readLibrary(), await readLibrary("neighbours")];
 const everyone = libraries.flatMap((library) =>
-  library.bodies.map((b, i) => ({
-    name: b.name,
-    library,
-    body: bodyAt(library, i, 0),
-  })),
+  library.bodies.flatMap((b, i) =>
+    // A point moves in a straight line from slim to heavy, so everybody else is in between.
+    (["slim", "heavy"] as const).map((build) => ({
+      name: `${b.name}, ${build}`,
+      library,
+      body: bodyAt(library, i, 0, BUILDS[build]),
+    })),
+  ),
 );
 const poses = libraries[0]!.header.poses.filter((p) => !/^(walk|vend|stoop)_|stand_stairs/.test(p));
 const seated = poses.filter((p) => p.startsWith("sit"));

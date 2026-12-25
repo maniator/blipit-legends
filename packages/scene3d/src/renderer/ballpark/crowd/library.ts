@@ -10,6 +10,7 @@ import {
   RGBAFormat,
 } from "three";
 
+import { addBuilds } from "./builds";
 import { loadFaces } from "./faces";
 import { bytesFrom, inflate, wordsFrom } from "./unpack";
 
@@ -115,7 +116,12 @@ export const parseCrowd = async (
   matrices.magFilter = NearestFilter;
   matrices.needsUpdate = true;
 
-  const bodies = header.bodies.map((b) => ({ ...b, levels: b.lods.map(geometryOf) }));
+  const bodies = header.bodies.map((b) => {
+    const levels = b.lods.map(geometryOf);
+    // The two nearest levels follow two bones a point, and are seen well enough to need shading.
+    addBuilds(levels, { stature: b.stature, neck: b.neck, units: header.unitsPerMetre, shaded: 2 });
+    return { ...b, levels };
+  });
   const poses = new Map(header.poses.map((name, i) => [name, i]));
   return {
     header,

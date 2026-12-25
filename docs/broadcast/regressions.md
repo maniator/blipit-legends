@@ -109,6 +109,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Fans' legs and backs go through seats                   | `renderer/ballpark/crowd/seated`                                 |
 | Fans' hands hover, claps miss, phones held oddly        | `renderer/ballpark/crowd/seated`, `crowd/joined`                 |
 | A viewer sits inside a fan                              | `renderer/ballpark/crowd/clearance`                              |
+| Fans all built alike, or a belly through a chair        | `ballpark/crowd/builds`, `crowd/seated`                          |
 | The same face three times near a seat                   | `renderer/ballpark/crowd/neighbours`                             |
 | Eyes in a seat zoom like a telescope                    | `renderer/seat/SeatView`                                         |
 | A dropped bat after a walk is followed as a hit         | `renderer/seat/SeatView`                                         |
