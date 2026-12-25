@@ -31,6 +31,8 @@ import {
 } from "../utils/helpers";
 
 const LEAGUE_GAMES = 4;
+/** Progress is written after the row of a save appears. */
+const SETTLE_MS = 1_000;
 
 /** Copies every IndexedDB database of the page: its stores, their indexes and all rows. */
 async function dumpDatabases(page: Page): Promise<unknown[]> {
@@ -69,10 +71,9 @@ async function dumpDatabases(page: Page): Promise<unknown[]> {
   });
 }
 
-/** Saves the game and gives the save time to get its progress, which is written after the row appears. */
 async function saveAndSettle(page: Page): Promise<void> {
   await saveCurrentGame(page);
-  await page.waitForTimeout(1_000);
+  await page.waitForTimeout(SETTLE_MS);
 }
 
 test("record the app's database", async ({ page }) => {
@@ -131,7 +132,8 @@ test("record the app's database", async ({ page }) => {
   await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
   await waitForLogLines(page, 10);
   await pauseGame(page);
-  await saveAndSettle(page);
+  // A league game has no save button: it keeps itself.
+  await page.waitForTimeout(SETTLE_MS);
 
   const databases = await dumpDatabases(page);
   writeFileSync(output, `${JSON.stringify({ databases })}\n`);
