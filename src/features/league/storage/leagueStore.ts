@@ -86,7 +86,7 @@ const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
  * its name in there instead: the same seed then gives the same schedule on another device too.
  */
 const orderKeyOf = ({ id, autogen, city, abbreviation }: TeamRecord): string =>
-  autogen ? JSON.stringify([autogen.baseSeed, city, abbreviation]) : id;
+  autogen ? JSON.stringify([autogen.baseSeed, city, abbreviation, id]) : id;
 
 // ---------------------------------------------------------------------------
 // Input / Output types
