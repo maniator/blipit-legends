@@ -49,6 +49,10 @@ const joints = solvePose(pose, REST_SKELETON);
 copies it into a build. Tests can import `publicFile()` from the same module to resolve a public
 asset without depending on the current directory or repository layout.
 
+### Logos on the grass
+
+`createBallpark` takes a `drawFieldLogo` that returns the home team's logo as a square SVG. It is painted on the first-base side of home plate, and the game's own logo on the third-base side. Without it, or when it returns null or fails, the team's letters are painted instead. `src/field/logos.ts` has the places.
+
 ### Uniform previews
 
 The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `zoomFace(enabled)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. Face zoom applies only to a single player and keeps working after a resize or a change of clothes.

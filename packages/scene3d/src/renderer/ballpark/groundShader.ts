@@ -1,5 +1,6 @@
 import { BASES, RUBBER_DISTANCE } from "../../field/geometry";
 import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
+import { FIELD_LOGO } from "../../field/logos";
 
 export { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS };
 
@@ -22,6 +23,8 @@ varying vec3 vGround;
 #ifdef BULLPEN
 // Metres from the edge of the dirt, which no formula here knows about.
 varying float vDirt;
+#else
+uniform sampler2D logoMap;
 #endif
 float gRough;
 float gBump;
@@ -41,6 +44,23 @@ float stripe(float x, float width, float w) {
   float s = abs(fract(x / (width * 2.0)) - 0.5) * 2.0 * width - width * 0.5;
   return smoothstep(-w, w, s) * 2.0 - 1.0;
 }
+
+#ifndef BULLPEN
+// The logo painted at a place, if any, and how ragged its edge is there, in metres. Up the base line
+// is to the right on the first-base side and to the left on the other, so that both read from
+// behind the plate; see field/logos.ts.
+vec4 logoAt(vec2 p, vec2 ragged) {
+  float a = (p.x - p.y) * 0.70710678;
+  float b = (-p.x - p.y) * 0.70710678;
+  float side = p.x < 0.0 ? -1.0 : 1.0;
+  vec2 at = vec2(side * (max(a, b) - ${f(FIELD_LOGO.along)}), min(a, b) + ${f(FIELD_LOGO.outside)}) / ${f(FIELD_LOGO.size)};
+  // Two logos to a row. The slopes are taken here because the rest is skipped where there is none.
+  vec2 tile = vec2(0.5, 1.0), dx = dFdx(at) * tile, dy = dFdy(at) * tile;
+  at += ragged / ${f(FIELD_LOGO.size)};
+  if (max(abs(at.x), abs(at.y)) > 0.5) return vec4(0.0);
+  return textureGrad(logoMap, (at + vec2(1.0 + side * 0.5, 0.5)) * tile, dx, dy);
+}
+#endif
 
 vec3 groundColor(vec3 world, vec3 toEye) {
   vec2 p = world.xz;
@@ -114,6 +134,13 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   dry += (1.0 - smoothstep(0.0, 0.7, dirtD + (near.g - 0.5) * 0.7)) * 0.4;
   grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
+  #ifndef BULLPEN
+  // Logos are sprayed on the blades: a little ragged at the edge, thinner between the tufts, and
+  // with only a hint of the mowing left.
+  vec4 logo = logoAt(p, (near.rg - 0.5) * 0.07 + (blades.rg - 1.0) * 0.03);
+  float coat = logo.a * clamp(0.34 + 1.05 * blade + (mid.b - 0.5) * 0.7 + (near.b - 0.5) * 0.3, 0.12, 0.92);
+  grass = mix(grass, logo.rgb * (0.40 + 0.60 * blade) * (1.0 + 0.22 * lie), coat);
+  #endif
 
   // Infield clay: a sandy mix, dragged smooth before the game and drying from the edges.
   vec3 clay = mix(vec3(0.128, 0.064, 0.034), vec3(0.212, 0.118, 0.067), near.g);
