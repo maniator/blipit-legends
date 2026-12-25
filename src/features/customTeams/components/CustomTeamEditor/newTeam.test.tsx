@@ -59,7 +59,7 @@ describe("starting a team", () => {
     });
     state = editorReducer(state, { type: "FILL_ROSTER", draft });
     expect(state.lineup[0].name).toBe("My Star");
-    expect(openSpots(state)).toEqual({ lineup: [], bench: 0, pitchers: 0 });
+    expect(openSpots(state)).toEqual({ lineup: [], bench: [], pitchers: [] });
     expect(listEditorProblems(state)).toEqual([]);
   });
 
@@ -258,7 +258,7 @@ describe("the form of a new team", () => {
     click("custom-team-next-step");
     expect(screen.queryByTestId("custom-team-next-step")).toBeNull();
     click("custom-team-fill-roster-button");
-    expect(rows()).toHaveLength(18);
+    expect(rows()).toHaveLength(26);
     click("custom-team-previous-step");
     openPart("name");
     fireEvent.change(screen.getByTestId("custom-team-name-input"), {
@@ -335,7 +335,7 @@ describe("the form of a new team", () => {
     open();
     click("custom-team-regenerate-defaults-button");
     openPart("players");
-    expect(rows()).toHaveLength(18);
+    expect(rows()).toHaveLength(26);
     expect(rows()[0]).toHaveTextContent(/Contact \d+ · Power \d+ · Speed \d+/);
     fireEvent.click(rows()[0]);
     for (const name of ["Contact", "Power", "Speed", "Fielding", "Stamina"]) {

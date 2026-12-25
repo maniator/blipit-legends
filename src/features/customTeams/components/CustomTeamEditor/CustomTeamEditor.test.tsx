@@ -209,7 +209,7 @@ describe("CustomTeamEditor — create mode", () => {
     fireEvent.click(next);
     expect(title()).not.toBe(first);
     expect(next).toHaveFocus();
-    expect(screen.getByText(`${title()}, 2 of 18`)).toBeInTheDocument();
+    expect(screen.getByText(`${title()}, 2 of 26`)).toBeInTheDocument();
     click("previous-player");
     click("previous-player");
     expect(title()).toBe(first);

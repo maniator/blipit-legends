@@ -1,10 +1,12 @@
 import * as React from "react";
 
 import { SrOnly } from "@blipit/broadcast/components/shared.styles";
+import { rosterSize } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
 import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
@@ -97,6 +99,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     null,
   );
   const [deletedName, setDeletedName] = React.useState("");
+  const [filledText, setFilledText] = React.useState("");
   const [exportError, setExportError] = React.useState<string | null>(null);
 
   const {
@@ -169,6 +172,30 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
               ? problemText(err, "")
               : "Failed to delete team. Please try again.",
       });
+    }
+  };
+
+  const handleFillTeam = async (id: string) => {
+    setDeleteError(null);
+    setFilledText("");
+    const team = teams.find((one) => one.id === id);
+    try {
+      const joined = await fillTeam(CustomTeamStore, id);
+      if (team) {
+        const newcomers = joined === 1 ? "1 of them is new" : `${joined} of them are new`;
+        setFilledText(
+          `${customTeamToDisplayName(team)} now has ${rosterSize(team.roster) + joined} players, and ${newcomers}.`,
+        );
+      }
+      // The button that was pressed goes away with the gap it filled.
+      document.getElementById(editButtonId(id))?.focus();
+      refresh();
+    } catch (err) {
+      const message =
+        err instanceof CustomTeamLockedError
+          ? err.message
+          : problemText(err, "Failed to fill the team. Please try again.");
+      setDeleteError({ teamId: id, message });
     }
   };
 
@@ -284,6 +311,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             {customTeamToDisplayName(savedTeam)} is saved.
           </SuccessMessage>
         )}
+        {filledText && (
+          <SuccessMessage data-testid="team-filled-message">{filledText}</SuccessMessage>
+        )}
         {deletedName && <SrOnly>{deletedName} is deleted.</SrOnly>}
       </div>
       {savedTeam && (
@@ -328,6 +358,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}
               onDelete={handleDeleteTeam}
               onExport={handleExportTeam}
+              onFill={handleFillTeam}
             />
           ))}
         </TeamList>

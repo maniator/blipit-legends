@@ -1,6 +1,9 @@
 import {
   isShirtNumber,
   makeAbbreviation,
+  type MissingPlayers,
+  missingPlayers,
+  newcomersFrom,
   shirtNumbers,
   type TeamJersey,
   type TeamLogoChoice,
@@ -211,9 +214,6 @@ const setField = (state: EditorState, field: TeamField, value: string): EditorSt
   return field === "abbreviation" ? next : withSuggestedAbbreviation(next);
 };
 
-const BENCH_SIZE = 4;
-const PITCHING_STAFF_SIZE = 5;
-
 export const openPositions = (lineup: readonly EditorBatterPlayer[]) =>
   DEFAULT_LINEUP_POSITIONS.filter(
     (position) => !lineup.some((player) => player.position === position),
@@ -229,15 +229,9 @@ const withPositions = (lineup: EditorBatterPlayer[]): EditorBatterPlayer[] => {
 
 type Roster = Pick<EditorState, "lineup" | "bench" | "pitchers">;
 
-/** What a team still needs before it is as complete as a generated one. */
-export const openSpots = ({ lineup, bench, pitchers }: EditorState) => ({
-  lineup: openPositions(withPositions(lineup)).slice(
-    0,
-    Math.max(0, DEFAULT_LINEUP_POSITIONS.length - lineup.length),
-  ),
-  bench: Math.max(0, BENCH_SIZE - bench.length),
-  pitchers: Math.max(0, PITCHING_STAFF_SIZE - pitchers.length),
-});
+/** Who a team still needs before it is as complete as a generated one, with 26 players. */
+export const openSpots = ({ lineup, bench, pitchers }: Roster): MissingPlayers =>
+  missingPlayers({ lineup: withPositions(lineup), bench, pitchers });
 
 const rosterOf = ({ lineup, bench, pitchers }: Roster) => ({ lineup, bench, pitchers });
 
@@ -265,26 +259,12 @@ const fillRoster = (
   draft: CustomTeamDraft,
   savedNumbers?: ReadonlyMap<string, number>,
 ): EditorState => {
-  const nameOf = ({ name }: { name: string }) => name.trim().toLowerCase();
-  const current = everyoneOn(state);
-  const taken = new Set(current.map(nameOf));
-  const isNew = (player: GeneratedPlayer) => !taken.has(nameOf(player));
-  const open = openSpots(state);
-  const { lineup, bench, pitchers } = draft.roster;
-  const hasStarter = state.pitchers.some(
-    ({ position, pitchingRole }) => position === "SP" || pitchingRole === "SP/RP",
-  );
-  // The draft's one starter comes first, and a staff that has a starter needs relievers more.
-  const staff = hasStarter ? [...pitchers.slice(1), pitchers[0]] : pitchers;
-  // Two draft players never share a name, so only the ones already here can clash.
-  const spare = bench.filter(isNew);
+  const lineup = withPositions(state.lineup);
+  const newcomers = newcomersFrom(draft, state, openSpots(state));
   const picked = {
-    lineup: open.lineup.flatMap((position) => {
-      const player = lineup.find((one) => one.position === position && isNew(one)) ?? spare.shift();
-      return player ? [{ ...draftBatterToEditor(player), position }] : [];
-    }),
-    bench: spare.slice(0, open.bench).map(draftBatterToEditor),
-    pitchers: staff.filter(isNew).slice(0, open.pitchers).map(draftPitcherToEditor),
+    lineup: newcomers.lineup.map(draftBatterToEditor),
+    bench: newcomers.bench.map(draftBatterToEditor),
+    pitchers: newcomers.pitchers.map(draftPitcherToEditor),
   };
   const numbers = numbersForNew(state, everyoneOn(picked), savedNumbers);
   const numbered = <T extends EditorPlayer>(player: T): T => ({
@@ -299,7 +279,7 @@ const fillRoster = (
   return {
     ...state,
     replacedRosters: [...(state.replacedRosters ?? []), rosterOf(state)],
-    lineup: [...withPositions(state.lineup), ...added.lineup],
+    lineup: [...lineup, ...added.lineup],
     bench: [...state.bench, ...added.bench],
     pitchers: [...state.pitchers, ...added.pitchers],
     playerAdded: true,

@@ -40,6 +40,7 @@ describe("TeamListItem", () => {
         onEdit={vi.fn()}
         onDelete={vi.fn()}
         onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     expect(screen.getByText("Test Team")).toBeInTheDocument();
@@ -53,6 +54,7 @@ describe("TeamListItem", () => {
         onEdit={vi.fn()}
         onDelete={vi.fn()}
         onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     expect(screen.getByText(/8 batters/i)).toBeInTheDocument();
@@ -69,6 +71,7 @@ describe("TeamListItem", () => {
         onEdit={onEdit}
         onDelete={vi.fn()}
         onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-edit-button"));
@@ -84,6 +87,7 @@ describe("TeamListItem", () => {
         onEdit={vi.fn()}
         onDelete={vi.fn()}
         onExport={onExport}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("export-team-button"));
@@ -99,6 +103,7 @@ describe("TeamListItem", () => {
         onEdit={vi.fn()}
         onDelete={onDelete}
         onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
@@ -117,6 +122,7 @@ describe("TeamListItem", () => {
         onEdit={vi.fn()}
         onDelete={onDelete}
         onExport={vi.fn()}
+        onFill={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));

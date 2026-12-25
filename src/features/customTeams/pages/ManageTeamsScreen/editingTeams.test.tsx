@@ -83,3 +83,30 @@ it("gives focus to the next team after one is deleted", async () => {
   expect(await screen.findByText("Otters is deleted.")).toBeInTheDocument();
   await vi.waitFor(() => expect(screen.getByRole("button", { name: "Edit Bears" })).toHaveFocus());
 });
+
+it("fills a short team to 26 on one press and keeps who was there", async () => {
+  await makeTeam("Otters");
+  openAt("/teams");
+  const card = within(await cardOf("Otters"));
+  expect(card.getByText("25 players short, no backup catcher")).toBeVisible();
+  fireEvent.click(card.getByRole("button", { name: "Fill Otters to 26" }));
+
+  expect(await screen.findByTestId("team-filled-message")).toHaveTextContent(
+    "Otters now has 26 players, and 25 of them are new.",
+  );
+  await vi.waitFor(() => expect(screen.queryByTestId("custom-team-fill-button")).toBeNull());
+  expect(screen.getByRole("button", { name: "Edit Otters" })).toHaveFocus();
+  const [otters] = await CustomTeamStore.listCustomTeams();
+  expect(otters.roster.lineup[0].name).toBe("Otters Player");
+});
+
+it("leaves filling to the editor while a team has changes that aren't saved", async () => {
+  const otters = await makeTeam("Otters");
+  openAt(`/teams/${otters}/edit?part=name`);
+  fireEvent.change(await nameField(), { target: { value: "Big Otters" } });
+  fireEvent.click(screen.getByTestId("team-editor-back"));
+  fireEvent.click(await screen.findByTestId("manage-teams-editor-back-button"));
+  const card = within(await cardOf("Otters"));
+  expect(card.getByText("25 players short, no backup catcher")).toBeVisible();
+  expect(card.queryByTestId("custom-team-fill-button")).toBeNull();
+});

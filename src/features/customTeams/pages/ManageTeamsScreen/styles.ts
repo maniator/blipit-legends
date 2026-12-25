@@ -138,6 +138,17 @@ export const DraftNote = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.label};
 `;
 
+/** What a team is short of, and the button that brings it in. Wraps on a phone. */
+export const ShortRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-top: ${({ theme }) => theme.spacing.s6};
+  color: ${({ theme }) => theme.colors.textSecondaryLink};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+`;
+
 export const TeamActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};

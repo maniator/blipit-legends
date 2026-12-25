@@ -18,7 +18,8 @@ For hitters, `handedness` is the batting hand; optional `throwingHand` is separa
 ## Generated teams
 
 - `generateLeagueTeams` makes all teams of a season from its seed: city, nickname, players, and ratings. `parity` sets how far apart the teams are in strength. `FULL_ROSTER` is a team of 26: nine starters, a bench with a catcher, a shortstop, a center fielder and a first baseman, five starting pitchers and eight relievers.
-- `generateDefaultCustomTeamDraft` makes one team for the editor.
+- `generateDefaultCustomTeamDraft` makes one team of 26 for the editor.
+- `missingPlayers` says which players a team needs to get to 26, and `fillRoster` adds them. Everybody who is there keeps their ratings, their place and their id.
 - `pickClubColors` gives new teams colors that fit their names and don't look alike.
 
 The same seed gives the same teams, as long as the word lists and the order of the random numbers stay the same. A larger season needs more names, so the lists have versions: pass `version: autogenVersionFor(count)`, or `generateLeagueTeams` uses the oldest one, for eight teams of 20. Raise the version when a seed starts giving other teams. Teams that are already saved don't change, because their players are stored.

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { countMissing, FULL_ROSTER_SIZE } from "@blipit/league";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import Icon from "@shared/components/Icon";
 
@@ -51,7 +52,7 @@ export const WholeTeam: React.FunctionComponent<WholeTeamProps> = ({
           ? `${count} players are ready. Save now, or look through the steps first.`
           : count > 0
             ? "New players replace yours. The name and city you typed stay."
-            : "A name and 18 players, ready to play. What you typed stays, and you can change the rest."}
+            : `A name and ${FULL_ROSTER_SIZE} players, ready to play. What you typed stays, and you can change the rest.`}
       </FieldHint>
     </>
   );
@@ -72,7 +73,7 @@ export const FillRoster: React.FunctionComponent<FillProps> = ({
     if (document.activeElement === document.body) card.current?.querySelector("button")?.focus();
   });
   const open = openSpots(state);
-  const count = open.lineup.length + open.bench + open.pitchers;
+  const count = countMissing(open);
   const canUndo = !!state.replacedRosters?.length;
   if (count === 0 && !canUndo) return null;
   const mustFill = open.lineup.length > 0 || state.pitchers.length === 0;

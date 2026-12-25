@@ -190,7 +190,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── customTeams/            # /teams + /teams/:id/edit routes — team builder
     │   │   ├── pages/ManageTeamsScreen/
     │   │   │   ├── index.tsx           # Route-aware screen: list view at /teams, editor at /teams/:id/edit and /teams/new
-    │   │   │   ├── TeamListItem.tsx    # Single team row (edit/delete/export buttons)
+    │   │   │   ├── TeamListItem.tsx    # Single team row (edit/delete/export buttons, and Fill to 26)
     │   │   │   └── styles.ts           # Styled components for manage teams screen
     │   │   ├── components/CustomTeamEditor/
     │   │   │   ├── index.tsx           # A guide to make a team, a page to change it, and who has focus
@@ -222,7 +222,9 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── hooks/
     │   │   │   └── useImportCustomTeams.ts  # Shared import logic: file upload, paste JSON, clipboard paste,
     │   │   │                                #   duplicate-player confirmation flow
+    │   │   ├── shortRoster.ts          # How many of its 26 players a team is missing, and whether it can play
     │   │   └── storage/
+    │   │       ├── fillTeam.ts             # Brings in only the players a saved team is missing
     │   │       ├── customTeamStore.ts      # CustomTeamStore singleton + makeCustomTeamStore() factory
     │   │       ├── customTeamExportImport.ts  # Barrel re-export: export, import and fingerprint helpers
     │   │       ├── schemaV1.ts             # teams (v6) + players (v1) schemas
