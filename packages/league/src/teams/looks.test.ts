@@ -129,4 +129,13 @@ describe("parseLook", () => {
     const odd = { ...look, height: 900, bulk: -4, tint: 9, hat: "tall" };
     expect(parseLook(odd)).toEqual({ ...look, height: 215, bulk: -1, tint: 1.6 });
   });
+
+  it("preserves an optional weight without changing older looks", () => {
+    expect(parseLook(look)).toEqual(look);
+    expect(parseLook({ ...look, weightKg: 92 })).toEqual({ ...look, weightKg: 92 });
+    expect(parseLook({ ...look, heightForGame: true })).toEqual({ ...look, heightForGame: true });
+    expect(parseLook({ ...look, weightKg: 900 })).toEqual({ ...look, weightKg: 180 });
+    expect(parseLook({ ...look, weightKg: "heavy" })).toBeUndefined();
+    expect(parseLook({ ...look, heightForGame: "yes" })).toBeUndefined();
+  });
 });

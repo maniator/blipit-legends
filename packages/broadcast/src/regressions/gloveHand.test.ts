@@ -6,14 +6,14 @@ import type {
 } from "@blipit/scene3d/renderer/types";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { ActorPool } from "@feat/broadcast/renderer/scene/ActorPool";
-import { pitchingHand } from "@feat/broadcast/timeline/cast";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { Group, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { ActorPool } from "../renderer/scene/ActorPool";
+import { pitchingHand } from "../timeline/cast";
+import type { PlayScript } from "../timeline/playScript";
 import { filmGame, isShown, jointsOf, label } from "./games.testHelper";
 
 /** Naftali, 2026-12-22: "I just got a bug report that a lhp had his glove on his left hand in 3d!" */

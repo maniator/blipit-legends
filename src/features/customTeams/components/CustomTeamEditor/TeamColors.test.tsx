@@ -1,4 +1,4 @@
-import { canRun3D } from "@feat/broadcast/support";
+import { canRun3D } from "@blipit/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -21,10 +21,24 @@ import { generateDefaultCustomTeamDraft } from "../../generation/generateDefault
 import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 
-vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
-vi.mock("@feat/broadcast/components/UniformModel", () => ({
-  default: ({ children: _, ...props }: { children: React.ReactNode }) => (
-    <output data-testid="uniform-model">{JSON.stringify(props)}</output>
+vi.mock("@blipit/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
+  default: ({
+    children: _,
+    equipmentAction,
+    ...props
+  }: {
+    children: React.ReactNode;
+    equipmentAction?: { label: string; onClick: () => void };
+  }) => (
+    <>
+      <output data-testid="uniform-model">{JSON.stringify(props)}</output>
+      {equipmentAction && (
+        <button type="button" onClick={equipmentAction.onClick}>
+          {equipmentAction.label}
+        </button>
+      )}
+    </>
   ),
 }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
@@ -92,6 +106,17 @@ describe("team colors in the editor", () => {
     expect(screen.getByText(/this device can’t show 3D/)).toBeInTheDocument();
   });
 
+  it("shows a bat or fielding glove on the player preview", () => {
+    show(team);
+    openPlayer(roster.lineup[0].name);
+    const model = () => JSON.parse(screen.getByTestId("uniform-model").textContent!);
+    expect(model().players[0].holds).not.toBe("bat");
+    fireEvent.click(screen.getByRole("button", { name: "Show bat" }));
+    expect(model().players[0].holds).toBe("bat");
+    fireEvent.click(screen.getByRole("button", { name: "Show fielding glove" }));
+    expect(model().players[0].holds).not.toBe("bat");
+  });
+
   it("asks before the 3D download when the browser saves data", () => {
     vi.stubGlobal("navigator", { ...navigator, connection: { saveData: true } });
     show(team);
@@ -136,6 +161,38 @@ describe("team colors in the editor", () => {
     expect(updateTeam).toHaveBeenCalledWith("ct_a", {
       colors: { primary: "#9d1c2b", secondary: "#f0b323" },
       roster: expect.any(Object),
+    });
+  });
+
+  it("lets a fielder bat and throw from different sides", async () => {
+    show(team);
+    openPlayer(roster.lineup[0].name);
+    fireEvent.change(screen.getByLabelText("Bats"), { target: { value: "R" } });
+    fireEvent.change(screen.getByLabelText("Throws"), { target: { value: "L" } });
+    await save();
+    const updated = updateTeam.mock.calls[0][1].roster;
+    expect(updated.lineup[0]).toMatchObject({ handedness: "R", throwingHand: "L" });
+  });
+
+  it("follows batting automatically, keeps manual choices, and keeps the arm when switching", async () => {
+    show(team);
+    openPlayer(roster.lineup[0].name);
+    const bats = screen.getByLabelText<HTMLSelectElement>("Bats");
+    const throws = screen.getByLabelText<HTMLSelectElement>("Throws");
+    fireEvent.change(bats, { target: { value: "L" } });
+    expect(throws.selectedOptions[0]).toHaveTextContent("Automatic (Left)");
+    expect(JSON.parse(screen.getByTestId("uniform-model").textContent!).players[0].side).toBe("L");
+    fireEvent.change(throws, { target: { value: "R" } });
+    fireEvent.change(bats, { target: { value: "R" } });
+    fireEvent.change(bats, { target: { value: "L" } });
+    expect(throws.value).toBe("R");
+    fireEvent.change(throws, { target: { value: "" } });
+    fireEvent.change(bats, { target: { value: "S" } });
+    expect(throws.value).toBe("L");
+    await save();
+    expect(updateTeam.mock.calls[0][1].roster.lineup[0]).toMatchObject({
+      handedness: "S",
+      throwingHand: "L",
     });
   });
 

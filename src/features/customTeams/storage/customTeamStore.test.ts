@@ -55,6 +55,13 @@ async function insertActiveSeason(teamId: string, seasonId = "s_activetest"): Pr
 }
 
 describe("customTeamStore lock — active season guard", () => {
+  it("stores and restores a fielder's throwing hand independently of batting", async () => {
+    const input = makeTeamInput("Left Thrower");
+    input.roster.lineup = [makePlayer({ role: "batter", handedness: "R", throwingHand: "L" })];
+    const teamId = await store.createCustomTeam(input);
+    const team = await store.getCustomTeam(teamId);
+    expect(team?.roster.lineup[0]).toMatchObject({ handedness: "R", throwingHand: "L" });
+  });
   it("throws CustomTeamLockedError when updating a team in an active season (no ctx)", async () => {
     const teamId = await store.createCustomTeam(makeTeamInput("Locked Team"));
     await insertActiveSeason(teamId);

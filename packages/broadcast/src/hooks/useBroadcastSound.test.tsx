@@ -1,5 +1,4 @@
 import type { Cue } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +10,7 @@ import { keyOf } from "../booth/recorded/library";
 import { sponsorOf } from "../booth/writer/commercials";
 import { COMMERCIALS } from "../booth/writer/phrases/commercials";
 import { type BroadcastSettings, DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
+import type { PlayScript } from "../timeline/playScript";
 import { useBroadcastSound } from "./useBroadcastSound";
 
 /** A break that has one. */

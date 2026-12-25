@@ -9,7 +9,6 @@ import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorDraft, Placement } from "./actorDraft";
-import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
 import { deliveryOf } from "./delivery";
 import { keepApart } from "./keepApart";
@@ -137,7 +136,9 @@ export const seatIdle = (i: number): Posture => PLACES[i].rest;
 /** Half of the people sitting down sit the other way round, so no two rows of legs match. */
 export const seatSide = (playerId: string | null, team: 0 | 1, i: number): "L" | "R" =>
   seatIdle(i) === "stand"
-    ? throwingHand(playerId, "RF")
+    ? cosmeticFor(`throws:${playerId ?? "RF"}`).chance(0.2)
+      ? "L"
+      : "R"
     : cosmeticFor(`sits:${playerId ?? `bench_${team * SEATS + i}`}`).chance(0.5)
       ? "L"
       : "R";

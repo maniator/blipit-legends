@@ -1,7 +1,6 @@
 import * as React from "react";
 
-import type { DirectorSnapshot } from "@feat/broadcast/director/Director";
-
+import type { DirectorSnapshot } from "../../director/Director";
 import { Band, Curtain, Logo } from "./styles";
 
 const LOGO = "/images/logo-mark.svg";

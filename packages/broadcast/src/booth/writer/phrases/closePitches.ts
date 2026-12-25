@@ -1,4 +1,4 @@
-import type { Announcer } from "@feat/broadcast/booth/types";
+import type { Announcer } from "../../types";
 
 /**
  * A close pitch, as the two of them saw it and as the replay shows it. Every line is one sentence

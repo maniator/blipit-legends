@@ -1,8 +1,8 @@
-import { track } from "@feat/broadcast/analytics/events";
-import type { GameRecordings } from "@feat/broadcast/booth/recorded/oneVoice";
-import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { track } from "../../analytics/events";
+import type { GameRecordings } from "../recorded/oneVoice";
+import type { BoothLine, VoiceEngine } from "../types";
 import { pickDeviceVoices, registerFor } from "./deviceEngine";
 import { createVoiceEngine } from "./index";
 import { deliveryFor, finish, SAMPLE_RATE, styleFor, tokenize } from "./kokoro";
@@ -13,7 +13,7 @@ import { phonemize, toKokoroSymbols } from "./phonemes";
 import type { FromWorker, ToWorker } from "./protocol";
 import { createSynthPool } from "./synthPool";
 
-vi.mock("@feat/broadcast/analytics/events", () => ({ track: vi.fn() }));
+vi.mock("../../analytics/events", () => ({ track: vi.fn() }));
 
 const line = (text: string, priority = 10): BoothLine => ({
   speaker: "play_by_play",

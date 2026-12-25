@@ -10,7 +10,18 @@ import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
 import { QuietButton } from "../shared.styles";
-import { CanvasHolder, ModelFrame, ModelNote, StandIn, TurnButton, TurnButtons } from "./styles";
+import {
+  CanvasHolder,
+  EquipmentButton,
+  FaceButton,
+  ModelFrame,
+  ModelNote,
+  ModelPicture,
+  PreviewActions,
+  StandIn,
+  TurnButton,
+  TurnButtons,
+} from "./styles";
 
 type Status = "loading" | "ready" | "failed";
 const RADIANS = Math.PI / 180;
@@ -22,6 +33,9 @@ type Props = UniformTeam & {
   players?: readonly UniformPlayer[];
   /** Says who is in the picture, for everyone who can't see it. */
   label: string;
+  /** Offer a close-up when editing one player's appearance. */
+  allowFaceZoom?: boolean;
+  equipmentAction?: { label: string; onClick: () => void };
   /** A drawing to look at while the players load, or if they can't. */
   children?: React.ReactNode;
 };
@@ -34,6 +48,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   logo,
   players,
   label,
+  allowFaceZoom = false,
+  equipmentAction,
   children,
   onRetry,
 }) => {
@@ -41,6 +57,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const [scene, setScene] = React.useState<UniformScene | null>(null);
   const [status, setStatus] = React.useState<Status>("loading");
   const [degrees, setDegrees] = React.useState(0);
+  const [faceZoom, setFaceZoom] = React.useState(false);
   const { primary, secondary } = colors;
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
@@ -122,6 +139,10 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [scene, primary, secondary, abbreviation, logoText, playersText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
+  React.useEffect(() => {
+    if (!allowFaceZoom) setFaceZoom(false);
+    scene?.zoomFace(allowFaceZoom && faceZoom);
+  }, [scene, allowFaceZoom, faceZoom]);
 
   const turn = (by: number) =>
     setDegrees((before) => ((((before + by + 180) % 360) + 360) % 360) - 180);
@@ -131,28 +152,46 @@ const Players: React.FunctionComponent<PlayersProps> = ({
 
   return (
     <ModelFrame data-testid="uniform-model" data-ready={status === "ready"} onPointerMove={drag}>
-      {status !== "ready" && <StandIn>{children}</StandIn>}
-      {status !== "failed" && (
-        <CanvasHolder ref={holder} role="img" aria-label={label} $shown={status === "ready"} />
-      )}
-      {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
-      {status === "ready" && (
-        <TurnButtons>
-          <TurnButton type="button" aria-label="Turn left" onClick={() => turn(-TURN)}>
-            <Icon name="turnLeft" />
-          </TurnButton>
-          <TurnButton type="button" aria-label="Turn right" onClick={() => turn(TURN)}>
-            <Icon name="turnRight" />
-          </TurnButton>
-        </TurnButtons>
-      )}
-      {status === "failed" && (
-        <ModelNote role="status">
-          3D couldn&apos;t load.
-          <QuietButton type="button" onClick={onRetry}>
-            Try again
-          </QuietButton>
-        </ModelNote>
+      <ModelPicture>
+        {status !== "ready" && <StandIn>{children}</StandIn>}
+        {status !== "failed" && (
+          <CanvasHolder ref={holder} role="img" aria-label={label} $shown={status === "ready"} />
+        )}
+        {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
+        {status === "ready" && (
+          <>
+            <TurnButtons>
+              <TurnButton type="button" aria-label="Turn left" onClick={() => turn(-TURN)}>
+                <Icon name="turnLeft" />
+              </TurnButton>
+              <TurnButton type="button" aria-label="Turn right" onClick={() => turn(TURN)}>
+                <Icon name="turnRight" />
+              </TurnButton>
+            </TurnButtons>
+          </>
+        )}
+        {status === "failed" && (
+          <ModelNote role="status">
+            3D couldn&apos;t load.
+            <QuietButton type="button" onClick={onRetry}>
+              Try again
+            </QuietButton>
+          </ModelNote>
+        )}
+      </ModelPicture>
+      {status === "ready" && (allowFaceZoom || equipmentAction) && (
+        <PreviewActions>
+          {allowFaceZoom && (
+            <FaceButton type="button" onClick={() => setFaceZoom(!faceZoom)}>
+              {faceZoom ? "Zoom out" : "Zoom in on face"}
+            </FaceButton>
+          )}
+          {equipmentAction && (
+            <EquipmentButton type="button" onClick={equipmentAction.onClick}>
+              {equipmentAction.label}
+            </EquipmentButton>
+          )}
+        </PreviewActions>
       )}
     </ModelFrame>
   );

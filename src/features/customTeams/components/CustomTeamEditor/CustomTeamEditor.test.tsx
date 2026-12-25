@@ -138,6 +138,33 @@ describe("CustomTeamEditor — create mode", () => {
     expect(sendEvent).toHaveBeenLastCalledWith("team_saved", { how: "new" });
   });
 
+  it("keeps an edited appearance when saving a new player", async () => {
+    const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+    const createTeam = vi.fn().mockResolvedValue("ct_created");
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [],
+      loading: false,
+      createTeam,
+      updateTeam: vi.fn(),
+      deleteTeam: vi.fn(),
+    } as unknown as ReturnType<typeof useCustomTeams>);
+    renderAtStart();
+    click("custom-team-regenerate-defaults-button");
+    openPart("players");
+    fireEvent.click(rows()[0]);
+    expect(screen.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
+    type(screen.getByLabelText("Height (feet)"), "6");
+    type(screen.getByLabelText("Height (inches)"), "4");
+    type(screen.getByLabelText("Height (inches)"), "3");
+    type(screen.getByLabelText("Build"), "0.8");
+    click("custom-team-player-done");
+    await act(async () => click("custom-team-save-button"));
+    expect(createTeam.mock.calls[0][0].roster.lineup[0].look).toMatchObject({
+      height: 190.5,
+      bulk: 0.8,
+    });
+  });
+
   it("opens an added hitter, changes them, and removes them after a question", () => {
     renderEditor();
     click("custom-team-add-bench-player-button");

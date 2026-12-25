@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import { sendEvent } from "@shared/utils/analytics";
 
 import { reportDecisions } from "./managerDecisions";

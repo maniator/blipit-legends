@@ -3,9 +3,6 @@ import { blockedShare, castPlanned, castReplay } from "@blipit/scene3d/renderer/
 import { STATIONS } from "@blipit/scene3d/renderer/cameras/stations";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Shot } from "@blipit/scene3d/timeline/types";
-import { isSlide } from "@feat/broadcast/timeline/baserunning";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
@@ -15,6 +12,9 @@ import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { ending, filmGame } from "../regressions/games.testHelper";
+import { isSlide } from "../timeline/baserunning";
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
 import type { DirectorListener } from "./Director";
 import { Director, REPLAY_COMES_IN } from "./Director";
 import { replaysFor } from "./replays";

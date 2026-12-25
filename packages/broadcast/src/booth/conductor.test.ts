@@ -1,13 +1,8 @@
 import type { BoothBeat } from "@blipit/scene3d/timeline/types";
-import type {
-  BoothLine,
-  BoothRequest,
-  CommentaryWriter,
-  VoiceEngine,
-} from "@feat/broadcast/booth/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBoothConductor } from "./conductor";
+import type { BoothLine, BoothRequest, CommentaryWriter, VoiceEngine } from "./types";
 
 const line = (text: string, priority = 6, speaker: BoothLine["speaker"] = "play_by_play") => ({
   text,

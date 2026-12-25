@@ -1,7 +1,6 @@
 import * as React from "react";
 
-import { useStudioVoices } from "@feat/broadcast/voices/useStudioVoices";
-
+import { useStudioVoices } from "../../voices/useStudioVoices";
 import VoicePackSection from "../VoicePackSection";
 import { Card } from "./styles";
 

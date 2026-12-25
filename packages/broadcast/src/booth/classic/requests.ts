@@ -1,11 +1,12 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
-import type { BoothRequest } from "@feat/broadcast/booth/types";
-import { sponsorOf } from "@feat/broadcast/booth/writer/commercials";
-import { significanceOf } from "@feat/broadcast/timeline/significance";
-import { directionOf } from "@feat/broadcast/timeline/toward";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
+
+import { significanceOf } from "../../timeline/significance";
+import { directionOf } from "../../timeline/toward";
+import type { BoothRequest } from "../types";
+import { sponsorOf } from "../writer/commercials";
 
 /** `quick` is for the Fast speed: only the call of a play, and only a short one. */
 export type ClassicPace = "full" | "quick";

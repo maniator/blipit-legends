@@ -5,9 +5,10 @@ import { isEyesRole } from "@blipit/scene3d/renderer/eyes/roles";
 import type { SeatChoice } from "@blipit/scene3d/renderer/seat/seats";
 import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
 import type { Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
-import type { AudioChannel } from "@feat/broadcast/audio/types";
-import type { CommentaryStyle, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import { useLocalStorage } from "usehooks-ts";
+
+import type { AudioChannel } from "../audio/types";
+import type { CommentaryStyle, VoiceEngineKind } from "../booth/types";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
 export type QualityChoice = "auto" | QualityLevel;

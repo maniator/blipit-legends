@@ -4,11 +4,11 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Pacing, Shot } from "@blipit/scene3d/timeline/types";
-import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
-import { isSlide } from "@feat/broadcast/timeline/baserunning";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
+import { breakdownClip } from "../closePitch/breakdown";
+import { isSlide } from "../timeline/baserunning";
+import type { PlayScript } from "../timeline/playScript";
 import type { Clip } from "./Director";
 
 /**

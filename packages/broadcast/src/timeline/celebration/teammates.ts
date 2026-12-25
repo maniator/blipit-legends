@@ -7,7 +7,6 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import type { ActorDraft } from "../actorDraft";
 import { seatIdle, seatsFor, seatSpot } from "../bench";
-import { throwingHand } from "../cast";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 
@@ -65,7 +64,7 @@ export const callOut = (
       team,
       playerId,
       ...place,
-      side: throwingHand(playerId, "C"),
+      side: "R",
       equipment: { glove: "none", head: "cap" },
       idle: seat >= 0 ? seatIdle(seat) : "stand",
     });

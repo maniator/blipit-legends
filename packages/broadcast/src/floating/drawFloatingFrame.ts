@@ -1,8 +1,9 @@
-import type { ScorebugView } from "@feat/broadcast/components/scorebugView";
-import type { TeamPair } from "@feat/broadcast/components/teamInk";
-import { inkOn } from "@feat/broadcast/components/teamInk";
 import type { DecisionType } from "@feat/gameplay/context/index";
 import { theme } from "@shared/theme";
+
+import type { ScorebugView } from "../components/scorebugView";
+import type { TeamPair } from "../components/teamInk";
+import { inkOn } from "../components/teamInk";
 
 export interface FloatingInfo {
   view: ScorebugView;

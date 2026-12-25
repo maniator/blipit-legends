@@ -1,9 +1,8 @@
 import * as React from "react";
 
-import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { announcerChoice } from "@feat/broadcast/components/settings";
-import type { SceneStatus } from "@feat/broadcast/hooks/useBroadcastScene";
-
+import type { BroadcastSettings } from "../components/settings";
+import { announcerChoice } from "../components/settings";
+import type { SceneStatus } from "../hooks/useBroadcastScene";
 import type { ViewerChoices } from "./events";
 import { track } from "./events";
 import { FrameMeter } from "./FrameMeter";

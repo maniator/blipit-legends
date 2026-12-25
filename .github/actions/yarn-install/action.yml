@@ -1,0 +1,89 @@
+name: Cached Yarn install
+description: Restore a compatible workspace install, or install and cache it
+inputs:
+  runtime:
+    description: Host runner, or the exact container image
+    default: host
+  immutable:
+    description: Use an immutable install
+    default: "true"
+  validate:
+    description: Run hardened validation even on a cache hit
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Identify runtime
+      id: runtime
+      shell: bash
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+      run: |
+        echo "node=$(node -p 'process.version + "-" + process.versions.modules')" >> "$GITHUB_OUTPUT"
+        if [ "$RUNTIME" = host ]; then
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        else
+          echo "image=container" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Restore installed dependencies
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          .yarn/install-state.gz
+        key: yarn-modules-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime }}-${{ steps.runtime.outputs.image }}-${{ steps.runtime.outputs.node }}-${{ inputs.immutable }}-${{ hashFiles('**/package.json', '**/yarn.lock', '**/.yarnrc.yml', '**/.npmrc', '.nvmrc', '.node-version', 'yarn.config.cjs', '.yarn/releases/**', '.yarn/plugins/**', '.yarn/patches/**', '.yarn/constraints.pro', '.github/actions/yarn-install/action.yml', '!**/node_modules/**') }}
+
+    # setup-node saves its cache in a post-job step, which requires the path to
+    # exist even if Yarn's validation does not need to download any packages.
+    - name: Prepare Yarn package cache directory
+      if: steps.cache.outputs.cache-hit != 'true' || inputs.validate == 'true'
+      shell: bash
+      run: mkdir -p "$(yarn config get cacheFolder)"
+
+    - name: Cache Yarn packages
+      if: steps.cache.outputs.cache-hit != 'true' || inputs.validate == 'true'
+      uses: actions/setup-node@v4
+      with:
+        cache: yarn
+
+    - name: Install dependencies on cache miss
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.validate != 'true'
+      shell: bash
+      env:
+        IMMUTABLE: ${{ inputs.immutable }}
+      run: |
+        if [ "$IMMUTABLE" = true ]; then
+          yarn install --immutable
+        else
+          yarn install --no-immutable
+        fi
+
+    - name: Validate dependencies
+      if: inputs.validate == 'true'
+      shell: bash
+      run: yarn install --immutable
+      env:
+        YARN_ENABLE_HARDENED_MODE: "1"
+
+    # Non-immutable Copilot installs may repair the lockfile. Never save those
+    # dependencies under the original checkout's cache key.
+    - name: Check dependency inputs before saving
+      id: after
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        INPUT_HASH: ${{ hashFiles('**/package.json', '**/yarn.lock', '**/.yarnrc.yml', '**/.npmrc', '.nvmrc', '.node-version', 'yarn.config.cjs', '.yarn/releases/**', '.yarn/plugins/**', '.yarn/patches/**', '.yarn/constraints.pro', '.github/actions/yarn-install/action.yml', '!**/node_modules/**') }}
+      run: echo "hash=$INPUT_HASH" >> "$GITHUB_OUTPUT"
+
+    - name: Save installed dependencies
+      if: steps.cache.outputs.cache-hit != 'true' && endsWith(steps.cache.outputs.cache-primary-key, steps.after.outputs.hash) && steps.after.outputs.hash != ''
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          .yarn/install-state.gz
+        key: ${{ steps.cache.outputs.cache-primary-key }}

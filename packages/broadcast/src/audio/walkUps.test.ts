@@ -1,7 +1,7 @@
-import { filmGame } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { describe, expect, it } from "vitest";
 
+import { filmGame } from "../regressions/games.testHelper";
+import type { PlayScript } from "../timeline/playScript";
 import { walkingUp, walkUpSong } from "./walkUps";
 
 const PLACES = Array.from({ length: 9 }, (_, place) => place);

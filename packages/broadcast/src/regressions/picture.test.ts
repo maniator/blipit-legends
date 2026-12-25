@@ -1,8 +1,8 @@
 import type { Ballpark, QualityLevel } from "@blipit/scene3d/renderer/types";
-import type { SceneFrame } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import type { SceneFrame } from "../renderer/scene/BroadcastScene";
+import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { filmGame } from "./games.testHelper";
 
 /** What the drawing surface was told to do, in order. */

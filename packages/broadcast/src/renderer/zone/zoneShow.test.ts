@@ -3,11 +3,11 @@ import { onAir } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import type { ZoneFrame } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { touchesZone, zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
-import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
-import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
+import { breakdownClip } from "../../closePitch/breakdown";
+import { closeLookOf } from "../../closePitch/closeLook";
+import type { PlayScript } from "../../timeline/playScript";
 import type { Filmed } from "./pitches.testHelper";
 import { filmGame } from "./pitches.testHelper";
 

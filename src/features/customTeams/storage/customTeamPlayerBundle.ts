@@ -7,6 +7,7 @@ import {
   PLAYER_EXPORT_KEY,
   stripPlayerSig,
 } from "./customTeamSignatures";
+import { validateThrowingHand } from "./validateThrowingHand";
 
 /**
  * Result shape returned by `CustomTeamStore.importPlayer`.
@@ -117,6 +118,7 @@ export function parseExportedCustomPlayer(json: string): TeamPlayer {
     throw new Error(
       `Invalid player file: invalid role "${playerObj["role"] as string}". It must be "batter" or "pitcher"`,
     );
+  validateThrowingHand(playerObj, "Invalid player file");
   if (
     playerObj["role"] === "batter" &&
     (!playerObj["batting"] || typeof playerObj["batting"] !== "object")

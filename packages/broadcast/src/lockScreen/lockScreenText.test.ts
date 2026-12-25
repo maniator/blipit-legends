@@ -1,9 +1,9 @@
-import { scorebugView } from "@feat/broadcast/components/scorebugView";
-import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
 
+import { scorebugView } from "../components/scorebugView";
+import { teamLooks } from "../renderer/scene/teamLooks";
 import { lockScreenText } from "./lockScreenText";
 
 const TEAMS = ["Harbor Kites", "Mesa Foxes"] as [string, string];

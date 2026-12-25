@@ -8,6 +8,7 @@ import {
 import type { PlayerCustomization, PlayerStats } from "@feat/gameplay/context/playerTypes";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
 import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
+import { throwingHand } from "@shared/utils/throwingHand";
 
 export type Side = 0 | 1;
 export const SIDES = [0, 1] as const;
@@ -34,10 +35,27 @@ const AVERAGE: Record<keyof PlayerStats, number> = {
 /** From points above average on the editor's 0-100 to the scale that the engine is tuned on. */
 const toEngine = (above: number): number => above / 3;
 
+/**
+ * A deliberately small tradeoff, in engine rating points. Missing measurements are neutral.
+ */
+const physicalAdjustments = (physical: PlayerCustomization["physical"]) => {
+  const bounded = (value: number) => Math.max(-1, Math.min(1, value));
+  const height =
+    typeof physical?.heightCm === "number" && Number.isFinite(physical.heightCm)
+      ? bounded((physical.heightCm - 185) / 15)
+      : 0;
+  const weight =
+    typeof physical?.weightKg === "number" && Number.isFinite(physical.weightKg)
+      ? bounded((physical.weightKg - 90) / 25)
+      : 0;
+  return { power: 0.5 * height + weight, speed: -0.5 * height - weight };
+};
+
 const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Player => {
   const hand = state.handednessByTeam[side][id];
   const player = state.playerOverrides[side][id];
   const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
+  const physical = physicalAdjustments(player?.physical);
   // Teams without the numbers themselves only have the presets, which are rounded.
   const rating = (name: keyof PlayerStats): number => {
     const stat = player?.stats?.[name] ?? PRESET_ZERO + mods[`${name}Mod`];
@@ -47,12 +65,13 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
     id,
     name: nameOf(state, side, id),
     bats: resolvePlayerHandedness(hand, id),
-    // The editor has one hand per player. Fielders who bat left mostly throw right.
-    throws: pitches ? resolvePitcherHandedness(hand, id) : "R",
+    throws: pitches
+      ? resolvePitcherHandedness(hand, id)
+      : throwingHand(resolvePlayerHandedness(hand, id), player?.throwingHand),
     ratings: {
       contact: rating("contact"),
-      power: rating("power"),
-      speed: rating("speed"),
+      power: rating("power") + physical.power,
+      speed: rating("speed") + physical.speed,
       stamina: rating("stamina"),
       velocity: rating("velocity"),
       control: rating("control"),

@@ -10,8 +10,8 @@ vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 /** Plays that cannot be built, by sequence number. */
 const broken = vi.hoisted(() => new Set<number>());
-vi.mock("@feat/broadcast/timeline/buildScript", async (original) => {
-  const real = await original<typeof import("@feat/broadcast/timeline/buildScript")>();
+vi.mock("../timeline/buildScript", async (original) => {
+  const real = await original<typeof import("../timeline/buildScript")>();
   const buildPlayScript: typeof real.buildPlayScript = (event, options) => {
     if (broken.has(event.seq)) throw new Error("no such pose");
     return real.buildPlayScript(event, options);

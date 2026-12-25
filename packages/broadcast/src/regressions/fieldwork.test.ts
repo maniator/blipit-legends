@@ -6,12 +6,12 @@ import { solveTorso } from "@blipit/scene3d/motion/solver";
 import { rotate } from "@blipit/scene3d/motion/vec";
 import { handPoint, sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack } from "@blipit/scene3d/timeline/types";
-import { bagSpot } from "@feat/broadcast/timeline/fielding";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { bagSpot } from "../timeline/fielding";
+import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 const FRAME = 1 / 60;

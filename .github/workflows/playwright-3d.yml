@@ -89,7 +89,9 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       - name: Build app
         run: yarn build
@@ -136,7 +138,7 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        uses: ./.github/actions/yarn-install
 
       - name: Install Chromium
         run: npx playwright install chromium

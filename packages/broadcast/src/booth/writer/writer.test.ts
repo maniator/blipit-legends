@@ -1,4 +1,3 @@
-import type { BoothRequest } from "@feat/broadcast/booth/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +8,7 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import type { ClipLibrary } from "../recorded/library";
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
+import type { BoothRequest } from "../types";
 import { hasAdvance } from "./advances";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";

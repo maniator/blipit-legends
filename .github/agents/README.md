@@ -66,7 +66,8 @@ Sub-agents **must never** run `git push`, `gh`, or `report_progress`. Sub-agents
 | RxDB schema change, migration, SaveStore                 | `bmad-agent-dev` (Amelia) → RX menu                                               |
 | Safe refactor (behavior-preserving)                      | `bmad-agent-dev` (Amelia) → SR menu                                               |
 | UI/styled-components implementation                      | `bmad-agent-dev` (Amelia) → UI menu                                               |
-| E2E test authoring, fixture creation                     | `bmad-agent-dev` (Amelia) → E2E menu                                              |
+| Playwright E2E authoring, fixtures, execution, snapshots | `e2e-test-runner` (operational specialist)                                        |
+| Unit/component test authoring                            | `bmad-agent-dev` (Amelia)                                                         |
 | UX design, wireframes, accessibility                     | `bmad-agent-ux-designer` (Sally) → HR/SD menu                                     |
 | User persona interview (any of 6 personas)               | `bmad-agent-ux-designer` (Sally) → P1–P6 menu                                     |
 | Multi-agent deliberation on a cross-cutting question     | `bmad-party-mode` skill                                                           |
@@ -121,13 +122,13 @@ Other guardrails:
 
 ## Common Gotchas
 
-| Gotcha                     | Detail                                                                                                                                                                                                               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Snapshot environment       | Baselines MUST be in `mcr.microsoft.com/playwright:v1.58.2-noble`. Never commit host-generated PNGs. Route all regen to `e2e-test-runner`.                                                                           |
-| Copilot setup workflow     | `copilot-setup-steps.yml` must not use `container:` — known bootstrap shell compatibility issue.                                                                                                                     |
-| Reducer cycle order        | `strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer`. No circular imports.                                                                                           |
-| RxDB schema versioning     | Any change to `properties`, `required`, or `indexes` at the same `version` causes DB6 for all existing users. Always bump `version`, add migration strategy, add upgrade-path test. Route to Amelia RX → Winston CR. |
-| PRNG call order            | Any new `rng()` call added, removed, or reordered breaks seed replay for all existing seeds. Requires Winston CR sign-off.                                                                                           |
-| `dvh` vs `vh`              | Always use `dvh` for modal `max-height` — `100vh` on mobile can exceed visible viewport.                                                                                                                             |
-| PR title/description scope | Always `git log --oneline` first to understand the full branch scope before writing the PR description. Must follow `.github/pull_request_template.md`.                                                              |
-| Sub-agent push permissions | Sub-agents cannot push. If they create commits, they must return commit SHAs to the root Copilot agent to push via `report_progress`.                                                                                |
+| Gotcha                       | Detail                                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Snapshot environment         | Baselines MUST be in `mcr.microsoft.com/playwright:v1.58.2-noble`. Never commit host-generated PNGs. Route all regen to `e2e-test-runner`.                                                                                                 |
+| Copilot setup workflow       | `copilot-setup-steps.yml` must not use `container:` — known bootstrap shell compatibility issue.                                                                                                                                           |
+| Earlier-engine reducer cycle | `strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer`. No circular imports; `packages/engine` has its own layer boundaries.                                                                 |
+| RxDB schema versioning       | Any change to `properties`, `required`, or `indexes` at the same `version` causes DB6 for all existing users. Always bump `version`, add migration strategy, add upgrade-path test. Route to Amelia RX → Winston CR.                       |
+| Seeded simulation behavior   | New-engine draws are keyed by purpose; changing a draw's meaning can alter that outcome. Earlier-engine `rng()` call-order changes shift later draws. Verify the active engine and require Winston CR sign-off for either behavior change. |
+| `dvh` vs `vh`                | Always use `dvh` for modal `max-height` — `100vh` on mobile can exceed visible viewport.                                                                                                                                                   |
+| PR title/description scope   | Always `git log --oneline` first to understand the full branch scope before writing the PR description. Must follow `.github/pull_request_template.md`.                                                                                    |
+| Sub-agent push permissions   | Sub-agents cannot push. If they create commits, they must return commit SHAs to the root Copilot agent to push via `report_progress`.                                                                                                      |

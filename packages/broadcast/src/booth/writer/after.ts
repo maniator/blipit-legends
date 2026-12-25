@@ -1,6 +1,6 @@
-import type { BoothLine, BoothRequest } from "@feat/broadcast/booth/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
+import type { BoothLine, BoothRequest } from "../types";
 import { isTagUp } from "./advances";
 import type { Moment } from "./banter/parse";
 import * as closePitch from "./closePitch";
