@@ -47,6 +47,8 @@ type Props = {
   isCommitting?: boolean;
   /** When false, manager controls are hidden and cannot be enabled (spectator/watch sessions). */
   managerModeAllowed?: boolean;
+  /** The only team that can be managed, in a league game. Without it the player picks one. */
+  leagueTeam?: 0 | 1;
   view?: GameView;
   /** When provided, the Classic / 3D Broadcast switch is shown. */
   onViewChange?: (view: GameView) => void;
@@ -65,6 +67,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   onBackToHome,
   isCommitting = false,
   managerModeAllowed = true,
+  leagueTeam,
   view = "classic",
   onViewChange,
   broadcastProblem = null,
@@ -99,7 +102,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
     pendingDecision,
-  } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
+  } = useGameControls({ gameStarted, managerModeAllowed, leagueTeam, playsUnseen });
 
   const { playerOverrides } = useGameContext();
   const { leadsTo, openSave } = useGamePlace();
@@ -172,6 +175,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     strategy,
     managedTeam,
     teams: resolvedTeamLabels,
+    teamLocked: leagueTeam !== undefined,
     notifPermission,
     gameStarted,
     gameOver,
