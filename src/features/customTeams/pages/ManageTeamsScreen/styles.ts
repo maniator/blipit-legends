@@ -189,19 +189,26 @@ export const EmptyState = styled.p`
 `;
 
 /** Wrapper for the inline editor view — provides its own scroll on mobile. */
+/** Up to a tablet, the editor is exactly as high as what the bars leave of the screen. */
 export const EditorShell = styled.main`
   display: flex;
   flex-direction: column;
   max-width: 1240px;
+  height: 100dvh;
   margin: 0 auto;
   width: 100%;
-  min-height: 100dvh;
-  padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
+  padding-bottom: calc(
+    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
+      env(safe-area-inset-bottom, 0px)
+  );
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 
-  ${mq.mobile} {
-    height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+  ${mq.desktop} {
+    height: auto;
+    min-height: 100dvh;
+    padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
+    overflow: visible;
   }
 `;
 
@@ -214,12 +221,6 @@ export const EditorShellHeader = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.lg} 0;
   }
-`;
-
-export const HeaderActions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  margin-left: auto;
 `;
 
 export const EditorLoading = styled.p`

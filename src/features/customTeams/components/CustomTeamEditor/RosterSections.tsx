@@ -4,6 +4,8 @@ import type { Announcements } from "@dnd-kit/core";
 import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
+import type { PlayerLook } from "@storage/types";
+
 import type { EditorAction, EditorPlayer, EditorState, RosterSection } from "./editorState";
 import { openPositions } from "./editorState";
 import { positionName } from "./playerConstants";
@@ -56,6 +58,9 @@ type SharedProps = {
   savedNumbers: ReadonlyMap<string, number>;
   /** Players who stop the team from being saved. */
   faulty: ReadonlySet<string>;
+  looks: ReadonlyMap<string, PlayerLook>;
+  /** The team is in a season, so the players stay as they are. */
+  isLocked: boolean;
   dispatch: React.Dispatch<EditorAction>;
   onOpenPlayer: (playerId: string) => void;
   onAddPlayer: (section: RosterSection) => void;
@@ -74,6 +79,8 @@ const Section: React.FunctionComponent<SectionProps> = ({
   state,
   savedNumbers,
   faulty,
+  looks,
+  isLocked,
   onOpenPlayer,
   onAddPlayer,
 }) => {
@@ -100,12 +107,14 @@ const Section: React.FunctionComponent<SectionProps> = ({
               order={section === "lineup" ? i + 1 : undefined}
               number={player.jerseyNumber ?? savedNumbers.get(player.id)}
               needsFixing={faulty.has(player.id)}
+              face={looks.get(player.id)?.face}
+              isChanged={Boolean(state.handPicked?.[player.id]?.length)}
               onOpen={() => onOpenPlayer(player.id)}
             />
           ))}
         </RosterList>
       </SortableContext>
-      {!isFull && (
+      {!isFull && !isLocked && (
         <AddPlayerBtn type="button" data-testid={words.addId} onClick={() => onAddPlayer(section)}>
           + {words.add}
         </AddPlayerBtn>
@@ -169,9 +178,15 @@ const announcementsFor = ({ lineup, bench, pitchers }: EditorState): Announcemen
   };
 };
 
+type Props = SharedProps & {
+  /** The only list in view, where there is no room for all three. */
+  only?: RosterSection;
+};
+
 /** Everybody on the team, one line each. A tap opens a player; dragging changes the order. */
-export const RosterSections: React.FunctionComponent<SharedProps> = (props) => {
+export const RosterSections: React.FunctionComponent<Props> = ({ only, ...props }) => {
   const { state, dispatch } = props;
+  const shows = (section: RosterSection) => !only || only === section;
   const { lineup, bench, pitchers } = state;
   const { sensors, handleLineupBenchDragEnd, handlePitchersDragEnd } = useEditorDragHandlers({
     lineup,
@@ -189,21 +204,23 @@ export const RosterSections: React.FunctionComponent<SharedProps> = (props) => {
       accessibility={accessibility}
     >
       <RosterColumns data-testid="lineup-bench-dnd-container">
-        <LineupSection {...props} />
+        {shows("lineup") && <LineupSection {...props} />}
         <div>
-          <BenchSection {...props} />
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestPlayer}
-            onDragEnd={handlePitchersDragEnd}
-            accessibility={accessibility}
-          >
-            <Section
-              {...props}
-              section="pitchers"
-              hint="You need a starter to manage this team in a game, and relievers for when they tire."
-            />
-          </DndContext>
+          {shows("bench") && <BenchSection {...props} />}
+          {shows("pitchers") && (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestPlayer}
+              onDragEnd={handlePitchersDragEnd}
+              accessibility={accessibility}
+            >
+              <Section
+                {...props}
+                section="pitchers"
+                hint="You need a starter to manage this team in a game, and relievers for when they tire."
+              />
+            </DndContext>
+          )}
         </div>
       </RosterColumns>
     </DndContext>

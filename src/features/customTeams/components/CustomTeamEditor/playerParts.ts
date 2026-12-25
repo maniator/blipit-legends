@@ -35,9 +35,3 @@ export const withPart = (from: PlayerLook, source: PlayerLook, part: LookPart): 
   const picked = LOOK_PARTS[part].map((field) => [field, source[field]]);
   return { ...from, ...(Object.fromEntries(picked) as Partial<PlayerLook>) };
 };
-
-/** The parts in which two looks differ. */
-export const changedParts = (before: PlayerLook | undefined, after: PlayerLook): LookPart[] =>
-  (Object.keys(LOOK_PARTS) as LookPart[]).filter((part) =>
-    LOOK_PARTS[part].some((field) => before?.[field] !== after[field]),
-  );

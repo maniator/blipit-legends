@@ -15,6 +15,8 @@ import {
 type Props = {
   state: EditorState;
   isEditMode: boolean;
+  /** The team is in a season, so its names stay. */
+  isLocked: boolean;
   /** Marks empty fields as wrong once the user tried to save. */
   tried: boolean;
   /** Another team has this name. */
@@ -25,6 +27,7 @@ type Props = {
 export const TeamInfoSection: React.FunctionComponent<Props> = ({
   state,
   isEditMode,
+  isLocked,
   tried,
   isNameTaken,
   dispatch,
@@ -40,7 +43,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
   const shortError = tried && (shortLength < 2 || shortLength > 3) && "Use 2 or 3 letters.";
 
   return (
-    <FormSection>
+    <FormSection as="fieldset" disabled={isLocked}>
       <TeamInfoGrid>
         <FieldGroup>
           <FieldLabel htmlFor="ct-name">Team Name *</FieldLabel>

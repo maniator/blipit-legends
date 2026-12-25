@@ -78,14 +78,19 @@ export const WayOutButton = styled(Button)`
   }
 `;
 
-export const GoAheadButton = styled(Button)`
-  color: ${({ theme }) => theme.colors.dangerText};
-  border-color: ${({ theme }) => theme.colors.borderDanger};
+export const GoAheadButton = styled(Button)<{ $isSafe?: boolean }>`
+  color: ${({ theme, $isSafe }) =>
+    $isSafe ? theme.colors.btnPrimaryText : theme.colors.dangerText};
+  background: ${({ theme, $isSafe }) => ($isSafe ? theme.colors.accentPrimary : "none")};
+  border-color: ${({ theme, $isSafe }) =>
+    $isSafe ? theme.colors.accentPrimary : theme.colors.borderDanger};
 
   ${mq.canHover} {
     &:hover {
-      background: ${({ theme }) => theme.colors.dangerHoverBg};
-      border-color: ${({ theme }) => theme.colors.dangerHoverBorder};
+      background: ${({ theme, $isSafe }) =>
+        $isSafe ? theme.colors.accentBright : theme.colors.dangerHoverBg};
+      border-color: ${({ theme, $isSafe }) =>
+        $isSafe ? theme.colors.accentBright : theme.colors.dangerHoverBorder};
     }
   }
 `;

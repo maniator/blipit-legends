@@ -35,7 +35,8 @@ const FACE_WORDS: Readonly<Record<string, string>> = {
   "sports-male-03": "Shoulder-length black hair",
 };
 
-/** The faces in `faces.webp`, six in a row, in the order of `PLAYER_FACES`. */
+/** All faces in one picture, six in a row, in the order of `PLAYER_FACES`. */
+export const FACES_PICTURE = `${import.meta.env.BASE_URL}broadcast/characters/faces.webp`;
 export const FACE_COLUMNS = 6;
 export const FACE_ROWS = 5;
 

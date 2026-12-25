@@ -6,7 +6,7 @@ import type { EditorAction, EditorState } from "./editorState";
 import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamJerseySection } from "./TeamJerseySection";
 import { TeamLogoSection } from "./TeamLogoSection";
-import { LookTab, LookTabs } from "./workspaceStyles";
+import { LookTab, LookTabs, Scroller } from "./workspaceStyles";
 
 const TABS = [
   { id: "colors", label: "Colors" },
@@ -22,6 +22,8 @@ type Props = {
   generatedColors?: TeamColors;
   state: EditorState;
   dispatch: React.Dispatch<EditorAction>;
+  /** What stops the team from being saved, or was kept. */
+  children?: React.ReactNode;
 };
 
 /** Colors, jersey and mascot, one at a time so that they fit beside the 3D players. */
@@ -30,6 +32,7 @@ export const LookPart: React.FunctionComponent<Props> = ({
   generatedColors,
   state,
   dispatch,
+  children,
 }) => {
   const [open, setOpen] = React.useState<TabId>("colors");
   const tabs = React.useRef<HTMLDivElement>(null);
@@ -68,7 +71,8 @@ export const LookPart: React.FunctionComponent<Props> = ({
           </LookTab>
         ))}
       </LookTabs>
-      <div role="tabpanel" id="look-panel" aria-labelledby={`look-tab-${open}`}>
+      <Scroller role="tabpanel" id="look-panel" aria-labelledby={`look-tab-${open}`}>
+        {children}
         {open === "colors" && (
           <TeamColorsSection
             teamId={teamId}
@@ -81,7 +85,7 @@ export const LookPart: React.FunctionComponent<Props> = ({
           <TeamJerseySection teamId={teamId} state={state} dispatch={dispatch} />
         )}
         {open === "mascot" && <TeamLogoSection teamId={teamId} state={state} dispatch={dispatch} />}
-      </div>
+      </Scroller>
     </>
   );
 };

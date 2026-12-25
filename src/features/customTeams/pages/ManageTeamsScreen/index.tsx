@@ -9,7 +9,7 @@ import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
 import { isOutOfSpace } from "@storage/deviceSpace";
 
@@ -22,7 +22,6 @@ import {
   EditorShell,
   EditorShellHeader,
   EmptyState,
-  HeaderActions,
   InfoBanner,
   ManageTeamsActionBtn,
   NotFoundMsg,
@@ -59,7 +58,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
   const { savedTeamId, returnTo } = (location.state ?? {}) as ListState;
-  const [params] = useSearchParams();
   const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
     null,
   );
@@ -128,8 +126,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const editingTeam = isEditing ? teams.find((t) => t.id === teamId) : undefined;
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
-  // Deeper in the editor, its own way back is the only one.
-  const isInsideEditor = params.has("player") || (isEditing && params.has("part"));
   const goToSavedTeam = (id: string) => {
     refresh();
     navigate("/teams", { state: { savedTeamId: id, returnTo: SAVED_ID } satisfies ListState });
@@ -150,7 +146,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     target.focus();
   }, [isCreating, isEditing, returnTo, location.key, teams]);
 
-  const editorHeader = !isInsideEditor && (
+  const editorHeader = (
     <EditorShellHeader>
       <BackBtn
         onClick={leaveEditor}
@@ -159,25 +155,18 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       >
         ← Team List
       </BackBtn>
-      {editingTeam && (
-        <HeaderActions>
-          <ManageTeamsActionBtn
-            type="button"
-            onClick={() => navigateToTeamCareerStats(editingTeam.id)}
-            data-testid="manage-teams-editor-career-stats-button"
-          >
-            Career Stats
-          </ManageTeamsActionBtn>
-        </HeaderActions>
-      )}
     </EditorShellHeader>
   );
 
   if (isCreating) {
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
-        {editorHeader}
-        <CustomTeamEditor key="new" onSave={goToSavedTeam} onCancel={leaveEditor} />
+        <CustomTeamEditor
+          key="new"
+          onLeave={leaveEditor}
+          onSave={goToSavedTeam}
+          onCancel={leaveEditor}
+        />
       </EditorShell>
     );
   }
@@ -204,11 +193,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     }
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
-        {editorHeader}
         {/* The browser's history can go from one team straight to another. */}
         <CustomTeamEditor
           key={editingTeam.id}
           team={editingTeam}
+          onLeave={leaveEditor}
+          onCareerStats={() => navigateToTeamCareerStats(editingTeam.id)}
           onSave={goToSavedTeam}
           onCancel={leaveEditor}
         />

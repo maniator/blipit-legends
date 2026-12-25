@@ -10,6 +10,8 @@ type Props = {
   /** Says what it does, such as "Delete". */
   goAhead: string;
   wayOut?: string;
+  /** Nothing is lost by going ahead, so its button isn't the color of danger. */
+  isSafe?: boolean;
   onGoAhead: () => void;
   /** The way out, Escape and a tap beside the window all come here and must change nothing. */
   onClose: () => void;
@@ -25,6 +27,7 @@ const ConfirmWindow: React.FunctionComponent<Props> = ({
   children,
   goAhead,
   wayOut = "Cancel",
+  isSafe = false,
   onGoAhead,
   onClose,
 }) => {
@@ -54,6 +57,7 @@ const ConfirmWindow: React.FunctionComponent<Props> = ({
         </WayOutButton>
         <GoAheadButton
           type="button"
+          $isSafe={isSafe}
           onClick={unlessTooSoon(onGoAhead)}
           data-testid="confirm-window-go-ahead"
         >
