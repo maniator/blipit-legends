@@ -5,6 +5,7 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
+import { afterSeries } from "./seriesWin";
 import type { Tokens } from "./tokens";
 import { teamTokens } from "./tokens";
 import { battingLines, largestDeficit } from "./view";
@@ -76,6 +77,11 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
     innings: state.inning > 9 ? spell(state.inning) : undefined,
     deficit: spell(deficit),
   };
+  if (booth.seriesWon)
+    return [
+      ...afterSeries(booth, booth.seriesWon),
+      ...pbp(deck.draw(BREAK.SIGN_OFF, tokens), "calm", PRIORITY.setup),
+    ];
   const star = pickStar(state, winner);
   const call =
     deck.draw(BREAK.FINAL, tokens) ??

@@ -22,6 +22,7 @@ import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
 import type { Whereabouts } from "./pitchSpot";
 import { whereabouts } from "./pitchSpot";
+import { makeCall, seriesCall } from "./seriesWin";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -211,13 +212,32 @@ const scoringLines = (
   return lines;
 };
 
-const finalCall = (booth: Booth, event: PitchEvent | StealEvent, tokens: Tokens): BoothLine[] => {
+/** What is said of a team, said of the winners. */
+const winnerTokens = (event: PitchEvent | StealEvent, tokens: Tokens): Tokens => {
   const winner = event.after.score[0] > event.after.score[1] ? "away" : "home";
   const t: Tokens = { ...tokens };
   for (const [key, value] of Object.entries(tokens)) {
     if (key === winner || key.startsWith(`${winner}:`)) t[key.replace(winner, "winner")] = value;
   }
-  return pbp(booth.deck.draw(RES.FINAL_OUT, t), "electric", PRIORITY.score);
+  return t;
+};
+
+const finalCall = (booth: Booth, event: PitchEvent | StealEvent, tokens: Tokens): BoothLine[] =>
+  pbp(booth.deck.draw(RES.FINAL_OUT, winnerTokens(event, tokens)), "electric", PRIORITY.score);
+
+/**
+ * The call of a series or a title, in place of any other. Empty when this play wins none, and after
+ * a home run: that is called first, and the series once the winning run is home.
+ */
+const wonSeries = (
+  booth: Booth,
+  event: PitchEvent | StealEvent,
+  { tokens, ball }: { tokens: Tokens; ball?: BattedBall },
+): BoothLine[] => {
+  if (!event.endsGame) return [];
+  booth.seriesWon = seriesCall(booth, event, { tokens: winnerTokens(event, tokens), ball });
+  const trots = event.kind === "pitch" && event.result === "homerun";
+  return booth.seriesWon && !trots ? makeCall(booth.seriesWon) : [];
 };
 
 const pitchTokens = (
@@ -358,6 +378,8 @@ export const pitchResult = (
     return call.length ? [...call, ...reply(said)] : said;
   }
 
+  const title = wonSeries(booth, event, { tokens, ball });
+  if (title.length) return title;
   const { deck, available } = booth;
   // With a run in, who scored matters more than the catch.
   const great = event.runs === 0 && !outOnFly(event) ? ball?.great : null;
@@ -438,6 +460,8 @@ export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
     base: typeof target === "number" && target !== 3 ? BASE[target] : undefined,
     outNumber: OUT_NUMBER[event.before.outs + event.outs] || undefined,
   };
+  const title = wonSeries(booth, event, { tokens });
+  if (title.length) return title;
   const bank = event.success ? RES.STEAL.safe : RES.STEAL.out;
   const lines = pbp(
     booth.deck.draw(bank, tokens, { maxSeconds: booth.available }),

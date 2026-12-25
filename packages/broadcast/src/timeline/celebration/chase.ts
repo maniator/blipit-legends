@@ -8,7 +8,9 @@ import type { Stage } from "../stage";
 import { touches } from "./crossPlate";
 import { sulk } from "./losers";
 import { jump, takePlaces } from "./mob";
-import { breakUp, CUT, FLOOD, PILE, recut, roar, TEAM_SIZE } from "./pile";
+import type { Prize } from "./party";
+import { GUESTS, pileFor, showOn } from "./party";
+import { breakUp, CUT, FLOOD, recut, roar } from "./pile";
 import { callOut, quirks, runOut, sideOf } from "./teammates";
 
 /** How fast a hero runs to meet his team, m/s. */
@@ -49,7 +51,7 @@ const roundTo = (actor: ActorDraft, t: number, to: GroundPoint) => {
 export const chaseHero = (
   draft: ScriptDraft,
   event: PitchEvent | StealEvent,
-  stage: Stage | null,
+  { stage, prize, seconds }: { stage: Stage | null; prize: Prize; seconds: number },
 ): number => {
   const team = event.battingTeam;
   const side = sideOf(team);
@@ -63,7 +65,7 @@ export const chaseHero = (
   // Nobody turns off before the base he has to touch for the run to count.
   const first = hero === batter ? touches(hero, FIRST, start) : null;
   const turns = Math.max(start + 2.4, (first ?? 0) + 0.2, hero === batter ? 0 : hero.idleFrom);
-  const mates = callOut(draft, event, { team, stage, count: TEAM_SIZE });
+  const mates = callOut(draft, event, { team, stage, count: GUESTS[prize] });
   const others = [...draft.actors.values()].filter(
     ({ track }) =>
       track.team === team && track !== hero.track && !/^(mate|coach|exit|bench)_/.test(track.role),
@@ -101,7 +103,7 @@ export const chaseHero = (
   });
   const inOrder = [...arrivals].sort((a, b) => a - b);
   const joined = Math.max(caught, inOrder[2] ?? caught);
-  const until = joined + PILE;
+  const until = joined + pileFor(prize);
   people.forEach((actor, i) => jump(actor, arrivals[i] + 0.1, until));
   jump(hero, joined + 0.2, until);
   sulk(draft, { team: (1 - team) as 0 | 1, from: start + 0.4, vary, party: middle });
@@ -131,5 +133,13 @@ export const chaseHero = (
     { t: joined + 3, kind: "crowd", subject: null },
     { t: joined + 5.4, kind: "gathering", subject: null, focus: middle },
   ]);
+  showOn(draft, {
+    prize,
+    from: joined + 10,
+    until: joined + seconds,
+    middle,
+    hero: hero.track.role,
+    team,
+  });
   return joined;
 };

@@ -6,9 +6,6 @@ import type { ActorDraft } from "../actorDraft";
 import type { ScriptDraft } from "../scriptDraft";
 import { goIn } from "./teammates";
 
-export const TEAM_SIZE = 11;
-/** Seconds they jump up and down together. */
-export const PILE = 14;
 /** As fast as people come out of a dugout when the game is won. */
 export const FLOOD = 6;
 /** Seconds after the news that the picture goes to the dugout. */

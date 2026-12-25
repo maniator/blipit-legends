@@ -1,4 +1,4 @@
-import type { TimeOfDay } from "@blipit/league";
+import type { SeriesStakes, TimeOfDay } from "@blipit/league";
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
@@ -164,6 +164,8 @@ export interface State {
   weather: Weather | null;
   /** When the game is played. Absent in saves from before games had a time of their own. */
   timeOfDay?: TimeOfDay;
+  /** How the playoff series stood before this game. Absent in any other game and in older saves. */
+  series?: SeriesStakes;
   /** The most recent ball in play, or null before the first one. */
   lastBattedBall: BattedBallRecord | null;
   /** Every fielding error in the game. The scoreboard's E column counts these. */

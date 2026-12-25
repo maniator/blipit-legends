@@ -1,4 +1,4 @@
-import type { TimeOfDay } from "@blipit/league";
+import type { SeriesStakes, TimeOfDay } from "@blipit/league";
 import { peekSeed } from "@shared/utils/rng";
 
 import type { GameUmpires } from "../../umpires/types";
@@ -44,6 +44,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
             startingPitcherIdx?: [number | null, number | null];
             umpires?: GameUmpires;
             timeOfDay?: TimeOfDay;
+            series?: SeriesStakes;
             /** Set when a game starts again, so that its stats still count once. */
             gameInstanceId?: string;
           };
@@ -151,6 +152,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         weather: weatherForSeed(peekSeed()),
         umpires: p.umpires,
         timeOfDay: p.timeOfDay,
+        series: p.series,
       };
     }
     default:

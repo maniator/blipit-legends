@@ -72,6 +72,7 @@ export {
   type PitcherRest,
   type SeasonValues,
 } from "./seasonValues";
+export { type SeriesStakes, seriesStakesOf, wonWith } from "./seriesStakes";
 export { deriveStandings, type TitleRace, titleRace } from "./standings";
 export { type GameKind, type StoredGames, type TeamGame, teamGames } from "./teamGames";
 export { scheduledTimeOfDay, type TimeOfDay } from "./timeOfDay";

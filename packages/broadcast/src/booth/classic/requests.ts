@@ -3,6 +3,7 @@ import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
+import { prizeOf } from "../../timeline/celebration/party";
 import { significanceOf } from "../../timeline/significance";
 import { directionOf } from "../../timeline/toward";
 import type { BoothRequest } from "../types";
@@ -21,6 +22,8 @@ const SECONDS = {
   /** With a commercial in it, so that the score and the next hitter are still told. */
   sponsored_break: 16,
   final: 14,
+  /** After a series or a title, for what the two have saved up for it. */
+  series_final: 24,
   /** Jim's turn: a word on a play, or some talk between two pitches. */
   aftermath: 6,
   between_pitches: 12,
@@ -103,7 +106,9 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
     },
     ...(hasReaction(event) ? [at("aftermath")] : []),
   ];
-  if (endsGame) return [...calls, at("final")];
+  if (endsGame) {
+    return [...calls, at("final", SECONDS[prizeOf(event) === "game" ? "final" : "series_final"])];
+  }
   // The break ends with who comes to bat.
   if (endsHalf) {
     const isStretch = after.inning === 7 && after.atBat === 1;

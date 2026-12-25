@@ -8,7 +8,8 @@ import { crossPlate, walkOn } from "./crossPlate";
 import type { Trot } from "./homeRun";
 import { sulk } from "./losers";
 import { mob } from "./mob";
-import { breakUp, clearPlate, CUT, FLOOD, PILE, recut, roar, TEAM_SIZE, waitingSpot } from "./pile";
+import { GUESTS, pileFor, prizeOf } from "./party";
+import { breakUp, clearPlate, CUT, FLOOD, recut, roar, waitingSpot } from "./pile";
 import { callOut, quirks, runOut, sideOf } from "./teammates";
 
 /** Seconds before the plate that a hitter who has won it throws an arm up. */
@@ -22,13 +23,14 @@ export const pileAtPlate = (
   const team = event.battingTeam;
   const side = sideOf(team);
   const vary = quirks(event, "walk-off");
+  const prize = prizeOf(event);
   const hero = draft.get("batter");
   // Just past the plate, so that he treads on it and runs on into their arms.
   const middle: GroundPoint = [0.7, 0.8];
   const deck = draft.actors.get("on_deck");
   // Whoever was up next throws his bat aside while everybody watches the ball.
   if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
-  const mates = callOut(draft, event, { team, stage, count: TEAM_SIZE });
+  const mates = callOut(draft, event, { team, stage, count: GUESTS[prize] });
   const waiting = draft.revealAt + 1;
   const first = [...(deck ? [{ actor: deck, home: waiting, past: waiting }] : []), ...runners];
   const count = first.length + mates.length;
@@ -57,7 +59,7 @@ export const pileAtPlate = (
   // An arm goes up as he comes down the line.
   hero.reach("throwing", touch - RAISED, null, 0.8, "high_five");
   draft.plateAt = touch;
-  const until = touch + PILE;
+  const until = touch + pileFor(prize);
   const people = [...first.map(({ actor }) => actor), ...mates];
   mob([hero], people, { middle, from: touch, until });
   breakUp([...people, hero], until);

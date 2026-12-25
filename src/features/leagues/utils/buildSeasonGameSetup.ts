@@ -10,9 +10,11 @@
  */
 import {
   BODY_WEIGHT_RULESET,
+  isPlayoffGame,
   MEASUREMENT_EFFECTS_RULESET,
   resolveRole,
   scheduledTimeOfDay,
+  seriesStakesOf,
 } from "@blipit/league";
 import {
   customTeamToBenchRoster,
@@ -117,6 +119,14 @@ export async function buildSeasonGameSetup(
     }
   }
   const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();
+  // From the disk, because the game before this one may have ended in another tab.
+  const series = isPlayoffGame(game)
+    ? seriesStakesOf(
+        game,
+        await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: game.seasonId }),
+        { playoffFormat: seasonDoc?.playoffFormat },
+      )
+    : null;
 
   return {
     homeTeam: homeSeasonTeam.customTeamId,
@@ -134,6 +144,7 @@ export async function buildSeasonGameSetup(
     seasonGameId: game.id,
     timeOfDay: scheduledTimeOfDay(game.derivedSeed),
     umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
+    ...(series && { series }),
     playerOverrides: {
       away: awayPlayers,
       home: homePlayers,

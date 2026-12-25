@@ -2,6 +2,7 @@ import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "../types"
 import type { BanterDirector } from "./banter/director";
 import type { Deck } from "./deck";
 import type { BoothMemory } from "./memory";
+import type { SeriesCall } from "./seriesWin";
 
 /** Where the pitch crossed, when the presentation knows. Without it the booth never says. */
 export type PitchSpot = "low" | "high" | "inside" | "outside" | "middle";
@@ -17,6 +18,8 @@ export interface Booth {
   available: number;
   /** The play whose catch has been called, while a runner was still on his way. */
   caught: number | null;
+  /** This game has just won a series, and how that is told. */
+  seriesWon: SeriesCall | null;
   /** The last play was called with the number of outs in it. */
   outsTold: boolean;
   /** The outs are told by what follows, so the play leaves them out. */

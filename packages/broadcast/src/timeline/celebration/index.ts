@@ -9,6 +9,8 @@ import { chaseHero } from "./chase";
 import { makeRoom } from "./elbowRoom";
 import type { Trot } from "./homeRun";
 import { welcomeHome } from "./homeRun";
+import { mobTheMound } from "./mound";
+import { PARTY, prizeOf, showOn } from "./party";
 import { recut } from "./pile";
 import { sideOf } from "./teammates";
 import { pileAtPlate, showPile } from "./walkOff";
@@ -56,8 +58,8 @@ export const celebrateHomeRun = (
   return end;
 };
 
-/** Seconds we stay with a team that has just won it at bat, once everybody has reached the hero. */
-const PARTY = { realistic: 10, brisk: 5, fast: 2 } as const;
+/** Seconds from the last out until the booth goes on talking. */
+const QUIET = { series: 9, title: 11 } as const;
 /** No picture is shorter than this just because the broadcast is about to end. */
 const GLANCE = 1.2;
 
@@ -78,12 +80,21 @@ export const celebrateWin = (
   const from = draft.revealAt;
   // A fast broadcast doesn't wait for the trot: it leaves the team waiting at the plate.
   const trotting = homer && pacing !== "fast";
+  const prize = prizeOf(event);
+  const seconds = PARTY[prize][pacing];
   let end: number;
   if (homer) {
     showPile(draft, sideOf(winner), trotting);
-    end = trotting ? draft.plateAt + PARTY[pacing] : over + 1;
-  } else if (walkOff) end = chaseHero(draft, event, stage) + PARTY[pacing];
-  else {
+    end = trotting ? draft.plateAt + seconds : over + 1;
+    if (trotting) {
+      const [middle, home] = [[sideOf(winner) * 0.5, -0.5] as const, draft.plateAt];
+      showOn(draft, { prize, from: home + 10, until: end, middle, hero: "batter", team: winner });
+    }
+  } else if (walkOff) end = chaseHero(draft, event, { stage, prize, seconds }) + seconds;
+  else if (prize !== "game") {
+    standUp(draft);
+    end = mobTheMound(draft, event, { stage, prize, seconds }) + seconds;
+  } else {
     standUp(draft);
     const { shaken, meet, through } = winningLine(draft, event, stage);
     end = { realistic: through + 1, brisk: meet + 4, fast: shaken + 0.5 }[pacing];
@@ -112,6 +123,8 @@ export const celebrateWin = (
   // After a home run it is not over until he has touched the plate.
   const won = trotting ? draft.plateAt - 2 : from;
   draft.cue({ t: Math.min(won + 4, end - 0.5), kind: "organ", piece: music, maxDuration: 30 });
-  draft.cue({ t: Math.min(won + 6, end), kind: "booth", beat: "final" });
+  // The call of a title is let sink in, with nothing but the crowd. A home run has had its trot.
+  const quiet = pacing === "fast" || prize === "game" ? 6 : homer ? 2.6 : QUIET[prize];
+  draft.cue({ t: Math.min(won + quiet, end), kind: "booth", beat: "final" });
   return end + (pacing === "realistic" ? 3 : 1);
 };
