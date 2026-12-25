@@ -256,7 +256,7 @@ describe("catches, dives and tag-ups over whole games", () => {
           const [x, , z] = toWorld(root, scale, solePoint(pose, "l"));
           return distance([x, z], bag);
         };
-        for (let t = waits.t0 + 0.3; t <= caught; t += 0.1) expect(foot(t), id).toBeLessThan(0.25);
+        for (let t = waits.t0 + 0.3; t <= caught; t += 0.1) expect(foot(t), id).toBeLessThan(0.22);
         expect(distance(sampleRoot(track, caught + 2).at, bag), id).toBeGreaterThan(7);
         // Seen on the way, not only at the end.
         const cuts = script.shots.filter((s) => s.kind === "runner" && s.subject === role);
