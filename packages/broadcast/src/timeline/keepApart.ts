@@ -90,10 +90,9 @@ const EVENS_OUT = 0.1;
 const evenOut = (track: ActorDraft["track"], usual: readonly PathKey[]): void => {
   const { path } = track;
   if (path === usual) return;
-  const aside = path.map(({ at }, i): GroundPoint => [
-    at[0] - usual[i].at[0],
-    at[1] - usual[i].at[1],
-  ]);
+  const aside = path.map(
+    ({ at }, i): GroundPoint => [at[0] - usual[i].at[0], at[1] - usual[i].at[1]],
+  );
   track.path = path.map((key, i) => {
     const total: [number, number, number] = [0, 0, 0];
     const add = (j: number): boolean => {
