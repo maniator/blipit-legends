@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "@blipit/league";
 import type { Hit } from "@shared/constants/hitTypes";
 import type * as React from "react";
 
@@ -161,6 +162,8 @@ export interface State {
    * Null in saves from before games had weather, which play on in neutral conditions.
    */
   weather: Weather | null;
+  /** When the game is played. Absent in saves from before games had a time of their own. */
+  timeOfDay?: TimeOfDay;
   /** The most recent ball in play, or null before the first one. */
   lastBattedBall: BattedBallRecord | null;
   /** Every fielding error in the game. The scoreboard's E column counts these. */

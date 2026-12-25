@@ -72,6 +72,7 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
 const playedGame: GameBreakdown = {
   playoffGame: null,
   gameDay: 2,
+  timeOfDay: "sunset",
   innings: 9,
   lineScore: [
     [0, 0, 0, 1, 0, 0, 0, 0, 0],
@@ -130,7 +131,7 @@ describe("SeasonGamePage", () => {
     open(playedGame);
     expect(useGameBreakdown).toHaveBeenCalledWith("sg_1");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("AWY Club @ HOM Club");
-    expect(screen.getByText("Day 3 · Final")).toBeInTheDocument();
+    expect(screen.getByText("Day 3 · Final · Sunset game")).toBeInTheDocument();
     const [, away, home] = within(
       screen.getByRole("table", { name: "Runs by inning" }),
     ).getAllByRole("row");
@@ -224,7 +225,7 @@ describe("SeasonGamePage", () => {
 
   it("says how many innings an extra-inning game took", () => {
     open({ ...playedGame, innings: 11 });
-    expect(screen.getByText("Day 3 · Final (11)")).toBeInTheDocument();
+    expect(screen.getByText("Day 3 · Final (11) · Sunset game")).toBeInTheDocument();
   });
 
   it.each([

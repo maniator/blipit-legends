@@ -5,6 +5,7 @@ import { isEyesRole } from "@blipit/scene3d/renderer/eyes/roles";
 import type { SeatChoice } from "@blipit/scene3d/renderer/seat/seats";
 import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
 import type { Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
+import { isTimeOfDay } from "@shared/utils/timeOfDay";
 import { useLocalStorage } from "usehooks-ts";
 
 import type { AudioChannel } from "../audio/types";
@@ -32,6 +33,7 @@ export interface BroadcastSettings {
   /** Slow-motion replays of big plays without being asked. */
   replays: boolean;
   quality: QualityChoice;
+  /** For games saved before they had a time of their own. Nothing changes it any more. */
   timeOfDay: TimeOfDay;
   commentary: CommentaryStyle;
   studioVoices: VoiceChoice;
@@ -75,12 +77,6 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
   { value: "ultra", label: "Ultra (full resolution)" },
-];
-
-export const TIME_OPTIONS: Option<TimeOfDay>[] = [
-  { value: "day", label: "Day" },
-  { value: "sunset", label: "Sunset" },
-  { value: "night", label: "Night" },
 ];
 
 const COMMENTARY_OPTIONS: Option<CommentaryStyle>[] = [
@@ -163,7 +159,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
     replays: flag(source.replays, defaults.replays),
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
-    timeOfDay: pick(TIME_OPTIONS, source.timeOfDay, defaults.timeOfDay),
+    timeOfDay: isTimeOfDay(source.timeOfDay) ? source.timeOfDay : defaults.timeOfDay,
     commentary: pick(COMMENTARY_OPTIONS, source.commentary, defaults.commentary),
     studioVoices:
       VOICE_CHOICES.find((choice) => choice === source.studioVoices) ?? defaults.studioVoices,
@@ -188,6 +184,12 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
 /** What the mixer should play for a channel right now. */
 export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChannel): number =>
   settings.muted[channel] ? 0 : settings.volumes[channel];
+
+/** The game says when it is played. The setting is left for games saved before they had a time. */
+export const timeOfDayOf = (
+  game: { timeOfDay?: TimeOfDay },
+  settings: Pick<BroadcastSettings, "timeOfDay">,
+): TimeOfDay => game.timeOfDay ?? settings.timeOfDay;
 
 /** "Off" is the commentary channel muted, so this and the volume control always agree. */
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
