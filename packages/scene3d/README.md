@@ -18,7 +18,7 @@ When someone breaks into a run with a foot in the air, that foot swings on until
 | `src/renderer/cameras`    | Television cameras. `seat/` is a fan's view and `eyes/` a player's                                                |
 | `src/renderer/finish`     | What a camera does to a picture: blur, exposure, color                                                            |
 | `src/renderer/scene`      | The ball, close-ups for the big screen, and getting everything ready                                              |
-| `src/bigscreen`           | The shows on the big screen                                                                                       |
+| `src/bigscreen`           | The shows and the joke commercials on the big screen                                                              |
 | `public/broadcast`        | Models and pictures, served at `/broadcast/…`                                                                     |
 | `scripts`                 | What the models, pictures and recorded movements are built with. `characters/` and `ballpark/*` have READMEs      |
 

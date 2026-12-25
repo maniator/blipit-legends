@@ -9,7 +9,16 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The home team's is on the first-base side, in front of its dugout, and Blipit's on the third-base side. They are 7.2 m wide, stand upright toward the infield, and keep off the plate's dirt, the on-deck circles, the coaches' boxes, the runner's lane and the warning track (`field/logos.test.ts`).
 - The ground's shader paints them, so they take the park's light at every time of day, and the mowing shows through. One texture for both, 512 to 2048 pixels wide by picture quality, drawn at run time (`fieldLogos.ts`); nothing is downloaded. A team that isn't saved any more gets its letters on a disc.
 - The pitching camera's picture is too narrow to show them, as on television. They show from behind the plate, from the seats, on plays and in the wide views.
-- Checked by drawing the ground's real shader alone in software. Not yet seen with the stands and players, and not tried on real phones.
+- Checked by drawing the ground's real shader alone in software, and then in a game on the pull request's preview, in Chrome on a Windows PC: right by day, at sunset and at night, with the stands and players. Not tried on real phones.
+
+## 2026-12-23 — Joke commercials on the big screen
+
+The six commercials that the announcers read between innings now have a picture on the big screen: `packages/scene3d/src/bigscreen/commercials`. Each is one function of the time and of three beats (when the question, the answer and the joke come), so pausing and seeking just work and the picture lands on the words whatever the recording's length. The feed's `commercialLine` carries those beats from the voice; without it the screen starts two seconds into the break and keeps its own time.
+
+- One is up only in the break, for about ten seconds, at realistic and brisk pacing, and never in a break with a race or a cap game.
+- Nothing flashes: over all of them the whole picture's brightness never changes by more than a tenth between two frames.
+- Viewers who want less movement get one still picture, from before the joke.
+- Everything is drawn in code, nothing is downloaded.
 
 ## 2026-12-22 — The studio's own signs
 
