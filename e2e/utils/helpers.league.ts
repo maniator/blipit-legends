@@ -58,11 +58,26 @@ export async function createAutogenSeason(
   await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 15_000 });
 }
 
+/** The buttons of the window about short rosters that start the season. */
+export type ShortRostersAnswer = "Play as is" | "Fill every roster";
+
+/** Answers the window that comes before a season with teams of fewer than 26 players. */
+export async function answerShortRosters(page: Page, answer: ShortRostersAnswer): Promise<void> {
+  const question = page.getByTestId("short-rosters");
+  const button = question.getByRole("button", { name: answer });
+  await expect(question).toBeVisible({ timeout: 15_000 });
+  // The window ignores taps in its first moment, so that a double tap on Start doesn't answer it.
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 1_000 });
+    await expect(question).toBeHidden({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 /**
- * Imports fixture teams, then creates a mixed-mode managed season via the
- * wizard, landing on the season home page with a user-managed team set.
+ * Imports fixture teams, sets up a mixed-mode league with one of them, managed by the player, and
+ * presses Create League. The team has ten players, so the window about short rosters comes next.
  */
-export async function createMixedManagedSeason(
+export async function startMixedLeague(
   page: Page,
   { name }: { name?: string } = {},
 ): Promise<void> {
@@ -101,7 +116,15 @@ export async function createMixedManagedSeason(
 
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
+}
 
+/** The same, and answers that window. Lands on the season home page with a managed team. */
+export async function createMixedManagedSeason(
+  page: Page,
+  { name, rosters = "Play as is" }: { name?: string; rosters?: ShortRostersAnswer } = {},
+): Promise<void> {
+  await startMixedLeague(page, { name });
+  await answerShortRosters(page, rosters);
   await expect(page).toHaveURL(/\/leagues\/[^/]+$/, { timeout: 20_000 });
   await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 15_000 });
 }
