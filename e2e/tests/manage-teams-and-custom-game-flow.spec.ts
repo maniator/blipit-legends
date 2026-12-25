@@ -49,7 +49,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("custom-team-name-input").fill("Test City Rockets");
 
     // Save
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
 
     // Should return to list and show the new team
     await expect(page.getByTestId("custom-team-list")).toBeVisible({ timeout: 15_000 });
@@ -62,7 +62,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Persistent Eagles");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Persistent Eagles")).toBeVisible({
       timeout: 15_000,
     });
@@ -105,15 +105,14 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Original Name");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Original Name")).toBeVisible({
       timeout: 15_000,
     });
 
     await page.getByTestId("custom-team-edit-button").first().click();
-    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("team-step-name").click();
     await page.getByTestId("custom-team-name-input").fill("New Name");
-    await page.getByTestId("team-editor-back").click();
     await openPlayer(page);
     await page.getByTestId("custom-team-player-name-input").fill("Renamed Rick");
     await pressSave(page);
@@ -126,7 +125,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     // Both names are still there after a reload.
     await page.reload();
     await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("team-card-name")).toContainText("New Name");
+    await expect(page.getByTestId("team-editor-title")).toContainText("New Name");
     await openPlayer(page);
     await expect(page.getByTestId("custom-team-player-name-input")).toHaveValue("Renamed Rick");
   });
@@ -246,7 +245,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Custom Away Team");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Custom Away Team")).toBeVisible({
       timeout: 15_000,
     });
@@ -272,7 +271,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Red Team");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Red Team")).toBeVisible({
       timeout: 15_000,
     });
@@ -280,7 +279,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Blue Team");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Blue Team")).toBeVisible({
       timeout: 15_000,
     });
@@ -307,7 +306,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Scarlet Hawks");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Scarlet Hawks")).toBeVisible({
       timeout: 15_000,
     });
@@ -315,7 +314,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Cobalt Wolves");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Cobalt Wolves")).toBeVisible({
       timeout: 15_000,
     });
@@ -381,7 +380,7 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Golden Foxes");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("custom-team-list").getByText("Golden Foxes")).toBeVisible({
         timeout: 15_000,
       });
@@ -389,7 +388,7 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Silver Bears");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("custom-team-list").getByText("Silver Bears")).toBeVisible({
         timeout: 15_000,
       });
@@ -449,13 +448,13 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Local Flow Home");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Local Flow Away");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       // Start an exhibition game using the teams that remain in local storage.

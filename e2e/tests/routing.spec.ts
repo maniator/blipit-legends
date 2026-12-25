@@ -15,6 +15,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  pressSave,
   resetAppState,
   saveCurrentGame,
   showEveryPitch,
@@ -195,7 +196,7 @@ test.describe("Routing — teams sub-routes", () => {
       await page.getByTestId("custom-team-name-input").fill("Deep Link Team");
 
       // Save the team and capture the edit URL from the resulting list.
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       // Click Edit on the newly created team to capture the edit URL.
@@ -210,7 +211,7 @@ test.describe("Routing — teams sub-routes", () => {
 
       // Editor must load with the team name populated (not empty).
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId("team-card-name")).toContainText("Deep Link Team", {
+      await expect(page.getByTestId("team-editor-title")).toContainText("Deep Link Team", {
         timeout: 10_000,
       });
     },

@@ -3,7 +3,7 @@
  */
 import { expect, type Locator, test } from "@playwright/test";
 
-import { openNewTeam, resetAppState } from "../utils/helpers";
+import { openNewTeam, pressSave, resetAppState } from "../utils/helpers";
 
 /** The drawing itself. The numbers of its clip paths count up with every drawing. */
 const drawingIn = async (logo: Locator) =>
@@ -38,7 +38,7 @@ test.describe("Team colors", () => {
     await expect(front.getByRole("radio", { name: "Short name" })).toBeChecked();
     await front.getByRole("radio", { name: "Big mascot" }).check();
     await stripes.getByRole("radio", { name: "Pinstripes" }).check();
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
 
     const row = page.getByTestId("custom-team-list-item").filter({ hasText: "Color Testers" });
     const logo = row.getByTestId("team-logo").locator("img");
@@ -47,7 +47,7 @@ test.describe("Team colors", () => {
     await page.reload();
     await expect.poll(() => drawingIn(logo), { timeout: 15_000 }).toBe(purpleFox);
     await row.getByTestId("custom-team-edit-button").click();
-    await page.getByTestId("team-card-look").click();
+    await page.getByTestId("team-step-look").click();
     const main = page.getByTestId("ct-color-main");
     await expect(main.getByRole("radio", { name: "Purple" })).toBeChecked();
     await page.getByTestId("look-tab-mascot").click();

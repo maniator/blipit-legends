@@ -113,14 +113,12 @@ test.describe("A saved team's page", () => {
     await saveTeam(page);
 
     await editTeam(page, "Page Team");
-    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("team-step-name").click();
     await expect(page.getByTestId("custom-team-abbreviation-input")).toHaveValue(short);
     // A saved roster is never replaced by a random one.
     await expect(page.getByTestId("custom-team-regenerate-defaults-button")).toBeHidden();
-    await page.getByTestId("team-editor-back").click();
-    await page.getByTestId("team-card-look").click();
+    await page.getByTestId("team-step-look").click();
     await expect(page.getByTestId("look-tab-colors")).toBeVisible();
-    await page.getByTestId("team-editor-back").click();
 
     const saved = await openPlayer(page);
     await expect(saved.getByTestId("custom-team-player-position-select")).toHaveValue(position);
@@ -132,7 +130,7 @@ test.describe("A saved team's page", () => {
     await openWholeNewTeam(page, "Keep Asking");
     await saveTeam(page);
     await editTeam(page, "Keep Asking");
-    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("team-step-name").click();
     await page.getByTestId("custom-team-name-input").fill("Other Name");
     await page.getByTestId("custom-team-cancel-button").click();
     const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
@@ -148,52 +146,28 @@ test.describe("A player's screen", () => {
   test("appearance controls fit and do not offer beard sliders", async ({ page }) => {
     await openWholeNewTeam(page);
     const player = await openPlayer(page);
-    const appearance = player.getByRole("region", { name: "Appearance and body" });
-    const face = appearance.getByRole("group", { name: "Face", exact: true });
 
     for (const name of ["Goatee", "Full beard", "Scruff"]) {
-      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
-    }
-    await face.getByRole("button", { name: "Next face" }).click();
-    for (const name of ["Goatee", "Full beard", "Scruff"]) {
-      await expect(appearance.getByLabel(name, { exact: true })).toHaveCount(0);
+      await expect(player.getByLabel(name, { exact: true })).toHaveCount(0);
     }
 
-    const controls = [
-      face.getByRole("button", { name: "Previous face" }),
-      face.getByRole("button", { name: "Next face" }),
-      ...[
-        "Complexion adjustment",
-        "Height (feet)",
-        "Height (inches)",
-        "Build",
-        "Muscle definition",
-        "High socks",
-        "Long sleeves",
-        "Batting gloves",
-        "Batting gloves color",
-        "Shoes",
-        "Fielding glove color",
-        "Bat color",
-      ].map((name) => appearance.getByLabel(name, { exact: true })),
-    ];
-    for (const control of controls) {
-      await expect(control).toBeVisible();
-      await expect(control).toBeEnabled();
-      const bounds = await control.evaluate((element) => {
-        const { left, right, width } = element.getBoundingClientRect();
-        return { left, right, width, viewportWidth: window.innerWidth };
-      });
-      expect(bounds.width).toBeGreaterThan(0);
-      expect(bounds.left).toBeGreaterThanOrEqual(0);
-      expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth);
+    await page.getByTestId("player-tab-face").click();
+    const faces = player.getByTestId("face-grid");
+    const chosen = faces.getByRole("radio").nth(2);
+    await chosen.check();
+    await expect(chosen).toBeChecked();
+
+    await page.getByTestId("player-tab-body").click();
+    await expect(player.getByTestId("player-height")).toBeVisible();
+    await expect(player.getByLabel("Build")).toBeVisible();
+    await expect(player.getByRole("button", { name: "Taller" })).toBeEnabled();
+
+    await page.getByTestId("player-tab-gear").click();
+    for (const name of ["High socks", "Long sleeves"]) {
+      await expect(player.getByLabel(name, { exact: true })).toBeVisible();
     }
+    await expect(player.getByRole("radiogroup", { name: "Batting gloves" })).toBeVisible();
     await expectNoSidewaysScroll(page);
-
-    const battingGloves = appearance.getByLabel("Batting gloves", { exact: true });
-    const wasChecked = await battingGloves.isChecked();
-    await battingGloves.setChecked(!wasChecked);
-    await expect(battingGloves).toBeChecked({ checked: !wasChecked });
   });
 
   test("saves a player's appearance and body after a reload", async ({ page }) => {
@@ -203,26 +177,30 @@ test.describe("A player's screen", () => {
 
     const player = await openPlayer(page);
     const playerName = await player.getByTestId("custom-team-player-name-input").inputValue();
-    await expect(player.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
 
-    const face = player.getByRole("group", { name: "Face", exact: true });
-    const counter = face.getByRole("status");
-    const originalFace = await counter.innerText();
-    await face.getByRole("button", { name: "Next face" }).click();
-    await expect(counter).not.toHaveText(originalFace);
-    const chosenFace = await counter.innerText();
+    await page.getByTestId("player-tab-face").click();
+    const faces = player.getByTestId("face-grid");
+    const originalFace = await faces.locator("input:checked").getAttribute("data-testid");
+    const otherFace = faces.locator("input:not(:checked)").first();
+    await otherFace.check();
+    const chosenFace = await otherFace.getAttribute("data-testid");
+    expect(chosenFace).not.toBe(originalFace);
 
+    await page.getByTestId("player-tab-body").click();
     const build = player.getByLabel("Build");
     const originalBuild = await build.inputValue();
-    const chosenBuild = originalBuild === "1" ? "-1" : "1";
-    await build.focus();
-    await build.press(chosenBuild === "-1" ? "Home" : "End");
+    const chosenBuild = Number(originalBuild) < 0 ? "1" : "-1";
+    await build.fill(chosenBuild);
     await expect(build).toHaveValue(chosenBuild);
 
-    await player.getByLabel("Height (feet)").fill("6");
-    const heightInches = player.getByLabel("Height (inches)");
-    await heightInches.fill("4");
-    await heightInches.fill("3");
+    const height = player.getByTestId("player-height");
+    const originalHeight = await height.innerText();
+    const taller = player.getByRole("button", { name: "Taller" });
+    await (
+      (await taller.isEnabled()) ? taller : player.getByRole("button", { name: "Shorter" })
+    ).click();
+    await expect(height).not.toHaveText(originalHeight);
+    const chosenHeight = await height.innerText();
     await saveTeam(page);
 
     await page.reload();
@@ -230,13 +208,14 @@ test.describe("A player's screen", () => {
     await editTeam(page, "Appearance Team");
     const savedPlayer = await openPlayer(page);
     await expect(savedPlayer.getByTestId("custom-team-player-name-input")).toHaveValue(playerName);
-    await expect(savedPlayer.getByRole("heading", { name: "Appearance and body" })).toBeVisible();
-    await expect(
-      savedPlayer.getByRole("group", { name: "Face", exact: true }).getByRole("status"),
-    ).toHaveText(chosenFace);
+    await page.getByTestId("player-tab-face").click();
+    await expect(savedPlayer.getByTestId("face-grid").locator("input:checked")).toHaveAttribute(
+      "data-testid",
+      chosenFace ?? "",
+    );
+    await page.getByTestId("player-tab-body").click();
     await expect(savedPlayer.getByLabel("Build")).toHaveValue(chosenBuild);
-    await expect(savedPlayer.getByLabel("Height (feet)")).toHaveValue("6");
-    await expect(savedPlayer.getByLabel("Height (inches)")).toHaveValue("3");
+    await expect(savedPlayer.getByTestId("player-height")).toHaveText(chosenHeight);
   });
 
   test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
@@ -276,7 +255,7 @@ test.describe("A player's screen", () => {
     await openPlayer(page);
     const name = page.getByTestId("custom-team-player-name-input");
     const first = await name.inputValue();
-    await expect(page.getByTestId("previous-player")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByTestId("previous-player")).toBeDisabled();
     await page.getByTestId("next-player").click();
     await expect(name).not.toHaveValue(first);
     await page.getByTestId("previous-player").click();

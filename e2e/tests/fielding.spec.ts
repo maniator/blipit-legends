@@ -43,6 +43,7 @@ test.describe("Hits and fielding", () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page.getByTestId("custom-team-save-button")).toBeVisible();
       await openPlayer(page);
+      await page.getByTestId("player-tab-ratings").click();
     };
     await openEditor();
 

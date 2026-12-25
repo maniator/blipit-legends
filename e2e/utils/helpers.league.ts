@@ -25,6 +25,24 @@ export async function advanceWizardStep(page: Page): Promise<void> {
   await expect(titleEl).not.toHaveText(titleBefore, { timeout: 10_000 });
 }
 
+/** Answers a short-roster question, then waits until the season page is up. */
+const finishCreatingSeason = async (page: Page): Promise<void> => {
+  const short = page.getByTestId("short-rosters");
+  const home = page.getByTestId("season-home");
+  await expect(short.or(home).first()).toBeVisible({ timeout: 20_000 });
+  if (await short.isVisible()) {
+    // The first tap is ignored, the same as every other question window.
+    const play = short.getByRole("button", { name: "Play as is" });
+    await expect(play).toBeVisible();
+    await expect(async () => {
+      if (await play.isVisible()) await play.click({ timeout: 1_000 });
+      await expect(play).toHaveCount(0, { timeout: 300 });
+    }).toPass({ timeout: 15_000 });
+  }
+  await expect(page).toHaveURL(/\/leagues\/(?!new$)[^/]+$/, { timeout: 20_000 });
+  await expect(home).toBeVisible({ timeout: 15_000 });
+};
+
 /**
  * Navigates to /leagues, starts an all-autogen season via the wizard, and
  * lands on the season home page. Nobody is managed unless `manage` is set.
@@ -53,9 +71,7 @@ export async function createAutogenSeason(
   await (manage ? options.first() : options.last()).check();
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
-
-  await expect(page).toHaveURL(/\/leagues\/[^/]+$/, { timeout: 20_000 });
-  await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 15_000 });
+  await finishCreatingSeason(page);
 }
 
 /**
@@ -101,9 +117,7 @@ export async function createMixedManagedSeason(
 
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
-
-  await expect(page).toHaveURL(/\/leagues\/[^/]+$/, { timeout: 20_000 });
-  await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 15_000 });
+  await finishCreatingSeason(page);
 }
 
 /**
