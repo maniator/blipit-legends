@@ -1,0 +1,393 @@
+{
+  "type": "customTeams",
+  "formatVersion": 1,
+  "exportedAt": "2026-02-27T00:00:00.000Z",
+  "payload": {
+    "teams": [
+      {
+        "id": "ct_vis_visitors",
+        "schemaVersion": 1,
+        "createdAt": "2026-02-27T00:00:00.000Z",
+        "updatedAt": "2026-02-27T00:00:00.000Z",
+        "name": "Visitors",
+        "abbreviation": "VIS",
+        "source": "custom",
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "id": "vis_b0",
+              "name": "A. Torres",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "CF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "3d70202a"
+            },
+            {
+              "id": "vis_b1",
+              "name": "B. Smith",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "RF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "8f2aff6f"
+            },
+            {
+              "id": "vis_b2",
+              "name": "C. Park",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "SS",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "526e3f09"
+            },
+            {
+              "id": "vis_b3",
+              "name": "D. Rivera",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "1B",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "02f70bbd"
+            },
+            {
+              "id": "vis_b4",
+              "name": "E. Nguyen",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "2B",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "5870c9f9"
+            },
+            {
+              "id": "vis_b5",
+              "name": "F. Castro",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "3B",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "c1f0afb2"
+            },
+            {
+              "id": "vis_b6",
+              "name": "G. Brooks",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "2a349e75"
+            },
+            {
+              "id": "vis_b7",
+              "name": "H. Ford",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "C",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "33092865"
+            },
+            {
+              "id": "vis_b8",
+              "name": "I. Diaz",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "DH",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "ccbe82af"
+            }
+          ],
+          "bench": [
+            {
+              "id": "vis_ph1",
+              "name": "J. Lee",
+              "role": "batter",
+              "batting": {
+                "contact": 56,
+                "power": 46,
+                "speed": 48,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "0203b618"
+            },
+            {
+              "id": "vis_ph2",
+              "name": "K. Patel",
+              "role": "batter",
+              "batting": {
+                "contact": 46,
+                "power": 56,
+                "speed": 48,
+                "stamina": 50
+              },
+              "position": "DH",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "ce48ea59"
+            }
+          ],
+          "pitchers": [
+            {
+              "id": "vis_p0",
+              "name": "L. Ace",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 10,
+                "speed": 30,
+                "stamina": 20
+              },
+              "pitching": {
+                "control": 52,
+                "velocity": 60,
+                "stamina": 60,
+                "movement": 35
+              },
+              "position": "SP",
+              "handedness": "R",
+              "isPitcherEligible": true,
+              "pitchingRole": "SP",
+              "sig": "a8490d99"
+            }
+          ]
+        },
+        "metadata": {},
+        "fingerprint": "e84b74ea"
+      },
+      {
+        "id": "ct_vis_locals",
+        "schemaVersion": 1,
+        "createdAt": "2026-02-27T00:00:00.000Z",
+        "updatedAt": "2026-02-27T00:00:00.000Z",
+        "name": "Locals",
+        "abbreviation": "LOC",
+        "source": "custom",
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "id": "loc_b0",
+              "name": "H0.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "C",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "ff99b5b9"
+            },
+            {
+              "id": "loc_b1",
+              "name": "H1.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "1B",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "327ab4ec"
+            },
+            {
+              "id": "loc_b2",
+              "name": "H2.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "2B",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "38eaeecf"
+            },
+            {
+              "id": "loc_b3",
+              "name": "H3.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "3B",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "755785aa"
+            },
+            {
+              "id": "loc_b4",
+              "name": "H4.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "SS",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "aaf92645"
+            },
+            {
+              "id": "loc_b5",
+              "name": "H5.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "ab775e08"
+            },
+            {
+              "id": "loc_b6",
+              "name": "H6.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "CF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "873f9d6b"
+            },
+            {
+              "id": "loc_b7",
+              "name": "H7.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "RF",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "6c8159d6"
+            },
+            {
+              "id": "loc_b8",
+              "name": "H8.Player",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "DH",
+              "handedness": "R",
+              "isBenchEligible": true,
+              "sig": "df7a9d71"
+            }
+          ],
+          "bench": [],
+          "pitchers": [
+            {
+              "id": "loc_p0",
+              "name": "M. Closer",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 10,
+                "speed": 30,
+                "stamina": 20
+              },
+              "pitching": {
+                "control": 52,
+                "velocity": 60,
+                "stamina": 60,
+                "movement": 35
+              },
+              "position": "SP",
+              "handedness": "R",
+              "isPitcherEligible": true,
+              "pitchingRole": "SP",
+              "sig": "04cdb091"
+            }
+          ]
+        },
+        "metadata": {},
+        "fingerprint": "003eeb2a"
+      }
+    ]
+  },
+  "sig": "6f115480"
+}

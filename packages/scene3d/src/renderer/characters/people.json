@@ -1,0 +1,177 @@
+[
+  {
+    "face": "sports-male-01",
+    "tone": [0.7379, 0.3712, 0.227],
+    "hair": [0.0742, 0.0395, 0.0203],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "sports-male-02",
+    "tone": [0.7011, 0.3231, 0.2051],
+    "hair": [0.0423, 0.0212, 0.0103],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "sports-male-04",
+    "tone": [0.6724, 0.305, 0.1912],
+    "hair": [0.0369, 0.0212, 0.0123],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "business-male-02",
+    "tone": [0.7084, 0.3763, 0.2232],
+    "hair": [0.007, 0.0065, 0.0048],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "business-male-03",
+    "tone": [0.7084, 0.3467, 0.2232],
+    "hair": [0.0075, 0.0056, 0.0044],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "business-male-05",
+    "tone": [0.4678, 0.2159, 0.1046],
+    "hair": [0.0212, 0.0116, 0.007],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "business-male-06",
+    "tone": [0.5711, 0.2346, 0.1413],
+    "hair": [0.0097, 0.0075, 0.0048],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "construction-male-08",
+    "tone": [0.5583, 0.2542, 0.1195],
+    "hair": [0.063, 0.0262, 0.0116],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "male-adult-01",
+    "tone": [0.5776, 0.3231, 0.2122],
+    "hair": [0.0144, 0.007, 0.0037],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-07",
+    "tone": [0.5711, 0.2582, 0.1329],
+    "hair": [0.0123, 0.0056, 0.003],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-08",
+    "tone": [0.6376, 0.3095, 0.1845],
+    "hair": [0.0409, 0.0194, 0.0103],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-10",
+    "tone": [0.7011, 0.3278, 0.1248],
+    "hair": [0.0056, 0.003, 0.0003],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-11",
+    "tone": [0.807, 0.3813, 0.2462],
+    "hair": [0.1022, 0.0395, 0.0185],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-12",
+    "tone": [0.2016, 0.0802, 0.0409],
+    "hair": [0.008, 0.007, 0.0048],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-16",
+    "tone": [0.7084, 0.3864, 0.2502],
+    "hair": [0.3515, 0.1946, 0.0953],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-20",
+    "tone": [0.5776, 0.2705, 0.1912],
+    "hair": [0.0343, 0.0137, 0.0086],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "medical-male-02",
+    "tone": [0.6654, 0.3515, 0.2195],
+    "hair": [0.0452, 0.0212, 0.0103],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "police-male-07",
+    "tone": [0.6654, 0.3325, 0.2159],
+    "hair": [0.0086, 0.006, 0.004],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "police-male-01",
+    "tone": [0.3663, 0.1559, 0.0595],
+    "hair": [0.0033, 0.0018, 0.0],
+    "veteran": false,
+    "bearded": true
+  },
+  {
+    "face": "military-male-06",
+    "tone": [0.1095, 0.0395, 0.0203],
+    "hair": [0.0086, 0.0052, 0.0037],
+    "veteran": false,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-03",
+    "tone": [0.5333, 0.2423, 0.147],
+    "hair": [0.1845, 0.0999, 0.0666],
+    "veteran": true,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-05",
+    "tone": [0.6038, 0.2664, 0.1651],
+    "hair": [0.0212, 0.0144, 0.0091],
+    "veteran": true,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-13",
+    "tone": [0.6654, 0.2918, 0.1845],
+    "hair": [0.0409, 0.016, 0.008],
+    "veteran": true,
+    "bearded": false
+  },
+  {
+    "face": "male-adult-14",
+    "tone": [0.624, 0.2747, 0.162],
+    "hair": [0.0723, 0.0307, 0.0168],
+    "veteran": true,
+    "bearded": false
+  },
+  {
+    "face": "business-male-07",
+    "tone": [0.6376, 0.2623, 0.1441],
+    "hair": [0.5089, 0.2705, 0.1683],
+    "veteran": true,
+    "bearded": false
+  }
+]

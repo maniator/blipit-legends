@@ -1,0 +1,25 @@
+{
+  "name": "@blipit/testing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared test setup and helpers for BlipIt workspaces.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "echo \"No tests in @blipit/testing\""
+  },
+  "exports": {
+    "./paths": "./src/paths.ts",
+    "./setup/react-global": "./src/setup/react-global.ts",
+    "./setup/crypto-subtle": "./src/setup/crypto-subtle.ts",
+    "./setup/setup": "./src/setup/setup.ts"
+  },
+  "dependencies": {
+    "@testing-library/jest-dom": "6.6.3",
+    "fake-indexeddb": "^6.2.5",
+    "react": "^19.2.4",
+    "rxdb": "17.7.2",
+    "rxjs": "^7.8.2"
+  }
+}

@@ -1,0 +1,106 @@
+---
+// A made-up score in the style of the real scoreboard. The caption reads it out.
+const innings = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const teams = [
+  { name: "LAK", runs: [2, 0, 1], hits: 5, errors: 0 },
+  { name: "RIV", runs: [0, 1], hits: 2, errors: 1 },
+];
+const counts = [
+  { label: "B", lit: 2, total: 3, color: "var(--help-ball)" },
+  { label: "S", lit: 1, total: 2, color: "var(--help-strike)" },
+  { label: "O", lit: 2, total: 2, color: "var(--help-out)" },
+];
+---
+
+<figure class="diagram">
+  <div aria-hidden="true" data-pagefind-ignore>
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          {innings.map((inning) => <th>{inning}</th>)}
+          <th class="total">R</th>
+          <th class="total">H</th>
+          <th class="total">E</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          teams.map(({ name, runs, hits, errors }) => (
+            <tr>
+              <th>{name}</th>
+              {innings.map((inning) => (
+                <td>{runs[inning - 1] ?? "-"}</td>
+              ))}
+              <td class="total">{runs.reduce((sum, value) => sum + value, 0)}</td>
+              <td class="total">{hits}</td>
+              <td class="total">{errors}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <div class="counts">
+      {
+        counts.map(({ label, lit, total, color }) => (
+          <span>
+            {label}
+            {Array.from({ length: total }, (_, index) => (
+              <i style={index < lit ? { background: color } : undefined} />
+            ))}
+          </span>
+        ))
+      }
+    </div>
+  </div>
+  <figcaption>
+    An example: LAK lead 3 to 1 in the third inning. The batter has two balls and one strike, and
+    there are two outs.
+  </figcaption>
+</figure>
+
+<style>
+  table {
+    display: table;
+    width: auto;
+    margin: 0 auto;
+    color: var(--help-score);
+    font-size: var(--sl-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    padding: 0.25rem 0.375rem;
+    border: none;
+    text-align: center;
+  }
+  thead th {
+    color: var(--help-score-header);
+    font-weight: 400;
+  }
+  .total {
+    color: var(--help-title);
+    font-weight: 700;
+  }
+  .counts {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    color: var(--help-score-header);
+    font-size: var(--sl-text-sm);
+  }
+  .counts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+  }
+  .counts i {
+    width: 10px;
+    height: 10px;
+    margin: 0;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 50%;
+  }
+</style>

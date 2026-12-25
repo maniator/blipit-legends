@@ -1,0 +1,23 @@
+---
+// A link to a help topic, with one of the game's icons.
+import type { IconName } from "@shared/components/Icon/shapes";
+
+import Icon from "./Icon.astro";
+
+interface Props {
+  icon: IconName;
+  title: string;
+  description: string;
+  href: string;
+}
+
+const { icon, title, description, href } = Astro.props;
+---
+
+<div class="topic-card">
+  <Icon name={icon} />
+  <div class="topic-card-text">
+    <a href={href}>{title}</a>
+    <p>{description}</p>
+  </div>
+</div>

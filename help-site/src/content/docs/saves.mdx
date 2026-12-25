@@ -1,0 +1,92 @@
+---
+title: "Saves and backups"
+description: "Where your games, teams and seasons are kept, how to back up games and teams or move them to another device, and what we measure."
+---
+
+import Icon from "../../components/Icon.astro";
+import StackedTable from "../../components/StackedTable.astro";
+import { MAX_SAVES } from "@feat/saves/storage/saveLimit";
+
+Exhibition games save themselves, but only {MAX_SAVES} are kept. Export any game you want to keep for good.
+
+## Where did my save go?
+
+:::caution[Watch out]
+Only {MAX_SAVES} saves are kept. Starting another exhibition game removes the one you haven't played for longest. The game tells you first which one that is, so you can export it.
+:::
+
+Other reasons a save might not be there:
+
+- You are in a different browser, on another device, or in a private window. Saves don't travel between them.
+- The browser's site data was cleared.
+- It was a league game. Those are kept with their season instead: [continue them from the schedule](/help/leagues/).
+- The device was full, so it couldn't be saved, or the browser erased it to make room. The game [tells you when that happens](/help/troubleshooting/#the-game-says-this-device-is-out-of-space).
+
+A removed save can only come back from a file you exported.
+
+## When games are saved
+
+- An exhibition game is saved when it starts, after every pitch, and when you go to another screen, another tab or another app.
+- If you reload the page, the game goes on from the same pitch. In 3D, a play that was still being shown counts, but is not shown again.
+- A league game is kept too. Open it from the schedule to go on.
+- If the browser or phone stops suddenly, you can lose the last pitch or two.
+- Each game has one save. If you delete it while you play, <Icon name="saves" /> **Saves** then **Save current game** puts it back.
+
+## Back up, or move to another device
+
+<StackedTable>
+
+| To keep      | Where                                                               | Press              |
+| ------------ | ------------------------------------------------------------------- | ------------------ |
+| Your teams   | [Manage Teams](/teams)                                              | ↓ Export All Teams |
+| A game       | [Load Saved Game](/saves), or <Icon name="saves" /> Saves in a game | Export             |
+| Career stats | <Icon name="saves" /> Saves in a game                               | Export history     |
+
+</StackedTable>
+
+To bring everything back:
+
+1. **[Import your teams](/teams) first.** Saves and career stats don't include them.
+2. Then import the saved game, or the career history.
+
+Seasons can't be exported.
+
+## Where everything is stored
+
+Teams, saves, seasons and stats live only in this browser, on this device. There is no account to sign in to and nothing to sync. Clearing the site's data erases all of it.
+
+## Privacy
+
+Your teams, saves, seasons and stats stay on your device. We use PostHog and Vercel Analytics to see how the game is used:
+
+- which pages and views people open, and whether they follow a link to our studio's site
+- when games start and finish, and whether Manager Mode or 3D is on
+- how long games run in front of them, whether a game gets stuck, and how many of the manager's questions they answer
+- when leagues start, finish or are given up, how big they are, how far they got, and whether they have the player's own teams or a team they manage
+- when a team is saved, and when a save can't be opened, imported or exported
+- how long they watch in 3D, which plays they skip or replay, and whether 3D and the announcer voices run well on their device
+- which settings they choose
+- when something breaks: the kind of error and where in our code it happened
+- which version of the game you have
+- whether BlipIt is installed as an app
+- when your device has no space left: what couldn't be saved, and roughly how much space BlipIt uses
+- the kind of device, browser and system, the country, and the site or link you came from
+
+We use no cookies, and we never send player names, team names or saved games. If your browser asks sites not to track you, PostHog gets nothing.
+
+### Screen recording
+
+The [home screen](/) asks once whether we may record how you use BlipIt. We record nothing unless you choose **OK**. Then:
+
+- we keep a random ID on your device, so we can tell that you came back
+- we record your screen in BlipIt, and where you tap, click and scroll, to find what goes wrong
+- names and what you type are replaced by stars before anything leaves your device, and the 3D picture is left out. Numbers of up to three digits, such as scores, stay readable
+- PostHog stores the recordings for us
+
+To stop, choose **Change** at the bottom of the home screen, then **No thanks**. That also removes the ID. We ask again after 180 days. If you are under 16, please choose **No thanks**.
+
+## Read next
+
+- [Fix a problem](/help/troubleshooting/)
+- [Teams and players](/help/teams/)
+- [League Mode](/help/leagues/)

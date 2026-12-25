@@ -1,0 +1,1296 @@
+# What each story is: _bmad-output/planning-artifacts/epics.md
+# Epic status: backlog, in-progress, done
+# Story status: backlog, ready-for-dev, in-progress (draft pull request or branch),
+#   review (pull request ready for review), done (merged to master)
+# Retrospective status: optional, done
+# Set a story to done only after the merge, not after a clean code review,
+#   or when it is closed on purpose and the description says so.
+# A description that starts with PAUSED or LATER says the work is set aside, and until when.
+#   Skip those when picking what to do next, whatever their status.
+# Priority, on unfinished stories only: P1 now, P2 next, P3 later
+# "After 12.6" means after story 12.6. "In batch 377" means it merges with pull request 377.
+#   Its own pull request may then show as closed, so check the files on master.
+# Draft or ready changes often; GitHub has the latest state of each pull request.
+generated: "2026-05-11T18:47:41.946Z"
+last_updated: "2026-12-22T14:35:00.000Z"
+project: blipit-legends
+project_key: BL
+tracking_system: github
+story_location: "_bmad-output/implementation-artifacts"
+
+development_status:
+  epic-1:
+    status: done
+    description: "F1 — Theme Audit, Style Guide, CI Guardrail"
+
+  epic-2:
+    status: done
+    description: "F3 — Touch Target Hit Expansion"
+
+  epic-3:
+    status: done
+    description: "F6 Tier 1 — High-Impact Contrast Token Bumps"
+
+  epic-4:
+    status: done
+    description: "F9 — League Entry-State Regression Guard"
+
+  epic-5:
+    status: done
+    description: "F10 — lang Attribute Regression Guard"
+
+  1-1-f1-theme-audit:
+    status: done
+    description: "Story 1.1: Audit artifacts committed to _bmad-output/planning-artifacts/accessibility-ux-sprint/audit-results/"
+
+  1-2-f1-style-guide-rewrite:
+    status: done
+    description: "Story 1.2: docs/style-guide.md rewritten; all hexes reference src/shared/theme.ts tokens; H1 updated to BlipIt Legends"
+
+  1-3-f1-ci-guardrail:
+    status: done
+    description: "Story 1.3: scripts/check-style-guide-drift.ts + fixture tests + yarn check:style-guide wired into yarn lint"
+
+  2-1-f3-touch-targets:
+    status: done
+    description: "Story 2.1: ::before hit-area expansion on HelpButton, modal close buttons, and SaveSlot ActionBtns; unit + E2E coverage; overlap guard (spacing.md 12px for 6px insets)"
+
+  3-1-f6-tier1-contrast:
+    status: done
+    description: "Story 3.1: textHint, textNavFaint, textScoreDim, Th color, scoreboard numerics bumped to WCAG thresholds; contrast guard tests; evidence artifact committed"
+
+  4-1-f9-league-regression-guard:
+    status: done
+    description: "Story 4.1: HomeScreen.test.tsx covers idle (home-browse-leagues-button) and active (home-continue-season-button) states; home.spec.ts E2E guard added"
+
+  5-1-f10-lang-guard:
+    status: done
+    description: "Story 5.1: indexHtmlLang.test.ts guards <html lang=en>; regex uses /<html[^>]*\\slang=\"en\"/i to handle any attribute order"
+
+  sprint-1-retrospective:
+    status: done
+    description: "Sprint 1 retrospective — completed; artifact at _bmad-output/implementation-artifacts/sprint-1-retro-2026-05-11.md"
+
+  # Sprint 1 next-steps (retro action items)
+
+  sprint-1-next-steps-a1:
+    status: done
+    description: "A1: 'gap ≥ 2× inset' rule documented in docs/style-guide.md touch-target section"
+
+  sprint-1-next-steps-a2:
+    status: done
+    description: "A2: Responsive CSS assertion guidance added to docs/e2e-testing.md (use mobile/minimum breakpoint value)"
+
+  sprint-1-next-steps-a3:
+    status: done
+    description: "A3: 04-implementation-notes.md sketch values annotated with 'verify neighbor gap before using' warning"
+
+  sprint-1-next-steps-a4:
+    status: done
+    description: "A4: Sprint 2 story files created (6.1–10.1) in _bmad-output/implementation-artifacts/"
+
+  sprint-1-next-steps-a5:
+    status: done
+    description: "A5: Buck F5 BSO sign-off artifact created at _bmad-output/implementation-artifacts/buck-f5-bso-signoff.md"
+
+  # Sprint 2 (stories 6.1 to 9.1 shipped in PR 263, merged 2026-05-12)
+
+  epic-6:
+    status: done
+    description: "F5 — BSO Color-Only Information (Sprint 2)"
+
+  epic-7:
+    status: done
+    description: "F2 — Logo PNG with srcset (Sprint 2)"
+
+  epic-8:
+    status: done
+    description: "F4 — Font Size Minimum Bump (Sprint 2)"
+
+  epic-9:
+    status: done
+    description: "F6 Tier 2 — Secondary Metadata Contrast (Sprint 2)"
+
+  epic-10:
+    status: in-progress
+    description: "F8 — Focus Indicator Audit (Sprint 2)"
+
+  6-1-f5-bso-accessibility:
+    status: done
+    description: "Story 6.1: CVD dot border and screen reader text; the visible text label was removed on purpose after review. PR 263"
+
+  7-1-f2-logo-png-srcset:
+    status: done
+    description: "Story 7.1: Logo served as PNG with srcset. The new vector logo is story 21.7. PR 263"
+
+  8-1-f4-font-size-minimum:
+    status: done
+    description: "Story 8.1: xs, tiny and sm tokens are all 12px. PR 263"
+
+  9-1-f6-tier2-contrast:
+    status: done
+    description: "Story 9.1: textDimmer and textNavMid raised to WCAG AA, with guard tests. PR 263"
+
+  10-1-f8-focus-ring-audit:
+    status: ready-for-dev
+    priority: P2
+    description: "Story 10.1: Not part of PR 263. Many controls have :focus-visible styles, but the audit, its evidence and a keyboard test were never done"
+
+  sprint-2-retrospective:
+    status: optional
+    description: "Sprint 2 retrospective: after story 10.1"
+
+  epic-11:
+    status: done
+    description: "3D Broadcast (Beta)"
+
+  11-1-3d-broadcast-on-master:
+    status: done
+    description: "Story 11.1: PR 273. Merged 2026-12-21"
+
+  epic-11-retrospective:
+    status: optional
+    description: "Epic 11 retrospective"
+
+  epic-12:
+    status: in-progress
+    description: "Players who look and move like ballplayers"
+
+  12-1-recorded-running:
+    status: done
+    description: "Story 12.1: PR 306"
+
+  12-2-faces-height-and-build:
+    status: done
+    description: "Story 12.2: PR 309, merged through 373"
+
+  12-3-uniforms-gloves-and-dirt:
+    status: done
+    description: "Story 12.3: PR 333, merged through 377"
+
+  12-4-ballplayer-habits:
+    status: done
+    description: "Story 12.4: PR 326, merged through 365"
+
+  12-5-pitching-catching-and-fielding-movement:
+    status: done
+    description: "Story 12.5: PR 332"
+
+  12-6-home-run-walk-off-and-win-celebrations:
+    status: done
+    description: "Story 12.6: PR 323, merged through 365"
+
+  12-7-restage-the-turn-at-home-plate-after-a-grand-slam:
+    status: done
+    description: "Story 12.7: In PR 323"
+
+  12-8-dirt-that-lasts:
+    status: backlog
+    priority: P2
+    description: "Story 12.8: Can start"
+
+  12-9-left-handers-wear-the-glove-on-the-right-hand:
+    status: done
+    description: "Story 12.9: PR 455"
+
+  12-10-measured-batting-swing:
+    status: done
+    description: "Story 12.10: PR 385"
+
+  12-11-nobody-walks-through-anybody:
+    status: done
+    description: "Story 12.11: PRs 378 and 381, merged through 384, and PR 392"
+
+  12-12-slides-dives-and-umpire-signals:
+    status: done
+    description: "Story 12.12: PRs 369 and 353"
+
+  12-13-hands-hips-and-grip-look-right:
+    status: done
+    description: "Story 12.13: PRs 391, 397, 388 and 446"
+
+  12-14-a-catchers-mitt-that-looks-like-one:
+    status: done
+    description: "Story 12.14: PR 467"
+
+  12-15-feet-follow-the-leg-in-slides-and-dives:
+    status: done
+    description: "Story 12.15: PR 406"
+
+  12-16-nobody-overlaps-in-ordinary-plays:
+    status: done
+    description: "Story 12.16: PR 402"
+
+  12-17-players-built-like-athletes:
+    status: done
+    description: "Story 12.17: PR 434"
+
+  12-18-the-ear-guard-faces-the-pitcher:
+    status: done
+    description: "Story 12.18: PR 446"
+
+  12-19-names-on-the-coaches-shirts:
+    status: done
+    description: "Story 12.19: PR 416"
+
+  12-20-dives-catches-at-the-wall-and-tag-ups:
+    status: done
+    description: "Story 12.20: PR 447"
+
+  12-26-pitchers-and-fielders-move-like-the-professionals:
+    status: done
+    description: "Story 12.26: PR 488"
+
+  12-27-nobody-vanishes-between-innings:
+    status: in-progress
+    priority: P1
+    description: "Story 12.27: PR 490, a draft"
+
+  12-28-more-reactions-to-a-hit-by-pitch:
+    status: done
+    description: "Story 12.28: PR 505"
+
+  12-29-the-ball-flies-and-is-held-like-a-real-one:
+    status: in-progress
+    priority: P1
+    description: "PAUSED for the night of 2026-12-22. Branch claude/ball-flight-grips-1797987126781, tests and reviews are left. Story 12.29"
+
+  12-30-every-pitcher-has-a-form-of-his-own:
+    status: backlog
+    priority: P2
+    description: "Story 12.30: After the movement work that is waiting"
+
+  12-31-runners-stay-on-their-base:
+    status: backlog
+    priority: P1
+    description: "Story 12.31: First in the movement work"
+
+  12-21-the-league-mark-on-every-uniform:
+    status: done
+    description: "Story 12.21: PR 427"
+
+  12-22-baseball-pants-that-look-sewn:
+    status: done
+    description: "Story 12.22: PR 482"
+
+  12-24-catchers-who-give-signs:
+    status: in-progress
+    priority: P1
+    description: "Story 12.24: Being built"
+
+  12-25-a-run-that-looks-like-a-sprint:
+    status: done
+    description: "Story 12.25: PR 509"
+
+  12-23-a-look-that-is-a-players-own-for-good:
+    status: done
+    description: "Story 12.23: PR 508"
+
+  epic-12-retrospective:
+    status: optional
+    description: "Epic 12 retrospective"
+
+  epic-13:
+    status: in-progress
+    description: "A ballpark and picture that pass for television"
+
+  13-1-big-screen-livelier-fans-and-a-worn-park:
+    status: done
+    description: "Story 13.1: PR 308"
+
+  13-2-real-clapping-and-cheers:
+    status: done
+    description: "Story 13.2: PR 304"
+
+  13-3-television-picture:
+    status: done
+    description: "Story 13.3: PR 324"
+
+  13-4-tv-cameras-and-automatic-replays:
+    status: done
+    description: "Story 13.4: PR 329"
+
+  13-5-brighter-night-games-on-low-quality:
+    status: done
+    description: "Story 13.5: Fixed by an earlier batch; filmed and closed 2026-12-22"
+
+  13-6-see-every-slide-and-the-big-screen-after-home-runs:
+    status: done
+    description: "Story 13.6: PR 382"
+
+  13-7-closer-shots-of-faces-habits-and-warm-ups:
+    status: backlog
+    priority: P2
+    description: "Story 13.7: 13.6 is in, so it can start"
+
+  13-8-relievers-in-the-bullpen:
+    status: done
+    description: "Story 13.8: PR 449"
+
+  13-9-photo-booth-for-3d-changes:
+    status: done
+    description: "Story 13.9: PR 423"
+
+  13-10-second-television-test:
+    status: backlog
+    priority: P2
+    description: "Story 13.10: 12.13 and 13.6 are in, so it can start"
+
+  13-11-the-crowd-never-gives-a-play-away:
+    status: backlog
+    priority: P1
+    description: "Story 13.11: Small; gives away results today"
+
+  13-12-fans-you-can-sit-next-to:
+    status: done
+    description: "Story 13.12: In batch PR 459. The frame rate on a real phone is part of 15.7"
+
+  13-13-the-big-screen-stays-smooth-from-a-seat:
+    status: done
+    description: "Story 13.13: PR 407. The check on a real phone is part of 15.7"
+
+  13-14-see-the-game-through-a-players-or-umpires-eyes:
+    status: done
+    description: "Story 13.14: PR 422. How smooth and comfortable it is on a real phone is part of 15.7"
+
+  13-15-railings-wherever-a-fan-could-fall:
+    status: done
+    description: "Story 13.15: PR 415"
+
+  13-16-a-seat-of-your-own-and-binoculars:
+    status: done
+    description: "Story 13.16: In batch PR 459"
+
+  13-17-the-station-logo-on-replays-like-real-tv:
+    status: done
+    description: "Story 13.17: PR 442"
+
+  13-18-full-dugouts-in-replays:
+    status: done
+    description: "Story 13.18: PR 501"
+
+  13-19-a-real-baseball:
+    status: done
+    description: "Story 13.19: PR 507"
+
+  13-20-signs-around-the-park:
+    status: done
+    description: "Story 13.20: PR 522"
+
+  13-21-ads-that-move-on-the-big-screen:
+    status: in-progress
+    priority: P1
+    description: "Story 13.21: Clips are made, waiting for the owner to say yes"
+
+  epic-13-retrospective:
+    status: optional
+    description: "Epic 13 retrospective"
+
+  epic-14:
+    status: in-progress
+    description: "Broadcast presentation and ways to watch"
+
+  14-1-opening-line-score-due-up-and-career-graphics:
+    status: done
+    description: "Story 14.1: PRs 325 and 394"
+
+  14-2-warm-ups-between-innings:
+    status: done
+    description: "Story 14.2: PR 328"
+
+  14-3-stadium-seat-and-radio:
+    status: done
+    description: "Story 14.3: PR 317"
+
+  14-4-recorded-tv-announcers:
+    status: done
+    description: "Story 14.4: PR 305"
+
+  14-5-radio-announcer-and-name-recordings:
+    status: in-progress
+    priority: P2
+    description: "Story 14.5: Television names are in (PRs 357, 362, 364, 375). The rest of them come with 14.12, then the radio set"
+
+  14-6-announcers-mention-every-substitution-shift-and-run:
+    status: done
+    description: "Story 14.6: PR 343"
+
+  14-7-more-menu-for-extra-3d-buttons:
+    status: done
+    description: "Story 14.7: PR 345"
+
+  14-8-pinch-runners:
+    status: done
+    description: "Story 14.8: PRs 300, 368 and 372"
+
+  14-9-3d-shows-the-new-game-facts:
+    status: in-progress
+    priority: P2
+    description: "Story 14.9: Pitches, hit direction and fielder are in. Left: hit distance and umpires"
+
+  14-10-team-colors-in-3d:
+    status: done
+    description: "Story 14.10: PR 359"
+
+  14-11-close-pitches-with-the-strike-zone:
+    status: done
+    description: "Story 14.11: PRs 478 and 517"
+
+  14-12-announcers-who-sound-like-people:
+    status: in-progress
+    priority: P1
+    description: "Story 14.12: Jim Calder and the new calls are in (PRs 429, 517). Left: the owner listens to an inning"
+
+  14-13-music-like-a-real-ballpark:
+    status: done
+    description: "Story 14.13: PRs 395 and 408"
+
+  14-14-a-pregame-with-starters-lineups-and-warm-ups:
+    status: in-progress
+    priority: P1
+    description: "Story 14.14: Introductions are in. Left: their recordings, team warm-ups and starters in the bullpens"
+
+  14-15-radio-plays-on-with-the-phone-locked:
+    status: done
+    description: "Story 14.15: PRs 412 and 453. The owner confirmed it on their phone on 2026-12-22"
+
+  14-16-a-tap-shows-or-hides-the-controls:
+    status: done
+    description: "Story 14.16: PR 411"
+
+  14-17-hear-the-field-from-your-seat:
+    status: done
+    description: "Story 14.17: PR 414. Fielders who call for the ball are 14.18"
+
+  14-18-fielders-who-call-for-the-ball:
+    status: done
+    description: "Story 14.18: PR 440"
+
+  14-19-the-small-window-opens-by-itself:
+    status: backlog
+    priority: P2
+    description: "Story 14.19: After release 1.1.0"
+
+  14-20-joke-commercials-between-innings:
+    status: done
+    description: "Story 14.20: PR 522"
+
+  14-21-a-sponsored-play-of-the-game:
+    status: backlog
+    priority: P2
+    description: "Story 14.21: After 13.21"
+
+  14-22-promos-for-shows-that-do-not-exist:
+    status: in-progress
+    priority: P2
+    description: "Story 14.22: Scripts are written, waiting for the owner to say yes"
+
+  14-23-small-promos-in-the-corner-of-the-tv-picture:
+    status: backlog
+    priority: P2
+    description: "Story 14.23: After 13.21"
+
+  14-24-the-weather-on-the-title-card-and-the-big-screen:
+    status: backlog
+    priority: P2
+    description: "Story 14.24: After 13.21"
+
+  14-25-more-to-hear-in-the-stadium-seat-between-innings:
+    status: backlog
+    priority: P2
+    description: "Story 14.25: After the commercials and show promos"
+
+  epic-14-retrospective:
+    status: optional
+    description: "Epic 14 retrospective"
+
+  epic-15:
+    status: in-progress
+    description: "3D that is fast, stable and tested"
+
+  15-1-first-picture-ready-behind-the-loading-bar:
+    status: done
+    description: "Story 15.1: PR 310"
+
+  15-2-results-stay-hidden-on-reload-and-failed-downloads-can-be-retried:
+    status: done
+    description: "Story 15.2: PR 342"
+
+  15-3-stricter-complete-game-tests:
+    status: done
+    description: "Story 15.3: PR 334"
+
+  15-4-offline-and-announcer-voice-tests:
+    status: done
+    description: "Story 15.4: Tests are on master; PR 318 has nothing left and can be closed"
+
+  15-5-3d-usage-reports:
+    status: done
+    description: "Story 15.5: PR 314"
+
+  15-6-smooth-on-a-computer:
+    status: backlog
+    priority: P2
+    description: "Story 15.6: Batches 377 and 384 are in, so measure again"
+
+  15-7-check-on-real-devices:
+    status: backlog
+    priority: P1
+    description: "Story 15.7: Can start. Needs a person with the devices"
+
+  15-8-94-test-coverage-of-the-3d-code:
+    status: backlog
+    priority: P2
+    description: "Story 15.8: Batches 377 and 384 are in, so measure again"
+
+  15-9-3d-browser-tests-that-can-be-trusted:
+    status: in-progress
+    priority: P1
+    description: "Story 15.9: The known failures are fixed (PR 403). After 22.3"
+
+  15-10-whole-app-on-phones-mob-2:
+    status: backlog
+    priority: P2
+    description: "Story 15.10: Not started; can be done in the cloud"
+
+  15-11-keyboard-contrast-and-reduced-motion-in-3d-a11y-1:
+    status: backlog
+    priority: P2
+    description: "Story 15.11: Can start"
+
+  epic-15-retrospective:
+    status: optional
+    description: "Epic 15 retrospective"
+
+  epic-16:
+    status: in-progress
+    description: "Regular game fixes"
+
+  16-1-count-kept-after-a-caught-stealing:
+    status: done
+    description: "Story 16.1: PR 292"
+
+  16-2-waiting-manager-decisions:
+    status: done
+    description: "Story 16.2: PR 295"
+
+  16-3-runner-outs-count-toward-innings-pitched:
+    status: done
+    description: "Story 16.3: PR 296"
+
+  16-4-imported-teams-no-longer-vanish:
+    status: done
+    description: "Story 16.4: PR 302"
+
+  16-5-keep-data-when-a-database-upgrade-fails:
+    status: done
+    description: "Story 16.5: PR 340"
+
+  16-6-twelve-regular-game-fixes:
+    status: done
+    description: "Story 16.6: PR 320, merged through 373"
+
+  16-7-games-stuck-on-unknown-team:
+    status: done
+    description: "Story 16.7: PR 350"
+
+  16-8-readable-pinch-hitter-list-on-phones:
+    status: done
+    description: "Story 16.8: PR 344"
+
+  16-9-called-third-strikes-as-rare-as-in-the-majors:
+    status: done
+    description: "Story 16.9: PR 330, merged through 384"
+
+  16-10-skipped-season-games-are-really-played:
+    status: done
+    description: "Story 16.10: PR 379, merged through 384"
+
+  16-11-season-teams-cant-be-lost:
+    status: done
+    description: "Story 16.11: PR 358"
+
+  16-12-decision-countdown-problems:
+    status: done
+    description: "Story 16.12: PRs 348 and 344"
+
+  16-13-game-start-and-finish-reports:
+    status: done
+    description: "Story 16.13: PR 337"
+
+  16-14-every-league-game-you-leave-is-kept:
+    status: done
+    description: "Story 16.14: PR 401"
+
+  16-15-a-reload-brings-you-back-to-the-same-pitch:
+    status: done
+    description: "Story 16.15: PR 417"
+
+  16-16-a-first-visit-starts-with-two-different-teams:
+    status: done
+    description: "Story 16.16: PR 439"
+
+  16-17-the-home-screen-still-offers-your-game-after-a-reload:
+    status: done
+    description: "Story 16.17: PR 437"
+
+  16-18-the-game-says-when-the-device-is-full:
+    status: done
+    description: "Story 16.18: PR 515"
+
+  epic-16-retrospective:
+    status: optional
+    description: "Epic 16 retrospective"
+
+  epic-17:
+    status: in-progress
+    description: "Truer calls, hits and umpires"
+
+  17-1-real-pitch-locations:
+    status: done
+    description: "Story 17.1: PR 312. Merged 2026-12-21"
+
+  17-2-named-umpire-crews:
+    status: done
+    description: "Story 17.2: PR 315"
+
+  17-3-hit-locations-fielding-errors-and-weather:
+    status: done
+    description: "Story 17.3: PR 331, merged through 384"
+
+  17-4-ball-and-strike-challenges:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7, built fresh on the new engine. PR 313 is closed and shows how it worked. Story 17.4"
+
+  17-5-challenges-on-outs-at-the-bases:
+    status: backlog
+    priority: P3
+    description: "LATER: after 17.4. Story 17.5"
+
+  epic-17-retrospective:
+    status: optional
+    description: "Epic 17 retrospective"
+
+  epic-18:
+    status: in-progress
+    description: "New game engine"
+
+  18-1-core-and-referee:
+    status: done
+    description: "Story 18.1: PR 338"
+
+  18-2-pitch-swing-and-call:
+    status: done
+    description: "Story 18.2: PR 376"
+
+  18-3-ball-fielders-and-runners:
+    status: done
+    description: "Story 18.3: PR 380"
+
+  18-4-manager-mode-and-todays-screens:
+    status: done
+    description: "Story 18.4: PR 374; the steal chance is rechecked after 18.3"
+
+  18-5-a-place-to-store-games-of-the-new-engine:
+    status: done
+    description: "Story 18.5: PR 383"
+
+  18-6-3d-draws-the-engines-own-plays:
+    status: done
+    description: "Story 18.6: PRs 456 and 506"
+
+  18-7-remove-the-old-engine:
+    status: backlog
+    priority: P2
+    description: "Story 18.7: Once 18.18 has held up on the live site, in a pull request of its own"
+
+  18-8-save-resume-and-count-exhibition-games:
+    status: done
+    description: "Story 18.8: PR 450"
+
+  18-9-skipped-season-games-on-the-new-engine:
+    status: in-progress
+    priority: P1
+    description: "Story 18.9: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
+
+  18-10-watched-and-managed-season-games-on-the-new-engine:
+    status: in-progress
+    priority: P1
+    description: "Story 18.10: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
+
+  18-11-real-gloves-weather-and-errors-reach-the-new-engine:
+    status: in-progress
+    priority: P1
+    description: "Story 18.11: Gloves, weather and the rest of pitchers are in (PR 374, 479 and the league PR). Left: the proof that each rating counts"
+
+  18-12-tune-the-whole-engine-to-mlb-averages:
+    status: in-progress
+    priority: P1
+    description: "Story 18.12: Runs, steals, strikeouts and walks match the majors (PRs 441, 479). Left: too many one-run games and extra innings"
+
+  18-13-proof-at-full-size:
+    status: backlog
+    priority: P1
+    description: "Story 18.13: After 18.12"
+
+  18-14-speed-on-a-real-phone:
+    status: in-progress
+    priority: P1
+    description: "Story 18.14: A whole game is about three times faster to skip (PR 479). Left: the run on a real phone"
+
+  18-15-old-saves-stay-readable:
+    status: done
+    description: "Story 18.15: PR 474"
+
+  18-16-tell-sound-announcers-and-score-when-a-play-is-shown:
+    status: backlog
+    priority: P1
+    description: "Story 18.16: 18.4 is in, so it can start"
+
+  18-18-the-new-engine-becomes-the-default:
+    status: done
+    description: "Story 18.18: PR 506"
+
+  18-19-finer-running-fielding-and-scoring:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.12, and 23.4 for height. Story 18.19"
+
+  18-20-home-runs-taken-away-at-the-wall:
+    status: done
+    description: "Story 18.20: PR 441"
+
+  18-21-checked-swings-foul-tips-and-kinds-of-fouls:
+    status: in-progress
+    priority: P1
+    description: "Story 18.21: Built, being tested. Paused, no pull request yet"
+
+  18-22-the-owner-watches-a-full-game-on-the-new-engine:
+    status: done
+    description: "Story 18.22: PR 452"
+
+  18-23-how-hard-each-pitch-was:
+    status: done
+    description: "Story 18.23: PR 471"
+
+  18-24-seven-kinds-of-pitches-and-speed-that-comes-back-off-the-bat:
+    status: done
+    description: "Story 18.24: PR 502"
+
+  18-25-real-rundowns:
+    status: backlog
+    priority: P2
+    description: "Story 18.25: After 18.12 and 18.7"
+
+  epic-18-retrospective:
+    status: optional
+    description: "Epic 18 retrospective"
+
+  epic-19:
+    status: in-progress
+    description: "Teams, saves, leagues and stats"
+
+  19-1-review-the-league-requirements:
+    status: done
+    description: "Story 19.1: PR 341. Approved 2026-12-21"
+
+  19-2-a-season-you-can-trust:
+    status: in-progress
+    priority: P2
+    description: "Story 19.2: The safety net is in (PR 356). Final check, after 18.10 and 19.9 to 19.15"
+
+  19-3-the-final:
+    status: done
+    description: "Story 19.3: PR 458"
+
+  19-4-bigger-leagues-and-full-playoffs:
+    status: in-progress
+    priority: P1
+    description: "Story 19.4: Longer seasons, 16 teams and playoffs are in (PRs 451, 457, 469). Left: how fast the leaders appear on a real phone"
+
+  19-5-your-roster-matters:
+    status: backlog
+    priority: P3
+    description: "Story 19.5: After 19.4"
+
+  19-6-trades:
+    status: backlog
+    priority: P3
+    description: "Story 19.6: After 19.5"
+
+  19-7-years-instead-of-single-seasons:
+    status: backlog
+    priority: P3
+    description: "Story 19.7: After 19.6"
+
+  19-8-league-plans-waiting-on-a-condition:
+    status: backlog
+    priority: P3
+    description: "LATER: each has its own condition. Story 19.8"
+
+  19-9-teams-keep-their-history:
+    status: backlog
+    priority: P2
+    description: "Story 19.9: 19.11 is in, so it can start"
+
+  19-10-finding-your-way-in-leagues:
+    status: backlog
+    priority: P2
+    description: "Story 19.10: Can start; small"
+
+  19-11-league-package:
+    status: done
+    description: "Story 19.11: PR 396"
+
+  19-12-storage-package:
+    status: in-progress
+    priority: P2
+    description: "Story 19.12: Being started. Merges after 18.15 and 18.7"
+
+  19-13-backup-and-restore:
+    status: backlog
+    priority: P2
+    description: "Story 19.13: After 19.12"
+
+  19-14-share-one-team-game-or-season:
+    status: backlog
+    priority: P2
+    description: "Story 19.14: After 19.13"
+
+  19-15-new-season-rules:
+    status: in-progress
+    priority: P1
+    description: "Story 19.15: Even home games and ties are in (PRs 438 and 458). Rest and pitchers who bat after 18.9 and 18.12"
+
+  19-16-season-health-in-usage-reports:
+    status: backlog
+    priority: P2
+    description: "Story 19.16: Can start"
+
+  19-17-a-league-players-stats-one-tap-from-the-team:
+    status: done
+    description: "Story 19.17: PR #410"
+
+  19-18-a-page-for-every-finished-league-game:
+    status: done
+    description: "Story 19.18: PR #409"
+
+  19-19-team-salaries-and-a-payroll-limit:
+    status: backlog
+    priority: P3
+    description: "LATER: after 19.6 and 19.7, and its own requirements first. Story 19.19"
+
+  19-20-free-agency-between-seasons:
+    status: backlog
+    priority: P3
+    description: "LATER: after 19.7 and 19.19, and its own requirements first. Story 19.20"
+
+  19-21-every-player-has-a-number-of-their-own:
+    status: done
+    description: "Story 19.21: PRs 416 and 448"
+
+  19-25-the-balanced-end-of-the-parity-slider-is-balanced:
+    status: done
+    description: "Story 19.25: PR 420"
+
+  19-23-a-finished-season-worth-looking-back-on:
+    status: done
+    description: "Story 19.23: PR 444"
+
+  19-22-simulate-one-game-from-the-schedule:
+    status: done
+    description: "Story 19.22: PR 419"
+
+  19-26-manage-a-team-in-a-generated-season:
+    status: done
+    description: "Story 19.26: PR 430"
+
+  19-27-play-the-next-season-of-a-league:
+    status: done
+    description: "Story 19.27: PRs 436 and 444"
+
+  19-28-skipping-games-is-quick:
+    status: done
+    description: "Story 19.28: PR 443"
+
+  19-29-sixteen-teams-in-two-leagues:
+    status: done
+    description: "Story 19.29: PR 457"
+
+  19-33-set-up-the-divisions-yourself:
+    status: done
+    description: "Story 19.33: PR 473"
+
+  19-35-several-leagues-at-once:
+    status: done
+    description: "Story 19.35: PR 513"
+
+  19-39-a-way-to-your-leagues-from-the-home-page:
+    status: done
+    description: "Story 19.39: PR 503"
+
+  19-40-see-who-made-errors:
+    status: done
+    description: "Story 19.40: PR 522"
+
+  19-41-each-game-has-its-own-time-of-day:
+    status: in-progress
+    priority: P1
+    description: "Story 19.41: Pictures are made, waiting for the owner to say yes"
+
+  19-30-longer-seasons-for-eight-teams:
+    status: done
+    description: "Story 19.30: PR 451"
+
+  19-32-more-player-names:
+    status: in-progress
+    priority: P1
+    description: "Story 19.32: The 99 recorded names are shared by all teams (PR 462). 201 more follow with their recordings"
+
+  19-34-the-empty-champion-banner-starts-the-next-season:
+    status: done
+    description: "Story 19.34: PR 468"
+
+  19-36-trades-between-leagues:
+    status: backlog
+    priority: P3
+    description: "LATER: an idea of the owner, after 19.6 and several leagues at once. Its rules first. Story 19.36"
+
+  19-37-league-mergers:
+    status: backlog
+    priority: P3
+    description: "LATER: an idea of the owner, after 19.7 and several leagues at once. Its rules first. Story 19.37"
+
+  19-38-career-stats-by-league-and-season-and-player-cards:
+    status: done
+    description: "Story 19.38: PR 504"
+
+  epic-19-retrospective:
+    status: optional
+    description: "Epic 19 retrospective"
+
+  epic-20:
+    status: in-progress
+    description: "Extra 3D features"
+
+  20-1-highlights-after-a-3d-game:
+    status: done
+    description: "Story 20.1: PR 400"
+
+  20-2-photo-mode:
+    status: in-progress
+    priority: P3
+    description: "PAUSED, can go on now that 20.1 is in. Branch claude/project-thread-ba35wd. Story 20.2"
+
+  20-3-next-big-moment-button:
+    status: in-progress
+    priority: P3
+    description: "PAUSED until 18.6 is done, so it is not built twice. Branch claude/project-thread-9ycka8. Story 20.3"
+
+  epic-20-retrospective:
+    status: optional
+    description: "Epic 20 retrospective"
+
+  epic-21:
+    status: in-progress
+    description: "Team looks and help"
+
+  21-1-choose-team-colors-in-the-editor:
+    status: done
+    description: "Story 21.1: PR 322"
+
+  21-2-searchable-help-site:
+    status: done
+    description: "Story 21.2: PR 316"
+
+  21-3-help-for-3d-broadcast-and-pinch-runners:
+    status: done
+    description: "Story 21.3: PRs 360 and 300"
+
+  21-4-help-for-the-more-menu-seats-and-radio:
+    status: backlog
+    priority: P2
+    description: "Story 21.4: Live without help; small"
+
+  21-5-ballpark-sound-in-classic:
+    status: backlog
+    priority: P1
+    description: "Story 21.5: The music is in, so it can start, in the same thread"
+
+  21-6-the-right-tune-at-the-right-moment-in-classic:
+    status: done
+    description: "Story 21.6: PR 414"
+
+  21-7-new-logo-and-icons:
+    status: done
+    description: "Story 21.7: PR 425"
+
+  21-11-the-announcers-call-the-regular-game:
+    status: done
+    description: "Story 21.11: PRs 496 and 517"
+
+  21-12-the-main-theme-plays-on-in-help:
+    status: done
+    description: "Story 21.12: PR 418"
+
+  21-13-a-link-to-our-studio:
+    status: done
+    description: "Story 21.13: PR 463"
+
+  21-14-the-studios-intro-on-the-first-visit:
+    status: done
+    description: "Story 21.14: PR 461"
+
+  21-8-report-forms-on-github:
+    status: done
+    description: "Story 21.8: PR 413"
+
+  21-9-better-colors-for-new-teams:
+    status: done
+    description: "Story 21.9: PR 428"
+
+  21-10-a-logo-for-every-team:
+    status: done
+    description: "Story 21.10: PR 464 in the app, PR 494 on 3D caps and sleeves"
+
+  21-15-choose-the-teams-jerseys:
+    status: done
+    description: "Story 21.15: PR 510"
+
+  21-16-a-guide-for-new-teams-and-one-page-for-each-team:
+    status: review
+    priority: P1
+    description: "Story 21.16: Being built"
+
+  21-17-no-long-dashes-in-what-players-read:
+    status: backlog
+    priority: P2
+    description: "Story 21.17: After 21.16"
+
+  epic-21-retrospective:
+    status: optional
+    description: "Epic 21 retrospective"
+
+  epic-22:
+    status: in-progress
+    description: "Project tools and older open work"
+
+  22-1-game-review-skill:
+    status: done
+    description: "Story 22.1: PR 335. Merged 2026-12-21"
+
+  22-2-ten-reviewers-for-game-reviews:
+    status: done
+    description: "Story 22.2: PR 346"
+
+  22-3-own-checks-for-the-3d-browser-tests:
+    status: in-progress
+    priority: P1
+    description: "Story 22.3: PRs 339, 363 and 393 are in. Left: a 3D check that always reports"
+
+  22-4-game-session-refactor:
+    status: done
+    description: "Story 22.4: PR 389. PR 270 is closed, its branch is kept"
+
+  22-5-dexie-storage-migration-foundation:
+    status: done
+    description: "Story 22.5: PR 248. Closed without merging 2026-12-22; the idea is 23.11"
+
+  22-6-postcss-update:
+    status: backlog
+    priority: P3
+    description: "Story 22.6: PR 271 is closed. Left: small build tool updates, done fresh; small"
+
+  22-7-readme-and-architecture-docs-match-the-code:
+    status: done
+    description: "Story 22.7: PRs 398 and 399"
+
+  22-11-3d-players-in-their-own-package:
+    status: done
+    description: "Story 22.11: PR 484"
+
+  22-8-shared-lists-stop-causing-conflicts:
+    status: backlog
+    priority: P3
+    description: "Story 22.8: Once the open 3D pull requests are in"
+
+  22-9-posthog-instead-of-google-analytics:
+    status: done
+    description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
+
+  22-10-ask-before-cookies-and-recordings:
+    status: done
+    description: "Story 22.10: PR 481"
+
+  22-12-see-the-errors-players-run-into:
+    status: done
+    description: "Story 22.12: PR 481"
+
+  22-13-search-engines-find-blipit-and-its-help:
+    status: done
+    description: "Story 22.13: PRs 487 and 512"
+
+  22-14-see-which-visits-come-from-search:
+    status: done
+    description: "Story 22.14: Three charts on the PostHog dashboard, no code"
+
+  22-15-run-only-the-checks-a-change-needs:
+    status: done
+    description: "Story 22.15: PR 495"
+
+  22-20-every-build-says-which-release-it-is:
+    status: done
+    description: "Story 22.20: PR 498"
+
+  22-16-a-staging-site:
+    status: in-progress
+    priority: P1
+    description: "Story 22.16: The settings are in. Left: check the staging site"
+
+  22-17-releases-with-a-number:
+    status: in-progress
+    priority: P1
+    description: "Story 22.17: Release 1.1.0 is live (PR 520). Left: putting an older one back once"
+
+  22-18-know-where-visits-come-from-and-how-long-they-last:
+    status: done
+    description: "Story 22.18: PR 497"
+
+  22-19-know-what-managers-leagues-and-teams-do-and-leave-tests-out:
+    status: in-progress
+    priority: P1
+    description: "Story 22.19: PR 497 is in and seen on the live site. Left: staging, and a game on the new engine"
+
+  22-21-faster-checks:
+    status: done
+    description: "Story 22.21: PR 514"
+
+  22-22-say-what-is-new-and-keep-an-update-in-reach:
+    status: done
+    description: "Story 22.22: PR 520"
+
+  22-23-the-studios-privacy-text-and-window:
+    status: backlog
+    priority: P2
+    description: "Story 22.23: After release 1.1.0"
+
+  epic-22-retrospective:
+    status: optional
+    description: "Epic 22 retrospective"
+
+  epic-23:
+    status: backlog
+    description: "Later, once the current work is in"
+
+  23-1-play-it-yourself:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7. Story 23.1"
+
+  23-2-more-manager-calls:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7. Story 23.2"
+
+  23-3-real-ads-on-stadium-signs:
+    status: backlog
+    priority: P3
+    description: "LATER: names question first. Story 23.3"
+
+  23-4-height-and-weight-in-player-stats:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.18 and 19.13. Story 23.4"
+
+  23-15-a-screen-to-create-a-player:
+    status: backlog
+    priority: P3
+    description: "LATER: after 23.4, 23.7 and saved looks. Story 23.15"
+
+  23-5-varied-stadiums-and-jerseys:
+    status: backlog
+    priority: P3
+    description: "LATER. Story 23.5"
+
+  23-6-3d-as-the-default-view:
+    status: backlog
+    priority: P3
+    description: "LATER: after 15.7 and 18.18, and needs a final yes. Story 23.6"
+
+  23-7-screens-in-their-own-package:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7, agreed with the owner on 2026-12-22. Story 23.7"
+
+  23-8-light-and-dark-mode:
+    status: backlog
+    priority: P3
+    description: "LATER: after the new engine is in. Story 23.8"
+
+  23-9-settings-page:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.18. Story 23.9"
+
+  23-12-real-people-record-the-announcers:
+    status: backlog
+    priority: P3
+    description: "LATER: only if the voices of 14.12 do not satisfy the owner. The script is ready. Story 23.12"
+
+  23-13-an-online-paid-service:
+    status: backlog
+    priority: P3
+    description: "LATER: an idea, after 19.12. The owner decides first what it includes. Story 23.13"
+
+  23-14-a-server-anyone-can-run:
+    status: backlog
+    priority: P3
+    description: "LATER: an idea, after 18.18 and 19.12, and its own requirements first. Story 23.14"
+
+  23-11-replace-rxdb-with-plain-dexie:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7, 19.12 and 19.13, and only if needed. Story 23.11"
+
+  epic-23-retrospective:
+    status: optional
+    description: "Epic 23 retrospective"
+
+  epic-24:
+    status: done
+    description: "What new users ran into"
+
+  24-1-create-a-team-without-getting-stuck:
+    status: done
+    description: "Story 24.1: PR 491"
+
+  24-2-say-what-each-strategy-does:
+    status: done
+    description: "Story 24.2: PR 491"
+
+  24-3-show-the-field-on-small-phones:
+    status: done
+    description: "Story 24.3: PR 491"
+
+  24-4-keep-technical-extras-out-of-the-way:
+    status: done
+    description: "Story 24.4: PR 491"
+
+  24-5-tidy-the-panels-left-over-from-classic:
+    status: done
+    description: "Story 24.5: PR 491"
+
+  24-6-rename-a-saved-team-and-its-players:
+    status: review
+    priority: P1
+    description: "Rename a saved team and its players. Story 24.6"
+
+  24-7-one-standard-for-windows-and-buttons:
+    status: review
+    priority: P2
+    description: "One standard for windows and buttons. Story 24.7"
+
+  epic-24-retrospective:
+    status: optional
+    description: "Epic 24 retrospective"

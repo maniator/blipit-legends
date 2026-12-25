@@ -1,0 +1,37 @@
+{
+  "name": "BlipIt Baseball Legends",
+  "short_name": "BlipIt Legends",
+  "description": "BlipIt Baseball Legends — self-playing, talking baseball simulator. Watch a full 9-inning game unfold pitch by pitch — or jump in as the Manager and call the shots.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#12605E",
+  "theme_color": "#08221f",
+  "icons": [
+    {
+      "src": "images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "images/icon-monochrome-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    }
+  ]
+}

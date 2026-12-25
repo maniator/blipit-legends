@@ -1,0 +1,668 @@
+{
+  "type": "customTeams",
+  "formatVersion": 1,
+  "exportedAt": "2026-03-02T16:20:21.000Z",
+  "payload": {
+    "teams": [
+      {
+        "id": "ct_yKNgI8ydSYiD",
+        "schemaVersion": 1,
+        "createdAt": "2026-03-02T15:55:15.726Z",
+        "updatedAt": "2026-03-02T15:55:15.726Z",
+        "name": "Pioneers",
+        "abbreviation": "BOP",
+        "nickname": "Pioneers",
+        "city": "Boston",
+        "source": "custom",
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "name": "Sam Zavala",
+              "role": "batter",
+              "position": "SS",
+              "handedness": "R",
+              "batting": {
+                "contact": 48,
+                "power": 28,
+                "speed": 26,
+                "stamina": 50
+              },
+              "fingerprint": "9f9238c5",
+              "id": "p_-1354600163_L0",
+              "sig": "9f9238c5"
+            },
+            {
+              "name": "Upton Ford",
+              "role": "batter",
+              "position": "DH",
+              "handedness": "L",
+              "batting": {
+                "contact": 41,
+                "power": 25,
+                "speed": 28,
+                "stamina": 50
+              },
+              "fingerprint": "96736c20",
+              "id": "p_-1354600163_L1",
+              "sig": "96736c20"
+            },
+            {
+              "name": "Gary Turner",
+              "role": "batter",
+              "position": "CF",
+              "handedness": "L",
+              "batting": {
+                "contact": 37,
+                "power": 33,
+                "speed": 37,
+                "stamina": 50
+              },
+              "fingerprint": "b7544f6a",
+              "id": "p_-1354600163_L2",
+              "sig": "b7544f6a"
+            },
+            {
+              "name": "Frank Lane",
+              "role": "batter",
+              "position": "3B",
+              "handedness": "S",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 33,
+                "stamina": 50
+              },
+              "fingerprint": "7dca22b7",
+              "id": "p_-1354600163_L3",
+              "sig": "7dca22b7"
+            },
+            {
+              "name": "Sam Scott",
+              "role": "batter",
+              "position": "LF",
+              "handedness": "L",
+              "batting": {
+                "contact": 41,
+                "power": 25,
+                "speed": 42,
+                "stamina": 50
+              },
+              "fingerprint": "cac1e5f1",
+              "id": "p_-1354600163_L4",
+              "sig": "cac1e5f1"
+            },
+            {
+              "name": "Ivan Vega",
+              "role": "batter",
+              "position": "1B",
+              "handedness": "R",
+              "batting": {
+                "contact": 31,
+                "power": 21,
+                "speed": 42,
+                "stamina": 50
+              },
+              "fingerprint": "11f81365",
+              "id": "p_-1354600163_L5",
+              "sig": "11f81365"
+            },
+            {
+              "name": "Yogi Owen",
+              "role": "batter",
+              "position": "2B",
+              "handedness": "R",
+              "batting": {
+                "contact": 46,
+                "power": 25,
+                "speed": 20,
+                "stamina": 50
+              },
+              "fingerprint": "103cac7f",
+              "id": "p_-1354600163_L6",
+              "sig": "103cac7f"
+            },
+            {
+              "name": "Ray Quinn",
+              "role": "batter",
+              "position": "RF",
+              "handedness": "R",
+              "batting": {
+                "contact": 46,
+                "power": 27,
+                "speed": 41,
+                "stamina": 50
+              },
+              "fingerprint": "b19ff772",
+              "id": "p_-1354600163_L7",
+              "sig": "b19ff772"
+            },
+            {
+              "name": "Zane Moore",
+              "role": "batter",
+              "position": "C",
+              "handedness": "L",
+              "batting": {
+                "contact": 34,
+                "power": 28,
+                "speed": 47,
+                "stamina": 50
+              },
+              "fingerprint": "2d68765d",
+              "id": "p_-1354600163_L8",
+              "sig": "2d68765d"
+            }
+          ],
+          "bench": [
+            {
+              "name": "Yogi Davis",
+              "role": "batter",
+              "position": "C",
+              "handedness": "R",
+              "batting": {
+                "contact": 39,
+                "power": 34,
+                "speed": 49,
+                "stamina": 50
+              },
+              "fingerprint": "be727178",
+              "id": "p_-1354600163_B0",
+              "sig": "be727178"
+            },
+            {
+              "name": "Jake Davis",
+              "role": "batter",
+              "position": "LF",
+              "handedness": "R",
+              "batting": {
+                "contact": 20,
+                "power": 24,
+                "speed": 37,
+                "stamina": 50
+              },
+              "fingerprint": "189606d1",
+              "id": "p_-1354600163_B1",
+              "sig": "189606d1"
+            },
+            {
+              "name": "Quinn Vega",
+              "role": "batter",
+              "position": "DH",
+              "handedness": "L",
+              "batting": {
+                "contact": 27,
+                "power": 27,
+                "speed": 42,
+                "stamina": 50
+              },
+              "fingerprint": "cfd5390f",
+              "id": "p_-1354600163_B2",
+              "sig": "cfd5390f"
+            },
+            {
+              "name": "Henry Xiong",
+              "role": "batter",
+              "position": "3B",
+              "handedness": "R",
+              "batting": {
+                "contact": 22,
+                "power": 33,
+                "speed": 43,
+                "stamina": 50
+              },
+              "fingerprint": "ef3ad853",
+              "id": "p_-1354600163_B3",
+              "sig": "ef3ad853"
+            }
+          ],
+          "pitchers": [
+            {
+              "name": "Xavier Owen",
+              "role": "pitcher",
+              "position": "SP",
+              "handedness": "R",
+              "batting": {
+                "contact": 47,
+                "power": 25,
+                "speed": 37,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 41,
+                "control": 50,
+                "movement": 41,
+                "stamina": 60
+              },
+              "pitchingRole": "SP",
+              "fingerprint": "fab901a9",
+              "id": "p_-1354600163_P0",
+              "sig": "fab901a9"
+            },
+            {
+              "name": "Yogi Xiong",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "L",
+              "batting": {
+                "contact": 24,
+                "power": 26,
+                "speed": 36,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 39,
+                "control": 31,
+                "movement": 31,
+                "stamina": 60
+              },
+              "pitchingRole": "RP",
+              "fingerprint": "959b6324",
+              "id": "p_-1354600163_P1",
+              "sig": "959b6324"
+            },
+            {
+              "name": "Leo Moore",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "R",
+              "batting": {
+                "contact": 22,
+                "power": 21,
+                "speed": 49,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 29,
+                "control": 40,
+                "movement": 27,
+                "stamina": 60
+              },
+              "pitchingRole": "SP/RP",
+              "fingerprint": "888c9e36",
+              "id": "p_-1354600163_P2",
+              "sig": "888c9e36"
+            },
+            {
+              "name": "Carlos Jones",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "L",
+              "batting": {
+                "contact": 40,
+                "power": 42,
+                "speed": 34,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 44,
+                "control": 41,
+                "movement": 32,
+                "stamina": 60
+              },
+              "pitchingRole": "RP",
+              "fingerprint": "459f6ce0",
+              "id": "p_-1354600163_P3",
+              "sig": "459f6ce0"
+            },
+            {
+              "name": "Ben Lane",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "R",
+              "batting": {
+                "contact": 33,
+                "power": 40,
+                "speed": 37,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 37,
+                "control": 47,
+                "movement": 47,
+                "stamina": 60
+              },
+              "pitchingRole": "RP",
+              "fingerprint": "620f939b",
+              "id": "p_-1354600163_P4",
+              "sig": "620f939b"
+            }
+          ]
+        },
+        "metadata": {
+          "archived": false
+        },
+        "fingerprint": "2b4a19aa"
+      },
+      {
+        "id": "ct_xG1mk2Gd9hr_",
+        "schemaVersion": 1,
+        "createdAt": "2026-03-02T15:55:07.450Z",
+        "updatedAt": "2026-03-02T15:55:07.450Z",
+        "name": "Dynamo",
+        "abbreviation": "POD",
+        "nickname": "Dynamo",
+        "city": "Portland",
+        "source": "custom",
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "name": "Yogi Evans",
+              "role": "batter",
+              "position": "2B",
+              "handedness": "L",
+              "batting": {
+                "contact": 41,
+                "power": 50,
+                "speed": 38,
+                "stamina": 50
+              },
+              "fingerprint": "b3688335",
+              "id": "p_-1354600173_L0",
+              "sig": "b3688335"
+            },
+            {
+              "name": "Eric Lane",
+              "role": "batter",
+              "position": "3B",
+              "handedness": "R",
+              "batting": {
+                "contact": 48,
+                "power": 35,
+                "speed": 24,
+                "stamina": 50
+              },
+              "fingerprint": "289049ee",
+              "id": "p_-1354600173_L1",
+              "sig": "289049ee"
+            },
+            {
+              "name": "Frank Quinn",
+              "role": "batter",
+              "position": "RF",
+              "handedness": "R",
+              "batting": {
+                "contact": 23,
+                "power": 32,
+                "speed": 37,
+                "stamina": 50
+              },
+              "fingerprint": "ba704e58",
+              "id": "p_-1354600173_L2",
+              "sig": "ba704e58"
+            },
+            {
+              "name": "Oscar Baker",
+              "role": "batter",
+              "position": "SS",
+              "handedness": "L",
+              "batting": {
+                "contact": 30,
+                "power": 48,
+                "speed": 32,
+                "stamina": 50
+              },
+              "fingerprint": "8a9c7948",
+              "id": "p_-1354600173_L3",
+              "sig": "8a9c7948"
+            },
+            {
+              "name": "Carlos Jones",
+              "role": "batter",
+              "position": "DH",
+              "handedness": "R",
+              "batting": {
+                "contact": 43,
+                "power": 41,
+                "speed": 20,
+                "stamina": 50
+              },
+              "fingerprint": "761750b4",
+              "id": "p_-1354600173_L4",
+              "sig": "761750b4"
+            },
+            {
+              "name": "Yogi Turner",
+              "role": "batter",
+              "position": "1B",
+              "handedness": "R",
+              "batting": {
+                "contact": 23,
+                "power": 49,
+                "speed": 42,
+                "stamina": 50
+              },
+              "fingerprint": "e112973f",
+              "id": "p_-1354600173_L5",
+              "sig": "e112973f"
+            },
+            {
+              "name": "Xavier Moore",
+              "role": "batter",
+              "position": "CF",
+              "handedness": "R",
+              "batting": {
+                "contact": 45,
+                "power": 26,
+                "speed": 20,
+                "stamina": 50
+              },
+              "fingerprint": "568688f3",
+              "id": "p_-1354600173_L6",
+              "sig": "568688f3"
+            },
+            {
+              "name": "Danny Nash",
+              "role": "batter",
+              "position": "C",
+              "handedness": "R",
+              "batting": {
+                "contact": 27,
+                "power": 46,
+                "speed": 29,
+                "stamina": 50
+              },
+              "fingerprint": "e02875a5",
+              "id": "p_-1354600173_L7",
+              "sig": "e02875a5"
+            },
+            {
+              "name": "Jake Nash",
+              "role": "batter",
+              "position": "LF",
+              "handedness": "L",
+              "batting": {
+                "contact": 43,
+                "power": 31,
+                "speed": 35,
+                "stamina": 50
+              },
+              "fingerprint": "b3333ef5",
+              "id": "p_-1354600173_L8",
+              "sig": "b3333ef5"
+            }
+          ],
+          "bench": [
+            {
+              "name": "Jake Quinn",
+              "role": "batter",
+              "position": "2B",
+              "handedness": "R",
+              "batting": {
+                "contact": 20,
+                "power": 35,
+                "speed": 32,
+                "stamina": 50
+              },
+              "fingerprint": "7191b258",
+              "id": "p_-1354600173_B0",
+              "sig": "7191b258"
+            },
+            {
+              "name": "Marcus Jones",
+              "role": "batter",
+              "position": "DH",
+              "handedness": "R",
+              "batting": {
+                "contact": 40,
+                "power": 43,
+                "speed": 25,
+                "stamina": 50
+              },
+              "fingerprint": "faed9055",
+              "id": "p_-1354600173_B1",
+              "sig": "faed9055"
+            },
+            {
+              "name": "Upton Young",
+              "role": "batter",
+              "position": "3B",
+              "handedness": "L",
+              "batting": {
+                "contact": 50,
+                "power": 22,
+                "speed": 25,
+                "stamina": 50
+              },
+              "fingerprint": "ac6e9375",
+              "id": "p_-1354600173_B2",
+              "sig": "ac6e9375"
+            },
+            {
+              "name": "Carlos Irwin",
+              "role": "batter",
+              "position": "1B",
+              "handedness": "L",
+              "batting": {
+                "contact": 44,
+                "power": 41,
+                "speed": 29,
+                "stamina": 50
+              },
+              "fingerprint": "61007fd6",
+              "id": "p_-1354600173_B3",
+              "sig": "61007fd6"
+            }
+          ],
+          "pitchers": [
+            {
+              "name": "Tom Walsh",
+              "role": "pitcher",
+              "position": "SP",
+              "handedness": "R",
+              "batting": {
+                "contact": 27,
+                "power": 36,
+                "speed": 23,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 47,
+                "control": 52,
+                "movement": 47,
+                "stamina": 60
+              },
+              "pitchingRole": "SP",
+              "fingerprint": "a00382d1",
+              "id": "p_-1354600173_P0",
+              "sig": "a00382d1"
+            },
+            {
+              "name": "Nathan Davis",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "R",
+              "batting": {
+                "contact": 25,
+                "power": 22,
+                "speed": 38,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 51,
+                "control": 26,
+                "movement": 51,
+                "stamina": 60
+              },
+              "pitchingRole": "SP/RP",
+              "fingerprint": "b64d4073",
+              "id": "p_-1354600173_P1",
+              "sig": "b64d4073"
+            },
+            {
+              "name": "Danny Zavala",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "L",
+              "batting": {
+                "contact": 20,
+                "power": 45,
+                "speed": 34,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 43,
+                "control": 29,
+                "movement": 26,
+                "stamina": 60
+              },
+              "pitchingRole": "RP",
+              "fingerprint": "c662a14b",
+              "id": "p_-1354600173_P2",
+              "sig": "c662a14b"
+            },
+            {
+              "name": "Quinn Jones",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "R",
+              "batting": {
+                "contact": 28,
+                "power": 44,
+                "speed": 27,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 25,
+                "control": 36,
+                "movement": 41,
+                "stamina": 60
+              },
+              "pitchingRole": "RP",
+              "fingerprint": "0ab46cea",
+              "id": "p_-1354600173_P3",
+              "sig": "0ab46cea"
+            },
+            {
+              "name": "Tom Urban",
+              "role": "pitcher",
+              "position": "RP",
+              "handedness": "L",
+              "batting": {
+                "contact": 50,
+                "power": 43,
+                "speed": 32,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 37,
+                "control": 33,
+                "movement": 33,
+                "stamina": 60
+              },
+              "pitchingRole": "RP",
+              "fingerprint": "37ded983",
+              "id": "p_-1354600173_P4",
+              "sig": "37ded983"
+            }
+          ]
+        },
+        "metadata": {
+          "archived": false
+        },
+        "fingerprint": "5137ab81"
+      }
+    ]
+  },
+  "sig": "cab4e649"
+}

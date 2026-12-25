@@ -1,0 +1,3565 @@
+{
+  "teams": [
+    {
+      "id": "ct_EYOds9jkhqwP",
+      "name": "Bears",
+      "lineup": [
+        "Craig Zavala",
+        "Julio Diaz",
+        "Steve Bennett",
+        "Russell Gomez",
+        "Travis Rogers",
+        "Joe Ortiz",
+        "Andres Young",
+        "Dylan Flores",
+        "Brandon Stevens"
+      ],
+      "bench": [
+        "Richie Grant",
+        "Jalen Turner",
+        "Brady Foster"
+      ],
+      "pitchers": [
+        "Logan Nguyen",
+        "Marcus Mitchell",
+        "Damien Owen",
+        "Pablo Hayes",
+        "Ben Baker",
+        "Isaac Phillips",
+        "Eddie Shaw",
+        "Jake Stone"
+      ]
+    },
+    {
+      "id": "ct_2teEFBlfD5qO",
+      "name": "Moose",
+      "lineup": [
+        "Micah Brooks",
+        "Dwight Ross",
+        "George Bryant",
+        "Leo Usher",
+        "Luke Smith",
+        "Derrick Nolan",
+        "Brad Johnson",
+        "Tyler Taylor",
+        "Chase Perez"
+      ],
+      "bench": [
+        "Beau Knight",
+        "Jackson Morgan",
+        "Wade Irwin"
+      ],
+      "pitchers": [
+        "Evan Jackson",
+        "Garrett Santos",
+        "Parker Thompson",
+        "Clayton Lewis",
+        "Andre Sanchez",
+        "Brett Lopez",
+        "Joel Hernandez",
+        "Adrian Castillo"
+      ]
+    },
+    {
+      "id": "ct_vAm3HdRgcVZZ",
+      "name": "Rockets",
+      "lineup": [
+        "Spencer Cooper",
+        "Miguel Nolan",
+        "Zach Park",
+        "Troy Davis",
+        "Preston Quinn",
+        "Desmond Smith",
+        "Dustin Knight",
+        "Todd Harper",
+        "Nathan Moore"
+      ],
+      "bench": [
+        "Ivan Hernandez",
+        "Eduardo Mason",
+        "Nico Williams"
+      ],
+      "pitchers": [
+        "Diego Wright",
+        "Jared Watson",
+        "Pete Santos",
+        "Julian Adams",
+        "Devon Robinson",
+        "Ryan Harris",
+        "Walker Brooks",
+        "Matt Martinez"
+      ]
+    },
+    {
+      "id": "ct_lUDOAvFxR5_N",
+      "name": "Pilots",
+      "lineup": [
+        "Gerardo Roberts",
+        "Vince Torres",
+        "Henry Rogers",
+        "Trey Morgan",
+        "David Cruz",
+        "Sean Scott",
+        "Wesley Nash",
+        "Malik Lopez",
+        "Angel Allen"
+      ],
+      "bench": [
+        "Heath Diaz",
+        "Colby Jones",
+        "Roman Kent"
+      ],
+      "pitchers": [
+        "Tim Mitchell",
+        "Tom Stone",
+        "Jeff Zavala",
+        "John Martinez",
+        "Isaiah Archer",
+        "Mike Hill",
+        "Luis Usher",
+        "Dillon Rivera"
+      ]
+    },
+    {
+      "id": "ct__Jh_-Jx-a9xa",
+      "name": "Comets",
+      "lineup": [
+        "Darius Vega",
+        "Ray Foster",
+        "Juan Bell",
+        "Tanner Nelson",
+        "Ethan Flores",
+        "Anthony Wilson",
+        "Greg Anderson",
+        "Keith Rodriguez",
+        "Bryce Butler"
+      ],
+      "bench": [
+        "Cole Jensen",
+        "Peter Reed",
+        "Michael Murphy"
+      ],
+      "pitchers": [
+        "Jose Green",
+        "Wes Hunter",
+        "Oscar Ramirez",
+        "Dominic Walsh",
+        "Jim Clark",
+        "Calvin Urban",
+        "Owen Thomas",
+        "Nelson Gomez"
+      ]
+    },
+    {
+      "id": "ct_uuZ3KZpi-fk_",
+      "name": "Foxes",
+      "lineup": [
+        "Francisco Henderson",
+        "Kevin Lane",
+        "Jonathan Hamilton",
+        "Scott Gibson",
+        "Alejandro Irwin",
+        "Elliot Cole",
+        "Damian Ross",
+        "Stefan Lewis",
+        "Bobby Sanchez"
+      ],
+      "bench": [
+        "Patrick Shaw",
+        "Raul Johnson",
+        "Justin Garcia"
+      ],
+      "pitchers": [
+        "Clay Hayes",
+        "Phil Thompson",
+        "Martin Stevens",
+        "Nolan Ford",
+        "Randy Hall",
+        "Felix Turner",
+        "Corey Grant",
+        "Jorge Castillo"
+      ]
+    },
+    {
+      "id": "ct_8I9vw0S7QDJF",
+      "name": "Tigers",
+      "lineup": [
+        "Yuri White",
+        "Danny Phillips",
+        "Jerome Evans",
+        "Esteban Bennett",
+        "Lucas Collins",
+        "Ruben Jackson",
+        "Bryson West",
+        "Hunter Nguyen",
+        "Chris Baker"
+      ],
+      "bench": [
+        "Jordan Xiong",
+        "Cesar Brown",
+        "Orlando Taylor"
+      ],
+      "pitchers": [
+        "Xavier Ellis",
+        "Santiago Ortiz",
+        "Upton Bryant",
+        "Cody Young",
+        "Kai Wallace",
+        "Reggie Price",
+        "Mason Owen",
+        "Jonah Perez"
+      ]
+    },
+    {
+      "id": "ct_f1OK4P8RpWjz",
+      "name": "Locals",
+      "lineup": [
+        "Home Player 1",
+        "Home Player 2",
+        "Home Player 3",
+        "Home Player 4",
+        "Home Player 5",
+        "Home Player 6",
+        "Home Player 7",
+        "Home Player 8",
+        "Home Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Home Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_InzZiBmZJ7a4",
+      "name": "Locals",
+      "lineup": [
+        "Home Player 1",
+        "Home Player 2",
+        "Home Player 3",
+        "Home Player 4",
+        "Home Player 5",
+        "Home Player 6",
+        "Home Player 7",
+        "Home Player 8",
+        "Home Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Home Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_LO7EdRISAX-U",
+      "name": "Visitors",
+      "lineup": [
+        "Away Player 1",
+        "Away Player 2",
+        "Away Player 3",
+        "Away Player 4",
+        "Away Player 5",
+        "Away Player 6",
+        "Away Player 7",
+        "Away Player 8",
+        "Away Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Away Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_fixture_away_00",
+      "name": "Visitors",
+      "lineup": [
+        "Away Player 1",
+        "Away Player 2",
+        "Away Player 3",
+        "Away Player 4",
+        "Away Player 5",
+        "Away Player 6",
+        "Away Player 7",
+        "Away Player 8",
+        "Away Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Away Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_fixture_home_00",
+      "name": "Locals",
+      "lineup": [
+        "Home Player 1",
+        "Home Player 2",
+        "Home Player 3",
+        "Home Player 4",
+        "Home Player 5",
+        "Home Player 6",
+        "Home Player 7",
+        "Home Player 8",
+        "Home Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Home Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_wac8_980Z0Z_",
+      "name": "Visitors",
+      "lineup": [
+        "Away Player 1",
+        "Away Player 2",
+        "Away Player 3",
+        "Away Player 4",
+        "Away Player 5",
+        "Away Player 6",
+        "Away Player 7",
+        "Away Player 8",
+        "Away Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Away Pitcher 1"
+      ]
+    },
+    {
+      "id": "e2e_summary_team",
+      "name": "E2E Summary Team",
+      "lineup": [
+        "E. Unknown"
+      ],
+      "bench": [],
+      "pitchers": []
+    }
+  ],
+  "saves": [
+    {
+      "name": "Locals vs Visitors · Inning 2",
+      "progressIdx": 30,
+      "inningSnapshot": {
+        "inning": 2,
+        "atBat": 0
+      },
+      "scoreSnapshot": {
+        "away": 2,
+        "home": 0
+      }
+    },
+    {
+      "name": "Locals vs Visitors",
+      "progressIdx": 26,
+      "inningSnapshot": {
+        "inning": 2,
+        "atBat": 0
+      },
+      "scoreSnapshot": {
+        "away": 2,
+        "home": 0
+      }
+    },
+    {
+      "name": "Visitors vs Locals",
+      "progressIdx": 227,
+      "inningSnapshot": {
+        "inning": 9,
+        "atBat": 1
+      },
+      "scoreSnapshot": {
+        "away": 3,
+        "home": 8
+      }
+    }
+  ],
+  "season": {
+    "name": "New Season",
+    "day": 4,
+    "seed": "vTrrAvUv9laKlfzA"
+  },
+  "standings": [
+    {
+      "seasonTeamId": "st_qsMscmta4ZHP",
+      "wins": 4,
+      "losses": 1,
+      "ties": 0,
+      "winPct": 0.8,
+      "runDifferential": 4
+    },
+    {
+      "seasonTeamId": "st_hYxqXCmHZ9su",
+      "wins": 3,
+      "losses": 1,
+      "ties": 0,
+      "winPct": 0.75,
+      "runDifferential": 6
+    },
+    {
+      "seasonTeamId": "st_eNu7KefFNcUr",
+      "wins": 2,
+      "losses": 2,
+      "ties": 0,
+      "winPct": 0.5,
+      "runDifferential": 4,
+      "wonTieBy": "run-differential"
+    },
+    {
+      "seasonTeamId": "st_3cppFKUUOgKP",
+      "wins": 2,
+      "losses": 2,
+      "ties": 0,
+      "winPct": 0.5,
+      "runDifferential": -2,
+      "wonTieBy": "run-differential"
+    },
+    {
+      "seasonTeamId": "st_1mJeKRWdrG1r",
+      "wins": 2,
+      "losses": 2,
+      "ties": 0,
+      "winPct": 0.5,
+      "runDifferential": -8
+    },
+    {
+      "seasonTeamId": "st_KYo-q-95j2kl",
+      "wins": 2,
+      "losses": 3,
+      "ties": 0,
+      "winPct": 0.4,
+      "runDifferential": 1
+    },
+    {
+      "seasonTeamId": "st_fFMha4AtjYoO",
+      "wins": 1,
+      "losses": 3,
+      "ties": 0,
+      "winPct": 0.25,
+      "runDifferential": -2,
+      "wonTieBy": "run-differential"
+    },
+    {
+      "seasonTeamId": "st_MLLC_nXw_P6A",
+      "wins": 1,
+      "losses": 3,
+      "ties": 0,
+      "winPct": 0.25,
+      "runDifferential": -3
+    }
+  ],
+  "careers": [
+    {
+      "id": "ct_2teEFBlfD5qO",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 1,
+        "losses": 3,
+        "ties": 0,
+        "winPct": 0.25,
+        "runsScored": 12,
+        "runsAllowed": 15,
+        "runDiff": -3,
+        "rsPerGame": 3,
+        "raPerGame": 3.75,
+        "streak": "W1",
+        "last10": {
+          "wins": 1,
+          "losses": 3,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_09e77d80",
+          "nameAtGameTime": "Micah Brooks",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 4,
+          "walks": 0,
+          "strikeouts": 6,
+          "rbi": 2,
+          "singles": 0,
+          "doubles": 3,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0ae77f13",
+          "nameAtGameTime": "Dwight Ross",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0be780a6",
+          "nameAtGameTime": "George Bryant",
+          "gamesPlayed": 4,
+          "atBats": 14,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 4,
+          "singles": 1,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0ce78239",
+          "nameAtGameTime": "Leo Usher",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 7,
+          "rbi": 0,
+          "singles": 4,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0de783cc",
+          "nameAtGameTime": "Luke Smith",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 7,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0ee7855f",
+          "nameAtGameTime": "Derrick Nolan",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 5,
+          "walks": 1,
+          "strikeouts": 7,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 2,
+          "triples": 1,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0fe786f2",
+          "nameAtGameTime": "Brad Johnson",
+          "gamesPlayed": 4,
+          "atBats": 12,
+          "hits": 0,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_10e78885",
+          "nameAtGameTime": "Tyler Taylor",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 7,
+          "rbi": 0,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_11e78a18",
+          "nameAtGameTime": "Chase Perez",
+          "gamesPlayed": 4,
+          "atBats": 12,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_12e78bab",
+          "nameAtGameTime": "Beau Knight",
+          "gamesPlayed": 2,
+          "atBats": 1,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_8eea8d76",
+          "nameAtGameTime": "Wade Irwin",
+          "gamesPlayed": 4,
+          "atBats": 5,
+          "hits": 1,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_8fea8f09",
+          "nameAtGameTime": "Jackson Morgan",
+          "gamesPlayed": 3,
+          "atBats": 3,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_90ea909c",
+          "nameAtGameTime": "Brett Lopez",
+          "gamesPlayed": 1,
+          "outsPitched": 3,
+          "battersFaced": 5,
+          "pitchesThrown": 15,
+          "hitsAllowed": 1,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 1,
+          "homersAllowed": 1,
+          "runsAllowed": 2,
+          "earnedRuns": 2,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_93ea9555",
+          "nameAtGameTime": "Parker Thompson",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 31,
+          "pitchesThrown": 94,
+          "hitsAllowed": 8,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 4,
+          "homersAllowed": 1,
+          "runsAllowed": 4,
+          "earnedRuns": 4,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_8dea8be3",
+          "nameAtGameTime": "Evan Jackson",
+          "gamesPlayed": 1,
+          "outsPitched": 25,
+          "battersFaced": 31,
+          "pitchesThrown": 87,
+          "hitsAllowed": 6,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 5,
+          "homersAllowed": 1,
+          "runsAllowed": 4,
+          "earnedRuns": 4,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_97ea9ba1",
+          "nameAtGameTime": "Joel Hernandez",
+          "gamesPlayed": 3,
+          "outsPitched": 13,
+          "battersFaced": 15,
+          "pitchesThrown": 42,
+          "hitsAllowed": 1,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 3,
+          "homersAllowed": 0,
+          "runsAllowed": 2,
+          "earnedRuns": 0,
+          "saves": 1,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_8cea8a50",
+          "nameAtGameTime": "Garrett Santos",
+          "gamesPlayed": 1,
+          "outsPitched": 26,
+          "battersFaced": 32,
+          "pitchesThrown": 120,
+          "hitsAllowed": 6,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 16,
+          "homersAllowed": 1,
+          "runsAllowed": 2,
+          "earnedRuns": 2,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_92ea93c2",
+          "nameAtGameTime": "Clayton Lewis",
+          "gamesPlayed": 1,
+          "outsPitched": 23,
+          "battersFaced": 29,
+          "pitchesThrown": 98,
+          "hitsAllowed": 4,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 1,
+          "runsAllowed": 1,
+          "earnedRuns": 1,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_0be780a6",
+          "nameAtGameTime": "George Bryant",
+          "value": 1,
+          "gamesPlayed": 4
+        },
+        "avgLeader": {
+          "playerId": "p_auto_11e78a18",
+          "nameAtGameTime": "Chase Perez",
+          "value": 0.3333333333333333,
+          "gamesPlayed": 4
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_0be780a6",
+          "nameAtGameTime": "George Bryant",
+          "value": 4,
+          "gamesPlayed": 4
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_97ea9ba1",
+          "nameAtGameTime": "Joel Hernandez",
+          "value": 0,
+          "gamesPlayed": 3
+        },
+        "savesLeader": {
+          "playerId": "p_auto_97ea9ba1",
+          "nameAtGameTime": "Joel Hernandez",
+          "value": 1,
+          "gamesPlayed": 3
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_8cea8a50",
+          "nameAtGameTime": "Garrett Santos",
+          "value": 16,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_8I9vw0S7QDJF",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 2,
+        "losses": 2,
+        "ties": 0,
+        "winPct": 0.5,
+        "runsScored": 7,
+        "runsAllowed": 15,
+        "runDiff": -8,
+        "rsPerGame": 1.75,
+        "raPerGame": 3.75,
+        "streak": "L1",
+        "last10": {
+          "wins": 2,
+          "losses": 2,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_e541bea0",
+          "nameAtGameTime": "Danny Phillips",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 4,
+          "walks": 2,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_e641c033",
+          "nameAtGameTime": "Yuri White",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 4,
+          "walks": 2,
+          "strikeouts": 7,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_e741c1c6",
+          "nameAtGameTime": "Esteban Bennett",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 2,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_e841c359",
+          "nameAtGameTime": "Jerome Evans",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 8,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_e941c4ec",
+          "nameAtGameTime": "Ruben Jackson",
+          "gamesPlayed": 4,
+          "atBats": 13,
+          "hits": 2,
+          "walks": 2,
+          "strikeouts": 6,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_ea41c67f",
+          "nameAtGameTime": "Lucas Collins",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 4,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_eb41c812",
+          "nameAtGameTime": "Hunter Nguyen",
+          "gamesPlayed": 4,
+          "atBats": 12,
+          "hits": 1,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_ec41c9a5",
+          "nameAtGameTime": "Bryson West",
+          "gamesPlayed": 4,
+          "atBats": 10,
+          "hits": 0,
+          "walks": 2,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_ee41cccb",
+          "nameAtGameTime": "Chris Baker",
+          "gamesPlayed": 4,
+          "atBats": 13,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 4,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_767efcb0",
+          "nameAtGameTime": "Cesar Brown",
+          "gamesPlayed": 2,
+          "atBats": 1,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_777efe43",
+          "nameAtGameTime": "Orlando Taylor",
+          "gamesPlayed": 2,
+          "atBats": 2,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_ed41cb38",
+          "nameAtGameTime": "Jordan Xiong",
+          "gamesPlayed": 1,
+          "atBats": 1,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_787effd6",
+          "nameAtGameTime": "Xavier Ellis",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 31,
+          "pitchesThrown": 99,
+          "hitsAllowed": 8,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 7,
+          "homersAllowed": 2,
+          "runsAllowed": 4,
+          "earnedRuns": 4,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_7d7f07b5",
+          "nameAtGameTime": "Reggie Price",
+          "gamesPlayed": 4,
+          "outsPitched": 18,
+          "battersFaced": 24,
+          "pitchesThrown": 73,
+          "hitsAllowed": 5,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 4,
+          "homersAllowed": 2,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_7a7f02fc",
+          "nameAtGameTime": "Upton Bryant",
+          "gamesPlayed": 1,
+          "outsPitched": 24,
+          "battersFaced": 32,
+          "pitchesThrown": 103,
+          "hitsAllowed": 4,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 6,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_797f0169",
+          "nameAtGameTime": "Santiago Ortiz",
+          "gamesPlayed": 1,
+          "outsPitched": 27,
+          "battersFaced": 35,
+          "pitchesThrown": 119,
+          "hitsAllowed": 6,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 2,
+          "runsAllowed": 2,
+          "earnedRuns": 2,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_7b7f048f",
+          "nameAtGameTime": "Cody Young",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 35,
+          "pitchesThrown": 121,
+          "hitsAllowed": 11,
+          "walksAllowed": 4,
+          "strikeoutsRecorded": 11,
+          "homersAllowed": 2,
+          "runsAllowed": 6,
+          "earnedRuns": 6,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_ee41cccb",
+          "nameAtGameTime": "Chris Baker",
+          "value": 1,
+          "gamesPlayed": 4
+        },
+        "avgLeader": {
+          "playerId": "p_auto_e541bea0",
+          "nameAtGameTime": "Danny Phillips",
+          "value": 0.26666666666666666,
+          "gamesPlayed": 4
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_e741c1c6",
+          "nameAtGameTime": "Esteban Bennett",
+          "value": 2,
+          "gamesPlayed": 4
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_7a7f02fc",
+          "nameAtGameTime": "Upton Bryant",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_auto_7d7f07b5",
+          "nameAtGameTime": "Reggie Price",
+          "value": 0,
+          "gamesPlayed": 4
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_7b7f048f",
+          "nameAtGameTime": "Cody Young",
+          "value": 11,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_EYOds9jkhqwP",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 1,
+        "losses": 3,
+        "ties": 0,
+        "winPct": 0.25,
+        "runsScored": 15,
+        "runsAllowed": 17,
+        "runDiff": -2,
+        "rsPerGame": 3.75,
+        "raPerGame": 4.25,
+        "streak": "L3",
+        "last10": {
+          "wins": 1,
+          "losses": 3,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_8feccda0",
+          "nameAtGameTime": "Andres Young",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 5,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 3,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_90eccf33",
+          "nameAtGameTime": "Dylan Flores",
+          "gamesPlayed": 4,
+          "atBats": 13,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 3,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_91ecd0c6",
+          "nameAtGameTime": "Travis Rogers",
+          "gamesPlayed": 4,
+          "atBats": 14,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 5,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_92ecd259",
+          "nameAtGameTime": "Joe Ortiz",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 6,
+          "rbi": 2,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 2,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_93ecd3ec",
+          "nameAtGameTime": "Steve Bennett",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 3,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_94ecd57f",
+          "nameAtGameTime": "Russell Gomez",
+          "gamesPlayed": 4,
+          "atBats": 14,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 8,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_95ecd712",
+          "nameAtGameTime": "Craig Zavala",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 5,
+          "rbi": 3,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_96ecd8a5",
+          "nameAtGameTime": "Julio Diaz",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 4,
+          "rbi": 2,
+          "singles": 0,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_9bef1f1b",
+          "nameAtGameTime": "Jalen Turner",
+          "gamesPlayed": 2,
+          "atBats": 2,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_9dece3aa",
+          "nameAtGameTime": "Brandon Stevens",
+          "gamesPlayed": 4,
+          "atBats": 13,
+          "hits": 4,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_9eece53d",
+          "nameAtGameTime": "Richie Grant",
+          "gamesPlayed": 2,
+          "atBats": 2,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_9cef20ae",
+          "nameAtGameTime": "Marcus Mitchell",
+          "gamesPlayed": 1,
+          "outsPitched": 18,
+          "battersFaced": 26,
+          "pitchesThrown": 101,
+          "hitsAllowed": 6,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 1,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_a0ef26fa",
+          "nameAtGameTime": "Isaac Phillips",
+          "gamesPlayed": 4,
+          "outsPitched": 21,
+          "battersFaced": 30,
+          "pitchesThrown": 105,
+          "hitsAllowed": 8,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 11,
+          "homersAllowed": 1,
+          "runsAllowed": 4,
+          "earnedRuns": 2,
+          "saves": 1,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_9def2241",
+          "nameAtGameTime": "Logan Nguyen",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 28,
+          "pitchesThrown": 111,
+          "hitsAllowed": 6,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 5,
+          "homersAllowed": 1,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_9fef2567",
+          "nameAtGameTime": "Damien Owen",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 32,
+          "pitchesThrown": 116,
+          "hitsAllowed": 10,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 6,
+          "homersAllowed": 4,
+          "runsAllowed": 7,
+          "earnedRuns": 6,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_9eef23d4",
+          "nameAtGameTime": "Pablo Hayes",
+          "gamesPlayed": 1,
+          "outsPitched": 29,
+          "battersFaced": 31,
+          "pitchesThrown": 97,
+          "hitsAllowed": 3,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_92ecd259",
+          "nameAtGameTime": "Joe Ortiz",
+          "value": 2,
+          "gamesPlayed": 4
+        },
+        "avgLeader": {
+          "playerId": "p_auto_9eece53d",
+          "nameAtGameTime": "Richie Grant",
+          "value": 0.5,
+          "gamesPlayed": 2
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_95ecd712",
+          "nameAtGameTime": "Craig Zavala",
+          "value": 3,
+          "gamesPlayed": 4
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_9eef23d4",
+          "nameAtGameTime": "Pablo Hayes",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_auto_a0ef26fa",
+          "nameAtGameTime": "Isaac Phillips",
+          "value": 1,
+          "gamesPlayed": 4
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_a0ef26fa",
+          "nameAtGameTime": "Isaac Phillips",
+          "value": 11,
+          "gamesPlayed": 4
+        }
+      }
+    },
+    {
+      "id": "ct_InzZiBmZJ7a4",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 2,
+        "losses": 2,
+        "ties": 0,
+        "winPct": 0.5,
+        "runsScored": 15,
+        "runsAllowed": 17,
+        "runDiff": -2,
+        "rsPerGame": 3.75,
+        "raPerGame": 4.25,
+        "streak": "W2",
+        "last10": {
+          "wins": 2,
+          "losses": 2,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_-NQ15KhhNBAw",
+          "nameAtGameTime": "Home Player 4",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 8,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_3E1-Gr9XhmAd",
+          "nameAtGameTime": "Home Player 7",
+          "gamesPlayed": 4,
+          "atBats": 14,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 4,
+          "rbi": 2,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_BXJIjzSHL5K3",
+          "nameAtGameTime": "Home Player 3",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 9,
+          "rbi": 4,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 2,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_BuNSVTwYo7k0",
+          "nameAtGameTime": "Home Player 9",
+          "gamesPlayed": 4,
+          "atBats": 13,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 3,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_FFrlUGZqFG4_",
+          "nameAtGameTime": "Home Player 2",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 4,
+          "walks": 0,
+          "strikeouts": 3,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_Fkj_1WXD9ASU",
+          "nameAtGameTime": "Home Player 1",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_f-aJl2xwcN_W",
+          "nameAtGameTime": "Home Player 6",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 1,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_iX-of6E6QH8y",
+          "nameAtGameTime": "Home Player 8",
+          "gamesPlayed": 4,
+          "atBats": 14,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 6,
+          "rbi": 4,
+          "singles": 0,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_tYdhA95z7Gbz",
+          "nameAtGameTime": "Home Player 5",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 8,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 2,
+          "singles": 7,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_XtUHohqmbWno",
+          "nameAtGameTime": "Home Pitcher 1",
+          "gamesPlayed": 4,
+          "outsPitched": 111,
+          "battersFaced": 144,
+          "pitchesThrown": 528,
+          "hitsAllowed": 25,
+          "walksAllowed": 6,
+          "strikeoutsRecorded": 42,
+          "homersAllowed": 5,
+          "runsAllowed": 17,
+          "earnedRuns": 11,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_BXJIjzSHL5K3",
+          "nameAtGameTime": "Home Player 3",
+          "value": 2,
+          "gamesPlayed": 4
+        },
+        "avgLeader": {
+          "playerId": "p_tYdhA95z7Gbz",
+          "nameAtGameTime": "Home Player 5",
+          "value": 0.5,
+          "gamesPlayed": 4
+        },
+        "rbiLeader": {
+          "playerId": "p_BXJIjzSHL5K3",
+          "nameAtGameTime": "Home Player 3",
+          "value": 4,
+          "gamesPlayed": 4
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_XtUHohqmbWno",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 2.675675675675676,
+          "gamesPlayed": 4
+        },
+        "savesLeader": {
+          "playerId": "p_XtUHohqmbWno",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 0,
+          "gamesPlayed": 4
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_XtUHohqmbWno",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 42,
+          "gamesPlayed": 4
+        }
+      }
+    },
+    {
+      "id": "ct__Jh_-Jx-a9xa",
+      "summary": {
+        "gamesPlayed": 5,
+        "wins": 4,
+        "losses": 1,
+        "ties": 0,
+        "winPct": 0.8,
+        "runsScored": 25,
+        "runsAllowed": 21,
+        "runDiff": 4,
+        "rsPerGame": 5,
+        "raPerGame": 4.2,
+        "streak": "W1",
+        "last10": {
+          "wins": 4,
+          "losses": 1,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_0c8b21c5",
+          "nameAtGameTime": "Bryce Butler",
+          "gamesPlayed": 5,
+          "atBats": 16,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0d8b2358",
+          "nameAtGameTime": "Keith Rodriguez",
+          "gamesPlayed": 5,
+          "atBats": 16,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 7,
+          "rbi": 2,
+          "singles": 0,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0e88e654",
+          "nameAtGameTime": "Peter Reed",
+          "gamesPlayed": 3,
+          "atBats": 3,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0e8b24eb",
+          "nameAtGameTime": "Greg Anderson",
+          "gamesPlayed": 5,
+          "atBats": 16,
+          "hits": 7,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 5,
+          "singles": 4,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 3,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0f88e7e7",
+          "nameAtGameTime": "Michael Murphy",
+          "gamesPlayed": 3,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0f8b267e",
+          "nameAtGameTime": "Anthony Wilson",
+          "gamesPlayed": 5,
+          "atBats": 19,
+          "hits": 3,
+          "walks": 2,
+          "strikeouts": 3,
+          "rbi": 2,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_108b2811",
+          "nameAtGameTime": "Ethan Flores",
+          "gamesPlayed": 5,
+          "atBats": 21,
+          "hits": 4,
+          "walks": 0,
+          "strikeouts": 7,
+          "rbi": 5,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 2,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_118b29a4",
+          "nameAtGameTime": "Tanner Nelson",
+          "gamesPlayed": 5,
+          "atBats": 22,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 10,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_128b2b37",
+          "nameAtGameTime": "Juan Bell",
+          "gamesPlayed": 5,
+          "atBats": 23,
+          "hits": 5,
+          "walks": 0,
+          "strikeouts": 8,
+          "rbi": 2,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 1,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_138b2cca",
+          "nameAtGameTime": "Ray Foster",
+          "gamesPlayed": 5,
+          "atBats": 23,
+          "hits": 7,
+          "walks": 0,
+          "strikeouts": 6,
+          "rbi": 3,
+          "singles": 7,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_148b2e5d",
+          "nameAtGameTime": "Darius Vega",
+          "gamesPlayed": 5,
+          "atBats": 22,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 10,
+          "rbi": 2,
+          "singles": 2,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0b8b2032",
+          "nameAtGameTime": "Cole Jensen",
+          "gamesPlayed": 2,
+          "atBats": 3,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_0688d9bc",
+          "nameAtGameTime": "Owen Thomas",
+          "gamesPlayed": 4,
+          "outsPitched": 39,
+          "battersFaced": 55,
+          "pitchesThrown": 179,
+          "hitsAllowed": 9,
+          "walksAllowed": 7,
+          "strikeoutsRecorded": 11,
+          "homersAllowed": 1,
+          "runsAllowed": 4,
+          "earnedRuns": 3,
+          "saves": 1,
+          "holds": 0,
+          "blownSaves": 2
+        },
+        {
+          "playerId": "p_auto_0c88e32e",
+          "nameAtGameTime": "Jim Clark",
+          "gamesPlayed": 1,
+          "outsPitched": 22,
+          "battersFaced": 29,
+          "pitchesThrown": 89,
+          "hitsAllowed": 6,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 2,
+          "homersAllowed": 2,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_0b88e19b",
+          "nameAtGameTime": "Dominic Walsh",
+          "gamesPlayed": 1,
+          "outsPitched": 16,
+          "battersFaced": 27,
+          "pitchesThrown": 101,
+          "hitsAllowed": 8,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 3,
+          "homersAllowed": 2,
+          "runsAllowed": 5,
+          "earnedRuns": 5,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_0d88e4c1",
+          "nameAtGameTime": "Calvin Urban",
+          "gamesPlayed": 1,
+          "outsPitched": 8,
+          "battersFaced": 10,
+          "pitchesThrown": 40,
+          "hitsAllowed": 2,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 3,
+          "homersAllowed": 1,
+          "runsAllowed": 1,
+          "earnedRuns": 1,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_1088e97a",
+          "nameAtGameTime": "Jose Green",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 26,
+          "pitchesThrown": 110,
+          "hitsAllowed": 3,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 1,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_1188eb0d",
+          "nameAtGameTime": "Wes Hunter",
+          "gamesPlayed": 1,
+          "outsPitched": 18,
+          "battersFaced": 22,
+          "pitchesThrown": 96,
+          "hitsAllowed": 4,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 6,
+          "homersAllowed": 0,
+          "runsAllowed": 1,
+          "earnedRuns": 1,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_0a88e008",
+          "nameAtGameTime": "Oscar Ramirez",
+          "gamesPlayed": 1,
+          "outsPitched": 23,
+          "battersFaced": 33,
+          "pitchesThrown": 127,
+          "hitsAllowed": 6,
+          "walksAllowed": 4,
+          "strikeoutsRecorded": 5,
+          "homersAllowed": 2,
+          "runsAllowed": 4,
+          "earnedRuns": 4,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_0e8b24eb",
+          "nameAtGameTime": "Greg Anderson",
+          "value": 3,
+          "gamesPlayed": 5
+        },
+        "avgLeader": {
+          "playerId": "p_auto_0e88e654",
+          "nameAtGameTime": "Peter Reed",
+          "value": 0.6666666666666666,
+          "gamesPlayed": 3
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_108b2811",
+          "nameAtGameTime": "Ethan Flores",
+          "value": 5,
+          "gamesPlayed": 5
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_1188eb0d",
+          "nameAtGameTime": "Wes Hunter",
+          "value": 1.5,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_auto_0688d9bc",
+          "nameAtGameTime": "Owen Thomas",
+          "value": 1,
+          "gamesPlayed": 4
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_0688d9bc",
+          "nameAtGameTime": "Owen Thomas",
+          "value": 11,
+          "gamesPlayed": 4
+        }
+      }
+    },
+    {
+      "id": "ct_fixture_away_00",
+      "summary": {
+        "gamesPlayed": 1,
+        "wins": 0,
+        "losses": 1,
+        "ties": 0,
+        "winPct": 0,
+        "runsScored": 3,
+        "runsAllowed": 8,
+        "runDiff": -5,
+        "rsPerGame": 3,
+        "raPerGame": 8,
+        "streak": "L1",
+        "last10": {
+          "wins": 0,
+          "losses": 1,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_fix_away_1",
+          "nameAtGameTime": "Away Player 1",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_2",
+          "nameAtGameTime": "Away Player 2",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 3,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_3",
+          "nameAtGameTime": "Away Player 3",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_4",
+          "nameAtGameTime": "Away Player 4",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_5",
+          "nameAtGameTime": "Away Player 5",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 2,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_6",
+          "nameAtGameTime": "Away Player 6",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 4,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_7",
+          "nameAtGameTime": "Away Player 7",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_8",
+          "nameAtGameTime": "Away Player 8",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 3,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_9",
+          "nameAtGameTime": "Away Player 9",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "gamesPlayed": 1,
+          "outsPitched": 24,
+          "battersFaced": 36,
+          "pitchesThrown": 101,
+          "hitsAllowed": 10,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 10,
+          "homersAllowed": 2,
+          "runsAllowed": 8,
+          "earnedRuns": 8,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_fix_away_1",
+          "nameAtGameTime": "Away Player 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "avgLeader": {
+          "playerId": "p_fix_away_3",
+          "nameAtGameTime": "Away Player 3",
+          "value": 0.75,
+          "gamesPlayed": 1
+        },
+        "rbiLeader": {
+          "playerId": "p_fix_away_5",
+          "nameAtGameTime": "Away Player 5",
+          "value": 2,
+          "gamesPlayed": 1
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "value": 9,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "value": 10,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_fixture_home_00",
+      "summary": {
+        "gamesPlayed": 1,
+        "wins": 1,
+        "losses": 0,
+        "ties": 0,
+        "winPct": 1,
+        "runsScored": 8,
+        "runsAllowed": 3,
+        "runDiff": 5,
+        "rsPerGame": 8,
+        "raPerGame": 3,
+        "streak": "W1",
+        "last10": {
+          "wins": 1,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_fix_home_1",
+          "nameAtGameTime": "Home Player 1",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 3,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_2",
+          "nameAtGameTime": "Home Player 2",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_3",
+          "nameAtGameTime": "Home Player 3",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_4",
+          "nameAtGameTime": "Home Player 4",
+          "gamesPlayed": 1,
+          "atBats": 3,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_5",
+          "nameAtGameTime": "Home Player 5",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 3,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_6",
+          "nameAtGameTime": "Home Player 6",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 2,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_7",
+          "nameAtGameTime": "Home Player 7",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_8",
+          "nameAtGameTime": "Home Player 8",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_9",
+          "nameAtGameTime": "Home Player 9",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "gamesPlayed": 1,
+          "outsPitched": 27,
+          "battersFaced": 36,
+          "pitchesThrown": 125,
+          "hitsAllowed": 10,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 12,
+          "homersAllowed": 0,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_fix_home_1",
+          "nameAtGameTime": "Home Player 1",
+          "value": 1,
+          "gamesPlayed": 1
+        },
+        "avgLeader": {
+          "playerId": "p_fix_home_4",
+          "nameAtGameTime": "Home Player 4",
+          "value": 0.6666666666666666,
+          "gamesPlayed": 1
+        },
+        "rbiLeader": {
+          "playerId": "p_fix_home_1",
+          "nameAtGameTime": "Home Player 1",
+          "value": 3,
+          "gamesPlayed": 1
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 3,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 12,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_lUDOAvFxR5_N",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 3,
+        "losses": 1,
+        "ties": 0,
+        "winPct": 0.75,
+        "runsScored": 25,
+        "runsAllowed": 19,
+        "runDiff": 6,
+        "rsPerGame": 6.25,
+        "raPerGame": 4.75,
+        "streak": "W1",
+        "last10": {
+          "wins": 3,
+          "losses": 1,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_7b904db0",
+          "nameAtGameTime": "Sean Scott",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_7c904f43",
+          "nameAtGameTime": "David Cruz",
+          "gamesPlayed": 4,
+          "atBats": 13,
+          "hits": 2,
+          "walks": 4,
+          "strikeouts": 6,
+          "rbi": 4,
+          "singles": 0,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_7d9050d6",
+          "nameAtGameTime": "Malik Lopez",
+          "gamesPlayed": 4,
+          "atBats": 17,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 4,
+          "rbi": 3,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 1,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_7e905269",
+          "nameAtGameTime": "Wesley Nash",
+          "gamesPlayed": 4,
+          "atBats": 17,
+          "hits": 5,
+          "walks": 1,
+          "strikeouts": 4,
+          "rbi": 2,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_7f9053fc",
+          "nameAtGameTime": "Vince Torres",
+          "gamesPlayed": 4,
+          "atBats": 12,
+          "hits": 2,
+          "walks": 2,
+          "strikeouts": 4,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_8090558f",
+          "nameAtGameTime": "Gerardo Roberts",
+          "gamesPlayed": 4,
+          "atBats": 19,
+          "hits": 5,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 5,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 3,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_81905722",
+          "nameAtGameTime": "Trey Morgan",
+          "gamesPlayed": 4,
+          "atBats": 19,
+          "hits": 7,
+          "walks": 0,
+          "strikeouts": 4,
+          "rbi": 7,
+          "singles": 3,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 2,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_829058b5",
+          "nameAtGameTime": "Henry Rogers",
+          "gamesPlayed": 4,
+          "atBats": 18,
+          "hits": 5,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 0,
+          "singles": 4,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_88906227",
+          "nameAtGameTime": "Angel Allen",
+          "gamesPlayed": 4,
+          "atBats": 9,
+          "hits": 3,
+          "walks": 2,
+          "strikeouts": 3,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_7a8e0d86",
+          "nameAtGameTime": "Colby Jones",
+          "gamesPlayed": 3,
+          "atBats": 3,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_87906094",
+          "nameAtGameTime": "Heath Diaz",
+          "gamesPlayed": 3,
+          "atBats": 6,
+          "hits": 0,
+          "walks": 1,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_7b8e0f19",
+          "nameAtGameTime": "Roman Kent",
+          "gamesPlayed": 2,
+          "atBats": 3,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_7d8e123f",
+          "nameAtGameTime": "Mike Hill",
+          "gamesPlayed": 2,
+          "outsPitched": 22,
+          "battersFaced": 27,
+          "pitchesThrown": 90,
+          "hitsAllowed": 3,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 0,
+          "runsAllowed": 1,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_7f8e1565",
+          "nameAtGameTime": "John Martinez",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 31,
+          "pitchesThrown": 92,
+          "hitsAllowed": 10,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 3,
+          "runsAllowed": 5,
+          "earnedRuns": 5,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_788e0a60",
+          "nameAtGameTime": "Tim Mitchell",
+          "gamesPlayed": 1,
+          "outsPitched": 23,
+          "battersFaced": 31,
+          "pitchesThrown": 101,
+          "hitsAllowed": 6,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 11,
+          "homersAllowed": 0,
+          "runsAllowed": 3,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_828e1a1e",
+          "nameAtGameTime": "Luis Usher",
+          "gamesPlayed": 2,
+          "outsPitched": 5,
+          "battersFaced": 5,
+          "pitchesThrown": 24,
+          "hitsAllowed": 0,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 4,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 1,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_798e0bf3",
+          "nameAtGameTime": "Tom Stone",
+          "gamesPlayed": 1,
+          "outsPitched": 26,
+          "battersFaced": 33,
+          "pitchesThrown": 122,
+          "hitsAllowed": 6,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 14,
+          "homersAllowed": 2,
+          "runsAllowed": 4,
+          "earnedRuns": 4,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_7e8e13d2",
+          "nameAtGameTime": "Jeff Zavala",
+          "gamesPlayed": 1,
+          "outsPitched": 20,
+          "battersFaced": 32,
+          "pitchesThrown": 107,
+          "hitsAllowed": 10,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 6,
+          "homersAllowed": 2,
+          "runsAllowed": 6,
+          "earnedRuns": 6,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_8090558f",
+          "nameAtGameTime": "Gerardo Roberts",
+          "value": 3,
+          "gamesPlayed": 4
+        },
+        "avgLeader": {
+          "playerId": "p_auto_81905722",
+          "nameAtGameTime": "Trey Morgan",
+          "value": 0.3684210526315789,
+          "gamesPlayed": 4
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_81905722",
+          "nameAtGameTime": "Trey Morgan",
+          "value": 7,
+          "gamesPlayed": 4
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_828e1a1e",
+          "nameAtGameTime": "Luis Usher",
+          "value": 0,
+          "gamesPlayed": 2
+        },
+        "savesLeader": {
+          "playerId": "p_auto_828e1a1e",
+          "nameAtGameTime": "Luis Usher",
+          "value": 1,
+          "gamesPlayed": 2
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_798e0bf3",
+          "nameAtGameTime": "Tom Stone",
+          "value": 14,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_uuZ3KZpi-fk_",
+      "summary": {
+        "gamesPlayed": 5,
+        "wins": 2,
+        "losses": 3,
+        "ties": 0,
+        "winPct": 0.4,
+        "runsScored": 18,
+        "runsAllowed": 17,
+        "runDiff": 1,
+        "rsPerGame": 3.6,
+        "raPerGame": 3.4,
+        "streak": "L2",
+        "last10": {
+          "wins": 2,
+          "losses": 3,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_008691b3",
+          "nameAtGameTime": "Bobby Sanchez",
+          "gamesPlayed": 5,
+          "atBats": 16,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 4,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_038457d5",
+          "nameAtGameTime": "Justin Garcia",
+          "gamesPlayed": 2,
+          "atBats": 2,
+          "hits": 0,
+          "walks": 1,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_07869cb8",
+          "nameAtGameTime": "Kevin Lane",
+          "gamesPlayed": 5,
+          "atBats": 18,
+          "hits": 6,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 2,
+          "singles": 3,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_08869e4b",
+          "nameAtGameTime": "Francisco Henderson",
+          "gamesPlayed": 5,
+          "atBats": 20,
+          "hits": 5,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_09869fde",
+          "nameAtGameTime": "Scott Gibson",
+          "gamesPlayed": 5,
+          "atBats": 20,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 4,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0a86a171",
+          "nameAtGameTime": "Jonathan Hamilton",
+          "gamesPlayed": 5,
+          "atBats": 18,
+          "hits": 4,
+          "walks": 3,
+          "strikeouts": 4,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0b86a304",
+          "nameAtGameTime": "Elliot Cole",
+          "gamesPlayed": 5,
+          "atBats": 18,
+          "hits": 5,
+          "walks": 2,
+          "strikeouts": 5,
+          "rbi": 6,
+          "singles": 0,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 4,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0c86a497",
+          "nameAtGameTime": "Alejandro Irwin",
+          "gamesPlayed": 5,
+          "atBats": 20,
+          "hits": 4,
+          "walks": 0,
+          "strikeouts": 5,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0d86a62a",
+          "nameAtGameTime": "Stefan Lewis",
+          "gamesPlayed": 5,
+          "atBats": 15,
+          "hits": 2,
+          "walks": 2,
+          "strikeouts": 5,
+          "rbi": 5,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 2,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_0e86a7bd",
+          "nameAtGameTime": "Damian Ross",
+          "gamesPlayed": 5,
+          "atBats": 18,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 2,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_02845642",
+          "nameAtGameTime": "Raul Johnson",
+          "gamesPlayed": 2,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_ff869020",
+          "nameAtGameTime": "Patrick Shaw",
+          "gamesPlayed": 1,
+          "atBats": 1,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_0b84646d",
+          "nameAtGameTime": "Jorge Castillo",
+          "gamesPlayed": 4,
+          "outsPitched": 10,
+          "battersFaced": 12,
+          "pitchesThrown": 46,
+          "hitsAllowed": 2,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 6,
+          "homersAllowed": 1,
+          "runsAllowed": 5,
+          "earnedRuns": 4,
+          "saves": 2,
+          "holds": 0,
+          "blownSaves": 1
+        },
+        {
+          "playerId": "p_auto_fe844ff6",
+          "nameAtGameTime": "Martin Stevens",
+          "gamesPlayed": 1,
+          "outsPitched": 23,
+          "battersFaced": 31,
+          "pitchesThrown": 115,
+          "hitsAllowed": 6,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 0,
+          "runsAllowed": 2,
+          "earnedRuns": 2,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_fc844cd0",
+          "nameAtGameTime": "Randy Hall",
+          "gamesPlayed": 1,
+          "outsPitched": 26,
+          "battersFaced": 31,
+          "pitchesThrown": 110,
+          "hitsAllowed": 3,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 10,
+          "homersAllowed": 0,
+          "runsAllowed": 1,
+          "earnedRuns": 1,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_0084531c",
+          "nameAtGameTime": "Clay Hayes",
+          "gamesPlayed": 1,
+          "outsPitched": 23,
+          "battersFaced": 28,
+          "pitchesThrown": 99,
+          "hitsAllowed": 4,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 8,
+          "homersAllowed": 1,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_fd844e63",
+          "nameAtGameTime": "Felix Turner",
+          "gamesPlayed": 1,
+          "outsPitched": 6,
+          "battersFaced": 8,
+          "pitchesThrown": 26,
+          "hitsAllowed": 2,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 2,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_ff845189",
+          "nameAtGameTime": "Nolan Ford",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 30,
+          "pitchesThrown": 107,
+          "hitsAllowed": 9,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 10,
+          "homersAllowed": 0,
+          "runsAllowed": 4,
+          "earnedRuns": 4,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_018454af",
+          "nameAtGameTime": "Phil Thompson",
+          "gamesPlayed": 1,
+          "outsPitched": 27,
+          "battersFaced": 32,
+          "pitchesThrown": 108,
+          "hitsAllowed": 4,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 11,
+          "homersAllowed": 2,
+          "runsAllowed": 2,
+          "earnedRuns": 2,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_0b86a304",
+          "nameAtGameTime": "Elliot Cole",
+          "value": 4,
+          "gamesPlayed": 5
+        },
+        "avgLeader": {
+          "playerId": "p_auto_07869cb8",
+          "nameAtGameTime": "Kevin Lane",
+          "value": 0.3333333333333333,
+          "gamesPlayed": 5
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_0b86a304",
+          "nameAtGameTime": "Elliot Cole",
+          "value": 6,
+          "gamesPlayed": 5
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_fd844e63",
+          "nameAtGameTime": "Felix Turner",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_auto_0b84646d",
+          "nameAtGameTime": "Jorge Castillo",
+          "value": 2,
+          "gamesPlayed": 4
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_018454af",
+          "nameAtGameTime": "Phil Thompson",
+          "value": 11,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_vAm3HdRgcVZZ",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 2,
+        "losses": 2,
+        "ties": 0,
+        "winPct": 0.5,
+        "runsScored": 16,
+        "runsAllowed": 12,
+        "runDiff": 4,
+        "rsPerGame": 4,
+        "raPerGame": 3,
+        "streak": "W1",
+        "last10": {
+          "wins": 2,
+          "losses": 2,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_auto_0395a0f6",
+          "nameAtGameTime": "Ivan Hernandez",
+          "gamesPlayed": 1,
+          "atBats": 0,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_0495a289",
+          "nameAtGameTime": "Nathan Moore",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 5,
+          "walks": 0,
+          "strikeouts": 3,
+          "rbi": 2,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 2,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0995aa68",
+          "nameAtGameTime": "Troy Davis",
+          "gamesPlayed": 4,
+          "atBats": 12,
+          "hits": 2,
+          "walks": 4,
+          "strikeouts": 3,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0a95abfb",
+          "nameAtGameTime": "Zach Park",
+          "gamesPlayed": 4,
+          "atBats": 18,
+          "hits": 5,
+          "walks": 1,
+          "strikeouts": 5,
+          "rbi": 3,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 1,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0b95ad8e",
+          "nameAtGameTime": "Miguel Nolan",
+          "gamesPlayed": 4,
+          "atBats": 17,
+          "hits": 3,
+          "walks": 2,
+          "strikeouts": 6,
+          "rbi": 3,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0c95af21",
+          "nameAtGameTime": "Spencer Cooper",
+          "gamesPlayed": 4,
+          "atBats": 19,
+          "hits": 5,
+          "walks": 1,
+          "strikeouts": 5,
+          "rbi": 2,
+          "singles": 3,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0d95b0b4",
+          "nameAtGameTime": "Todd Harper",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 6,
+          "walks": 0,
+          "strikeouts": 6,
+          "rbi": 1,
+          "singles": 4,
+          "doubles": 2,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_auto_0e95b247",
+          "nameAtGameTime": "Dustin Knight",
+          "gamesPlayed": 4,
+          "atBats": 14,
+          "hits": 4,
+          "walks": 1,
+          "strikeouts": 4,
+          "rbi": 2,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 1,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_0f95b3da",
+          "nameAtGameTime": "Desmond Smith",
+          "gamesPlayed": 4,
+          "atBats": 16,
+          "hits": 3,
+          "walks": 1,
+          "strikeouts": 6,
+          "rbi": 0,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_1095b56d",
+          "nameAtGameTime": "Preston Quinn",
+          "gamesPlayed": 4,
+          "atBats": 15,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 5,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_86929d98",
+          "nameAtGameTime": "Eduardo Mason",
+          "gamesPlayed": 1,
+          "atBats": 1,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_auto_87929f2b",
+          "nameAtGameTime": "Nico Williams",
+          "gamesPlayed": 1,
+          "atBats": 1,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_auto_7f929293",
+          "nameAtGameTime": "Matt Martinez",
+          "gamesPlayed": 2,
+          "outsPitched": 14,
+          "battersFaced": 19,
+          "pitchesThrown": 70,
+          "hitsAllowed": 4,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 7,
+          "homersAllowed": 0,
+          "runsAllowed": 3,
+          "earnedRuns": 2,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 1
+        },
+        {
+          "playerId": "p_auto_8992a251",
+          "nameAtGameTime": "Jared Watson",
+          "gamesPlayed": 1,
+          "outsPitched": 26,
+          "battersFaced": 32,
+          "pitchesThrown": 104,
+          "hitsAllowed": 6,
+          "walksAllowed": 1,
+          "strikeoutsRecorded": 7,
+          "homersAllowed": 1,
+          "runsAllowed": 3,
+          "earnedRuns": 3,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_8a92a3e4",
+          "nameAtGameTime": "Pete Santos",
+          "gamesPlayed": 1,
+          "outsPitched": 20,
+          "battersFaced": 25,
+          "pitchesThrown": 103,
+          "hitsAllowed": 2,
+          "walksAllowed": 4,
+          "strikeoutsRecorded": 3,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_8892a0be",
+          "nameAtGameTime": "Diego Wright",
+          "gamesPlayed": 1,
+          "outsPitched": 20,
+          "battersFaced": 31,
+          "pitchesThrown": 112,
+          "hitsAllowed": 10,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 3,
+          "runsAllowed": 6,
+          "earnedRuns": 6,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_8d92a89d",
+          "nameAtGameTime": "Ryan Harris",
+          "gamesPlayed": 2,
+          "outsPitched": 10,
+          "battersFaced": 10,
+          "pitchesThrown": 35,
+          "hitsAllowed": 0,
+          "walksAllowed": 0,
+          "strikeoutsRecorded": 3,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        },
+        {
+          "playerId": "p_auto_8b92a577",
+          "nameAtGameTime": "Julian Adams",
+          "gamesPlayed": 1,
+          "outsPitched": 21,
+          "battersFaced": 29,
+          "pitchesThrown": 115,
+          "hitsAllowed": 7,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 9,
+          "homersAllowed": 0,
+          "runsAllowed": 0,
+          "earnedRuns": 0,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_auto_0495a289",
+          "nameAtGameTime": "Nathan Moore",
+          "value": 2,
+          "gamesPlayed": 4
+        },
+        "avgLeader": {
+          "playerId": "p_auto_0d95b0b4",
+          "nameAtGameTime": "Todd Harper",
+          "value": 0.4,
+          "gamesPlayed": 4
+        },
+        "rbiLeader": {
+          "playerId": "p_auto_0b95ad8e",
+          "nameAtGameTime": "Miguel Nolan",
+          "value": 3,
+          "gamesPlayed": 4
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_auto_8d92a89d",
+          "nameAtGameTime": "Ryan Harris",
+          "value": 0,
+          "gamesPlayed": 2
+        },
+        "savesLeader": {
+          "playerId": "p_auto_7f929293",
+          "nameAtGameTime": "Matt Martinez",
+          "value": 0,
+          "gamesPlayed": 2
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_auto_8892a0be",
+          "nameAtGameTime": "Diego Wright",
+          "value": 9,
+          "gamesPlayed": 1
+        }
+      }
+    }
+  ],
+  "batter": [
+    {
+      "gameId": "game_uVmy_4MphiL_",
+      "teamId": "ct_fixture_away_00",
+      "opponentTeamId": "ct_fixture_home_00",
+      "playerId": "p_fix_away_1",
+      "nameAtGameTime": "Away Player 1",
+      "role": "batter",
+      "batting": {
+        "atBats": 4,
+        "hits": 2,
+        "walks": 0,
+        "strikeouts": 0,
+        "rbi": 0,
+        "singles": 2,
+        "doubles": 0,
+        "triples": 0,
+        "homers": 0,
+        "sacFlies": 0
+      },
+      "id": "game_uVmy_4MphiL_:ct_fixture_away_00:p_fix_away_1",
+      "createdAt": 1797982649198,
+      "schemaVersion": 1
+    }
+  ],
+  "pitcher": [
+    {
+      "gameId": "game_uVmy_4MphiL_",
+      "teamId": "ct_fixture_away_00",
+      "opponentTeamId": "ct_fixture_home_00",
+      "playerId": "p_fix_away_p1",
+      "nameAtGameTime": "Away Pitcher 1",
+      "outsPitched": 24,
+      "battersFaced": 36,
+      "pitchesThrown": 101,
+      "hitsAllowed": 10,
+      "walksAllowed": 1,
+      "strikeoutsRecorded": 10,
+      "homersAllowed": 2,
+      "runsAllowed": 8,
+      "earnedRuns": 8,
+      "saves": 0,
+      "holds": 0,
+      "blownSaves": 0,
+      "id": "game_uVmy_4MphiL_:ct_fixture_away_00:p_fix_away_p1",
+      "createdAt": 1797982649198,
+      "schemaVersion": 1
+    }
+  ]
+}

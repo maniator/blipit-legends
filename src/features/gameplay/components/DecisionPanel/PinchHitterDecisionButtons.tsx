@@ -1,0 +1,128 @@
+import * as React from "react";
+
+import StrategyChoices from "@feat/gameplay/components/StrategyPicker/StrategyChoices";
+import type { PinchHitterCandidate } from "@feat/gameplay/context/index";
+
+import { ActionButton, CandidateSelect, Odds, Prompt, SkipButton } from "./styles";
+
+type Props = {
+  candidates: PinchHitterCandidate[];
+  teamIdx: 0 | 1;
+  lineupIdx: number;
+  pitcherHandedness?: "R" | "L";
+  currentBatterMatchupDeltaPct?: number;
+  currentBatterPlateAppearances?: number;
+  currentBatterFatigueContactPenalty?: number;
+  currentBatterFatiguePowerPenalty?: number;
+  onSkip: () => void;
+  onDispatch: (action: { type: string; payload?: unknown }) => void;
+};
+
+const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
+  candidates,
+  teamIdx,
+  lineupIdx,
+  pitcherHandedness,
+  currentBatterMatchupDeltaPct,
+  currentBatterPlateAppearances,
+  currentBatterFatigueContactPenalty,
+  currentBatterFatiguePowerPenalty,
+  onSkip,
+  onDispatch,
+}) => {
+  const [selectedCandidateId, setSelectedCandidateId] = React.useState<string>(() =>
+    candidates.length > 0 ? candidates[0].id : "",
+  );
+
+  React.useEffect(() => {
+    // Keep the user's pick when a substitution elsewhere only shortens the list.
+    setSelectedCandidateId((prev) =>
+      candidates.some((c) => c.id === prev) ? prev : (candidates[0]?.id ?? ""),
+    );
+  }, [candidates, teamIdx, lineupIdx]);
+
+  if (candidates.length === 0) {
+    return (
+      <>
+        <Prompt>Nobody is left on the bench. Pick a batting style:</Prompt>
+        <SkipButton onClick={onSkip}>Skip</SkipButton>
+        <StrategyChoices
+          label="Batting style"
+          onChoose={(payload) => onDispatch({ type: "set_pinch_hitter_strategy", payload })}
+        />
+      </>
+    );
+  }
+
+  const handleConfirm = () => {
+    if (!selectedCandidateId) return;
+    onDispatch({
+      type: "make_substitution",
+      payload: { teamIdx, kind: "batter", lineupIdx, benchPlayerId: selectedCandidateId },
+    });
+    onDispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
+  };
+
+  const candidateLabel = (c: PinchHitterCandidate) => {
+    const name = c.position ? `${c.name} (${c.position})` : c.name;
+    const effectiveContact = c.effectiveContactMod ?? c.contactMod;
+    const effectivePower = c.effectivePowerMod ?? c.powerMod;
+    const pa = c.plateAppearances ?? 0;
+    const fatigue = (c.fatigueContactPenalty ?? 0) + (c.fatiguePowerPenalty ?? 0);
+    return `${name} [C ${effectiveContact >= 0 ? "+" : ""}${effectiveContact}, P ${effectivePower >= 0 ? "+" : ""}${effectivePower}, PA ${pa}${fatigue > 0 ? `, fatigue -${fatigue}` : ""}]`;
+  };
+  const selectedCandidate = candidates.find((c) => c.id === selectedCandidateId) ?? candidates[0];
+  const formatPct = (value: number) => `${value >= 0 ? "+" : ""}${value}%`;
+
+  return (
+    <>
+      <Prompt>
+        Send up a pinch hitter{pitcherHandedness ? ` vs ${pitcherHandedness}HP` : ""}:
+      </Prompt>
+      {currentBatterMatchupDeltaPct !== undefined && (
+        <Odds>Current batter platoon edge: {formatPct(currentBatterMatchupDeltaPct)}</Odds>
+      )}
+      {currentBatterPlateAppearances !== undefined && (
+        <Odds>Current batter workload: {currentBatterPlateAppearances} PA</Odds>
+      )}
+      {(currentBatterFatigueContactPenalty ?? 0) > 0 && (
+        <Odds>Current batter fatigue: contact -{currentBatterFatigueContactPenalty}</Odds>
+      )}
+      {(currentBatterFatiguePowerPenalty ?? 0) > 0 && (
+        <Odds>Current batter fatigue: power -{currentBatterFatiguePowerPenalty}</Odds>
+      )}
+      {selectedCandidate?.matchupDeltaPct !== undefined && (
+        <Odds>Selected hitter platoon edge: {formatPct(selectedCandidate.matchupDeltaPct)}</Odds>
+      )}
+      {selectedCandidate && (
+        <Odds>
+          Selected hitter workload: {selectedCandidate.plateAppearances ?? 0} PA
+          {((selectedCandidate.fatigueContactPenalty ?? 0) > 0 ||
+            (selectedCandidate.fatiguePowerPenalty ?? 0) > 0) &&
+            ` (contact -${selectedCandidate.fatigueContactPenalty ?? 0}, power -${selectedCandidate.fatiguePowerPenalty ?? 0})`}
+        </Odds>
+      )}
+      <CandidateSelect
+        value={selectedCandidateId}
+        onChange={(e) => setSelectedCandidateId(e.target.value)}
+        aria-label="Select pinch hitter"
+        data-testid="pinch-hitter-select"
+      >
+        {candidates.map((c) => (
+          <option key={c.id} value={c.id}>
+            {candidateLabel(c)}
+            {c.matchupDeltaPct !== undefined
+              ? ` [${c.matchupDeltaPct >= 0 ? "+" : ""}${c.matchupDeltaPct}%]`
+              : ""}
+          </option>
+        ))}
+      </CandidateSelect>
+      <ActionButton onClick={handleConfirm} disabled={!selectedCandidateId}>
+        Send up pinch hitter
+      </ActionButton>
+      <SkipButton onClick={onSkip}>Skip</SkipButton>
+    </>
+  );
+};
+
+export default PinchHitterDecisionButtons;

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The game. The help lists its own pages in /help/sitemap-index.xml: docs/seo.md -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://blipit.net/</loc></url>
+</urlset>

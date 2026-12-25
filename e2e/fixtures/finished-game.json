@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "header": {
+    "id": "save_finished_game_fixture",
+    "name": "Visitors vs Locals",
+    "seed": "fngame",
+    "homeTeamId": "ct_fixture_home_00",
+    "awayTeamId": "ct_fixture_away_00",
+    "createdAt": 1700000000000,
+    "updatedAt": 1700000000000,
+    "progressIdx": 60,
+    "setup": {
+      "strategy": "balanced",
+      "managedTeam": null,
+      "managerMode": false,
+      "homeTeam": "ct_fixture_home_00",
+      "awayTeam": "ct_fixture_away_00"
+    },
+    "schemaVersion": 1,
+    "stateSnapshot": {
+      "state": {
+        "inning": 9,
+        "score": [3, 5],
+        "teams": ["ct_fixture_away_00", "ct_fixture_home_00"],
+        "baseLayout": [0, 0, 0],
+        "outs": 0,
+        "strikes": 0,
+        "balls": 0,
+        "atBat": 1,
+        "gameOver": true,
+        "pendingDecision": null,
+        "onePitchModifier": null,
+        "pitchKey": 60,
+        "decisionLog": [],
+        "suppressNextDecision": false,
+        "pinchHitterStrategy": null,
+        "defensiveShift": false,
+        "defensiveShiftOffered": false,
+        "batterIndex": [0, 0],
+        "inningRuns": [
+          [0, 1, 0, 0, 0, 1, 1, 0, 0],
+          [0, 0, 2, 0, 0, 0, 1, 0, 2]
+        ],
+        "playLog": [],
+        "strikeoutLog": [],
+        "outLog": [],
+        "playerOverrides": [{}, {}],
+        "lineupOrder": [[], []]
+      },
+      "rngState": 9876543210
+    },
+    "scoreSnapshot": {
+      "away": 3,
+      "home": 5
+    },
+    "inningSnapshot": {
+      "inning": 9,
+      "atBat": 1
+    }
+  },
+  "events": [],
+  "sig": "680cd55e"
+}
