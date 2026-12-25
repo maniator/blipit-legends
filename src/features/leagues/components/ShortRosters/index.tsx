@@ -114,9 +114,11 @@ const ShortRosters: React.FunctionComponent<Props> = ({
       </Body>
       {isChoosing ? (
         <Actions>
-          <PlainButton type="button" onClick={() => setIsChoosing(false)} disabled={busy}>
-            Back
-          </PlainButton>
+          {teams.some(needsPlayers) && (
+            <PlainButton type="button" onClick={() => setIsChoosing(false)} disabled={busy}>
+              Back
+            </PlainButton>
+          )}
           <FillButton type="button" onClick={onGoAhead} disabled={busy || cannotStart}>
             {goAhead}
           </FillButton>

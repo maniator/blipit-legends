@@ -206,6 +206,8 @@ describe("Before a league's next season", () => {
     expect(buttonIn(dialog, "Play season 2")).toBeDisabled();
     fireEvent.click(buttonIn(dialog, "Fill Owls to 26"));
     await waitFor(() => expect(buttonIn(dialog, "Play season 2")).toBeEnabled());
+    // Nothing is left to offer there.
+    expect(within(dialog).queryByRole("button", { name: "Back" })).toBeNull();
   });
 
   it("leaves a team with unsaved changes to its page", async () => {
