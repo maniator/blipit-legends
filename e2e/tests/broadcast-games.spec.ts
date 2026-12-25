@@ -179,6 +179,8 @@ const GAMES: {
   busy?: boolean;
   watching?: "seat" | "radio";
 }[] = [
+  // First, because it is the longest of its group in playwright-3d.yml.
+  { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
   { screen: "phone", pacing: "fast", seed: "phone1" },
   { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0" },
   { screen: "tablet", pacing: "brisk", seed: "tablet1" },
@@ -188,7 +190,6 @@ const GAMES: {
   { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0" },
   { screen: "phone", pacing: "fast", seed: "seat1", managedTeam: "1", watching: "seat" },
   { screen: "phone", pacing: "fast", seed: "radio1", managedTeam: "0", watching: "radio" },
-  { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
   { screen: "desktop", pacing: "instant", seed: "desktop3" },
   { screen: "phone", pacing: "realistic", seed: "phone3", managedTeam: "1" },
 ];
