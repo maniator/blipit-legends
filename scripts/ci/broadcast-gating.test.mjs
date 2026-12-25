@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+const workflows = join(root, ".github/workflows");
+const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
 
 const scriptAfter = (name) => {
   const section = workflow.split(`      - name: ${name}\n`)[1];
@@ -84,4 +85,13 @@ test("required build accepts only expected broadcast skips", () => {
     const result = run(script, { ...good, ...overrides });
     assert.equal(result.status === 0, success, JSON.stringify(overrides));
   }
+});
+
+// GitHub knows a required check by its name alone. A second job of that name counts for it, also
+// when it is skipped, and the pull request then merges without waiting for the tests.
+test("no other workflow has a job with the name of the required build", () => {
+  const files = readdirSync(workflows).filter((file) =>
+    /^  build:|^    name: ["']?build["']?$/m.test(readFileSync(join(workflows, file), "utf8")),
+  );
+  assert.deepEqual(files, ["ci.yml"]);
 });
