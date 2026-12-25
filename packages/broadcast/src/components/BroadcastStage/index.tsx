@@ -353,20 +353,21 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => observer.disconnect();
   }, [status, onlyFloating, floatingSize]);
 
+  const commercialLine = sound.commercialLine(onScreen);
   React.useEffect(() => {
     sound.audio()?.setExcitement(excitementOf(onScreen));
     if (status.phase !== "ready") return;
     const { scene } = status;
     // Each highlight is a moment of its own, not the next thing that happened.
     const moment = reel?.script.event.seq;
-    const about = { game: currentSeedStr(), pacing: settings.pacing, moment };
+    const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
     if (!wantsNoise || onScreen !== shown) return;
     scene.react("applause", 0.9, 1);
     sound.audio()?.playCrowd("applause", 0.9, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, shown, onScreen]);
+  }, [status, shown, onScreen, commercialLine, settings.pacing]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);

@@ -614,6 +614,23 @@ describe("createStadiumAudio", () => {
       expect(spoken()).toHaveLength(before);
     });
 
+    it("tells when each line starts, or that there will be none", async () => {
+      const ctx = await unlock();
+      const said: [number | null, number][] = [];
+      const onLine = (line: number | null) => said.push([line, ctx.currentTime]);
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration: 60, onLine });
+      await settle();
+      expect(said).toEqual([]);
+      for (let i = 0; i < 400; i++) ctx.advance(0.05);
+      const starts = spoken().map(({ startedAt }) => startedAt!);
+      expect(said.map(([line]) => line)).toEqual([0, 1, 2]);
+      said.forEach(([, at], i) => expect(Math.abs(at - starts[i])).toBeLessThan(0.11));
+      audio.playCommercial(Promise.resolve(null), { maxDuration: 60, onLine });
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration: 1, onLine });
+      await settle();
+      expect(said.slice(3).map(([line]) => line)).toEqual([null, null]);
+    });
+
     it("stays out when the list of recordings comes too late", async () => {
       const ctx = await unlock();
       let arrive = (_: string[]) => {};

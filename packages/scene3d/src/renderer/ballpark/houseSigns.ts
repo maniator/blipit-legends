@@ -59,7 +59,7 @@ const STEPS = [
   [0.16, 0.12, 0],
 ] as const;
 
-const tower = (
+export const tower = (
   g: CanvasRenderingContext2D,
   center: number,
   ground: number,
@@ -99,7 +99,7 @@ const tower = (
 };
 
 /** The wordmark is set in the system's plain bold face, as the game's own picture has it. */
-const wordmark = (
+export const wordmark = (
   g: CanvasRenderingContext2D,
   left: number,
   baseline: number,
@@ -161,7 +161,7 @@ const GUMLARK_WORD =
 /** What the logo's drawing covers, in its own units. */
 const LOGO: Rect = [4, 14, 527, 79];
 
-const gumlark =
+export const gumlark =
   (paper: string, left = 0, share = 1) =>
   (g: CanvasRenderingContext2D, w: number, h: number): void => {
     g.fillStyle = paper;
@@ -200,7 +200,7 @@ const gumlark =
   };
 
 /** Where to ask about the space on "Your ad could be here". */
-const CONTACT = "hello@gumlark.com";
+export const CONTACT = "hello@gumlark.com";
 
 const offer =
   (paper: string, ink: string, accent: string, left = 0) =>
