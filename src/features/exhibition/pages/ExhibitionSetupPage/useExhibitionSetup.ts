@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import type { TimeOfDay } from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -13,6 +15,8 @@ import {
 import { readableSeed } from "@feat/gameplay/engineAdapter/seed";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { generateFreshSeed, reinitSeed } from "@shared/utils/rng";
+import { isTimeOfDay } from "@shared/utils/timeOfDay";
+import { useLocalStorage } from "usehooks-ts";
 
 import type { ExhibitionGameSetup } from "@storage/types";
 
@@ -32,6 +36,10 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   // Auto-generates a fresh seed on mount. User edits are preserved since seedInput
   // is normal state — the initializer only runs once per component mount.
   const [seedInput, setSeedInput] = React.useState(() => generateFreshSeed().toString(36));
+  // It was a setting of 3D before, so somebody who had chosen one there starts with that.
+  const [{ timeOfDay: usualTime }] = useBroadcastSettings();
+  const [lastTime, setTimeOfDay] = useLocalStorage<TimeOfDay>("exhibitionTimeOfDay", usualTime);
+  const timeOfDay = isTimeOfDay(lastTime) ? lastTime : usualTime;
   const [teamValidationError, setTeamValidationError] = React.useState<string>("");
 
   const { teams: customTeams } = useCustomTeams();
@@ -141,6 +149,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
       homeTeamLabel: homeLabel,
       awayTeamLabel: awayLabel,
       managedTeam: mt,
+      timeOfDay,
       playerOverrides: {
         away: customTeamToPlayerOverrides(awayDoc),
         home: customTeamToPlayerOverrides(homeDoc),
@@ -168,6 +177,8 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     setManaged,
     seedInput,
     setSeedInput,
+    timeOfDay,
+    setTimeOfDay,
     teamValidationError,
     isSameTeam,
     customTeams,

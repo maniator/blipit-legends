@@ -12,6 +12,7 @@ import {
   CURRENT_RULESET_VERSION,
   MEASUREMENT_EFFECTS_RULESET,
   parseLook,
+  scheduledTimeOfDay,
 } from "@blipit/league";
 import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
@@ -179,6 +180,29 @@ describe("buildSeasonGameSetup", () => {
     // buildSeasonGameSetup must NOT call reinitSeed — GameInner owns PRNG seeding.
     expect(reinitSeed).not.toHaveBeenCalled();
   });
+
+  it.each(["game-1", "season-1:semi1:1", "season-1:final:3"])(
+    "plays %s at its time on the schedule, whoever manages and whatever was chosen elsewhere",
+    async (id) => {
+      const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+      const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+      const game = { ...makeSeasonGameRecord("st-home", "st-away"), id };
+      const onSchedule = scheduledTimeOfDay(game.derivedSeed);
+      try {
+        for (const chosen of ["day", "sunset", "night"]) {
+          localStorage.setItem("exhibitionTimeOfDay", JSON.stringify(chosen));
+          localStorage.setItem("broadcastSettings", JSON.stringify({ timeOfDay: chosen }));
+          for (const managedTeam of [null, 0, 1] as const) {
+            const setup = await buildSeasonGameSetup(db, game, home, away, managedTeam);
+            expect(setup.timeOfDay).toBe(onSchedule);
+            expect(buildSetTeamsPayload(setup).timeOfDay).toBe(onSchedule);
+          }
+        }
+      } finally {
+        localStorage.clear();
+      }
+    },
+  );
 
   it("sets disableSave: true so league games do not create general-purpose save slots", async () => {
     const homeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);

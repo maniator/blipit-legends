@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import { Link } from "react-router";
 import styled, { css } from "styled-components";
 
@@ -45,6 +46,10 @@ const gameRow = css`
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textBody};
 
+  ${mq.mobile} {
+    gap: ${({ theme }) => theme.spacing.s6};
+  }
+
   &:last-child {
     border-bottom: none;
   }
@@ -76,7 +81,7 @@ export const FinishedGameRow = styled(Link)`
 const teamColumn = css`
   font-weight: 600;
   color: ${({ theme }) => theme.colors.textPrimary};
-  min-width: 48px;
+  min-width: 44px;
 `;
 
 export const GameRowAway = styled.span`
@@ -93,10 +98,18 @@ export const GameRowArrow = styled.span`
 `;
 
 export const GameRowResult = styled.span`
+  white-space: nowrap;
   margin-left: auto;
   font-weight: 600;
   color: ${({ theme }) => theme.colors.accentPrimary};
   font-variant-numeric: tabular-nums;
+`;
+
+/** Wide enough for "Sunset", so that what follows lines up. */
+export const GameRowTime = styled.span`
+  min-width: 40px;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textHint};
 `;
 
 export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" | "completed" }>`
