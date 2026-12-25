@@ -51,6 +51,7 @@ export {
   type AutogenTheme,
   type AutogenVersion,
   autogenVersionFor,
+  FULL_ROSTER,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,

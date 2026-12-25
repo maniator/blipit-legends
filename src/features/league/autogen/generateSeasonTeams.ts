@@ -1,4 +1,5 @@
 import {
+  FULL_ROSTER,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,
@@ -16,6 +17,6 @@ export type SeasonTeamsRecipe = Pick<
 export const generateSeasonTeams = (recipe: SeasonTeamsRecipe): GeneratedLeagueTeam[] =>
   generateLeagueTeams({
     ...recipe,
-    rosterMinimums: { lineup: 9, bench: 3, startingPitchers: 5, reliefPitchers: 3 },
+    rosterMinimums: FULL_ROSTER,
     idFactory: { teamId: () => generateTeamId() },
   });
