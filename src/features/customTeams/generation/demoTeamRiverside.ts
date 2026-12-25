@@ -1,3 +1,4 @@
+import { RIVERSIDE_LOOKS } from "./demoLooksRiverside";
 import type { DemoTeamDef } from "./demoTeamTypes";
 
 /**
@@ -9,6 +10,10 @@ export const RIVERSIDE_ROCKETS: DemoTeamDef = {
   city: "Riverside",
   name: "Rockets",
   abbreviation: "RIV",
+  colors: { primary: "#0f6b73", secondary: "#f0b323" },
+  logo: { mascot: "rocket" },
+  jersey: { front: "hatLogo", stripes: "pinstripes" },
+  looks: RIVERSIDE_LOOKS,
   lineup: [
     // contact + power + speed = 150; each of the 9 BATTING_POSITIONS exactly once
     {
@@ -126,6 +131,24 @@ export const RIVERSIDE_ROCKETS: DemoTeamDef = {
       pitchingRole: "SP",
     },
     {
+      name: "Lance Freeman",
+      role: "pitcher",
+      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
+      pitching: { velocity: 50, control: 60, movement: 50, stamina: 60 },
+      position: "RP",
+      handedness: "R",
+      pitchingRole: "RP",
+    },
+    {
+      name: "Nathan Park",
+      role: "pitcher",
+      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
+      pitching: { velocity: 55, control: 55, movement: 50, stamina: 60 },
+      position: "RP",
+      handedness: "R",
+      pitchingRole: "RP",
+    },
+    {
       name: "Wesley Hart",
       role: "pitcher",
       batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
@@ -151,24 +174,6 @@ export const RIVERSIDE_ROCKETS: DemoTeamDef = {
       position: "SP",
       handedness: "L",
       pitchingRole: "SP",
-    },
-    {
-      name: "Lance Freeman",
-      role: "pitcher",
-      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
-      pitching: { velocity: 50, control: 60, movement: 50, stamina: 60 },
-      position: "RP",
-      handedness: "R",
-      pitchingRole: "RP",
-    },
-    {
-      name: "Nathan Park",
-      role: "pitcher",
-      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
-      pitching: { velocity: 55, control: 55, movement: 50, stamina: 60 },
-      position: "RP",
-      handedness: "R",
-      pitchingRole: "RP",
     },
     {
       name: "Colin Pierce",

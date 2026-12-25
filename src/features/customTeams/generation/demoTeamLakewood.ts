@@ -1,3 +1,4 @@
+import { LAKEWOOD_LOOKS } from "./demoLooksLakewood";
 import type { DemoTeamDef } from "./demoTeamTypes";
 
 /**
@@ -9,6 +10,10 @@ export const LAKEWOOD_LEGENDS: DemoTeamDef = {
   city: "Lakewood",
   name: "Legends",
   abbreviation: "LAK",
+  colors: { primary: "#0b2a5b", secondary: "#c8102e" },
+  logo: { mascot: "oldTimer" },
+  jersey: { front: "hatLogo", stripes: "pinstripes" },
+  looks: LAKEWOOD_LOOKS,
   lineup: [
     // contact + power + speed = 150; each of the 9 BATTING_POSITIONS exactly once
     {
@@ -126,6 +131,24 @@ export const LAKEWOOD_LEGENDS: DemoTeamDef = {
       pitchingRole: "SP",
     },
     {
+      name: "Todd Morrison",
+      role: "pitcher",
+      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
+      pitching: { velocity: 50, control: 55, movement: 55, stamina: 60 },
+      position: "RP",
+      handedness: "L",
+      pitchingRole: "RP",
+    },
+    {
+      name: "Jared Kim",
+      role: "pitcher",
+      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
+      pitching: { velocity: 60, control: 55, movement: 45, stamina: 60 },
+      position: "RP",
+      handedness: "R",
+      pitchingRole: "RP",
+    },
+    {
       name: "Gavin Holt",
       role: "pitcher",
       batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
@@ -151,24 +174,6 @@ export const LAKEWOOD_LEGENDS: DemoTeamDef = {
       position: "SP",
       handedness: "R",
       pitchingRole: "SP",
-    },
-    {
-      name: "Todd Morrison",
-      role: "pitcher",
-      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
-      pitching: { velocity: 50, control: 55, movement: 55, stamina: 60 },
-      position: "RP",
-      handedness: "L",
-      pitchingRole: "RP",
-    },
-    {
-      name: "Jared Kim",
-      role: "pitcher",
-      batting: { contact: 40, power: 40, speed: 40, stamina: 50 },
-      pitching: { velocity: 60, control: 55, movement: 45, stamina: 60 },
-      position: "RP",
-      handedness: "R",
-      pitchingRole: "RP",
     },
     {
       name: "Dante Rossi",
