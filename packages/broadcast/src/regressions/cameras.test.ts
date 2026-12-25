@@ -6,7 +6,6 @@ import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { fovFor, frameShot } from "@blipit/scene3d/renderer/cameras/shots";
 import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -14,6 +13,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { PlayScript } from "../timeline/playScript";
 import { ending, filmGame, filmUntil, label } from "./games.testHelper";
 
 const FRAME = 1 / 30;

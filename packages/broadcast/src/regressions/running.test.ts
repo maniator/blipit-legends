@@ -3,9 +3,9 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
+import type { PlayScript } from "../timeline/playScript";
 import {
   distance,
   ending,

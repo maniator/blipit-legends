@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { ClassicPace, OpenClassicBooth } from "@feat/broadcast/booth/classic";
+import type { ClassicPace, OpenClassicBooth } from "@blipit/broadcast/booth/classic";
 import type { State } from "@feat/gameplay/context/index";
 import { usePlayEvents } from "@feat/gameplay/context/index";
 import { setAnnouncementsSuppressed, setBoothTalking } from "@feat/gameplay/utils/announce";
@@ -24,7 +24,7 @@ const paceOf = ({ speed, quick }: Pick<Options, "speed" | "quick">): ClassicPace
   quick || speed === 0 ? "quick" : "full";
 
 const loadBooth = async (): Promise<OpenClassicBooth | null> => {
-  const { openClassicBooth } = await import("@feat/broadcast/booth/classic");
+  const { openClassicBooth } = await import("@blipit/broadcast/booth/classic");
   return openClassicBooth(setBoothTalking);
 };
 

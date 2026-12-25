@@ -1,7 +1,6 @@
-import { VOICES_INDEX, VOICES_PREFIX } from "@feat/broadcast/offline/cacheNames";
-
 import { keepInCache, NoSpaceError, removeCache } from "@storage/deviceSpace";
 
+import { VOICES_INDEX, VOICES_PREFIX } from "../../offline/cacheNames";
 import { forgetSlowDevice } from "./slowDevice";
 
 /**

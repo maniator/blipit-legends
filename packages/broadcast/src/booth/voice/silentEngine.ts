@@ -1,5 +1,4 @@
-import type { VoiceEngine } from "@feat/broadcast/booth/types";
-
+import type { VoiceEngine } from "../types";
 import { estimateSeconds } from "../writer/words";
 import { createPausableTimers } from "./pausable";
 

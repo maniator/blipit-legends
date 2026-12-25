@@ -1,7 +1,6 @@
 import * as React from "react";
 
-import type { HighlightText } from "@feat/broadcast/highlights/describe";
-
+import type { HighlightText } from "../../highlights/describe";
 import Icon from "../Icon";
 import type { HighlightControls } from "../props";
 import { IconButton, QuietButton } from "../shared.styles";

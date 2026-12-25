@@ -1,5 +1,4 @@
-import type { Announcer, CommentaryStyle } from "@feat/broadcast/booth/types";
-
+import type { Announcer, CommentaryStyle } from "../types";
 import { savedClips } from "./saved";
 
 /**

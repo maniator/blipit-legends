@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { Director, DirectorSnapshot } from "@feat/broadcast/director/Director";
+import type { Director, DirectorSnapshot } from "../director/Director";
 
 /** Longest a press lasts from the finger going down to the click. */
 const ONE_PRESS_MS = 1000;

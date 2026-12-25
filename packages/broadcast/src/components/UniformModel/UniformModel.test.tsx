@@ -6,7 +6,13 @@ import UniformModel from ".";
 
 vi.mock("@blipit/scene3d/renderer/UniformScene", () => ({ UniformScene: { create: vi.fn() } }));
 const create = vi.mocked(UniformScene.create);
-const scene = { dress: vi.fn(), turn: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
+const scene = {
+  dress: vi.fn(),
+  turn: vi.fn(),
+  zoomFace: vi.fn(),
+  resize: vi.fn(),
+  dispose: vi.fn(),
+};
 const team = {
   colors: { primary: "#4b2a7b", secondary: "#ffd700" },
   abbreviation: "EAG",
@@ -60,6 +66,87 @@ describe("UniformModel", () => {
     expect(scene.turn).toHaveBeenLastCalledWith(-Math.PI / 4);
   });
 
+  it("zooms a single player and keeps the turn controls usable", async () => {
+    const { rerender } = render(
+      <UniformModel label="Smith" {...team} players={[smith]} allowFaceZoom />,
+    );
+    const zoom = await screen.findByRole("button", { name: "Zoom in on face" });
+    fireEvent.click(zoom);
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Turn right" }));
+    expect(scene.turn).toHaveBeenLastCalledWith(Math.PI / 4);
+    fireEvent.click(zoom);
+    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
+    fireEvent.click(zoom);
+    rerender(
+      <UniformModel label="Smith" {...team} players={[{ ...smith, holds: "bat" }]} allowFaceZoom />,
+    );
+    await waitFor(() =>
+      expect(scene.dress).toHaveBeenLastCalledWith(team, [{ ...smith, holds: "bat" }]),
+    );
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(true);
+    rerender(<UniformModel label="Smith" {...team} players={[smith]} allowFaceZoom />);
+    await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith(team, [smith]));
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(true);
+    rerender(<UniformModel label={label} {...team} />);
+    expect(screen.queryByRole("button", { name: "Zoom in on face" })).not.toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps the wider view when equipment changes without face zoom", async () => {
+    const { rerender } = render(
+      <UniformModel label="Smith" {...team} players={[smith]} allowFaceZoom />,
+    );
+    await screen.findByRole("button", { name: "Zoom in on face" });
+    rerender(
+      <UniformModel label="Smith" {...team} players={[{ ...smith, holds: "bat" }]} allowFaceZoom />,
+    );
+    await waitFor(() =>
+      expect(scene.dress).toHaveBeenLastCalledWith(team, [{ ...smith, holds: "bat" }]),
+    );
+    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeInTheDocument();
+    expect(scene.zoomFace).toHaveBeenLastCalledWith(false);
+  });
+
+  it("only offers equipment changes when the 3D preview is ready", async () => {
+    const change = vi.fn();
+    render(
+      <UniformModel
+        label="Smith"
+        {...team}
+        players={[smith]}
+        equipmentAction={{ label: "Show bat", onClick: change }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Show bat" }));
+    expect(change).toHaveBeenCalledOnce();
+    fireEvent(
+      screen.getByTestId("uniform-model").querySelector("canvas")!,
+      new Event("webglcontextlost"),
+    );
+    expect(screen.queryByRole("button", { name: "Show bat" })).not.toBeInTheDocument();
+  });
+
+  it("keeps face and equipment actions outside the rendered picture", async () => {
+    render(
+      <UniformModel
+        label="Smith"
+        {...team}
+        players={[smith]}
+        allowFaceZoom
+        equipmentAction={{ label: "Show bat", onClick: vi.fn() }}
+      />,
+    );
+    const zoom = await screen.findByRole("button", { name: "Zoom in on face" });
+    const picture = screen.getByRole("img", { name: "Smith" }).parentElement!;
+    expect(picture).not.toContainElement(zoom);
+    expect(picture).not.toContainElement(screen.getByRole("button", { name: "Show bat" }));
+  });
+
   it("shows the given player and says who it is, with a drawing until then", async () => {
     const { rerender } = render(
       <UniformModel label="Smith, Shortstop" {...team} players={[smith]}>
@@ -85,11 +172,17 @@ describe("UniformModel", () => {
 
   it("says so when the players can't load", async () => {
     create.mockRejectedValue(new Error("offline"));
-    render(<UniformModel label={label} {...team} />);
+    render(
+      <UniformModel label={label} {...team} players={[smith]} allowFaceZoom>
+        drawing
+      </UniformModel>,
+    );
     expect(await screen.findByText(/couldn't load/)).toBeInTheDocument();
+    expect(screen.getByText("drawing")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zoom in on face" })).not.toBeInTheDocument();
     create.mockResolvedValue(scene as unknown as UniformScene);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(scene.dress).toHaveBeenCalledWith(team, undefined));
+    await waitFor(() => expect(scene.dress).toHaveBeenCalledWith(team, [smith]));
     expect(screen.queryByText(/couldn't load/)).not.toBeInTheDocument();
   });
 

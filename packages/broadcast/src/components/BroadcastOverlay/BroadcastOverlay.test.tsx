@@ -1,8 +1,6 @@
 import * as React from "react";
 
 import type { PregameBoard } from "@blipit/scene3d/timeline/types";
-import type { ClipView } from "@feat/broadcast/director/Director";
-import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -15,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dismissUnsaved, watchOpening } from "@storage/deviceSpace";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
+import type { ClipView } from "../../director/Director";
+import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";

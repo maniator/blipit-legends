@@ -1,8 +1,8 @@
-import type { Director } from "@feat/broadcast/director/Director";
 import { sendEvent } from "@shared/utils/analytics";
 import { renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import type { Director } from "../director/Director";
 import type { SceneStatus } from "./useBroadcastScene";
 import { useBroadcastLoop } from "./useBroadcastScene";
 

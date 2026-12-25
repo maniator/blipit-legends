@@ -14,6 +14,11 @@ export const SHORTEST = 173;
 export const TALLEST = 201;
 export const SOFTEST = 0.8;
 
+/** Weight that leaves a generated body's build unchanged. */
+export const REFERENCE_BODY_HEIGHT_CM = 183;
+export const referenceWeightKg = (height: number): number =>
+  85 * (height / REFERENCE_BODY_HEIGHT_CM) ** 2;
+
 /** What a body leans on, each from −1 for the worst to 1 for the best. */
 export interface BodyRatings {
   power?: number;

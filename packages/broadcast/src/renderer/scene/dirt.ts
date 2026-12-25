@@ -1,7 +1,7 @@
 import type { Dirt } from "@blipit/scene3d/renderer/types";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
+import type { PlayScript } from "../../timeline/playScript";
 import { personId } from "./rosters";
 
 type Motion = ActorTrack["segments"][number]["motion"];

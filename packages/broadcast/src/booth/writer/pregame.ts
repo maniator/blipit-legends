@@ -1,7 +1,7 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
+import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import type { Deck } from "./deck";

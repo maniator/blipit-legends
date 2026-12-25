@@ -1,7 +1,7 @@
-import type { CloseLook } from "@feat/broadcast/closePitch/closeLook";
-import { edgeOf } from "@feat/broadcast/closePitch/closeLook";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
+import type { CloseLook } from "../../closePitch/closeLook";
+import { edgeOf } from "../../closePitch/closeLook";
 import type { PitchSpot } from "./context";
 import { CLAIMS } from "./phrases/pitches";
 

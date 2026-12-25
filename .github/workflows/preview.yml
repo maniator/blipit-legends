@@ -1,0 +1,87 @@
+name: Preview
+
+# Vercel builds a preview only on request. vercel.json (`git.deploymentEnabled`) lets it build
+# `master`, `production` and `preview/` branches, and no others. This workflow makes the
+# `preview/` branches: while a pull request has the `preview` label, `preview/pr-<number>` holds
+# its files. Every push moves it, so Vercel builds each one. Taking the label off or closing the
+# pull request deletes the branch.
+#
+# The branch holds one commit of its own, because Vercel does not build a commit it has seen on
+# another branch. That commit leaves out .github, because this token may not write workflow files,
+# and it has no parent, so that no workflow file comes along with the history (release.yml leaves
+# them out too). No code from the pull request runs here.
+#
+# A pull request from a fork gets no preview.
+on:
+  pull_request:
+    types: [labeled, unlabeled, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GIT: repos/${{ github.repository }}/git
+  NAME: preview/pr-${{ github.event.pull_request.number }}
+
+jobs:
+  build:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.state == 'open' &&
+      github.event.action != 'unlabeled' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview') &&
+      contains(github.event.pull_request.labels.*.name, 'preview')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The newest run wins. On the jobs, so that a run with nothing to do cancels nothing.
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      statuses: write
+    steps:
+      - name: Point the preview branch at the pull request
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha }}
+          STATUSES: repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}
+          # Vercel makes this address from the project, the branch and the team.
+          ADDRESS: https://blipit-legends-git-preview-pr-${{ github.event.pull_request.number }}-maniator.vercel.app
+        run: |
+          set -euo pipefail
+          head="$(gh api "$GIT/commits/$SOURCE")"
+          tree="$(jq '{base_tree: .tree.sha, tree: [{path: ".github", mode: "040000", type: "tree", sha: null}]}' <<< "$head" |
+            gh api "$GIT/trees" --input - --jq .sha)"
+          # By the author of the pull request's commit, whom Vercel knows (release.yml).
+          commit="$(jq --arg tree "$tree" --arg message "Preview of $SOURCE" \
+            '{message: $message, tree: $tree, parents: [], author: {name: .author.name, email: .author.email}}' <<< "$head" |
+            gh api "$GIT/commits" --input - --jq .sha)"
+          if gh api "$GIT/ref/heads/$NAME" > /dev/null 2>&1; then
+            gh api -X PATCH "$GIT/refs/heads/$NAME" -f sha="$commit" -F force=true > /dev/null
+          else
+            gh api "$GIT/refs" -f ref="refs/heads/$NAME" -f sha="$commit" > /dev/null
+          fi
+          gh api "$STATUSES" -f state=success -f context=Preview -f target_url="$ADDRESS" \
+            -f description="Opens once Vercel has built it" > /dev/null
+          echo "Vercel builds $SOURCE. It opens at $ADDRESS once it is ready." >> "$GITHUB_STEP_SUMMARY"
+
+  remove:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' ||
+      (github.event.action == 'unlabeled' && github.event.label.name == 'preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the preview branch
+        run: |
+          set -euo pipefail
+          if gh api "$GIT/ref/heads/$NAME" > /dev/null 2>&1; then
+            gh api -X DELETE "$GIT/refs/heads/$NAME"
+          fi

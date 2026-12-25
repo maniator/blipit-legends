@@ -1,9 +1,9 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
 import { theme } from "@shared/theme";
 import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { describe, expect, it } from "vitest";
 
+import type { BoothLine } from "../../booth/types";
 import RadioScreen from ".";
 
 const words = { speaker: "play_by_play", text: "Ground ball to short." } as BoothLine;

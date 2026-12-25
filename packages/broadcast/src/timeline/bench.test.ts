@@ -1,9 +1,9 @@
-import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
+import type { PlayScript } from "./playScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 

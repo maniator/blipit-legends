@@ -1,9 +1,8 @@
 import * as React from "react";
 
-import { openVisit, visitFailed } from "@feat/broadcast/analytics/visit";
-import { failureReason, whyFailed } from "@feat/broadcast/downloadProblem";
-import { fetchCode } from "@feat/broadcast/offline/fetchCode";
-
+import { openVisit, visitFailed } from "../../analytics/visit";
+import { failureReason, whyFailed } from "../../downloadProblem";
+import { fetchCode } from "../../offline/fetchCode";
 import type BroadcastStage from "../BroadcastStage";
 import { useBroadcastSettings } from "../settings";
 import { useSavedLooks } from "./useSavedLooks";

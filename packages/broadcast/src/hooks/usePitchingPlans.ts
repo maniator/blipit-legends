@@ -1,9 +1,10 @@
 import * as React from "react";
 
-import type { PitchingPlans } from "@feat/broadcast/timeline/bullpen";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
 import type { TeamWithRoster } from "@storage/types";
+
+import type { PitchingPlans } from "../timeline/bullpen";
 
 const rolesOf = (team: TeamWithRoster | null): Record<string, string> =>
   Object.fromEntries(

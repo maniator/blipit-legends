@@ -1,5 +1,4 @@
-import type { CommentaryStyle } from "@feat/broadcast/booth/types";
-
+import type { CommentaryStyle } from "../types";
 import type { ClipLibrary } from "./library";
 
 /** The recordings as one game uses them: its announcers have the same voices from start to end. */

@@ -1,5 +1,4 @@
-import type { Announcer, Energy } from "@feat/broadcast/booth/types";
-
+import type { Announcer, Energy } from "../types";
 import type { VoiceName } from "./voiceNames";
 
 /** Pure pieces of the Kokoro-82M pipeline, shared by the worker and the sample renderer. */

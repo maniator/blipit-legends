@@ -1,18 +1,19 @@
 import * as React from "react";
 
 import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
-import { visitFailed } from "@feat/broadcast/analytics/visit";
-import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import type { Director } from "@feat/broadcast/director/Director";
-import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
-import { fetchCode } from "@feat/broadcast/offline/fetchCode";
-import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import type { Laundry } from "@feat/broadcast/renderer/scene/dirt";
-import { rostersOf } from "@feat/broadcast/renderer/scene/rosters";
-import type { SavedNumbers } from "@feat/broadcast/renderer/scene/shirts";
-import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
+
+import { visitFailed } from "../analytics/visit";
+import type { BroadcastSettings } from "../components/settings";
+import type { Director } from "../director/Director";
+import { failureReason, GraphicsLost, whyFailed } from "../downloadProblem";
+import { fetchCode } from "../offline/fetchCode";
+import type { BroadcastScene } from "../renderer/scene/BroadcastScene";
+import type { Laundry } from "../renderer/scene/dirt";
+import { rostersOf } from "../renderer/scene/rosters";
+import type { SavedNumbers } from "../renderer/scene/shirts";
+import type { SavedPlayerLooks } from "../timeline/physique";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
@@ -33,7 +34,7 @@ export const autoQuality = (): QualityLevel => {
 let arrived = false;
 const pictureCode = async () => {
   if (!arrived) await fetchCode({ picture: true });
-  const code = await import("@feat/broadcast/renderer/stadium");
+  const code = await import("../renderer/stadium");
   arrived = true;
   return code;
 };

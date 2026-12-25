@@ -1,12 +1,12 @@
 import type { Character, CharacterLibrary, TeamLook } from "@blipit/scene3d/renderer/types";
-import { useBroadcastLoop } from "@feat/broadcast/hooks/useBroadcastScene";
-import { ActorPool, SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { useBroadcastLoop } from "../hooks/useBroadcastScene";
+import { ActorPool, SETTING_UP } from "../renderer/scene/ActorPool";
 import { filmGame, label } from "./games.testHelper";
 
 const look: TeamLook = {

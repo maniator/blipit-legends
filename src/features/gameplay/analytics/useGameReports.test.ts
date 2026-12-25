@@ -1,4 +1,4 @@
-import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
+import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import { sendEvent } from "@shared/utils/analytics";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";

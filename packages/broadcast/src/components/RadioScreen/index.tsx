@@ -1,8 +1,7 @@
 import * as React from "react";
 
-import { ANNOUNCERS } from "@feat/broadcast/booth";
-import type { BoothLine } from "@feat/broadcast/booth/types";
-
+import { ANNOUNCERS } from "../../booth/index";
+import type { BoothLine } from "../../booth/types";
 import { Bars, Line, Matchup, OnAir, Set, Speaker } from "./styles";
 
 type Props = {
