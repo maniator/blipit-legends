@@ -131,6 +131,16 @@ describe("on a full device", () => {
   });
 });
 
+it("has no way to change the time of day during a game", () => {
+  setup({ timeOfDay: "night" });
+  for (const name of ["Broadcast settings", "Manager", "More"]) {
+    press(name);
+    expect(screen.queryByText(/time of day|sunset/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/time of day|sunset/i)).not.toBeInTheDocument();
+    press(new RegExp(`^close ${name}`, "i"));
+  }
+});
+
 describe("scorebug", () => {
   it("shows a pitch's speed before its outcome, and nothing where none was measured", () => {
     const pitch = playGame(3).events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;

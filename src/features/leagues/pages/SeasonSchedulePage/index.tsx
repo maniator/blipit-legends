@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { playoffGameOf } from "@blipit/league";
+import { playoffGameOf, scheduledTimeOfDay } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
@@ -26,6 +26,7 @@ import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
+import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
@@ -42,6 +43,7 @@ import {
   GameRowHome,
   GameRowResult,
   GameRowStatus,
+  GameRowTime,
   GoToDayLink,
   PageTitle,
   ScheduleList,
@@ -230,6 +232,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
               {dayGames.map((game) => {
                 const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;
                 const home = teamNamesById.get(game.homeSeasonTeamId) ?? UNKNOWN_HOME;
+                const time = TIME_OF_DAY_LABELS[scheduledTimeOfDay(game.derivedSeed)];
                 const finalScore = finalScoreOf(game);
                 if (finalScore) {
                   const { awayScore, homeScore } = finalScore;
@@ -241,7 +244,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       to={gameBreakdownPath(season.id, game.id)}
                       state={state}
                       onClick={(event) => handleOpenBoxScore(event, game.id)}
-                      aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}. Open the box score`}
+                      aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}, ${time.toLowerCase()} game. Open the box score`}
                       data-testid={`game-row-${game.id}`}
                     >
                       <TeamLogo team={logos.get(game.awaySeasonTeamId)} size={24} />
@@ -253,6 +256,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       <GameRowHome>
                         <TeamName names={home} />
                       </GameRowHome>
+                      <GameRowTime>{time}</GameRowTime>
                       <GameRowResult>
                         {awayScore}–{homeScore}
                       </GameRowResult>
@@ -278,6 +282,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                     <GameRowHome>
                       <TeamName names={home} />
                     </GameRowHome>
+                    <GameRowTime>{time}</GameRowTime>
                     {isPlayable ? (
                       <>
                         <GameRowStatus $status={game.status}>
