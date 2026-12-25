@@ -1,5 +1,5 @@
 import { type Beats, RECORDED, showFor, type ShowKind } from "../../bigscreen";
-import type { Sponsor } from "../../timeline/commercials";
+import { SHOW_BREAKS, type Sponsor } from "../../timeline/commercials";
 import type { BoardStats, ScoreboardFeed } from "../types";
 import { pick, seedOf } from "./variety";
 
@@ -57,19 +57,21 @@ export const wantsNoise = ({ stats, half, outs, strikes, inning, score }: Scoreb
 
 /** Halves since the game began: 0 is the top of the first. */
 const halfOf = ({ inning, half }: ScoreboardFeed): number => inning * 2 + half - 2;
-/** The crowd is on its feet singing in the middle of the seventh, so no show then. */
-const STRETCH = 13;
+const SHOWS = [
+  { kind: "derby", channel: 71 },
+  { kind: "caps", channel: 72 },
+] as const;
 
 /** The show before this half, if there is one: one race and one cap game a night. */
 export const showBefore = (feed: ScoreboardFeed): string | null => {
   const now = halfOf(feed);
   const night = `${feed.game ?? ""}:${feed.away}:${feed.home}`;
-  const breaks: Record<ShowKind, number> = {
-    derby: 6 + Math.floor(pick(seedOf(night), 0, 71) * 6),
-    caps: 3 + Math.floor(pick(seedOf(night), 0, 72) * 3),
+  const on = ({ kind, channel }: { kind: ShowKind; channel: number }): boolean => {
+    const breaks: readonly number[] = SHOW_BREAKS[kind];
+    return breaks[Math.floor(pick(seedOf(night), 0, channel) * breaks.length)] === now;
   };
-  const kind = (["derby", "caps"] as const).find((name) => breaks[name] === now);
-  if (!kind || now === STRETCH) return null;
+  const kind = SHOWS.find(on)?.kind;
+  if (!kind) return null;
   // Each seed belongs to one kind of show, so look for one of the right kind.
   for (let i = 0; i < 40; i++) if (showFor(`${night}:${i}`) === kind) return `${night}:${i}`;
   return null;

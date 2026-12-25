@@ -5,6 +5,7 @@ import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import AppShell from "@feat/gameplay/components/AppShell";
 import HomeScreen from "@feat/gameplay/components/HomeScreen";
 import RootLayout from "@feat/gameplay/components/RootLayout";
+import { useGameInWaiting } from "@feat/gameplay/hooks/useGameInWaiting";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
@@ -58,6 +59,7 @@ function HomeRoute() {
   const navigate = useNavigate();
 
   const [leagues, setLeagues] = React.useState(shownLeagues);
+  const gameInWaiting = useGameInWaiting(ctx.hasActiveSession);
 
   React.useEffect(() => {
     getDb()
@@ -79,6 +81,7 @@ function HomeRoute() {
       onLoadSaves={ctx.onLoadSaves}
       onManageTeams={ctx.onManageTeams}
       onResumeCurrent={ctx.hasActiveSession ? ctx.onResumeCurrent : undefined}
+      gameInWaiting={gameInWaiting}
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
       onCareerStats={ctx.hasCareerStats ? ctx.onCareerStats : undefined}

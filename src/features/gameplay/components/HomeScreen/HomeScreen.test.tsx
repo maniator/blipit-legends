@@ -83,6 +83,25 @@ describe("HomeScreen", () => {
     expect(onResumeCurrent).toHaveBeenCalled();
   });
 
+  it("says on the Resume button that it is a league game, and who is playing", () => {
+    const show = (isLeagueGame: boolean, teams: [string, string] | null) => (
+      <HomeScreen
+        onNewGame={noop}
+        onLoadSaves={noop}
+        onManageTeams={noop}
+        onResumeCurrent={noop}
+        gameInWaiting={{ isLeagueGame, teams }}
+      />
+    );
+    const { rerender } = render(show(true, ["Hawks", "Foxes"]));
+    const button = screen.getByTestId("home-resume-current-game-button");
+    expect(button).toHaveTextContent(/^Resume League Game\s*Hawks at Foxes$/);
+    rerender(show(false, ["Hawks", "Foxes"]));
+    expect(button).toHaveTextContent(/^Resume Current Game\s*Hawks at Foxes$/);
+    rerender(show(false, null));
+    expect(button).toHaveTextContent(/^Resume Current Game$/);
+  });
+
   it("does NOT show Help button when onHelp is not provided", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.queryByTestId("home-help-button")).not.toBeInTheDocument();

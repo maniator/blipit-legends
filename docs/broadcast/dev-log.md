@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-25 — Four ad reads a game, and a Resume button that names the game
+
+- Asked for by the owner: more ad reads, and a Resume button that says when it is a league game and who is playing.
+- A game has four commercials now instead of two, from four different sponsors: one in the first inning or before the second, one around the third and fourth, one after the race, and one late (`timeline/commercials.ts`). Two never come in a row, and the promo keeps a late break of its own.
+- The big screen's cap game and race lost three of the breaks they could have, so that they never meet a commercial (`SHOW_BREAKS`). There is still one of each a game.
+- The Resume button on the home page has the teams on a second line, and says "Resume League Game" for one. An old save that knows its teams only by an id gets no second line.
+- `commercials.test.ts` in both packages, `gameToResume.test.ts` and `HomeScreen.test.tsx` hold it.
+
 ## 2026-12-24 — Logos on the grass
 
 - Asked for by the owner: the Blipit logo and the home team's logo on the field, one on each side of home plate, as in a real stadium.

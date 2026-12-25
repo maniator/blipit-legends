@@ -6,12 +6,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SaveRecord } from "@storage/types";
 import { makeState } from "@test/testHelpers";
 
-import { hasGameToResume } from "./gameToResume";
+import { findGameToResume, hasGameToResume } from "./gameToResume";
 
-const season = vi.hoisted(() => ({ last: null as string | null, kept: true, open: true }));
+const season = vi.hoisted(() => ({
+  last: null as string | null,
+  kept: true,
+  open: true,
+  state: undefined as unknown,
+}));
 vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({
   lastSeasonGameId: () => season.last,
-  readSeasonGameProgress: () => (season.kept ? { setup: { seasonGameId: season.last } } : null),
+  readSeasonGameProgress: () =>
+    season.kept
+      ? { setup: { seasonGameId: season.last }, stateSnapshot: { state: season.state } }
+      : null,
   isSeasonGameOpen: async () => season.open,
 }));
 vi.mock("@feat/saves/storage/saveStore", () => ({ SaveStore: { listSaves: vi.fn() } }));
@@ -39,7 +47,7 @@ const saveAt = (id: string, gameOver: boolean, progressIdx = 9): SaveRecord => (
 describe("hasGameToResume", () => {
   beforeEach(() => {
     sessionStorage.clear();
-    Object.assign(season, { last: null, kept: true, open: true });
+    Object.assign(season, { last: null, kept: true, open: true, state: makeState() });
     vi.mocked(SaveStore.listSaves).mockResolvedValue([]);
   });
 
@@ -91,5 +99,45 @@ describe("hasGameToResume", () => {
     vi.mocked(SaveStore.listSaves).mockResolvedValue([saveAt("other", false)]);
     Object.assign(season, now, { last: "sg_1" });
     expect(await hasGameToResume()).toBe(now.found);
+  });
+});
+
+describe("which game Resume goes on with", () => {
+  const teamLabels: [string, string] = ["Hawks", "Foxes"];
+  beforeEach(() => {
+    sessionStorage.clear();
+    Object.assign(season, { last: null, kept: true, open: true, state: makeState() });
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([]);
+  });
+
+  // The owner: the button should say when it is a league game, and who is playing.
+  it("tells a league game from an exhibition game, and who plays", async () => {
+    season.last = "s:12";
+    season.state = makeState({ teamLabels });
+    expect(await findGameToResume()).toEqual({ isLeagueGame: true, teams: teamLabels });
+
+    season.last = null;
+    const save = saveAt("mine", false);
+    save.stateSnapshot!.state.teamLabels = teamLabels;
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([save]);
+    expect(await findGameToResume()).toEqual({ isLeagueGame: false, teams: teamLabels });
+  });
+
+  it("knows a game that has only just been started", async () => {
+    const setup = {
+      seed: "abc",
+      playerOverrides: {},
+      awayTeamLabel: "Hawks",
+      homeTeamLabel: "Foxes",
+    } as Parameters<typeof keepStartedGame>[0]["setup"];
+    keepStartedGame({ saveId: "s", gameInstanceId: "g", setup });
+    expect(await findGameToResume()).toEqual({ isLeagueGame: false, teams: teamLabels });
+  });
+
+  it("names nobody rather than showing an id", async () => {
+    const save = saveAt("old", false);
+    save.stateSnapshot!.state.teamLabels = ["ct_a1b2", "Foxes"];
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([save]);
+    expect(await findGameToResume()).toEqual({ isLeagueGame: false, teams: null });
   });
 });

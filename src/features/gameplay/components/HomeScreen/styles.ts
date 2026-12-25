@@ -107,6 +107,15 @@ export const PrimaryBtn = styled.button`
   }
 `;
 
+/** Who is playing in the game that the button above goes on with. */
+export const ResumeTeams = styled.span`
+  display: block;
+  margin-top: ${({ theme }) => theme.spacing.xs};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  font-weight: 400;
+  overflow-wrap: anywhere;
+`;
+
 export const SecondaryBtn = styled.button`
   background: transparent;
   color: ${({ theme }) => theme.colors.textLink};

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import InstalledAppOffer from "@blipit/broadcast/components/InstalledAppOffer";
+import type { GameInWaiting } from "@feat/gameplay/utils/gameToResume";
 import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
@@ -11,7 +12,7 @@ import { runningVersion } from "@shared/utils/release";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
 import LeagueBox, { type LeagueBoxProps } from "./LeagueBox";
-import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel, VersionLink, VersionRow } from "./styles"; // prettier-ignore
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, ResumeTeams, SecondaryBtn, SectionLabel, VersionLink, VersionRow } from "./styles"; // prettier-ignore
 
 type Props = LeagueBoxProps & {
   onNewGame: () => void;
@@ -19,6 +20,8 @@ type Props = LeagueBoxProps & {
   onManageTeams: () => void;
   /** When provided, shows a "Resume Current Game" button above the other actions. */
   onResumeCurrent?: () => void;
+  /** Which game that is. Without it the button only says that there is one. */
+  gameInWaiting?: GameInWaiting | null;
   /** When provided, shows a "How to Play" button. */
   onHelp?: () => void;
   /** When provided, shows a "Career Stats" button. */
@@ -32,6 +35,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
   onLoadSaves,
   onManageTeams,
   onResumeCurrent,
+  gameInWaiting,
   onHelp,
   onCareerStats,
   onContact,
@@ -51,7 +55,9 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     <MenuGroup {...SHOWN_IN_RECORDINGS}>
       {onResumeCurrent && (
         <PrimaryBtn onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
-          <Icon name="play" /> Resume Current Game
+          <Icon name="play" />{" "}
+          {gameInWaiting?.isLeagueGame ? "Resume League Game" : "Resume Current Game"}
+          {gameInWaiting?.teams && <ResumeTeams>{gameInWaiting.teams.join(" at ")}</ResumeTeams>}
         </PrimaryBtn>
       )}
       <SecondaryBtn onClick={onNewGame} data-testid="home-new-game-button">

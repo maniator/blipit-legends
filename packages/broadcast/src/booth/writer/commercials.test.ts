@@ -24,8 +24,7 @@ describe("commercials between innings", { timeout: 300_000 }, () => {
   it.each(["television", "radio"] as const)("are whole, rare and never the same on %s", (style) => {
     for (const seed of [1, 2, 3]) {
       const spots = heardIn(seed, { style });
-      expect(spots.length).toBeGreaterThan(0);
-      expect(spots.length).toBeLessThan(3);
+      expect(spots.length).toBe(4);
       expect(spots.every(({ beat }) => beat === "half_break")).toBe(true);
       for (const { said, event } of spots) {
         expect(SPOTS).toContainEqual(said);

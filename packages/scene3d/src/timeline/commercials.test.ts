@@ -14,11 +14,18 @@ const night = (game: string) =>
     return sponsor ? [{ sponsor, inning, half }] : [];
   });
 
-it("has two different commercials a game, and gives every sponsor a turn", () => {
+it("has four different commercials a game, spread over it, and gives every sponsor a turn", () => {
   const seen = games.map((game) => night(game).map(({ sponsor }) => sponsor));
-  expect(seen.every((ads) => ads.length === 2 && ads[0] !== ads[1])).toBe(true);
+  // The owner: "more ad reads". There used to be two.
+  expect(seen.every((ads) => ads.length === 4 && new Set(ads).size === 4)).toBe(true);
+  for (const game of games) {
+    const at = night(game).map(({ inning, half }) => inning * 2 + half - 2);
+    // Never two in a row, and none that is only read if the home side bats in the ninth.
+    at.slice(1).forEach((later, i) => expect(later - at[i]!, game).toBeGreaterThan(1));
+    expect(at.at(-1), game).toBeLessThan(17);
+  }
   const counts = SPONSORS.map((s) => seen.flat().filter((ad) => ad === s).length);
-  expect(Math.min(...counts)).toBeGreaterThan(35);
+  expect(Math.min(...counts)).toBeGreaterThan(100);
 });
 
 it("leaves the first pitch, the seventh-inning stretch and the big screen's shows alone", () => {
@@ -46,7 +53,7 @@ it("promotes one show a game, in a break without a commercial, the stretch or a 
   expect(promos.every((night) => night.length === 1 && night[0]!.sponsor === null)).toBe(true);
   // Before the ninth is over, and after the big screen's race.
   const at = promos.flat().map(({ inning, half }) => inning * 2 + half - 2);
-  expect(new Set(at)).toEqual(new Set([12, 14, 15, 16]));
+  expect(new Set(at)).toEqual(new Set([14, 15, 16]));
   const counts = shows.map((name) => promos.flat().filter(({ show }) => show === name).length);
   expect(Math.min(...counts)).toBeGreaterThan(40);
 });
