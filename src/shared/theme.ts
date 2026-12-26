@@ -186,8 +186,6 @@ export const theme = {
     score: '"Courier New", Courier, monospace',
   },
   fontSizes: {
-    hero: "clamp(3.5rem, 6.25vw, 5.5rem)",
-    heroPhone: "clamp(2.25rem, 11.5vw, 4.5rem)",
     // px-based — UI chrome (labels, badges, buttons)
     xs: "12px",
     sm: "12px",

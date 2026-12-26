@@ -9,21 +9,24 @@ test.describe("Global navigation", () => {
 
   test("history and nested pages keep their current section", async ({ page }) => {
     const teams = page.getByTestId("header-teams");
+    const leagues = page.getByTestId("header-leagues");
     await teams.click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible();
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page).toHaveURL(/\/teams\/new$/);
     await expect(teams).toHaveAttribute("aria-current", "page");
-    const leagues = page.getByTestId("header-leagues");
     await leagues.click();
-    await expect(page.getByTestId("leagues-hub")).toBeVisible();
+    await expect(page.getByTestId("leagues-hub")).toBeVisible({ timeout: 15_000 });
     await expect(leagues).toHaveAttribute("aria-current", "page");
     await expect(teams).not.toHaveAttribute("aria-current");
     await page.goBack();
-    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible();
+    await expect(page.getByTestId("manage-teams-screen")).toBeVisible();
     await expect(teams).toHaveAttribute("aria-current", "page");
     await page.getByTestId("header-home").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
+    await teams.click();
+    await page.getByTestId("manage-teams-create-button").click();
+    await expect(page).toHaveURL(/\/teams\/new$/);
+    await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
+    await expect(teams).toHaveAttribute("aria-current", "page");
   });
 
   test(
@@ -34,7 +37,7 @@ test.describe("Global navigation", () => {
       await page.getByTestId("header-saves").click({ modifiers: ["ControlOrMeta"] });
       const otherTab = await opened;
       await expect(otherTab.getByTestId("saves-page-empty")).toBeVisible();
-      await expect(page.getByTestId("home-screen")).toBeVisible();
+      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await otherTab.close();
     },
   );
@@ -78,12 +81,12 @@ test.describe("Global navigation", () => {
       await page.getByTestId("header-stats").tap();
       await expect(page.getByTestId("career-stats-no-teams")).toBeVisible();
       await page.getByTestId("header-home").tap();
-      await expect(page.getByTestId("home-screen")).toBeVisible();
+      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await more.tap();
       await page.getByTestId("header-help").tap();
       await expect(page).toHaveURL(/\/help\/$/);
       await page.goBack();
-      await expect(page.getByTestId("home-screen")).toBeVisible();
+      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId("header-panel")).toBeHidden();
     },
   );

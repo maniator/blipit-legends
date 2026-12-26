@@ -292,4 +292,4 @@ Quick links:
 
 ## License
 
-GPL-3.0-or-later © [Naftali Lubin](https://github.com/maniator)
+GPL-3.0-or-later © [Gumlark](https://gumlark.com/)

@@ -37,7 +37,7 @@ const measure = (speed: number, style: number) => {
 };
 
 /**
- * Naftali, 2026-12-22: "still doesn't look like running 100%". The same joints in the recordings:
+ * Gumlark, 2026-12-22: "still doesn't look like running 100%". The same joints in the recordings:
  * a lean of 0 to 5 degrees at 3.5 to 5 m/s (11 in one that is still speeding up), shoulders turning
  * 20 to 37 degrees in all, hips 8 to 17, and a head that sways 3 to 8 cm.
  */
@@ -72,7 +72,7 @@ it.each([
     });
 });
 
-/** Naftali, 2026-12-23: "I'm not sure why the elbows are going all the way up to the top of the shoulders." */
+/** Gumlark, 2026-12-23: "I'm not sure why the elbows are going all the way up to the top of the shoulders." */
 describe.each([3, 4.5, 5.3, 6.2, 7, 8.2, 9])("the arms of a run at %d m/s", (speed) => {
   it.each([0, 0.5, 1])("swing from the shoulder with the elbow low, style %d", (style) => {
     const seen = { below: [], behind: [], hand: [] } as Record<string, number[]>;

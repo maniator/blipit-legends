@@ -13,7 +13,7 @@ import { getDb } from "@storage/db";
 import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@storage/types";
 
 import Navigation from "./Navigation";
-import { AppVolumeBar, UpdateArea } from "./styles";
+import { AppVolumeBar, Shell, UpdateArea } from "./styles";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
 
@@ -217,7 +217,7 @@ const AppShell: React.FunctionComponent = () => {
   );
 
   return (
-    <>
+    <Shell>
       <Navigation
         actions={outletContext}
         openHelp={openHelp}
@@ -247,7 +247,7 @@ const AppShell: React.FunctionComponent = () => {
           <UpdateButton />
         </UpdateArea>
       )}
-    </>
+    </Shell>
   );
 };
 

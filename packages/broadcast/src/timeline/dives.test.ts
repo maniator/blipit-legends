@@ -18,7 +18,7 @@ const DIVES = new Set<MotionName>(["field_dive", "field_layout"]);
 const SIDES = ["l", "r"] as const;
 const { markers } = getMotionInfo("field_dive");
 
-// Reported by Naftali on 2026-12-22 for the slides, "their feet broke"; the dive had it too.
+// Reported by Gumlark on 2026-12-22 for the slides, "their feet broke"; the dive had it too.
 describe.each([
   ["dive to the forehand", "field_dive", [1.7, 0.35, 0.4]],
   ["dive to the backhand", "field_dive", [-1.5, 0.35, 0.3]],

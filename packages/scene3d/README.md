@@ -6,6 +6,8 @@ It draws a `PlayScript`: who is where at which moment, what they do, and where t
 
 When someone breaks into a run with a foot in the air, that foot swings on until the run takes over instead of pausing there. Going into anything else, a foot that ends off the ground, like on a bag, gets there early.
 
+The title screen uses [two stills from the broadcast](../../docs/identity.md#gameplay-photography). Visiting home does not start the renderer.
+
 ## What is in it
 
 | Folder                    | What it is                                                                                                        |

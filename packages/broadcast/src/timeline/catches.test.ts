@@ -19,7 +19,7 @@ import { recordedSpot } from "./recordedPlay";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
-/** Naftali, 2026-12-22: "No jumping at the wall to try to catch or anything? Diving catches?
+/** Gumlark, 2026-12-22: "No jumping at the wall to try to catch or anything? Diving catches?
  * Catch runner tagging up?" */
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
@@ -441,7 +441,7 @@ describe("catches, dives and tag-ups over whole games", () => {
     }
   });
 
-  // Naftali, 2026-12-22: "a hit to third basement, then he got it, stood there for a second and
+  // Gumlark, 2026-12-22: "a hit to third basement, then he got it, stood there for a second and
   // then threw it to first and missed getting the out".
   it("never has a fielder stand there holding the ball before a throw", () => {
     const MOVES = /^(run|jog|walk|sprint|field_|catcher_|bat_|runner_)/;

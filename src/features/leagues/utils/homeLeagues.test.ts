@@ -87,7 +87,10 @@ describe("loadHomeLeagues", () => {
       setup: { seasonGameId: "Coast_1" },
       stateSnapshot: { state: {}, rngState: null },
     } as never);
-    expect((await loadHomeLeagues(db)).inPlay[0].id).toBe("Coast");
+    const home = await loadHomeLeagues(db);
+    expect(home.inPlay[0].id).toBe("Coast");
+    // Incomplete records have no team names. Don't invent a matchup.
+    expect(home.games).toBeUndefined();
   });
 
   it("puts a league that just began first", async () => {

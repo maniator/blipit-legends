@@ -2,7 +2,7 @@
 title: Teams, saves, leagues and stats
 created: 2026-12-21
 updated: 2026-12-22
-status: approved by Naftali on 2026-12-21; steps 1 to 3 are done
+status: approved by Gumlark on 2026-12-21; steps 1 to 3 are done
 ---
 
 # Teams, saves, leagues and stats
@@ -19,7 +19,7 @@ _Also a [page with drawn diagrams](https://claude.ai/artifact/PwcsnVd6sQvE6Vfckh
 Teams, stats and leagues stay together because each needs the others. Saves aren't a subject with rules of their own: saving is storing, and it applies to all of them.
 
 - **One promise comes first.** Start a season, watch or skip any game, close the app whenever you like, and the standings, stats and champion are always right.
-- **Then seasons get an ending worth playing for:** a final between the top two teams, before injuries and trades. The backlog had it the other way round. Naftali chose this order.
+- **Then seasons get an ending worth playing for:** a final between the top two teams, before injuries and trades. The backlog had it the other way round. Gumlark chose this order.
 - **Every league plan in the backlog has a place** in the [plan below](#the-plan). Nothing is dropped. Three big ones wait until a stated condition is met.
 - **Checking the plan turned up data-loss bugs in today's app.** They are being fixed there first, and don't wait for this. See [What is wrong today](#what-is-wrong-today).
 
@@ -265,7 +265,7 @@ _Serves UJ-2. Built beside the first release, since December 22._
 
 ## Tired pitchers
 
-Naftali approved that tired pitchers do worse, by up to 12%, in new seasons. This table fills in the numbers. It gives each pitcher's condition by pitches thrown and full days off since.
+Gumlark approved that tired pitchers do worse, by up to 12%, in new seasons. This table fills in the numbers. It gives each pitcher's condition by pitches thrown and full days off since.
 
 | Pitches    | Next day | 1 day off | 2 days off | 3 days off | 4 or more |
 | ---------- | -------- | --------- | ---------- | ---------- | --------- |
@@ -310,7 +310,7 @@ Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift th
 
 ### When tables change
 
-Naftali was told that switching engines changes no existing table, and that stays true. Releases 1 and 2 need no upgrade: winning pitchers are kept with the scheduled game, and the final fits in fields that exist. Later releases need these, each in its own pull request and only after backup and restore work:
+Gumlark was told that switching engines changes no existing table, and that stays true. Releases 1 and 2 need no upgrade: winning pitchers are kept with the scheduled game, and the final fits in fields that exist. Later releases need these, each in its own pull request and only after backup and restore work:
 
 | Before release | Tables                              | What is added                                                                                                                                |
 | -------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -362,12 +362,12 @@ flowchart LR
 | **4. Your roster matters**           | Players wear down and get hurt. You set the lineup and rotation between games. 23-man rosters, an injured list, and a list of moves                                                                     | Healthy regulars start 90% to 94% of games and catchers 75% to 80%. Opening roster plus moves always equals today's roster    |
 | **5. Trades**                        | Offers you can accept, refuse or make, and trades between other teams, until the deadline you set. UJ-5                                                                                                 | No trade breaks a roster, refreshes a tired arm or lands after the deadline                                                   |
 | **6. Years, not seasons**            | Awards, seasons that carry over to the next, an archive, playing out a whole season at once, sharing a season by its seed                                                                               | The same shared seed gives the same season on two devices with the same version. Archiving changes no career                  |
-| **7. Contracts**                     | A salary for every player and a payroll limit for every team. Between seasons, players whose contract ended can sign elsewhere. Planned for later after Naftali's question of December 22               | Its own requirements round comes first. Then: no signing or trade goes over the limit, and nobody is on two teams             |
+| **7. Contracts**                     | A salary for every player and a payroll limit for every team. Between seasons, players whose contract ended can sign elsewhere. Planned for later after Gumlark's question of December 22               | Its own requirements round comes first. Then: no signing or trade goes over the limit, and nobody is on two teams             |
 | **8. Waiting on a condition**        | Kept in the plan, last. See [below](#waiting-on-a-condition)                                                                                                                                            | The condition is met                                                                                                          |
 
 Release 1 has no date of its own: it is ready when the new engine is.
 
-**Releases 2 and 3 don't wait for it.** Naftali, on December 22: build all of it now, in parallel with the engine. A league needs only the score and stats of a finished game, whichever engine played it. So the final, longer seasons, 16 teams and full playoffs are built on the main branch and go live for new seasons as each part is ready. "Play season 2" comes before them. What does wait for the new engine is tired pitchers doing worse, so until then only rested starters can be chosen for the final. A part that needs a [table upgrade](#when-tables-change) waits for backup and restore (step 6); the final, longer seasons and the schedule for 16 teams need none.
+**Releases 2 and 3 don't wait for it.** Gumlark, on December 22: build all of it now, in parallel with the engine. A league needs only the score and stats of a finished game, whichever engine played it. So the final, longer seasons, 16 teams and full playoffs are built on the main branch and go live for new seasons as each part is ready. "Play season 2" comes before them. What does wait for the new engine is tired pitchers doing worse, so until then only rested starters can be chosen for the final. A part that needs a [table upgrade](#when-tables-change) waits for backup and restore (step 6); the final, longer seasons and the schedule for 16 teams need none.
 
 ### Why the final comes before injuries
 
@@ -385,12 +385,12 @@ So first place still counts for something with two teams, and much less with fou
 
 ### Waiting on a condition
 
-Nothing here is dropped without Naftali's say.
+Nothing here is dropped without Gumlark's say.
 
 - **24 teams, 120 games each.** Returns when 1,440 games fit the agreed time and size on a mid-range phone.
 - **Managing every team.** Returns when lineups and trades are in, and running two teams adds no extra steps on days you skip.
 - **Minor leagues, if you want them.** Returns when injuries and carry-over are in, so that call-ups have somewhere to come from.
-- **Trades between leagues, and league mergers.** Return when several leagues can run at once and their releases are in: trades (5) for the first, years (6) for the second. Naftali's ideas of December 22, stories 19.36 and 19.37.
+- **Trades between leagues, and league mergers.** Return when several leagues can run at once and their releases are in: trades (5) for the first, years (6) for the second. Gumlark's ideas of December 22, stories 19.36 and 19.37.
 
 ### What changes from the backlog
 
@@ -398,10 +398,10 @@ The league plans in the backlog are the source for releases 3 to 7. Each of thos
 
 | The backlog said                                                                                         | Now                                                                | Why                                                                                           |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Injuries, then playoffs                                                                                  | Playoffs, then injuries. Naftali's choice                          | See above                                                                                     |
+| Injuries, then playoffs                                                                                  | Playoffs, then injuries. Gumlark's choice                          | See above                                                                                     |
 | Wear goes up 1 a game and down half a point on a day off. Above 6, a rest gets likelier each game        | A day off clears it. Rest gets likelier after five starts in a row | Worked out as written, regulars would play 44% of a 60-game season                            |
 | Injuries at 1.5% a game for everyone who plays                                                           | About 0.5% for hitters, more for catchers and starting pitchers    | Too many for a team with no minor leagues. Pitchers get hurt more than hitters                |
-| A game left under way goes back to "scheduled"                                                           | It resumes                                                         | Approved by Naftali                                                                           |
+| A game left under way goes back to "scheduled"                                                           | It resumes                                                         | Approved by Gumlark                                                                           |
 | Head-to-head ties, and division records, arrive with playoffs                                            | Head-to-head now, no division step                                 | Approved. In simulations no order picked the better team more often than another              |
 | Four skipped games per idle moment, each under 0.05 seconds                                              | One at a time in the background                                    | A real game is estimated at half a second on a phone                                          |
 | 13 tables at the peak, with 16 allowed                                                                   | 13 at the peak, with 13 allowed                                    | The database library lowered its limit, as the backlog expected                               |

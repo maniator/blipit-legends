@@ -1,32 +1,44 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const Wordmark = styled.span`
+/** In short landscape the TV picture gets the first screen. The header follows the picture
+ * in the same scroller as the page controls. Full screen still belongs to the stage. */
+export const Shell = styled.div`
+  display: contents;
+  ${mq.phoneLandscape} {
+    &:has(> main > [data-testid="broadcast-stage"]) {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden auto;
+      overflow-anchor: none;
+      > header {
+        position: static;
+        flex: none;
+      }
+      > main {
+        display: contents;
+      }
+      > main > [data-testid="broadcast-stage"] {
+        order: -1;
+      }
+    }
+  }
+`;
+
+export const BrandLockup = styled.span`
   display: inline-flex;
   align-items: center;
-  gap: 0.17em;
-  white-space: nowrap;
-  color: ${({ theme }) => theme.colors.brandCream};
-  font: italic 800 ${({ theme }) => theme.fontSizes.displaySm} / 1
-    ${({ theme }) => theme.fonts.heading};
-  text-transform: uppercase;
-  letter-spacing: -0.025em;
-  em {
-    color: ${({ theme }) => theme.colors.brandMustard};
-    font: inherit;
-  }
+  gap: ${({ theme }) => theme.spacing.sm};
   img {
     object-fit: contain;
   }
   ${mq.mobile} {
-    font-size: ${({ theme }) => theme.fontSizes.h2};
+    gap: ${({ theme }) => theme.spacing.xs};
     img {
-      width: 30px;
-      height: 30px;
+      width: 36px;
+      height: 36px;
     }
-  }
-  ${mq.phone} {
-    font-size: min(6.25vw, ${({ theme }) => theme.fontSizes.heading});
   }
 `;
 

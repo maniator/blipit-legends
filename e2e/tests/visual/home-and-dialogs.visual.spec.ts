@@ -22,7 +22,7 @@ test.describe("Visual", () => {
 
   test("Home screen screenshot", async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("home-browse-leagues-button")).toBeVisible();
+    await expect(page.getByTestId("home-browse-leagues-button")).toBeEnabled();
     await page.getByTestId("home-art").evaluate((image: HTMLImageElement) => image.decode());
     await expect(page).toHaveScreenshot("home-screen.png", {
       fullPage: true,
@@ -46,7 +46,7 @@ test.describe("Visual", () => {
    * How to Play modal — default state.
    *
    * Starts a game to reach the /game route where the "How to Play" button
-   * lives (inside GameControls). It opens on the topic list.
+   * lives in the header. It opens on the topic list.
    */
   test("How to Play modal default state screenshot", async ({ page }) => {
     // Start a game so we're on /game where the How to Play button is available.
@@ -163,7 +163,7 @@ test.describe("Visual — Saves page", () => {
   );
 });
 
-// An active league takes the place of the first league action, with its own progress.
+// When there is one active league, its progress and name appear in the primary action.
 test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () => {
   test("home keeps a long league name and its progress in view", async ({ page }) => {
     await resetAppState(page);
@@ -174,7 +174,8 @@ test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () =
     await expect(page.getByTestId("home-continue-season-button")).toHaveAccessibleName(
       new RegExp(name),
     );
-    await expect(page.getByTestId("home-screen")).toContainText("Day 1 / 14");
+    await expect(page.getByTestId("home-continue-season-button")).toContainText("Day 1 / 14");
+    await expect(page.getByTestId("home-league-row")).toHaveCount(0);
     await expect(page).toHaveScreenshot("home-league-teaser.png", {
       fullPage: true,
       maxDiffPixelRatio: 0.05,

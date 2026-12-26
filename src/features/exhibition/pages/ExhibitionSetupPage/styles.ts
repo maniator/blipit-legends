@@ -3,6 +3,22 @@ import styled from "styled-components";
 
 export { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 
+export const SetupForm = styled.form`
+  ${mq.notMobile} {
+    width: min(100%, 720px);
+    background: ${({ theme }) => theme.colors.bgSurface};
+    border: 1px solid ${({ theme }) => theme.colors.borderPanel};
+    border-radius: ${({ theme }) => theme.radii.xl};
+    padding: ${({ theme }) => theme.spacing.lg};
+  }
+  select,
+  input[type="text"],
+  button[type="submit"] {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    border-radius: ${({ theme }) => theme.radii.lg};
+  }
+`;
+
 export const PageTitle = styled.h1`
   color: ${({ theme }) => theme.colors.accentPrimary};
   font-size: ${({ theme }) => theme.fontSizes.heading};

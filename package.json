@@ -1,7 +1,7 @@
 {
   "name": "blipit-legends",
   "version": "2.0.1",
-  "author": "Naftali Lubin <naftalilubin@gmail.com>",
+  "author": "Gumlark <hello@gumlark.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.19.0",
   "engines": {

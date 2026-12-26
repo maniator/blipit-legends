@@ -19,18 +19,31 @@ export const Hero = styled.section`
     background: linear-gradient(
       90deg,
       ${({ theme }) => theme.colors.bgDeep} 0%,
-      ${({ theme }) => theme.colors.bgGameDeep}e6 24%,
-      transparent 65%
+      ${({ theme }) => theme.colors.bgGameDeep}e6 32%,
+      transparent 69%
     );
+  }
+  ${mq.twoColumns} {
+    &::after {
+      background: linear-gradient(
+        90deg,
+        ${({ theme }) => theme.colors.bgDeep},
+        ${({ theme }) => theme.colors.bgGameDeep}d9 43%,
+        transparent 68%
+      );
+    }
+  }
+  ${mq.phoneLandscape} {
+    min-height: 310px;
   }
   ${mq.narrowHero} {
     align-items: flex-end;
-    min-height: clamp(430px, 54dvh, 500px);
+    min-height: clamp(466px, 60dvh, 506px);
     &::after {
       background: linear-gradient(
-        transparent 22%,
-        ${({ theme }) => theme.colors.bgGameDeep}c9 47%,
-        ${({ theme }) => theme.colors.bgGameDeep} 72%
+        transparent 24%,
+        ${({ theme }) => theme.colors.bgGameDeep}ba 40%,
+        ${({ theme }) => theme.colors.bgGameDeep} 56%
       );
     }
   }
@@ -40,6 +53,8 @@ export const Copy = styled.div`
   padding: 4.2% 5.2%;
   width: 100%;
   p {
+    max-width: 55%;
+    text-wrap: balance;
     margin: 0;
     font-weight: 500;
     font-size: ${({ theme }) => theme.fontSizes.bodyXl};
@@ -47,11 +62,17 @@ export const Copy = styled.div`
     color: ${({ theme }) => theme.colors.textDialog};
     text-shadow: 0 1px 4px ${({ theme }) => theme.colors.bgVoid};
   }
+  ${mq.phoneLandscape} {
+    padding-block: ${({ theme }) => theme.spacing.md};
+    p {
+      font-size: ${({ theme }) => theme.fontSizes.subLg};
+    }
+  }
   ${mq.narrowHero} {
     padding-block: ${({ theme }) => theme.spacing.xl};
     p {
+      max-width: none;
       font-size: ${({ theme }) => theme.fontSizes.subLg};
-      text-wrap: balance;
     }
   }
 `;
@@ -65,6 +86,9 @@ export const Kicker = styled.div`
   text-transform: uppercase;
   font-weight: 750;
   color: ${({ theme }) => theme.colors.accentBright};
+  ${mq.narrowHero} {
+    display: none;
+  }
   &::before {
     content: "";
     background: currentColor;
@@ -75,17 +99,12 @@ export const Kicker = styled.div`
 `;
 
 export const Title = styled.h1`
-  font: italic 800 ${({ theme }) => theme.fontSizes.hero} / 1 ${({ theme }) => theme.fonts.heading};
-  letter-spacing: -0.035em;
-  text-transform: uppercase;
-  margin: 0.16em 0 0.2em;
-  color: ${({ theme }) => theme.colors.brandCream};
-  em {
-    font: inherit;
-    color: ${({ theme }) => theme.colors.brandMustard};
+  margin: ${({ theme }) => theme.spacing.lg} 0;
+  ${mq.phoneLandscape} {
+    margin: ${({ theme }) => theme.spacing.sm} 0;
   }
   ${mq.narrowHero} {
-    font-size: ${({ theme }) => theme.fontSizes.heroPhone};
+    margin: ${({ theme }) => theme.spacing.s10} 0;
   }
 `;
 

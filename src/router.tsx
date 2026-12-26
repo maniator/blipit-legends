@@ -12,6 +12,7 @@ import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
 import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
 import { type HomeLeagues, loadHomeLeagues } from "@feat/leagues/utils/homeLeagues";
 import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
+import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import {
   createBrowserRouter,
@@ -63,7 +64,8 @@ function HomeRoute() {
     getDb()
       .then(loadHomeLeagues)
       .then((found) => {
-        shownLeagues = found;
+        // Don't show a stale score, or a game just completed, on a later visit.
+        shownLeagues = { inPlay: found.inPlay, hasPastSeasons: found.hasPastSeasons };
         setLeagues(found);
       })
       .catch((err: unknown) => {
@@ -78,9 +80,12 @@ function HomeRoute() {
       onNewGame={ctx.onNewGame}
       onLoadSaves={ctx.onLoadSaves}
       onManageTeams={ctx.onManageTeams}
+      onResumeLeagueGame={(id) => navigate(leagueGamePath(id))}
+      onLoadSave={ctx.onLoadSave}
       onResumeCurrent={ctx.hasActiveSession ? ctx.onResumeCurrent : undefined}
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
+      onCredits={() => navigate("/credits")}
       onStatsIntro={ctx.onCareerStats}
       onCareerStats={ctx.hasCareerStats ? ctx.onCareerStats : undefined}
       leagues={leagues}

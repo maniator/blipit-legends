@@ -158,7 +158,7 @@ describe("the studio's own signs", () => {
   });
 });
 
-/** Naftali, 2026-12-24, on whether Marigold Dairy should be Teasel Dairy: "Rename it" */
+/** Gumlark, 2026-12-24, on whether Marigold Dairy should be Teasel Dairy: "Rename it" */
 it("has the dairy among the sponsors under its new name", () => {
   vi.stubGlobal("Path2D", class {});
   const said: string[] = [];

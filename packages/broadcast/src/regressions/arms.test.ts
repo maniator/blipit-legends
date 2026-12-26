@@ -104,7 +104,7 @@ it("runs with bent arms, however fast", () => {
 
 const STARTS = /^(runner_break|runner_tag_break|bat_drop_run|bat_bunt_run)$/;
 /**
- * Naftali, 2026-12-23: "the arms look absolutely terrible. I'm not sure why the elbows are going all
+ * Gumlark, 2026-12-23: "the arms look absolutely terrible. I'm not sure why the elbows are going all
  * the way up to the top of the shoulders." They swung back level with them. A big leaguer on film
  * keeps them about half an upper arm lower.
  */

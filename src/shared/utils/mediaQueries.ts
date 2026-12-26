@@ -29,9 +29,12 @@ export const breakpoints = {
  */
 export const compactNavigation = "(max-width: 559px)";
 
+export const stackedTitle = `${compactNavigation}, (max-width: 680px) and (min-height: 501px)`;
+
 export const mq = {
+  forcedColors: `@media (forced-colors: active)`,
   phone: `@media ${compactNavigation}`,
-  narrowHero: `@media (max-width: 680px)`,
+  narrowHero: `@media ${stackedTitle}`,
   mobile: `@media (max-width: ${breakpoints.mobile}px)`,
   desktop: `@media (min-width: ${breakpoints.desktop}px)`,
   tablet: `@media (min-width: ${breakpoints.mobile + 1}px) and (max-width: ${breakpoints.desktop - 1}px)`,

@@ -303,7 +303,12 @@ test.describe("Home league actions", () => {
   test("Start a League is the first league action", async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("league-play-teaser")).toBeVisible();
-    await expect(page.getByTestId("league-play-teaser")).toContainText(/start a league/i);
+    const start = page.getByTestId("home-browse-leagues-button");
+    await expect(start).toHaveAccessibleName("Start a League");
+    await expect(start).toBeEnabled();
+    await start.focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("home-new-game-button")).toBeFocused();
   });
 
   test("League teaser contains a Start a League button that navigates to /leagues", async ({

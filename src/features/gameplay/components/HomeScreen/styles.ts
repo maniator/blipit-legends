@@ -14,6 +14,9 @@ export const HomeContainer = styled.main`
     outline: 2px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: 2px;
   }
+  ${mq.phoneLandscape} {
+    padding-top: ${({ theme }) => theme.spacing.md};
+  }
   ${mq.mobile} {
     overflow-y: auto;
     height: ${({ theme }) => theme.sizes.page};
@@ -36,7 +39,7 @@ export const Artwork = styled.picture`
     filter: contrast(1.08) saturate(1.15);
   }
   ${mq.narrowHero} {
-    height: 68%;
+    height: 56%;
     img {
       object-position: center 26%;
     }
@@ -45,6 +48,10 @@ export const Artwork = styled.picture`
 
 export const Actions = styled.div`
   display: flex;
+  > div {
+    min-width: 0;
+    max-width: 100%;
+  }
   gap: ${({ theme }) => theme.spacing.md};
   margin-top: ${({ theme }) => theme.spacing.xxxl};
   ${mq.tablet} {
@@ -56,13 +63,17 @@ export const Actions = styled.div`
     max-width: 240px;
     gap: ${({ theme }) => theme.spacing.sm};
   }
+  ${mq.phoneLandscape} {
+    margin-top: ${({ theme }) => theme.spacing.md};
+    gap: ${({ theme }) => theme.spacing.sm};
+  }
   ${mq.narrowHero} {
     max-width: none;
     margin-top: ${({ theme }) => theme.spacing.lg};
   }
 `;
 
-export const StartLeague = styled.button`
+const Action = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -83,6 +94,10 @@ export const StartLeague = styled.button`
   &:active {
     filter: brightness(0.9);
   }
+  ${mq.phoneLandscape} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    padding-block: ${({ theme }) => theme.spacing.sm};
+  }
   &:disabled {
     opacity: 0.75;
     cursor: wait;
@@ -92,25 +107,85 @@ export const StartLeague = styled.button`
   }
 `;
 
-export const PrimaryBtn = styled(StartLeague)`
-  --icon-accent: currentColor;
-  color: ${({ theme }) => theme.colors.btnPrimaryText};
-  background: ${({ theme }) => theme.colors.accentPrimary};
-  border-color: transparent;
-  font-weight: 750;
-  &:hover {
-    background: ${({ theme }) => theme.colors.accentBright};
-  }
+export const SecondaryBtn = styled(Action)`
+  background: ${({ theme }) => theme.colors.bgGameDeep}e6;
+  color: ${({ theme }) => theme.colors.textDialog};
+  font-weight: 550;
   ${mq.desktop} {
     width: auto;
   }
 `;
 
-export const Resume = styled(StartLeague)`
+export const PrimaryBtn = styled(Action)`
+  --icon-accent: currentColor;
+  color: ${({ theme }) => theme.colors.btnPrimaryText};
+  background: ${({ theme }) => theme.colors.accentPrimary};
+  border-color: transparent;
+  font-weight: 750;
+  span {
+    color: inherit;
+    overflow-wrap: anywhere;
+    text-align: left;
+    min-width: 0;
+  }
+  small {
+    display: block;
+    color: inherit;
+    font-weight: 550;
+    margin-top: ${({ theme }) => theme.spacing.xxs};
+  }
+  &:hover {
+    background: ${({ theme }) => theme.colors.accentBright};
+  }
+  ${mq.desktop} {
+    max-width: 28vw;
+  }
+`;
+
+export const Resume = styled(Action)`
   justify-content: flex-start;
   color: ${({ theme }) => theme.colors.accentBright};
+  text-align: left;
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: inherit;
+  }
   svg:last-child {
     margin-left: auto;
+  }
+`;
+
+export const InProgress = styled.section`
+  h2 {
+    font: 700 ${({ theme }) => theme.fontSizes.h2} / 1.1 ${({ theme }) => theme.fonts.heading};
+    text-transform: uppercase;
+    color: ${({ theme }) => theme.colors.textDialog};
+    margin: ${({ theme }) => theme.spacing.xs} 0 ${({ theme }) => theme.spacing.sm};
+  }
+  > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+    gap: ${({ theme }) => theme.spacing.sm};
+  }
+  ${Resume} {
+    justify-content: space-between;
+    height: 100%;
+    padding: ${({ theme }) => theme.spacing.md};
+    svg {
+      flex: none;
+    }
+  }
+  small {
+    display: block;
+    color: ${({ theme }) => theme.colors.textDialog};
+    font-weight: 500;
+    margin-top: ${({ theme }) => theme.spacing.xs};
+  }
+  strong {
+    color: inherit;
+    white-space: nowrap;
+    font-size: ${({ theme }) => theme.fontSizes.sub};
   }
 `;
 
@@ -124,11 +199,8 @@ export const LeagueRows = styled.ul`
 `;
 
 export const LeagueRow = styled(Resume)`
-  text-align: left;
   background: ${({ theme }) => theme.colors.bgSurface};
   span {
-    min-width: 0;
-    overflow-wrap: anywhere;
     color: ${({ theme }) => theme.colors.textDialog};
   }
 `;

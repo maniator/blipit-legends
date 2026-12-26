@@ -28,7 +28,7 @@ import {
   SeedHint,
   TeamValidationError,
 } from "../../styles";
-import { BackBtn, PageContainer, PageHeader, PageTitle, TimeChoices } from "./styles";
+import { BackBtn, PageContainer, PageHeader, PageTitle, SetupForm, TimeChoices } from "./styles";
 import { useExhibitionSetup } from "./useExhibitionSetup";
 
 /**
@@ -99,7 +99,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
       <PageTitle>
         <Icon name="ball" /> New Exhibition Game
       </PageTitle>
-      <form onSubmit={handleSubmit}>
+      <SetupForm onSubmit={handleSubmit}>
         <CustomTeamMatchup
           teams={customTeams}
           awayTeamId={customAwayId}
@@ -203,7 +203,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             The same seed and teams replay the same game. Leave it as it is for a new one.
           </SeedHint>
         </FieldGroup>
-      </form>
+      </SetupForm>
     </PageContainer>
   );
 };

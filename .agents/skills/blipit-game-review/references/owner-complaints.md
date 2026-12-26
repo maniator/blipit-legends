@@ -1,6 +1,6 @@
 # What the owner has already flagged
 
-Naftali's own reactions while playing, collected through 2026-12-21. Check each one the change could bring back. Trust these over a clean-looking sample: several showed up only once in a hundred plays.
+Gumlark's own reactions while playing, collected through 2026-12-21. Check each one the change could bring back. Trust these over a clean-looking sample: several showed up only once in a hundred plays.
 
 ## Movement
 

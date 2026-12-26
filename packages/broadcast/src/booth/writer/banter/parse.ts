@@ -112,7 +112,7 @@ const readKnot = (id: string, rows: string[]): Exchange => {
 /** Reads the plain part of ink the banter is written in: one knot, its tags, and who says what. */
 export const parseBanter = (ink: string): Exchange[] => {
   const knots: { id: string; rows: string[] }[] = [];
-  for (const raw of ink.split("\n")) {
+  for (const raw of ink.split(/\r?\n/)) {
     const row = raw.replace(/\/\/.*$/, "").trim();
     const knot = KNOT.exec(row);
     if (knot) knots.push({ id: knot[1], rows: [] });

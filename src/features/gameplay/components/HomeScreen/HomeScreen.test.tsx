@@ -269,6 +269,43 @@ describe("HomeScreen", () => {
     expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
   });
 
+  it("leads with the league picker and distinguishes an unfinished game from its season", () => {
+    const open = vi.fn();
+    const resume = vi.fn();
+    render(
+      <HomeScreen
+        onNewGame={noop}
+        onLoadSaves={noop}
+        onManageTeams={noop}
+        onOpenLeagues={open}
+        onResumeCurrent={resume}
+        leagues={{
+          inPlay: [hill, coast],
+          hasPastSeasons: false,
+          games: [
+            {
+              id: "test",
+              league: hill.name,
+              current: true,
+              matchup: "Coast at Ridge",
+              line: "3–1 · Inning 5",
+            },
+          ],
+        }}
+      />,
+    );
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[0]).toHaveTextContent("Your Leagues (2)");
+    expect(buttons[1]).toHaveTextContent("New Exhibition Game");
+    fireEvent.click(buttons[0]);
+    expect(open).toHaveBeenCalledOnce();
+    const current = screen.getByTestId("home-resume-current-game-button");
+    expect(current).toHaveTextContent(hill.name);
+    expect(current.closest("[data-recording=shown]")).toBeNull();
+    fireEvent.click(current);
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
   it("names the game in HTML and offers the stats introduction before a first result", () => {
     const onStatsIntro = vi.fn();
     render(

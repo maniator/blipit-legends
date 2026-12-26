@@ -198,7 +198,7 @@ it("a hit batter is hit: the ball stops at the body and never gets to the catche
 
 describe("hit by a pitch", () => {
   /*
-   * Naftali: "Everything looks good aside for hit by pitch", and then: "Hit by pitch should have
+   * Gumlark: "Everything looks good aside for hit by pitch", and then: "Hit by pitch should have
    * more reactions?" Every tenth pitch of a game is thrown at the hitter instead, from the belly
    * button to the shin and from both sides, as few games have more than one of these.
    */

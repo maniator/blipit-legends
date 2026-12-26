@@ -18,17 +18,13 @@ export type LeagueBoxProps = {
 
 /** Navigation to the complete list stays in the shortcut grid. */
 const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({ leagues, onContinueSeason }) => {
-  if (!leagues?.inPlay.length) return null;
-  const solo = leagues.inPlay.length === 1;
+  // A single season already has a direct action in the title panel.
+  if (!leagues || leagues.inPlay.length < 2) return null;
   return (
     <LeagueRows aria-label="Your leagues">
       {leagues.inPlay.slice(0, 3).map(({ id, name, progress }) => (
         <li key={id}>
-          <LeagueRow
-            data-testid={solo ? "home-continue-season-button" : "home-league-row"}
-            aria-label={solo ? `Continue ${name}` : undefined}
-            onClick={() => onContinueSeason?.(id)}
-          >
+          <LeagueRow data-testid="home-league-row" onClick={() => onContinueSeason?.(id)}>
             <Icon name="trophy" size={20} />
             <span>
               Continue {name} <Progress>{progress}</Progress>

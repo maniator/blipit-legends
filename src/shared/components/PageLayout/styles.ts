@@ -72,7 +72,8 @@ export const BackBtn = styled.button`
   min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:hover {
-    color: ${({ theme }) => theme.colors.textLink};
+    color: ${({ theme }) => theme.colors.textDialog};
+    text-decoration: underline;
   }
 
   &:focus-visible {

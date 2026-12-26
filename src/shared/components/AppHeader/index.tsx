@@ -19,7 +19,7 @@ export type HeaderItem = {
 
 type Props = {
   brand: React.ReactNode;
-  home: HeaderItem;
+  home: Pick<HeaderItem, "label" | "href" | "current" | "onSelect" | "testId">;
   items: HeaderItem[];
   settings: React.ReactNode;
   onPanelChange: (open: boolean) => void;
@@ -90,7 +90,7 @@ export default function AppHeader({ brand, home, items, settings, onPanelChange,
     };
   }, [panel]);
 
-  const select = (item: HeaderItem) => (event: React.MouseEvent) => {
+  const select = (item: Pick<HeaderItem, "href" | "onSelect">) => (event: React.MouseEvent) => {
     if (
       item.href &&
       (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
@@ -124,7 +124,7 @@ export default function AppHeader({ brand, home, items, settings, onPanelChange,
       aria-label="Settings"
       title="Settings"
       ref={compact ? undefined : trigger}
-      aria-controls={panelId}
+      aria-controls={panel ? panelId : undefined}
       aria-expanded={panel === "settings"}
       onClick={() => {
         if (panel === "settings") close();
@@ -158,7 +158,7 @@ export default function AppHeader({ brand, home, items, settings, onPanelChange,
               type="button"
               ref={trigger}
               aria-expanded={!!panel}
-              aria-controls={panelId}
+              aria-controls={panel ? panelId : undefined}
               data-active={overflow.some((item) => item.current)}
               data-testid="header-more"
               onClick={() => setPanel(panel ? null : "more")}

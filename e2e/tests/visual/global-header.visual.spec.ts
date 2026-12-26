@@ -12,11 +12,13 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     for (const width of [320, 360, 390, 430, 559, 560, 768, 1023, 1024, 1360, 1440]) {
       await test.step(`${width}px`, async () => {
         await page.setViewportSize({ width, height: width < 360 ? 568 : 844 });
+        await expect(page.getByTestId("header-more")).toHaveCount(width < 560 ? 1 : 0);
         const home = page.getByTestId("header-home");
         const box = (await home.boundingBox())!;
         let last = box.x + box.width;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
         await expect(home).toHaveAccessibleName(/Home/i);
         const actions =
           width < 560
@@ -45,5 +47,17 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
         }
       });
     }
+  });
+
+  test("More and its volume settings fit at 320px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await resetAppState(page);
+    await disableAnimations(page);
+    await page.getByTestId("header-more").click();
+    const header = page.getByTestId("global-header");
+    await expect(header).toHaveScreenshot("more-320.png");
+    await page.getByTestId("header-settings").click();
+    await expect(page.getByLabel("Music volume")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("header-close")).toBeInViewport({ ratio: 1 });
   });
 });

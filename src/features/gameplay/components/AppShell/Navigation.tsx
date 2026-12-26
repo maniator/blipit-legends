@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import NameStamp from "@feat/gameplay/components/NameStamp";
 import { HELP_HOME } from "@feat/help/helpAddress";
 import AppHeader, { type HeaderItem } from "@shared/components/AppHeader";
 import Icon from "@shared/components/Icon";
@@ -7,7 +8,7 @@ import { useLocation, useNavigate } from "react-router";
 
 import type { AppShellOutletContext } from "@storage/types";
 
-import { Wordmark } from "./styles";
+import { BrandLockup } from "./styles";
 
 type Props = {
   actions: AppShellOutletContext;
@@ -83,19 +84,17 @@ export default function Navigation({
     <AppHeader
       route={key}
       home={{
-        id: "home",
         label: "Home",
-        icon: null,
         href: "/",
         current: pathname === "/",
         onSelect: actions.onBackToHome,
         testId: pathname === "/game" ? "back-to-home-button" : undefined,
       }}
       brand={
-        <Wordmark>
-          <img width={40} height={38} alt="" src="/images/logo-mark.svg" />
-          BlipIt <em>Legends</em>
-        </Wordmark>
+        <BrandLockup>
+          <img width={44} height={44} alt="" src="/images/logo-mark.svg" />
+          <NameStamp />
+        </BrandLockup>
       }
       items={items}
       settings={settings}

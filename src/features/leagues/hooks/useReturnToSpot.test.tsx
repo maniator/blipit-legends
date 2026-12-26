@@ -51,6 +51,7 @@ describe("useReturnToSpot", () => {
   });
 
   afterEach(() => {
+    document.documentElement.style.removeProperty("--header-height");
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -79,6 +80,14 @@ describe("useReturnToSpot", () => {
     expect(scrollWindow).not.toHaveBeenCalled();
     showItems(5);
     expect(scrollWindow).toHaveBeenCalledWith(0, 1200);
+  });
+
+  it("brings a remembered row below the persistent header after rotating", async () => {
+    const { router } = await openDetailsFrom(48);
+    document.documentElement.style.setProperty("--header-height", "76px");
+    rowTop = 1500;
+    await act(() => router.navigate(-1));
+    expect(scrollWindow).toHaveBeenLastCalledWith(0, 1424);
   });
 
   it("keeps it above the bottom bar when the phone was turned meanwhile", async () => {
