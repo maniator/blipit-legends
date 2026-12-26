@@ -52,6 +52,7 @@ test.describe("Global navigation", () => {
       await page.getByTestId("header-teams").focus();
       await page.keyboard.press("Tab");
       await expect(more).toBeFocused();
+      await expect(more).toHaveAccessibleName("More pages and settings");
       await expect(more).not.toHaveCSS("outline-style", "none");
       await page.keyboard.press("Enter");
       await expect(more).toHaveAttribute("aria-expanded", "true");

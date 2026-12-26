@@ -160,6 +160,7 @@ export default function AppHeader({ brand, home, items, settings, onPanelChange,
               aria-expanded={!!panel}
               aria-controls={panel ? panelId : undefined}
               data-active={overflow.some((item) => item.current)}
+              aria-label="More pages and settings"
               data-testid="header-more"
               onClick={() => setPanel(panel ? null : "more")}
             >
