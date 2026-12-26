@@ -31,6 +31,10 @@ test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
     await page.goto("/exhibition/new");
     const play = page.getByTestId("play-ball-button");
     await expect(play).toBeInViewport({ ratio: 1 });
+    const seed = page.getByTestId("seed-input");
+    await expect(seed).toBeInViewport({ ratio: 1 });
+    const field = (await seed.boundingBox())!;
+    expect(field.y + field.height).toBeLessThanOrEqual((await play.boundingBox())!.y);
     const header = (await page.getByTestId("global-header").boundingBox())!;
     expect((await play.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
   });

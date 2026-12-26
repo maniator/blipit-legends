@@ -32,7 +32,7 @@ const CustomTeamMatchup: React.FunctionComponent<Props> = ({
       <Empty>
         <Icon name="teams" size={34} />
         <div>
-          <strong>No custom teams yet.</strong> Add two teams in Manage teams to play an exhibition.
+          <strong>No custom teams yet.</strong> Add two clubs in Manage teams.
         </div>
       </Empty>
     );

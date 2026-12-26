@@ -7,6 +7,7 @@ import Icon from "@shared/components/Icon";
 
 import {
   DivisionBlock,
+  DivisionIntro,
   DivisionPair,
   DrawHeader,
   LeagueBlock,
@@ -20,7 +21,7 @@ import {
 import { ErrorText, FieldHint, SecondaryButton, StepContainer, StepTitle } from "./styles";
 import { useSeasonTeamNames } from "./useSeasonTeamNames";
 
-const HOW_TO_SWAP = "Pick a team, then the team it trades places with.";
+const HOW_TO_SWAP = "Pick two teams to swap divisions.";
 
 interface Props {
   state: WizardState;
@@ -85,24 +86,26 @@ const DivisionsStep: React.FunctionComponent<Props> = ({ state, dispatch, ownTea
 
   return (
     <StepContainer>
-      <DrawHeader>
+      <DivisionIntro>
         <StepTitle>Divisions</StepTitle>
+        <FieldHint>
+          Rename leagues and divisions before the season starts. Rivals play more often.
+        </FieldHint>
+      </DivisionIntro>
+      <DrawHeader>
+        <SwapStatus role="status" data-testid="division-swap-status">
+          {errors.length > 0 ? (
+            <SwapError>
+              <Icon name="warning" /> {errors.join(" ")}
+            </SwapError>
+          ) : (
+            status
+          )}
+        </SwapStatus>
         <SecondaryButton type="button" onClick={drawAgain} data-testid="redraw-divisions-button">
           Draw again
         </SecondaryButton>
       </DrawHeader>
-      <FieldHint>
-        Rename leagues and divisions before the season starts. Rivals play more often.
-      </FieldHint>
-      <SwapStatus role="status" data-testid="division-swap-status">
-        {errors.length > 0 ? (
-          <SwapError>
-            <Icon name="warning" /> {errors.join(" ")}
-          </SwapError>
-        ) : (
-          status
-        )}
-      </SwapStatus>
 
       <LeagueGrid>
         {leagues.map((league, leagueIndex) => (

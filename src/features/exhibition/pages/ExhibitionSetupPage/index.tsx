@@ -161,15 +161,6 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             </RadioRow>
           </FieldGroup>
 
-          {managed !== "none" && managedSpPitchers.length > 0 && (
-            <StarterPitcherSelector
-              teamLabel={managedTeamLabel}
-              startIdx={managedStarterIdx}
-              pitchers={managedSpPitchers}
-              onSelect={managedSetStarterIdx}
-            />
-          )}
-
           <FieldGroup role="radiogroup" aria-labelledby="time-of-day-label">
             <SectionLabel id="time-of-day-label">Time of day</SectionLabel>
             <RadioRow>
@@ -187,6 +178,15 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               ))}
             </RadioRow>
           </FieldGroup>
+
+          {managed !== "none" && managedSpPitchers.length > 0 && (
+            <StarterPitcherSelector
+              teamLabel={managedTeamLabel}
+              startIdx={managedStarterIdx}
+              pitchers={managedSpPitchers}
+              onSelect={managedSetStarterIdx}
+            />
+          )}
 
           <FieldGroup>
             <SectionLabel>How do you want to watch?</SectionLabel>
@@ -227,9 +227,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 <Icon name="random" size={21} />
               </Utility>
             </SeedRow>
-            <SeedHint>
-              The same seed and teams replay the same game. Leave it as it is for a new one.
-            </SeedHint>
+            <SeedHint>Replay a game with the same teams and seed.</SeedHint>
           </FieldGroup>
         </Settings>
         <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />

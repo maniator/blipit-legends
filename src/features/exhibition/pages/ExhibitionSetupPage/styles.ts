@@ -76,6 +76,8 @@ export const Settings = styled.div`
   }
   ${mq.phone} {
     grid-template-columns: minmax(0, 1fr);
+    padding: ${({ theme }) => theme.spacing.sm};
+    gap: ${({ theme }) => theme.spacing.sm};
     label:has(input[type="radio"]) {
       font-size: ${({ theme }) => theme.fontSizes.base};
       padding-inline: ${({ theme }) => theme.spacing.xs};
@@ -92,13 +94,6 @@ export const SeedRow = styled.div`
 `;
 
 export const Actions = styled.div`
-  ${mq.mobile} {
-    position: sticky;
-    bottom: 0;
-    background: ${({ theme }) => theme.colors.bgGame};
-    padding-block: ${({ theme }) => theme.spacing.sm}
-      max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom));
-  }
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -129,6 +124,6 @@ export const PageTitle = styled.h1`
 
   ${mq.mobile} {
     font-size: ${({ theme }) => theme.fontSizes.xxl};
-    margin-bottom: ${({ theme }) => theme.spacing.lg};
+    margin-bottom: ${({ theme }) => theme.spacing.sm};
   }
 `;

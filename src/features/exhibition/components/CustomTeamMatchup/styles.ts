@@ -67,6 +67,10 @@ export const Empty = styled.div`
   padding: ${({ theme }) => theme.spacing.lg};
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   line-height: 1.5;
+  ${mq.phone} {
+    padding: ${({ theme }) => theme.spacing.sm};
+    font-size: ${({ theme }) => theme.fontSizes.base};
+  }
   > svg {
     color: ${({ theme }) => theme.colors.accentPrimary};
   }

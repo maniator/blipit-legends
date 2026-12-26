@@ -49,7 +49,18 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       await start.click();
       const next = page.getByTestId("wizard-next-button");
       await expect(next).toBeVisible();
-      for (const name of ["Format", "Teams", "Seed", "Review"]) {
+      await page.getByRole("radio", { name: "16 teams" }).check();
+      for (const name of ["Format", "Teams", "Seed", "Divisions", "Review"]) {
+        if (name === "Seed") await page.getByTestId("master-seed-input").fill("pennant");
+        if (name === "Divisions") {
+          const teams = page.getByRole("dialog").locator("button[aria-pressed]");
+          await expect(teams).toHaveCount(16);
+          for (const team of await teams.all()) {
+            await expect(team).toBeInViewport({ ratio: 1 });
+            expect((await team.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          }
+          await expect(next).toBeInViewport({ ratio: 1 });
+        }
         await audit(page, name);
         if (name !== "Review") await next.click();
       }

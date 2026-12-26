@@ -62,6 +62,18 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     const next = page.getByTestId("wizard-next-button");
     await expect(next).toBeInViewport({ ratio: 1 });
     await expect(page).toHaveScreenshot("league-setup-320.png");
+    // A draft has separate seeds for the rosters and the draw. Restore both
+    // so the names and placement are stable without masking any of the clubs.
+    await page.evaluate(() => {
+      const key = "league_wizard_v1";
+      const draft = JSON.parse(sessionStorage.getItem(key)!);
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ ...draft, autogenSeed: "clubs", masterSeed: "pennant" }),
+      );
+    });
+    await page.reload();
+    await disableAnimations(page);
     await page.getByRole("radio", { name: "16 teams" }).check();
     await expect(page.getByRole("list", { name: /step 1 of 5/ })).toBeVisible();
     for (let i = 0; i < 4; i++) {
@@ -69,6 +81,12 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
       await expect(
         page.getByRole("list", { name: new RegExp(`step ${i + 2} of 5`) }),
       ).toBeFocused();
+      if (i === 2) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.getByRole("dialog").locator("button[aria-pressed]")).toHaveCount(16);
+        await expect(page).toHaveScreenshot("divisions-390.png");
+        await page.setViewportSize({ width: 320, height: 568 });
+      }
     }
     await expect(page.getByTestId("create-season-button")).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Format", exact: true }).click();

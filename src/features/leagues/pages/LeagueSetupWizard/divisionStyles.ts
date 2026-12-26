@@ -3,14 +3,18 @@ import styled from "styled-components";
 
 import { SeedInput } from "./styles";
 
-/** Stays in view while the player scrolls from one team to the other. */
+export const DivisionIntro = styled.div`
+  h2 {
+    margin: 0;
+  }
+  ${mq.mobile} {
+    /* The progress strip already names this step. */
+    display: none;
+  }
+`;
+
 export const SwapStatus = styled.p`
-  position: sticky;
-  top: 0;
-  z-index: 1;
   margin: 0;
-  padding: ${({ theme }) => theme.spacing.md} 0;
-  background: ${({ theme }) => theme.colors.bgSurface};
   color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.md};
   overflow-wrap: anywhere;
@@ -20,13 +24,23 @@ export const SwapError = styled.span`
   color: ${({ theme }) => theme.colors.textDanger};
 `;
 
+/** Keep swap feedback beside the draw control as the teams scroll. */
 export const DrawHeader = styled.div`
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: ${({ theme }) => theme.spacing.sm};
+  background: ${({ theme }) => theme.colors.bgSurface};
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.sm};
-  h2 {
-    margin: 0;
+  button {
+    flex-shrink: 0;
+    padding-inline: ${({ theme }) => theme.spacing.md};
+  }
+  ${mq.mobile} {
+    padding-block: ${({ theme }) => theme.spacing.s6};
   }
 `;
 
@@ -36,7 +50,7 @@ export const LeagueGrid = styled.div`
   gap: ${({ theme }) => theme.spacing.lg};
   ${mq.mobile} {
     grid-template-columns: minmax(0, 1fr);
-    gap: ${({ theme }) => theme.spacing.md};
+    gap: ${({ theme }) => theme.spacing.sm};
   }
 `;
 
@@ -45,6 +59,10 @@ export const LeagueBlock = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
   min-width: 0;
+
+  ${mq.mobile} {
+    gap: ${({ theme }) => theme.spacing.xs};
+  }
 
   /* Going back with the keyboard must not end behind the line that stays in view. */
   & button,

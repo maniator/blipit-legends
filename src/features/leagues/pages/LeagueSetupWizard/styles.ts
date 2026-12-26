@@ -18,7 +18,10 @@ export const WizardDialog = styled(ModalShell)<{ $wide: boolean }>`
       94vw,
       100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
     );
-    max-height: min(92dvh, 820px, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: min(
+      ${({ $wide }) => ($wide ? "98dvh, 880px" : "92dvh, 820px")},
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
     border: 1px solid ${({ theme }) => theme.colors.borderForm};
     border-radius: ${({ theme }) => theme.radii.hero};
     ${mq.phone} {
@@ -28,6 +31,9 @@ export const WizardDialog = styled(ModalShell)<{ $wide: boolean }>`
   ${ModalHeader}, ${ModalFooter} {
     padding: ${({ theme }) => theme.spacing.md} var(--gutter);
     border-color: ${({ theme }) => theme.colors.borderCard};
+    ${mq.mobile} {
+      padding-block: ${({ theme, $wide }) => ($wide ? theme.spacing.xs : theme.spacing.md)};
+    }
     ${mq.phoneLandscape} {
       padding-block: ${({ theme }) => theme.spacing.xs};
     }
@@ -41,6 +47,12 @@ export const WizardDialog = styled(ModalShell)<{ $wide: boolean }>`
   ${ModalBody} {
     padding: 0 var(--gutter) var(--gutter);
     overscroll-behavior: contain;
+    ${mq.mobile} {
+      padding-bottom: ${({ theme, $wide }) => ($wide ? theme.spacing.sm : "var(--gutter)")};
+      > ol {
+        margin-bottom: ${({ theme, $wide }) => ($wide ? 0 : theme.spacing.lg)};
+      }
+    }
   }
   :is(button, input, select):focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentBright};

@@ -478,6 +478,7 @@ test.describe("Visual — Starting pitcher selector in Exhibition Setup page", (
       await expect(page.getByTestId("starting-pitcher-select")).toBeVisible({ timeout: 3_000 });
 
       await page.getByTestId("seed-input").fill("pennant");
+      await page.getByTestId("seed-input").blur();
       await expect(page).toHaveScreenshot("new-game-dialog-with-pitcher-selector.png", {
         maxDiffPixelRatio: 0.05,
       });
