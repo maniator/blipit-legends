@@ -148,6 +148,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
   const goToSavedTeam = (id: string) => {
+    // A save can change both the name and the team's position in the list.
+    setQuery("");
+    setPage(null);
     refresh();
     navigate("/teams", { state: { savedTeamId: id, returnTo: SAVED_ID } satisfies ListState });
   };

@@ -77,6 +77,26 @@ it("shows on the list which work isn't saved yet, and goes back to that team", a
   expect(card.getByRole("button", { name: "Edit Otters" })).toHaveFocus();
 });
 
+it("shows the renamed team after saving from the second page of a search", async () => {
+  for (const city of ["Port", "Bend", "Pine", "Hill", "Lake", "Bay", "Glen", "Mill", "Oak"]) {
+    await makeTeam(`${city} Foxes`, true);
+  }
+  openAt("/teams");
+  fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "Foxes" } });
+  fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Edit .* Foxes$/ }));
+  fireEvent.click(await screen.findByTestId("team-step-name"));
+  fireEvent.change(await nameField(), { target: { value: "Herons" } });
+  fireEvent.click(screen.getByTestId("custom-team-save-button"));
+
+  const message = await screen.findByTestId("team-saved-message", {}, { timeout: 5000 });
+  expect(await screen.findByRole("button", { name: "Edit Herons" })).toBeVisible();
+  expect(message).toHaveTextContent("Herons is saved.");
+  expect(message).toHaveFocus();
+  expect(screen.getByRole("searchbox")).toHaveValue("");
+  expect(screen.getByText("1 of 2")).toBeVisible();
+});
+
 it("saves player edits made locally in the team editor", async () => {
   const otters = await makeTeam("Otters", true);
   openAt(`/teams/${otters}/edit`);
