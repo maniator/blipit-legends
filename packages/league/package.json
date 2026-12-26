@@ -1,0 +1,17 @@
+{
+  "name": "@blipit/league",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Blipit's rules between games: teams, stats and seasons, with no database, screen or clock.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  }
+}

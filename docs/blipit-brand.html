@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BlipIt · Logo and name stamp · Gumlark</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --green: #061917;
+        --ink: #041311;
+        --cream: #fcebc8;
+        --gold: #f6a62a;
+        --red: #e8512b;
+        --rule: #22504a;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: var(--green);
+        color: var(--cream);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        width: min(92%, 1060px);
+        margin: 32px auto 64px;
+      }
+      header,
+      footer,
+      .lockup {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--rule);
+        padding: 12px 0;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        border-bottom: none;
+        margin-top: 24px;
+        font-size: 0.85rem;
+      }
+      a {
+        color: var(--gold);
+        text-underline-offset: 0.2em;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      p {
+        color: #c6d8ce;
+        max-width: 62ch;
+      }
+      header,
+      b,
+      .eyebrow {
+        font-size: 0.75rem;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        font-weight: 750;
+        color: var(--gold);
+      }
+      header span {
+        color: #b9d1c8;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 3.75rem);
+        letter-spacing: -0.045em;
+        line-height: 1.05;
+        margin: 28px 0 12px;
+      }
+      h2 {
+        font-size: 1.35rem;
+        letter-spacing: -0.02em;
+        margin: 5px 0;
+      }
+      figure {
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 155px;
+        border-radius: 14px;
+        padding: 24px;
+        background: var(--ink);
+        border: 1px solid var(--rule);
+      }
+      article {
+        min-width: 0;
+      }
+      article p {
+        font-size: 0.94rem;
+      }
+      .examples,
+      .system {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-top: 24px;
+      }
+      .examples {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+      .examples figure {
+        margin-bottom: 12px;
+        height: 178px;
+      }
+      .stamp {
+        display: block;
+        aspect-ratio: 867/348;
+        width: 110px;
+        background: url(../public/images/logo.svg) center bottom/100% auto no-repeat;
+      }
+      .hero {
+        margin: 24px 0;
+        min-height: 310px;
+        background:
+          linear-gradient(90deg, #041311 0%, #041311e8 28%, transparent 75%),
+          url(../public/images/at-bat.webp) 70% center/cover;
+        display: flex;
+        align-items: center;
+        padding: 5%;
+      }
+      .hero .stamp {
+        width: min(45%, 380px);
+      }
+      .paper {
+        background: #fff7e5;
+      }
+      .note {
+        padding: 16px 0 0;
+        border-top: 1px solid var(--rule);
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin: 16px 0;
+      }
+      .swatches span {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #c6d8ce;
+      }
+      .swatches span:before {
+        content: "";
+        display: block;
+        height: 44px;
+        background: var(--tone);
+        border-radius: 6px;
+        margin-bottom: 6px;
+        border: 1px solid #ffffff30;
+      }
+      code {
+        display: block;
+        font-size: 0.75rem;
+        color: inherit;
+      }
+      @media (max-width: 780px) {
+        .examples,
+        .system {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          min-height: 240px;
+        }
+        .hero .stamp {
+          width: 56%;
+        }
+      }
+      @media print {
+        @page {
+          size: A4;
+          margin: 8mm;
+        }
+        body {
+          margin: auto;
+          width: 100%;
+        }
+        :root {
+          font-size: 13px;
+          print-color-adjust: exact;
+        }
+        .hero {
+          min-height: 200px;
+        }
+        .examples {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .system {
+          grid-template-columns: 1fr 1fr;
+        }
+        .examples figure {
+          height: 160px;
+          padding: 8px;
+        }
+        .system,
+        .examples {
+          gap: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>Gumlark <span>BlipIt &nbsp; / &nbsp; Family identity</span></header>
+    <main>
+      <h1>Logo and name stamp</h1>
+      <p>
+        Keep the cream lettering, the dot and the long tail of the p. Let the headgear, stitching
+        and two words underneath tell you which game you’re opening.
+      </p>
+      <figure class="hero" aria-label="Baseball title screen">
+        <span role="img" aria-label="BlipIt Baseball Legends" class="stamp"></span>
+      </figure>
+      <div class="examples">
+        <article>
+          <figure>
+            <img
+              width="148"
+              src="../public/images/logo.svg"
+              alt="BlipIt Baseball Legends stacked logo"
+            />
+          </figure>
+          <b>01 &nbsp; Full logo</b>
+          <h2>Give the symbol room</h2>
+          <p>
+            Use the stacked master on a plain field. Leave one dot diameter clear on every side.
+            Preserve the red stitches and cream moustache.
+          </p>
+        </article>
+        <article>
+          <figure class="paper">
+            <img
+              width="148"
+              src="../scripts/brand/logo-light.svg"
+              alt="Full logo with dark lettering on cream"
+            />
+          </figure>
+          <b>02 &nbsp; Light backgrounds</b>
+          <h2>Use the light master</h2>
+          <p>
+            The dark letters hold their shape against paper. Use the original proportions. Keep the
+            subtitle on either side of the p.
+          </p>
+        </article>
+        <article>
+          <figure>
+            <div class="lockup">
+              <img width="44" alt="" src="../public/images/logo-mark.svg" /><span
+                role="img"
+                aria-label="BlipIt Baseball Legends"
+                class="stamp"
+              ></span>
+            </div>
+          </figure>
+          <b>03 &nbsp; Header</b>
+          <h2>Make one home link</h2>
+          <p>
+            Pair a 44px symbol with a 110px stamp and an 8px gap. On phones reduce the symbol to
+            36px and the gap to 4px. Keep a 44px target.
+          </p>
+        </article>
+      </div>
+      <div class="system">
+        <article class="note">
+          <b>Baseball palette</b>
+          <div class="swatches">
+            <span style="--tone: var(--cream)">Cream<code>#FCEBC8</code></span>
+            <span style="--tone: var(--gold)">Mustard<code>#F6A62A</code></span>
+            <span style="--tone: var(--red)">Tomato<code>#E8512B</code></span>
+            <span style="--tone: var(--green)">Field<code>#061917</code></span>
+          </div>
+          <p>
+            Use gold for the sport and the primary action. Keep orange for details. Each game
+            supplies its own accent and field colors.
+          </p>
+        </article>
+        <article class="note">
+          <b>Family typography</b>
+          <h2>Reuse the drawn letters</h2>
+          <p>
+            The name stamp uses custom Caprasimo outlines. Keep the six letters intact and fit each
+            new sport and title underneath. Use Inter for controls and Barlow Condensed Bold for
+            short section headings.
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer>
+      Gumlark &nbsp; / &nbsp; BlipIt Baseball Legends
+      <a href="identity.md">Assets and capture notes</a>
+    </footer>
+  </body>
+</html>

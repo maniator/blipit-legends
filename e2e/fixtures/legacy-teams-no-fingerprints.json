@@ -1,0 +1,199 @@
+{
+  "type": "customTeams",
+  "formatVersion": 1,
+  "exportedAt": "2024-01-15T10:05:00.000Z",
+  "payload": {
+    "teams": [
+      {
+        "id": "ct_legacy_001",
+        "schemaVersion": 1,
+        "createdAt": "2024-01-15T10:00:00.000Z",
+        "updatedAt": "2024-01-15T10:00:00.000Z",
+        "name": "Legacy Lions",
+        "abbreviation": "LGL",
+        "source": "custom",
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "id": "p1",
+              "name": "Alex Rivera",
+              "role": "batter",
+              "position": "C",
+              "handedness": "R",
+              "batting": {
+                "contact": 56,
+                "power": 50,
+                "speed": 44,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p2",
+              "name": "Mike Chen",
+              "role": "batter",
+              "position": "1B",
+              "handedness": "R",
+              "batting": {
+                "contact": 53,
+                "power": 61,
+                "speed": 36,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p3",
+              "name": "Sam Torres",
+              "role": "batter",
+              "position": "2B",
+              "handedness": "L",
+              "batting": {
+                "contact": 55,
+                "power": 42,
+                "speed": 53,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p4",
+              "name": "Jordan Lee",
+              "role": "batter",
+              "position": "3B",
+              "handedness": "R",
+              "batting": {
+                "contact": 51,
+                "power": 53,
+                "speed": 46,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p5",
+              "name": "Casey Kim",
+              "role": "batter",
+              "position": "SS",
+              "handedness": "S",
+              "batting": {
+                "contact": 55,
+                "power": 41,
+                "speed": 54,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p6",
+              "name": "Dana Patel",
+              "role": "batter",
+              "position": "LF",
+              "handedness": "L",
+              "batting": {
+                "contact": 48,
+                "power": 59,
+                "speed": 43,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p7",
+              "name": "Morgan Webb",
+              "role": "batter",
+              "position": "CF",
+              "handedness": "R",
+              "batting": {
+                "contact": 51,
+                "power": 43,
+                "speed": 56,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p8",
+              "name": "Riley Quinn",
+              "role": "batter",
+              "position": "RF",
+              "handedness": "R",
+              "batting": {
+                "contact": 50,
+                "power": 54,
+                "speed": 46,
+                "stamina": 50
+              }
+            },
+            {
+              "id": "p9",
+              "name": "Taylor Brooks",
+              "role": "batter",
+              "position": "DH",
+              "handedness": "L",
+              "batting": {
+                "contact": 50,
+                "power": 62,
+                "speed": 38,
+                "stamina": 50
+              }
+            }
+          ],
+          "bench": [
+            {
+              "id": "p10",
+              "name": "Drew Sanchez",
+              "role": "batter",
+              "position": "1B",
+              "handedness": "R",
+              "batting": {
+                "contact": 50,
+                "power": 54,
+                "speed": 46,
+                "stamina": 50
+              }
+            }
+          ],
+          "pitchers": [
+            {
+              "id": "p11",
+              "name": "Ace Nguyen",
+              "role": "pitcher",
+              "handedness": "R",
+              "batting": {
+                "contact": 25,
+                "power": 15,
+                "speed": 30,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 60,
+                "control": 51,
+                "movement": 49,
+                "stamina": 60
+              },
+              "pitchingRole": "SP"
+            },
+            {
+              "id": "p12",
+              "name": "Bo Yamamoto",
+              "role": "pitcher",
+              "handedness": "L",
+              "batting": {
+                "contact": 20,
+                "power": 12,
+                "speed": 28,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 55,
+                "control": 53,
+                "movement": 52,
+                "stamina": 60
+              },
+              "pitchingRole": "RP"
+            }
+          ]
+        },
+        "metadata": {
+          "archived": false
+        }
+      }
+    ]
+  },
+  "sig": "1aaee523"
+}

@@ -1,0 +1,134 @@
+---
+title: "Manager Mode"
+description: "Steal, bunt, pinch-hit or walk the batter? What each Manager Mode question means, when it comes up and when to say yes."
+---
+
+import Icon from "../../components/Icon.astro";
+import StackedTable from "../../components/StackedTable.astro";
+import { DECISION_TIMEOUT_SEC } from "@feat/gameplay/components/DecisionPanel/constants";
+
+Pick a team and the game asks you at key moments. You have {DECISION_TIMEOUT_SEC} seconds to answer. If you don't, the game carries on with a normal pitch.
+
+Pausing the game or opening this help stops the clock, so take your time.
+
+## What each question means
+
+Batting questions come at most once per batter. After you answer or skip, that batter finishes without another one.
+
+### Steal attempt?
+
+**When:** fewer than two outs, the next base is open and the odds are good enough.
+
+**If you say yes:** the runner goes for it. If caught, you lose the runner and gain an out.
+
+**Say yes when** one run matters and the odds shown are high. At 75%, one try in four costs you the runner.
+
+### Sacrifice bunt?
+
+**When:** from the sixth inning, early in the count, when you are tied or behind by one or two. You need a runner on first or second with nobody out, or a runner on second with one out.
+
+**If you say yes:** you usually give up an out to move runners up. It can also go wrong.
+
+**Say yes when** a single run would tie or win the game. Skip it when you need a big inning.
+
+### Count is 3-0. Take or swing?
+
+**When:** three balls and no strikes.
+
+**Your choices:** take lets the next pitch go by. Swing away goes after almost anything near the middle.
+
+**Take when** a walk is what you want. **Swing when** a strong hitter is up and you need runs now.
+
+### Count is 0-2. Protect or normal swing?
+
+**When:** two strikes and no balls.
+
+**Your choices:** protect makes the batter swing more often and miss less often, so there are fewer strikeouts. Normal swing does the same as Skip.
+
+**Protect when** putting the ball in play is enough, such as with a runner on third and fewer than two outs.
+
+### Pinch hitter?
+
+**When:** from the seventh inning, fewer than two outs, a runner on second or third, before the first pitch.
+
+**If you say yes:** a bench player bats instead, and the player who leaves can't come back. With an empty bench, you pick a batting style instead.
+
+**Say yes when** the bench player has the better platoon edge and similar or better C and P numbers. [What the numbers mean](#the-pinch-hitter-numbers) is below.
+
+### Issue an intentional walk?
+
+**When:** your team is in the field, from the seventh inning, two outs, first base open, a runner on second or third, in a close game.
+
+**If you say yes:** the batter goes to first base for free. Rival managers can do the same to your batters.
+
+**Say yes when** the next batter is much weaker than this one.
+
+### Deploy defensive shift?
+
+**When:** once per half-inning while your team is in the field. It is off unless you turn it on in [Decision Tuning](/help/decision-tuning/).
+
+**If you say yes:** the infielders move toward the side the batter usually pulls the ball to, for the rest of the half-inning.
+
+**Say yes when** mostly left-handed batters are due up. The shift doesn't help against right-handed ones.
+
+## The pinch hitter numbers
+
+| You see          | It means                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| vs RHP or vs LHP | The pitcher throws right-handed or left-handed.                                                            |
+| Platoon edge     | How well the batter's side suits this pitcher. Plus is good for the batter, minus is good for the pitcher. |
+| C and P          | Contact and power above or below a standard 60, after tiredness. Higher is better.                         |
+| PA               | How many times the player has batted in this game.                                                         |
+| Fatigue          | What tiredness is taking off contact or power.                                                             |
+
+## Turn it on
+
+1. Pick a side under **Manage a team?** when you [set up a game](/exhibition/new), or tick **Manager Mode** during it.
+2. Check that **Team** shows the side you want. In a league game it is always your own team, so there is nothing to pick.
+3. Choose a **Strategy**, or leave it on Balanced.
+
+## Pick a strategy
+
+Your strategy shapes how your hitters and runners play. Press **Strategy** to see what each one does, and press one to use it from the next pitch your team bats. Change it at any time.
+
+<StackedTable>
+
+| Strategy   | What you get                                            | The catch                                                                                      |
+| ---------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Balanced   | A bit of everything.                                    | No special strengths.                                                                          |
+| Aggressive | More home runs, more steals and more extra bases tried. | Far fewer walks.                                                                               |
+| Patient    | Far more walks.                                         | Careful running, and no steal questions unless you lower the steal setting.                    |
+| Contact    | Fewer strikeouts and more hits.                         | A little less power.                                                                           |
+| Power      | More home runs.                                         | Many more strikeouts, less running, and no steal questions unless you lower the steal setting. |
+
+</StackedTable>
+
+## Change pitchers and hitters
+
+- Press <Icon name="substitution" /> **Substitution** at any time to swap in a bench player or a new pitcher.
+- When your team has a runner on base, the same panel can send in a pinch runner.
+- A player who comes out can't go back in.
+- Only relief pitchers can come in during a game.
+- **BF** is how many batters your pitcher has faced. A <Icon name="warning" /> **tired** mark is a good time to think about a change.
+- In a league game, the list of relievers says who is **fresh**, **tired** or **spent** from the games before.
+- Tired pitchers throw more balls and give up harder hits. Pitchers with high Stamina last longer.
+
+:::tip
+Lefties hit better against right-handed pitchers, and righties against left-handed ones. Use that when you pick a pinch hitter.
+:::
+
+## Get a nudge when you look away
+
+- A chime plays for each decision. Its volume follows the music slider (<Icon name="music" />). In 3D it has its own, **Manager alerts**, in Settings.
+- If you allow notifications, you also get a reminder if you leave the tab while a decision is waiting. Some browsers let you answer from the notification.
+- The badge shows <Icon name="bell" /> **on**, <Icon name="bell" /> **click to enable** or <Icon name="bell-off" /> **blocked**. If it is blocked, see [how to unblock it](/help/troubleshooting/#notifications-dont-arrive).
+
+## Too many questions, or too few?
+
+[Decision Tuning](/help/decision-tuning/) turns most kinds of question on or off. The 3-0 and 0-2 questions can't be turned off.
+
+## Read next
+
+- [Decision Tuning](/help/decision-tuning/)
+- [Teams and players](/help/teams/)
+- [Glossary](/help/glossary/)

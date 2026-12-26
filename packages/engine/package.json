@@ -1,0 +1,18 @@
+{
+  "name": "@blipit/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Blipit's baseball engine: rules, players and plays, with no screen, clock or network.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  }
+}

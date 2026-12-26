@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["vitest/globals", "react", "vite/client"],
+    "paths": {
+      "@storage/*": ["./src/storage/*"],
+      "@test/*": ["./src/test/*"],
+      "@feat/*": ["./src/features/*"],
+      "@feat/leagues/*": ["./src/features/leagues/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@blipit/engine": ["./packages/engine/src/index.ts"],
+      "@blipit/engine/*": ["./packages/engine/src/*"],
+      "@blipit/league": ["./packages/league/src/index.ts"],
+      "@blipit/league/*": ["./packages/league/src/*"],
+      "@blipit/scene3d/*": ["./packages/scene3d/src/*"],
+      "@blipit/scene3d/publicFiles": ["./packages/scene3d/vite/publicFiles.d.mts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts", "vite.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

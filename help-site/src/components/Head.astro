@@ -1,0 +1,97 @@
+---
+import Default from "@astrojs/starlight/components/Head.astro";
+import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
+import { theme } from "@shared/theme";
+import Analytics from "@vercel/analytics/astro";
+
+import { buildStamp } from "../../../scripts/buildStamp";
+
+const { colors } = theme;
+
+/** The app's colors, under Starlight's names. */
+const cssVars = {
+  "--sl-color-white": colors.textPrimary,
+  "--sl-color-gray-1": colors.textDialog,
+  "--sl-color-gray-2": colors.textBody,
+  "--sl-color-gray-3": colors.textFaint,
+  "--sl-color-gray-4": colors.textHint,
+  "--sl-color-gray-5": colors.borderCard,
+  "--sl-color-gray-6": colors.bgInput,
+  "--sl-color-gray-7": colors.bgSurface,
+  "--sl-color-black": colors.bgGame,
+  "--sl-color-bg-nav": colors.bgSurface,
+  "--sl-color-bg-sidebar": colors.bgSurface,
+  "--sl-color-accent-low": colors.bgInput,
+  "--sl-color-accent": colors.accentPrimary,
+  "--sl-color-accent-high": colors.accentBright,
+  // Note boxes
+  "--sl-color-blue-low": colors.bgInput,
+  "--sl-color-blue": colors.textLink,
+  "--sl-color-blue-high": colors.textLink,
+  "--sl-color-text-accent": colors.textLink,
+  "--sl-color-text-invert": colors.btnPrimaryText,
+  "--help-title": colors.accentPrimary,
+  "--help-grass": colors.fieldGrass,
+  "--help-dirt": colors.fieldDirt,
+  "--help-ball": colors.bsoBall,
+  "--help-strike": colors.bsoStrike,
+  "--help-out": colors.bsoOut,
+  "--help-score": colors.textScore,
+  "--help-score-header": colors.textScoreHeader,
+};
+const css = `
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-display: swap; src: url(${interFont}) format("woff2-variations"); }
+:root { ${Object.entries(cssVars)
+  .map(([name, value]) => `${name}: ${value};`)
+  .join(" ")} }`;
+/** The way to this page, which search engines show above its title. */
+const { entry } = Astro.locals.starlightRoute;
+const place = (name: string, path: string) => ({ name, item: new URL(path, Astro.site).href });
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    place("BlipIt Baseball Legends", "/"),
+    place("How to Play", "/help/"),
+    ...(entry.id === "" || entry.id === "index"
+      ? []
+      : [place(entry.data.title, Astro.url.pathname)]),
+  ].map((step, i) => ({ "@type": "ListItem", position: i + 1, ...step })),
+};
+const isVercelBuild = process.env.VERCEL === "1";
+---
+
+<Default />
+<meta name="theme-color" content={colors.bgSurface} />
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<script is:inline type="application/ld+json" set:html={JSON.stringify(breadcrumbs)} />
+<style is:inline set:html={css}></style>
+<script is:inline define:vars={{ frameName: HELP_FRAME_NAME }}>
+  // Before the page is drawn: the game's help window has its own way out.
+  if (window.name === frameName) {
+    document.documentElement.dataset.inGame = "";
+    // Starlight finds the section being read by its place on the screen. In a frame that is
+    // measured from the game's window unless told otherwise, which names the wrong section.
+    window.IntersectionObserver = class extends window.IntersectionObserver {
+      constructor(callback, options) {
+        super(callback, { root: document, ...options });
+      }
+    };
+  }
+</script>
+<script
+  is:inline
+  defer
+  src="/visits.js"
+  data-page="help"
+  data-version={buildStamp.version}
+  data-sha={buildStamp.sha}></script>
+<script>
+  import "../scripts/errors";
+  import "../scripts/inGame";
+  import "../scripts/music";
+</script>
+{isVercelBuild && <Analytics />}

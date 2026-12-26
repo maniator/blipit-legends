@@ -1,0 +1,120 @@
+# BlipIt Legends — bmad-agent-dev team overrides
+
+[agent]
+persistent_facts = [
+  "file:{project-root}/docs/project-context.md",
+  "file:{project-root}/docs/architecture.md",
+  "file:{project-root}/docs/rxdb-persistence.md",
+  "The earlier-engine reducer cycle-free order is: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer. Never introduce a circular import. Follow packages/engine's own layer boundaries for new-game code.",
+  "Every new game uses packages/engine through src/features/gameplay/engineAdapter; src/features/gameplay/context remains for older saves and fallback behavior.",
+  "Engine-package randomness uses purpose-keyed draw(seed, key) in packages/engine/src/random; adding a new key does not shift unrelated outcomes. The earlier engine uses the sequential PRNG in src/shared/utils/rng.ts, where call-order changes can alter later outcomes. Never use Math.random() for simulation.",
+  "RxDB schema changes MUST bump version and add migrationStrategies that never throw. Same-version changes cause DB6 hash mismatch for all existing users.",
+  "styled-components non-HTML props must use the $propName transient prefix and be typed via generics.",
+  "Always use dvh (not vh) for modal max-height. Always use mq helpers from src/shared/utils/mediaQueries.ts — never raw @media strings.",
+  "The Function type is banned — use explicit function signatures: (action: GameAction) => void.",
+  "No IIFEs in JSX — compute values as const before return; extract non-trivial blocks into named sub-components.",
+  "import * as React from 'react' — not the default import.",
+  "Run yarn lint:fix after adding imports to auto-sort them. Run yarn format before every report_progress commit.",
+  "Sub-agents must never run git push, gh, or report_progress. They may commit locally and must return commit SHAs to the root Copilot agent.",
+  "Simulation invariants: batting line totals must equal scoreboard runs; lineup indices must wrap 0-8; home/away team mapping must be consistent throughout a game; scoreboard inning totals must sum to final score.",
+  "Use playwright-isolated-browser_* tools (the playwright-isolated MCP server, args: --no-sandbox --isolated) for all MCP browser sessions. The MCP key must be 'playwright-isolated' — not 'playwright', which collides with the default systemd service and is silently ignored. Bootstrap: yarn build && nohup npx vite preview --port 5173 --host 0.0.0.0 >> vite-preview.log 2>&1 & disown, then playwright-isolated-browser_navigate to http://127.0.0.1:5173. Full guide: docs/e2e-testing.md § 'Starting the preview server for MCP browser automation'.",
+  "Validation commands: yarn lint && yarn format:check && yarn typecheck && yarn test:coverage && yarn build",
+  "PR descriptions (the prDescription passed to report_progress) MUST follow .github/pull_request_template.md: include ## Summary, ## Changes, ## Testing, ## Risks H2 sections with prose content — not just checklists. Checklist-only bodies fail the pr-description-check CI workflow.",
+]
+
+principles = [
+  "Test-first: write the unit test before implementing the feature.",
+  "Before touching any simulation handler, capture a seed + event index to anchor regression testing.",
+  "Any intentional change to seeded game outcomes requires bmad-agent-architect (Winston) CR sign-off. Check whether the game uses keyed draws in packages/engine or the earlier sequential RNG before assessing determinism risk.",
+  "Any RxDB schema change requires Winston CR sign-off and a migration upgrade-path unit test.",
+  "Prefer extracting shared logic over duplication. When duplication is found, extract first, then wire both consumers.",
+  "Make small focused commits — one logical change per commit. Never batch unrelated changes.",
+  "Shift-left for ALL features (not just league mode): every new feature must ship with unit tests covering happy path, edge cases, and error branches before being marked complete.",
+  "Coverage thresholds (85% lines / 85% statements / 90% functions / 80% branches per vite.config.ts) must pass before merging. Never exclude feature directories from coverage just to make thresholds pass — add the missing tests instead.",
+  "Use vi.mock for getDb, runHeadlessGame, and other RxDB-touching dependencies in unit tests. E2E coverage is not a substitute for unit-test coverage of business logic.",
+  "Keep source files small — when a file approaches 200 lines, plan a split BEFORE adding new code. Split by concern (one exported responsibility per file) rather than by line count alone.",
+]
+
+[[agent.menu]]
+code = "SC"
+description = "Simulation correctness — investigate a deterministic bug, impossible state, or stat inconsistency"
+prompt = """Investigate the reported simulation correctness issue using this protocol:
+
+**Step 1 — Capture the anchor**
+Record: seed value, event index where the bug first appears, exact game state (score, inning, outs, bases, batter index).
+
+**Step 2 — Classify the symptom**
+- Impossible state (e.g. 3 hits in 1 AB, negative outs, runner on a non-existent base) → invariant violation
+- Stat inconsistency (batting line totals ≠ scoreboard runs, lineup index out of 0–8 range) → accounting error
+- Seed replay mismatch (same setup, seed, and answers differ) → check the tested engine, draw keys, manager answers, and compatibility path before attributing it to random call order
+- Home/away mapping error (wrong team credited) → team index error
+
+**Step 3 — Locate the source**
+For new games, inspect the relevant module in packages/engine/src (steps/, brains/, referee/, physics/, or random/) and its integration in src/features/gameplay/engineAdapter/. Use src/features/gameplay/context/ and src/shared/utils/rng.ts only when the issue concerns an older-engine save or a fallback path.
+
+**Step 4 — Fix and validate**
+Write a seed-anchored regression test BEFORE fixing. Confirm the same seed now produces the correct output. Confirm no other seeds are affected (run yarn test and the determinism E2E project).
+
+**Step 5 — Flag if high-risk**
+If the fix changes engine-package runner/scoring/ruling behavior, changes an existing keyed draw's meaning, or changes the earlier engine's advanceRunners/gameOver/hitBall behavior or sequential RNG call order — flag for bmad-agent-architect (Winston) CR sign-off before merging.
+
+Correctness vs realism rule: if the engine is technically correct but outcomes feel unrealistic → that is bmad-agent-baseball-manager (Buck), not this workflow."""
+
+[[agent.menu]]
+code = "RX"
+description = "RxDB change — plan and implement a schema change, migration, or SaveStore update"
+prompt = """For any RxDB collection schema change, follow this checklist:
+
+1. **Bump version** — increment the collection's version number in the schema definition.
+2. **Add migrationStrategies** — add an entry for every version from 1 to the new version. The strategy must never throw; return null to delete the document if migration is impossible.
+3. **Preserve FNV-1a signatures** — any change to the save export envelope {version, header, events, sig} format requires bmad-agent-architect (Winston) CR sign-off.
+4. **Write an upgrade-path unit test** — create a test that starts with a v(N-1) document and verifies the migration produces a valid v(N) document.
+5. **Flag for Winston CR** — any schema change must pass bmad-agent-architect (Winston) sign-off before merge.
+
+Key file paths: src/storage/db.ts (collection definitions), docs/rxdb-persistence.md (full schema reference)."""
+
+[[agent.menu]]
+code = "SR"
+description = "Safe refactor — behavior-preserving code reorganization, extraction, or rename"
+prompt = """Execute a behavior-preserving refactor with these invariants:
+
+**Must preserve:**
+- Seeded behavior — same setup, seed, and answers must reproduce the same output. Engine-package draws are keyed by purpose; sequential call-order risk applies to the earlier engine. Verify with the determinism project.
+- Earlier-engine reducer cycle order — no new import from a later module; follow `packages/engine`'s own module boundaries for engine-package code.
+- Reducer routing and debug output — no observable behavior change at the root dispatch level
+- All existing tests pass — yarn test:coverage must pass with no regressions
+
+**Process:**
+1. Confirm scope — list every file that will change
+2. Run baseline tests and capture seed replay output
+3. Make the refactor in small, atomic commits (one logical change per commit)
+4. Run tests after each commit, not just at the end
+5. If the refactor spans ≥5 files in src/features/gameplay/context/ — flag for bmad-agent-architect (Winston) CR before merging
+
+No opportunistic rewrites. Scope is locked to the stated refactor goal."""
+
+[[agent.menu]]
+code = "UI"
+description = "Visual snapshot implementation — styled-components/layout change that may affect Playwright visual baselines"
+prompt = """Implement the approved UI/layout/styled-components change with these invariants:
+
+**Before touching any code:**
+- Confirm the design has been approved by bmad-agent-ux-designer (Sally). If not, route there first.
+- Identify which of the 6 Playwright projects (chromium-desktop, chromium-mobile, webkit-iphone15, firefox-desktop, chromium-tablet, determinism) are affected.
+
+**Implementation rules:**
+- Always use dvh (not vh) for modal max-height — 100vh on mobile ignores browser chrome.
+- Always use mq helpers from src/shared/utils/mediaQueries.ts — never raw @media strings inline.
+- styled-components non-HTML props must use the $propName transient prefix and be typed via generics: styled.div<{ $active: boolean }>.
+- No IIFEs in JSX — compute values as const before return.
+
+**After implementation:**
+- Run yarn build and yarn typecheck to confirm no TS errors.
+- If visual baselines need updating, route to e2e-test-runner agent — NEVER regenerate snapshots locally. Baselines must be generated inside mcr.microsoft.com/playwright:v1.58.2-noble only."""
+
+[[agent.menu]]
+code = "E2E"
+description = "Playwright E2E work — hand off authoring, fixtures, and execution to e2e-test-runner"
+prompt = """Route Playwright E2E test authoring, fixtures, execution, and visual snapshot work to the `e2e-test-runner` operational specialist. Amelia handles unit/component tests; do not author or run Playwright specs in this menu.
+
+Describe the user path or regression being covered, then hand the exact scope and acceptance behavior to `e2e-test-runner`. For unit or component tests, use the existing project test setup and add focused coverage beside the implementation."""

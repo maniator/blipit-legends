@@ -1,0 +1,72 @@
+// Breakpoint variables — keep in sync with src/utils/mediaQueries.ts
+// $bp-mobile is the *inclusive* upper bound of the mobile range (≤ 768 px).
+// The tablet range in mediaQueries.ts starts at $bp-mobile + 1 (769 px),
+// so there is no overlap between mobile and tablet viewport ranges.
+$bp-mobile: 768px;
+$bp-desktop: 1024px;
+
+// Typography tokens
+// Primary sans-serif stack: Inter Variable (locally bundled via @fontsource-variable/inter),
+// falling back to common system-ui fonts and emoji support.
+$font-sans:
+  "Inter Variable",
+  system-ui,
+  -apple-system,
+  "Segoe UI",
+  Roboto,
+  "Helvetica Neue",
+  Arial,
+  sans-serif,
+  "Apple Color Emoji",
+  "Segoe UI Emoji",
+  "Segoe UI Symbol";
+// Monospace stack for fixed-width / alignment areas (score counts, debug, etc.)
+$font-mono:
+  ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+
+* {
+  font-family: $font-sans;
+  color: #fff;
+  box-sizing: border-box;
+}
+
+// Form controls do not inherit font-family in all browsers — make them consistent.
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+// Elements that intentionally use monospace (score digits, stats alignment, etc.)
+// are individually opted-in via the $font-mono token in their styled-components.
+
+body {
+  background: #061917;
+  margin: 0;
+  padding: 0;
+}
+
+html:has(#update-button) {
+  --update-room: 60px;
+}
+
+html {
+  scroll-padding-top: var(--header-height, 0px);
+}
+
+@media (max-width: #{$bp-mobile}) {
+  body {
+    overflow: hidden;
+    padding: 0;
+  }
+}
+
+// Tablet: remove body padding so GameDiv can fill the full viewport height.
+// overflow-x: hidden prevents horizontal scroll without blocking vertical accessibility.
+@media (min-width: #{$bp-mobile + 1}) and (max-width: #{$bp-desktop - 1}) {
+  body {
+    padding: 0;
+    overflow-x: hidden;
+  }
+}

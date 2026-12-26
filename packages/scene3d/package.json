@@ -1,0 +1,32 @@
+{
+  "name": "@blipit/scene3d",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Blipit's 3D players and ballpark: models, skeleton, movements, cameras and the code that draws them, with no game rules or screens.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./bigscreen": "./src/bigscreen/index.ts",
+    "./motion": "./src/motion/index.ts",
+    "./renderer/ballpark": "./src/renderer/ballpark/index.ts",
+    "./renderer/characters": "./src/renderer/characters/index.ts",
+    "./publicFiles": {
+      "types": "./vite/publicFiles.d.mts",
+      "default": "./vite/publicFiles.mjs"
+    },
+    "./*.json": "./src/*.json",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@blipit/league": "workspace:*",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0"
+  }
+}

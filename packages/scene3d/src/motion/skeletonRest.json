@@ -1,0 +1,120 @@
+{
+  "bones": {
+    "pelvis": {
+      "parent": null,
+      "position": [0.0, 0.9965, 0.0032]
+    },
+    "spine_01": {
+      "parent": "pelvis",
+      "position": [0.0, 1.0869, -0.0303]
+    },
+    "spine_02": {
+      "parent": "spine_01",
+      "position": [0.0, 1.1528, -0.0209]
+    },
+    "spine_03": {
+      "parent": "spine_02",
+      "position": [0.0, 1.215, -0.0299]
+    },
+    "neck_01": {
+      "parent": "spine_03",
+      "position": [0.0, 1.5746, 0.0121]
+    },
+    "head": {
+      "parent": "neck_01",
+      "position": [0.0, 1.676, 0.0499]
+    },
+    "clavicle_l": {
+      "parent": "spine_03",
+      "position": [0.0239, 1.4965, 0.0234]
+    },
+    "upperarm_l": {
+      "parent": "clavicle_l",
+      "position": [0.2129, 1.4656, 0.019]
+    },
+    "lowerarm_l": {
+      "parent": "upperarm_l",
+      "position": [0.3864, 1.2673, 0.0164]
+    },
+    "hand_l": {
+      "parent": "lowerarm_l",
+      "position": [0.5276, 1.1323, 0.2178]
+    },
+    "clavicle_r": {
+      "parent": "spine_03",
+      "position": [-0.0239, 1.4965, 0.0234]
+    },
+    "upperarm_r": {
+      "parent": "clavicle_r",
+      "position": [-0.2129, 1.4656, 0.019]
+    },
+    "lowerarm_r": {
+      "parent": "upperarm_r",
+      "position": [-0.3864, 1.2673, 0.0164]
+    },
+    "hand_r": {
+      "parent": "lowerarm_r",
+      "position": [-0.5276, 1.1323, 0.2178]
+    },
+    "thigh_l": {
+      "parent": "pelvis",
+      "position": [0.1138, 0.9909, -0.008]
+    },
+    "calf_l": {
+      "parent": "thigh_l",
+      "position": [0.1546, 0.5539, 0.0282]
+    },
+    "foot_l": {
+      "parent": "calf_l",
+      "position": [0.2074, 0.093, 0.016]
+    },
+    "ball_l": {
+      "parent": "foot_l",
+      "position": [0.2117, 0.0267, 0.1476]
+    },
+    "thigh_r": {
+      "parent": "pelvis",
+      "position": [-0.1138, 0.9909, -0.008]
+    },
+    "calf_r": {
+      "parent": "thigh_r",
+      "position": [-0.1546, 0.5539, 0.0282]
+    },
+    "foot_r": {
+      "parent": "calf_r",
+      "position": [-0.2074, 0.093, 0.016]
+    },
+    "ball_r": {
+      "parent": "foot_r",
+      "position": [-0.2117, 0.0267, 0.1476]
+    },
+    "fingers_l": {
+      "parent": "hand_l",
+      "position": [0.5782, 1.0721, 0.2982]
+    },
+    "fingers_r": {
+      "parent": "hand_r",
+      "position": [-0.5782, 1.0721, 0.2982]
+    },
+    "thumb_l": {
+      "parent": "hand_l",
+      "position": [0.5288, 1.1253, 0.2689]
+    },
+    "thumb_r": {
+      "parent": "hand_r",
+      "position": [-0.5288, 1.1253, 0.2689]
+    }
+  },
+  "hands": {
+    "hand_l": {
+      "direction": [0.45, -0.5349, 0.7151],
+      "palm": [-0.7608, -0.649, -0.0067],
+      "grip": [0.5444, 1.0657, 0.2805]
+    },
+    "hand_r": {
+      "direction": [-0.45, -0.5349, 0.7151],
+      "palm": [0.7608, -0.649, -0.0067],
+      "grip": [-0.5444, 1.0657, 0.2805]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": {
+      "@blipit/league": ["../league/src/index.ts"],
+      "@blipit/league/*": ["../league/src/*"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

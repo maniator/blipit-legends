@@ -1,0 +1,3188 @@
+{
+ "teams": [
+  {
+   "id": "ct_auto_7c181023",
+   "name": "Ionics",
+   "abbreviation": "ION",
+   "city": "Vega",
+   "nickname": "Ionics",
+   "slug": "ionics",
+   "roster": {
+    "schemaVersion": 1,
+    "lineup": [
+     {
+      "id": "p_auto_1e4e5e1f",
+      "name": "Dylan Harris",
+      "position": "C",
+      "handedness": "S",
+      "fingerprint": "4d1fd94b",
+      "role": "batter",
+      "batting": {
+       "contact": 43,
+       "power": 44,
+       "speed": 43,
+       "stamina": 77
+      }
+     },
+     {
+      "id": "p_auto_1d4e5c8c",
+      "name": "Jaime Nguyen",
+      "position": "1B",
+      "handedness": "R",
+      "fingerprint": "8721b373",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 50,
+       "speed": 38,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_204e6145",
+      "name": "Arturo Perez",
+      "position": "2B",
+      "handedness": "R",
+      "fingerprint": "fd2d29ee",
+      "role": "batter",
+      "batting": {
+       "contact": 46,
+       "power": 44,
+       "speed": 45,
+       "stamina": 68
+      }
+     },
+     {
+      "id": "p_auto_1f4e5fb2",
+      "name": "Angel Nash",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "2f766184",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 41,
+       "speed": 36,
+       "stamina": 79
+      }
+     },
+     {
+      "id": "p_auto_1a4e57d3",
+      "name": "Preston Green",
+      "position": "SS",
+      "handedness": "L",
+      "fingerprint": "19a5de1b",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 41,
+       "speed": 44,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_194e5640",
+      "name": "Drew Grant",
+      "position": "LF",
+      "handedness": "L",
+      "fingerprint": "454e81ff",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 49,
+       "speed": 42,
+       "stamina": 79
+      }
+     },
+     {
+      "id": "p_auto_1c4e5af9",
+      "name": "Reggie Henderson",
+      "position": "CF",
+      "handedness": "R",
+      "fingerprint": "5b2cb258",
+      "role": "batter",
+      "batting": {
+       "contact": 46,
+       "power": 41,
+       "speed": 43,
+       "stamina": 72
+      }
+     },
+     {
+      "id": "p_auto_1b4e5966",
+      "name": "Raul Johnson",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "c1ba2891",
+      "role": "batter",
+      "batting": {
+       "contact": 44,
+       "power": 50,
+       "speed": 38,
+       "stamina": 55
+      }
+     },
+     {
+      "id": "p_auto_264e6ab7",
+      "name": "Jonah Cooper",
+      "position": "DH",
+      "handedness": "L",
+      "fingerprint": "b1f13d13",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 45,
+       "speed": 39,
+       "stamina": 70
+      }
+     }
+    ],
+    "bench": [
+     {
+      "id": "p_auto_254e6924",
+      "name": "Pedro Hamilton",
+      "position": "C",
+      "handedness": "L",
+      "isBenchEligible": true,
+      "fingerprint": "e92e8ae4",
+      "role": "batter",
+      "batting": {
+       "contact": 40,
+       "power": 45,
+       "speed": 33,
+       "stamina": 70
+      }
+     },
+     {
+      "id": "p_auto_de5bfbf4",
+      "name": "Elias Anderson",
+      "position": "IF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "9206b65b",
+      "role": "batter",
+      "batting": {
+       "contact": 49,
+       "power": 44,
+       "speed": 39,
+       "stamina": 57
+      }
+     },
+     {
+      "id": "p_auto_df5bfd87",
+      "name": "Ricardo Evans",
+      "position": "OF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "9f3df25d",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 44,
+       "speed": 37,
+       "stamina": 60
+      }
+     }
+    ],
+    "pitchers": [
+     {
+      "id": "p_auto_e05bff1a",
+      "name": "Ray Thomas",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "ae0cac14",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 48,
+       "movement": 52,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_e15c00ad",
+      "name": "Alex Watson",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "fb7c9d61",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 57,
+       "control": 44,
+       "movement": 40,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_da5bf5a8",
+      "name": "Sawyer Rodriguez",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "246a5d3e",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 49,
+       "control": 46,
+       "movement": 45,
+       "stamina": 72
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_db5bf73b",
+      "name": "Lamar Williams",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "22f7ea16",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 47,
+       "movement": 41,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_dc5bf8ce",
+      "name": "Darren Ramirez",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "12ba7026",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 45,
+       "movement": 51,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_dd5bfa61",
+      "name": "Eddie Xiong",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "870fb277",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 50,
+       "movement": 52,
+       "stamina": 57
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_d65bef5c",
+      "name": "Julian Price",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "8d3aa118",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 47,
+       "control": 53,
+       "movement": 52,
+       "stamina": 49
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_d75bf0ef",
+      "name": "Brady Moore",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "8e9c5274",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 44,
+       "movement": 41,
+       "stamina": 55
+      },
+      "pitchingRole": "RP"
+     }
+    ]
+   },
+   "metadata": {
+    "tags": [
+     "autogen"
+    ]
+   },
+   "statsProfile": "mixed",
+   "autogen": {
+    "version": 3,
+    "theme": "scifi",
+    "parity": "mixed",
+    "baseSeed": "recorded-1:autogen:recorded-1:teams"
+   }
+  },
+  {
+   "id": "ct_auto_7b180e90",
+   "name": "Orbiters",
+   "abbreviation": "ORB",
+   "city": "Ceres",
+   "nickname": "Orbiters",
+   "slug": "orbiters",
+   "roster": {
+    "schemaVersion": 1,
+    "lineup": [
+     {
+      "id": "p_auto_50636b2f",
+      "name": "Alberto Ellis",
+      "position": "C",
+      "handedness": "R",
+      "fingerprint": "2c9d20c4",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 52,
+       "speed": 42,
+       "stamina": 76
+      }
+     },
+     {
+      "id": "p_auto_4f63699c",
+      "name": "Cameron Brown",
+      "position": "1B",
+      "handedness": "L",
+      "fingerprint": "00e315ea",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 46,
+       "speed": 47,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_52636e55",
+      "name": "Devon Diaz",
+      "position": "2B",
+      "handedness": "R",
+      "fingerprint": "71932452",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 53,
+       "speed": 40,
+       "stamina": 73
+      }
+     },
+     {
+      "id": "p_auto_51636cc2",
+      "name": "Nate Vega",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "6db4ea3a",
+      "role": "batter",
+      "batting": {
+       "contact": 55,
+       "power": 51,
+       "speed": 42,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_4c6364e3",
+      "name": "Stefan Jackson",
+      "position": "SS",
+      "handedness": "S",
+      "fingerprint": "7012a2e2",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 50,
+       "speed": 51,
+       "stamina": 80
+      }
+     },
+     {
+      "id": "p_auto_4b636350",
+      "name": "Chase Young",
+      "position": "LF",
+      "handedness": "R",
+      "fingerprint": "6a88c197",
+      "role": "batter",
+      "batting": {
+       "contact": 57,
+       "power": 45,
+       "speed": 47,
+       "stamina": 70
+      }
+     },
+     {
+      "id": "p_auto_4e636809",
+      "name": "Lorenzo Santos",
+      "position": "CF",
+      "handedness": "R",
+      "fingerprint": "af40fe41",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 53,
+       "speed": 45,
+       "stamina": 71
+      }
+     },
+     {
+      "id": "p_auto_4d636676",
+      "name": "Marcus Sanchez",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "48c1e7da",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 55,
+       "speed": 42,
+       "stamina": 67
+      }
+     },
+     {
+      "id": "p_auto_586377c7",
+      "name": "Diego Murphy",
+      "position": "DH",
+      "handedness": "L",
+      "fingerprint": "b364b4df",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 58,
+       "speed": 40,
+       "stamina": 70
+      }
+     }
+    ],
+    "bench": [
+     {
+      "id": "p_auto_57637634",
+      "name": "Greg Owen",
+      "position": "C",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "d3d32596",
+      "role": "batter",
+      "batting": {
+       "contact": 52,
+       "power": 47,
+       "speed": 50,
+       "stamina": 69
+      }
+     },
+     {
+      "id": "p_auto_ca6059a6",
+      "name": "Quinn Allen",
+      "position": "IF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "8b94ff03",
+      "role": "batter",
+      "batting": {
+       "contact": 54,
+       "power": 52,
+       "speed": 42,
+       "stamina": 59
+      }
+     },
+     {
+      "id": "p_auto_cb605b39",
+      "name": "Oscar Taylor",
+      "position": "OF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "17635a53",
+      "role": "batter",
+      "batting": {
+       "contact": 52,
+       "power": 48,
+       "speed": 46,
+       "stamina": 67
+      }
+     }
+    ],
+    "pitchers": [
+     {
+      "id": "p_auto_c8605680",
+      "name": "Gerardo Mason",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "27b44fe3",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 56,
+       "movement": 47,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_c9605813",
+      "name": "Heath Lopez",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "155bb5d1",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 57,
+       "control": 53,
+       "movement": 48,
+       "stamina": 77
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_ce605ff2",
+      "name": "Cole Turner",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "54fabb2b",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 54,
+       "movement": 49,
+       "stamina": 79
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_cf606185",
+      "name": "Jared Urban",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "79de6025",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 52,
+       "control": 57,
+       "movement": 50,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_cc605ccc",
+      "name": "Josh Hill",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "c42b4768",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 55,
+       "movement": 48,
+       "stamina": 74
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_cd605e5f",
+      "name": "Roger Bennett",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "92c2c141",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 51,
+       "control": 50,
+       "movement": 57,
+       "stamina": 64
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_d260663e",
+      "name": "Andrew Castillo",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "0fed76d2",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 49,
+       "movement": 53,
+       "stamina": 54
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_d36067d1",
+      "name": "Elliot Hunter",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "00f086d5",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 56,
+       "movement": 47,
+       "stamina": 65
+      },
+      "pitchingRole": "RP"
+     }
+    ]
+   },
+   "metadata": {
+    "tags": [
+     "autogen"
+    ]
+   },
+   "statsProfile": "mixed",
+   "autogen": {
+    "version": 3,
+    "theme": "scifi",
+    "parity": "mixed",
+    "baseSeed": "recorded-1:autogen:recorded-1:teams"
+   }
+  },
+  {
+   "id": "ct_auto_7e181349",
+   "name": "Lasers",
+   "abbreviation": "LAS",
+   "city": "Titan",
+   "nickname": "Lasers",
+   "slug": "lasers",
+   "roster": {
+    "schemaVersion": 1,
+    "lineup": [
+     {
+      "id": "p_auto_4c545a59",
+      "name": "Roberto Nolan",
+      "position": "C",
+      "handedness": "R",
+      "fingerprint": "ee972a0d",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 43,
+       "speed": 39,
+       "stamina": 80
+      }
+     },
+     {
+      "id": "p_auto_4b5458c6",
+      "name": "Ryan Hall",
+      "position": "1B",
+      "handedness": "R",
+      "fingerprint": "5fe348b2",
+      "role": "batter",
+      "batting": {
+       "contact": 54,
+       "power": 49,
+       "speed": 43,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_4a545733",
+      "name": "Eric Torres",
+      "position": "2B",
+      "handedness": "R",
+      "fingerprint": "38448642",
+      "role": "batter",
+      "batting": {
+       "contact": 53,
+       "power": 45,
+       "speed": 38,
+       "stamina": 64
+      }
+     },
+     {
+      "id": "p_auto_495455a0",
+      "name": "Craig Adams",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "c50fc925",
+      "role": "batter",
+      "batting": {
+       "contact": 48,
+       "power": 51,
+       "speed": 45,
+       "stamina": 71
+      }
+     },
+     {
+      "id": "p_auto_505460a5",
+      "name": "Will Ford",
+      "position": "SS",
+      "handedness": "L",
+      "fingerprint": "ee2c3c3d",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 43,
+       "speed": 47,
+       "stamina": 78
+      }
+     },
+     {
+      "id": "p_auto_4f545f12",
+      "name": "Gustavo Butler",
+      "position": "LF",
+      "handedness": "L",
+      "fingerprint": "55e7feb9",
+      "role": "batter",
+      "batting": {
+       "contact": 49,
+       "power": 56,
+       "speed": 44,
+       "stamina": 60
+      }
+     },
+     {
+      "id": "p_auto_4e545d7f",
+      "name": "Anthony Flores",
+      "position": "CF",
+      "handedness": "L",
+      "fingerprint": "db7b733c",
+      "role": "batter",
+      "batting": {
+       "contact": 44,
+       "power": 42,
+       "speed": 43,
+       "stamina": 65
+      }
+     },
+     {
+      "id": "p_auto_4d545bec",
+      "name": "Julio Kent",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "6108769e",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 56,
+       "speed": 37,
+       "stamina": 72
+      }
+     },
+     {
+      "id": "p_auto_545466f1",
+      "name": "Jerome Brooks",
+      "position": "DH",
+      "handedness": "R",
+      "fingerprint": "1635b011",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 51,
+       "speed": 46,
+       "stamina": 69
+      }
+     }
+    ],
+    "bench": [
+     {
+      "id": "p_auto_5354655e",
+      "name": "Todd Knight",
+      "position": "C",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "5a799660",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 46,
+       "speed": 39,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_46521250",
+      "name": "Jake Clark",
+      "position": "IF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "69f15628",
+      "role": "batter",
+      "batting": {
+       "contact": 53,
+       "power": 45,
+       "speed": 45,
+       "stamina": 60
+      }
+     },
+     {
+      "id": "p_auto_475213e3",
+      "name": "Sergio Collins",
+      "position": "OF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "0eccce09",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 52,
+       "speed": 41,
+       "stamina": 58
+      }
+     }
+    ],
+    "pitchers": [
+     {
+      "id": "p_auto_48521576",
+      "name": "Walker Shaw",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "3eec8801",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 56,
+       "control": 52,
+       "movement": 50,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_49521709",
+      "name": "Manuel Gomez",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "3281226e",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 48,
+       "control": 57,
+       "movement": 51,
+       "stamina": 78
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4a52189c",
+      "name": "Javier Thompson",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "a3ef1e16",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 48,
+       "control": 46,
+       "movement": 46,
+       "stamina": 77
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4b521a2f",
+      "name": "Sean Jensen",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "4afd388d",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 54,
+       "control": 52,
+       "movement": 53,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4c521bc2",
+      "name": "Ian Bell",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "f717b7f2",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 48,
+       "control": 48,
+       "movement": 58,
+       "stamina": 74
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4d521d55",
+      "name": "Kai West",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "12436617",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 57,
+       "control": 46,
+       "movement": 48,
+       "stamina": 53
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_4e521ee8",
+      "name": "Marco Davis",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "7b6ed6dc",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 54,
+       "control": 56,
+       "movement": 48,
+       "stamina": 66
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_4f52207b",
+      "name": "Nathan Zavala",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "30eef6a4",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 60,
+       "control": 53,
+       "movement": 44,
+       "stamina": 51
+      },
+      "pitchingRole": "RP"
+     }
+    ]
+   },
+   "metadata": {
+    "tags": [
+     "autogen"
+    ]
+   },
+   "statsProfile": "mixed",
+   "autogen": {
+    "version": 3,
+    "theme": "scifi",
+    "parity": "mixed",
+    "baseSeed": "recorded-1:autogen:recorded-1:teams"
+   }
+  },
+  {
+   "id": "ct_auto_7d1811b6",
+   "name": "Wardens",
+   "abbreviation": "WAR",
+   "city": "Pulsar",
+   "nickname": "Wardens",
+   "slug": "wardens",
+   "roster": {
+    "schemaVersion": 1,
+    "lineup": [
+     {
+      "id": "p_auto_5858ea6b",
+      "name": "Damien Lewis",
+      "position": "C",
+      "handedness": "R",
+      "fingerprint": "6bf808a2",
+      "role": "batter",
+      "batting": {
+       "contact": 53,
+       "power": 49,
+       "speed": 47,
+       "stamina": 62
+      }
+     },
+     {
+      "id": "p_auto_5758e8d8",
+      "name": "Gabriel Rogers",
+      "position": "1B",
+      "handedness": "R",
+      "fingerprint": "d472ab7d",
+      "role": "batter",
+      "batting": {
+       "contact": 49,
+       "power": 59,
+       "speed": 41,
+       "stamina": 58
+      }
+     },
+     {
+      "id": "p_auto_5a58ed91",
+      "name": "Scott Wallace",
+      "position": "2B",
+      "handedness": "R",
+      "fingerprint": "377d3501",
+      "role": "batter",
+      "batting": {
+       "contact": 49,
+       "power": 47,
+       "speed": 52,
+       "stamina": 77
+      }
+     },
+     {
+      "id": "p_auto_5958ebfe",
+      "name": "Darius Usher",
+      "position": "3B",
+      "handedness": "R",
+      "fingerprint": "fbe2915d",
+      "role": "batter",
+      "batting": {
+       "contact": 50,
+       "power": 54,
+       "speed": 45,
+       "stamina": 70
+      }
+     },
+     {
+      "id": "p_auto_5c58f0b7",
+      "name": "Martin White",
+      "position": "SS",
+      "handedness": "S",
+      "fingerprint": "2363ffde",
+      "role": "batter",
+      "batting": {
+       "contact": 54,
+       "power": 52,
+       "speed": 43,
+       "stamina": 56
+      }
+     },
+     {
+      "id": "p_auto_5b58ef24",
+      "name": "Zane Ortiz",
+      "position": "LF",
+      "handedness": "S",
+      "fingerprint": "3a564d1b",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 51,
+       "speed": 42,
+       "stamina": 77
+      }
+     },
+     {
+      "id": "p_auto_5e58f3dd",
+      "name": "Gavin Irwin",
+      "position": "CF",
+      "handedness": "R",
+      "fingerprint": "fd34c10a",
+      "role": "batter",
+      "batting": {
+       "contact": 45,
+       "power": 53,
+       "speed": 51,
+       "stamina": 61
+      }
+     },
+     {
+      "id": "p_auto_5d58f24a",
+      "name": "Vaughn Bryant",
+      "position": "RF",
+      "handedness": "R",
+      "fingerprint": "36c1eda4",
+      "role": "batter",
+      "batting": {
+       "contact": 51,
+       "power": 54,
+       "speed": 43,
+       "stamina": 63
+      }
+     },
+     {
+      "id": "p_auto_5058ddd3",
+      "name": "Richie Cole",
+      "position": "DH",
+      "handedness": "L",
+      "fingerprint": "0f1541c9",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 52,
+       "speed": 40,
+       "stamina": 71
+      }
+     }
+    ],
+    "bench": [
+     {
+      "id": "p_auto_4f58dc40",
+      "name": "Kevin Robinson",
+      "position": "C",
+      "handedness": "S",
+      "isBenchEligible": true,
+      "fingerprint": "f23be655",
+      "role": "batter",
+      "batting": {
+       "contact": 47,
+       "power": 52,
+       "speed": 49,
+       "stamina": 63
+      }
+     },
+     {
+      "id": "p_auto_5256a262",
+      "name": "Francisco Baker",
+      "position": "IF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "482b865e",
+      "role": "batter",
+      "batting": {
+       "contact": 56,
+       "power": 46,
+       "speed": 47,
+       "stamina": 63
+      }
+     },
+     {
+      "id": "p_auto_5356a3f5",
+      "name": "Calvin Smith",
+      "position": "OF",
+      "handedness": "R",
+      "isBenchEligible": true,
+      "fingerprint": "8873312f",
+      "role": "batter",
+      "batting": {
+       "contact": 53,
+       "power": 57,
+       "speed": 39,
+       "stamina": 69
+      }
+     }
+    ],
+    "pitchers": [
+     {
+      "id": "p_auto_50569f3c",
+      "name": "Tucker Ross",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "5c8e77c4",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 49,
+       "control": 55,
+       "movement": 55,
+       "stamina": 76
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_5156a0cf",
+      "name": "Pablo Jones",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "8a9ed0fc",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 55,
+       "control": 55,
+       "movement": 48,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4e569c16",
+      "name": "Andre Roberts",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "af57b5e2",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 50,
+       "control": 52,
+       "movement": 57,
+       "stamina": 73
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4f569da9",
+      "name": "Hiroshi Hayes",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "18eb6d18",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 54,
+       "control": 56,
+       "movement": 49,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4c5698f0",
+      "name": "Wade Harper",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "8abf36a9",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 59,
+       "control": 46,
+       "movement": 54,
+       "stamina": 80
+      },
+      "pitchingRole": "SP"
+     },
+     {
+      "id": "p_auto_4d569a83",
+      "name": "Isaiah Lane",
+      "position": "P",
+      "handedness": "R",
+      "isPitcherEligible": true,
+      "fingerprint": "0382a097",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 58,
+       "control": 44,
+       "movement": 56,
+       "stamina": 54
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_5a56aefa",
+      "name": "Ernesto Morgan",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "fddc3acf",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 51,
+       "control": 56,
+       "movement": 51,
+       "stamina": 49
+      },
+      "pitchingRole": "RP"
+     },
+     {
+      "id": "p_auto_5b56b08d",
+      "name": "Tom Martinez",
+      "position": "P",
+      "handedness": "L",
+      "isPitcherEligible": true,
+      "fingerprint": "8c18b908",
+      "role": "pitcher",
+      "pitching": {
+       "velocity": 58,
+       "control": 48,
+       "movement": 52,
+       "stamina": 52
+      },
+      "pitchingRole": "RP"
+     }
+    ]
+   },
+   "metadata": {
+    "tags": [
+     "autogen"
+    ]
+   },
+   "statsProfile": "mixed",
+   "autogen": {
+    "version": 3,
+    "theme": "scifi",
+    "parity": "mixed",
+    "baseSeed": "recorded-1:autogen:recorded-1:teams"
+   }
+  }
+ ],
+ "schedule": [
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 0,
+   "homeSeasonTeamId": "st_ct_auto_7e181349",
+   "awaySeasonTeamId": "st_ct_auto_7b180e90",
+   "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7e181349:p0r0",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "1mrdi6i",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 1,
+   "homeSeasonTeamId": "st_ct_auto_7e181349",
+   "awaySeasonTeamId": "st_ct_auto_7b180e90",
+   "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7e181349:p0r0",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "9rnp1l",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 0,
+   "homeSeasonTeamId": "st_ct_auto_7c181023",
+   "awaySeasonTeamId": "st_ct_auto_7d1811b6",
+   "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7d1811b6:p0r0",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "u18oat",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 1,
+   "homeSeasonTeamId": "st_ct_auto_7c181023",
+   "awaySeasonTeamId": "st_ct_auto_7d1811b6",
+   "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7d1811b6:p0r0",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "1a053he",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 2,
+   "homeSeasonTeamId": "st_ct_auto_7b180e90",
+   "awaySeasonTeamId": "st_ct_auto_7d1811b6",
+   "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7d1811b6:p0r1",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "wnw0ip",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 3,
+   "homeSeasonTeamId": "st_ct_auto_7b180e90",
+   "awaySeasonTeamId": "st_ct_auto_7d1811b6",
+   "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7d1811b6:p0r1",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "gbyb2u",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 2,
+   "homeSeasonTeamId": "st_ct_auto_7c181023",
+   "awaySeasonTeamId": "st_ct_auto_7e181349",
+   "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7e181349:p0r1",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "meumxe",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 3,
+   "homeSeasonTeamId": "st_ct_auto_7c181023",
+   "awaySeasonTeamId": "st_ct_auto_7e181349",
+   "seriesId": "s_recorded:ct_auto_7c181023:ct_auto_7e181349:p0r1",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "487dih",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 4,
+   "homeSeasonTeamId": "st_ct_auto_7b180e90",
+   "awaySeasonTeamId": "st_ct_auto_7c181023",
+   "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7c181023:p0r2",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "1s094hb",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 5,
+   "homeSeasonTeamId": "st_ct_auto_7b180e90",
+   "awaySeasonTeamId": "st_ct_auto_7c181023",
+   "seriesId": "s_recorded:ct_auto_7b180e90:ct_auto_7c181023:p0r2",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "4a9hok",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 4,
+   "homeSeasonTeamId": "st_ct_auto_7d1811b6",
+   "awaySeasonTeamId": "st_ct_auto_7e181349",
+   "seriesId": "s_recorded:ct_auto_7d1811b6:ct_auto_7e181349:p0r2",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "1lj2iyy",
+   "completedAt": null
+  },
+  {
+   "seasonId": "s_recorded",
+   "gameDay": 5,
+   "homeSeasonTeamId": "st_ct_auto_7d1811b6",
+   "awaySeasonTeamId": "st_ct_auto_7e181349",
+   "seriesId": "s_recorded:ct_auto_7d1811b6:ct_auto_7e181349:p0r2",
+   "status": "scheduled",
+   "boxscore": null,
+   "derivedSeed": "zty7m1",
+   "completedAt": null
+  }
+ ],
+ "rest": [
+  {
+   "home": {
+    "startingPitcherId": "p_auto_48521576",
+    "relieverId": "p_auto_4d521d55"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_c8605680",
+    "relieverId": "p_auto_cd605e5f"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7e181349:p_auto_48521576",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_49521709",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4a52189c",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4b521a2f",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4c521bc2",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4d521d55",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4e521ee8",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4f52207b",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c8605680",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c9605813",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_ce605ff2",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cf606185",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cc605ccc",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cd605e5f",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d260663e",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d36067d1",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_49521709",
+    "relieverId": "p_auto_4e521ee8"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_c9605813",
+    "relieverId": "p_auto_d260663e"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7e181349:p_auto_48521576",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_49521709",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4a52189c",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4b521a2f",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4c521bc2",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4d521d55",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4e521ee8",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4f52207b",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c8605680",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c9605813",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_ce605ff2",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cf606185",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cc605ccc",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cd605e5f",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d260663e",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d36067d1",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_e05bff1a",
+    "relieverId": "p_auto_dd5bfa61"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_50569f3c",
+    "relieverId": "p_auto_4d569a83"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e05bff1a",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e15c00ad",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_da5bf5a8",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_db5bf73b",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dc5bf8ce",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dd5bfa61",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d65bef5c",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d75bf0ef",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_50569f3c",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5156a0cf",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4e569c16",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4f569da9",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4c5698f0",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4d569a83",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5a56aefa",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5b56b08d",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_e15c00ad",
+    "relieverId": "p_auto_d65bef5c"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_5156a0cf",
+    "relieverId": "p_auto_5a56aefa"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e05bff1a",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e15c00ad",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_da5bf5a8",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_db5bf73b",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dc5bf8ce",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dd5bfa61",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d65bef5c",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d75bf0ef",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_50569f3c",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5156a0cf",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4e569c16",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4f569da9",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4c5698f0",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4d569a83",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5a56aefa",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5b56b08d",
+     "pitcherDaysRest": 5,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_ce605ff2",
+    "relieverId": "p_auto_d36067d1"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_4e569c16",
+    "relieverId": "p_auto_5b56b08d"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c8605680",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c9605813",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_ce605ff2",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cf606185",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cc605ccc",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cd605e5f",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d260663e",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d36067d1",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_50569f3c",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5156a0cf",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4e569c16",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4f569da9",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4c5698f0",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4d569a83",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5a56aefa",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5b56b08d",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_cf606185",
+    "relieverId": "p_auto_cd605e5f"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_4f569da9",
+    "relieverId": "p_auto_4d569a83"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c8605680",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c9605813",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_ce605ff2",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cf606185",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cc605ccc",
+     "pitcherDaysRest": 7,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cd605e5f",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d260663e",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d36067d1",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_50569f3c",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5156a0cf",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4e569c16",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4f569da9",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4c5698f0",
+     "pitcherDaysRest": 7,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4d569a83",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5a56aefa",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5b56b08d",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_da5bf5a8",
+    "relieverId": "p_auto_d75bf0ef"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_4a52189c",
+    "relieverId": "p_auto_4f52207b"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e05bff1a",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e15c00ad",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_da5bf5a8",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_db5bf73b",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dc5bf8ce",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dd5bfa61",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d65bef5c",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d75bf0ef",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_48521576",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_49521709",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4a52189c",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4b521a2f",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4c521bc2",
+     "pitcherDaysRest": 6,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4d521d55",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4e521ee8",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4f52207b",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_db5bf73b",
+    "relieverId": "p_auto_dd5bfa61"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_4b521a2f",
+    "relieverId": "p_auto_4d521d55"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e05bff1a",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e15c00ad",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_da5bf5a8",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_db5bf73b",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dc5bf8ce",
+     "pitcherDaysRest": 7,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dd5bfa61",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d65bef5c",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d75bf0ef",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_48521576",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_49521709",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4a52189c",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4b521a2f",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4c521bc2",
+     "pitcherDaysRest": 7,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4d521d55",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4e521ee8",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4f52207b",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_cc605ccc",
+    "relieverId": "p_auto_d260663e"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_dc5bf8ce",
+    "relieverId": "p_auto_d65bef5c"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c8605680",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c9605813",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_ce605ff2",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cf606185",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cc605ccc",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cd605e5f",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d260663e",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d36067d1",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e05bff1a",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e15c00ad",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_da5bf5a8",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_db5bf73b",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dc5bf8ce",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dd5bfa61",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d65bef5c",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d75bf0ef",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_c8605680",
+    "relieverId": "p_auto_d36067d1"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_e05bff1a",
+    "relieverId": "p_auto_d75bf0ef"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c8605680",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 2
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_c9605813",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_ce605ff2",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cf606185",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cc605ccc",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_cd605e5f",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d260663e",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7b180e90:p_auto_d36067d1",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e05bff1a",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 2
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_e15c00ad",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_da5bf5a8",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_db5bf73b",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dc5bf8ce",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_dd5bfa61",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d65bef5c",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7c181023:p_auto_d75bf0ef",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_4c5698f0",
+    "relieverId": "p_auto_5a56aefa"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_4c521bc2",
+    "relieverId": "p_auto_4e521ee8"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_50569f3c",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5156a0cf",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4e569c16",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4f569da9",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4c5698f0",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4d569a83",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5a56aefa",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5b56b08d",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_48521576",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_49521709",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4a52189c",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4b521a2f",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4c521bc2",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4d521d55",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4e521ee8",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4f52207b",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  },
+  {
+   "home": {
+    "startingPitcherId": "p_auto_50569f3c",
+    "relieverId": "p_auto_5b56b08d"
+   },
+   "away": {
+    "startingPitcherId": "p_auto_48521576",
+    "relieverId": "p_auto_4f52207b"
+   },
+   "patches": [
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_50569f3c",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 2
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5156a0cf",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4e569c16",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4f569da9",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4c5698f0",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_4d569a83",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5a56aefa",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7d1811b6:p_auto_5b56b08d",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_48521576",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.1,
+     "pitcherStartsThisSeason": 2
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_49521709",
+     "pitcherDaysRest": 4,
+     "pitcherAvailability": 1,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4a52189c",
+     "pitcherDaysRest": 3,
+     "pitcherAvailability": 0.75,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4b521a2f",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4c521bc2",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.2,
+     "pitcherStartsThisSeason": 1
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4d521d55",
+     "pitcherDaysRest": 2,
+     "pitcherAvailability": 0.95,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4e521ee8",
+     "pitcherDaysRest": 1,
+     "pitcherAvailability": 0.8,
+     "pitcherStartsThisSeason": 0
+    },
+    {
+     "id": "st_ct_auto_7e181349:p_auto_4f52207b",
+     "pitcherDaysRest": 0,
+     "pitcherAvailability": 0.4,
+     "pitcherStartsThisSeason": 0
+    }
+   ]
+  }
+ ],
+ "standings": [
+  {
+   "seasonTeamId": "st_ct_auto_7b180e90",
+   "wins": 5,
+   "losses": 1,
+   "ties": 0,
+   "winPct": 0.8333333333333334,
+   "runDifferential": 9
+  },
+  {
+   "seasonTeamId": "st_ct_auto_7d1811b6",
+   "wins": 3,
+   "losses": 3,
+   "ties": 0,
+   "winPct": 0.5,
+   "runDifferential": 2
+  },
+  {
+   "seasonTeamId": "st_ct_auto_7e181349",
+   "wins": 2,
+   "losses": 4,
+   "ties": 0,
+   "winPct": 0.3333333333333333,
+   "runDifferential": -4
+  },
+  {
+   "seasonTeamId": "st_ct_auto_7c181023",
+   "wins": 2,
+   "losses": 4,
+   "ties": 0,
+   "winPct": 0.3333333333333333,
+   "runDifferential": -7
+  }
+ ],
+ "stats": {
+  "batting": [
+   {
+    "p_auto_264e6ab7": {
+     "atBats": 6,
+     "hits": 3,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 5,
+     "singles": 2,
+     "doubles": 0,
+     "triples": 1,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_1f4e5fb2": {
+     "atBats": 3,
+     "hits": 3,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 1,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 2,
+     "homers": 1,
+     "sacFlies": 0
+    },
+    "p_auto_194e5640": {
+     "atBats": 0,
+     "hits": 0,
+     "walks": 1,
+     "strikeouts": 0,
+     "rbi": 2,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_1c4e5af9": {
+     "atBats": 9,
+     "hits": 3,
+     "walks": 1,
+     "strikeouts": 1,
+     "rbi": 3,
+     "singles": 0,
+     "doubles": 1,
+     "triples": 0,
+     "homers": 2,
+     "sacFlies": 0
+    },
+    "p_auto_204e6145": {
+     "atBats": 7,
+     "hits": 2,
+     "walks": 0,
+     "strikeouts": 5,
+     "rbi": 3,
+     "singles": 0,
+     "doubles": 1,
+     "triples": 1,
+     "homers": 0,
+     "sacFlies": 1
+    },
+    "p_auto_1e4e5e1f": {
+     "atBats": 4,
+     "hits": 2,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 1,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 2,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_1d4e5c8c": {
+     "atBats": 3,
+     "hits": 1,
+     "walks": 0,
+     "strikeouts": 1,
+     "rbi": 0,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 1,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_1b4e5966": {
+     "atBats": 1,
+     "hits": 0,
+     "walks": 0,
+     "strikeouts": 1,
+     "rbi": 0,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_1a4e57d3": {
+     "atBats": 2,
+     "hits": 0,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 0,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 0
+    }
+   },
+   {
+    "p_auto_4f63699c": {
+     "atBats": 2,
+     "hits": 1,
+     "walks": 1,
+     "strikeouts": 0,
+     "rbi": 2,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 1,
+     "sacFlies": 0
+    },
+    "p_auto_4c6364e3": {
+     "atBats": 3,
+     "hits": 1,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 0,
+     "singles": 1,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_4b636350": {
+     "atBats": 5,
+     "hits": 2,
+     "walks": 2,
+     "strikeouts": 1,
+     "rbi": 3,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 2,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_50636b2f": {
+     "atBats": 3,
+     "hits": 2,
+     "walks": 0,
+     "strikeouts": 1,
+     "rbi": 1,
+     "singles": 1,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 1,
+     "sacFlies": 0
+    },
+    "p_auto_586377c7": {
+     "atBats": 3,
+     "hits": 1,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 1,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 1,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_4e636809": {
+     "atBats": 7,
+     "hits": 2,
+     "walks": 1,
+     "strikeouts": 3,
+     "rbi": 5,
+     "singles": 1,
+     "doubles": 0,
+     "triples": 1,
+     "homers": 0,
+     "sacFlies": 1
+    },
+    "p_auto_51636cc2": {
+     "atBats": 3,
+     "hits": 1,
+     "walks": 0,
+     "strikeouts": 1,
+     "rbi": 1,
+     "singles": 0,
+     "doubles": 1,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 1
+    },
+    "p_auto_52636e55": {
+     "atBats": 2,
+     "hits": 0,
+     "walks": 0,
+     "strikeouts": 1,
+     "rbi": 0,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 0
+    },
+    "p_auto_4d636676": {
+     "atBats": 2,
+     "hits": 0,
+     "walks": 0,
+     "strikeouts": 0,
+     "rbi": 1,
+     "singles": 0,
+     "doubles": 0,
+     "triples": 0,
+     "homers": 0,
+     "sacFlies": 1
+    }
+   }
+  ],
+  "pitching": [
+   {
+    "teamIdx": 0,
+    "result": {
+     "pitcherId": "p_auto_e05bff1a",
+     "outsPitched": 9,
+     "battersFaced": 15,
+     "pitchesThrown": 49,
+     "hitsAllowed": 5,
+     "walksAllowed": 3,
+     "strikeoutsRecorded": 4,
+     "runsAllowed": 2,
+     "homersAllowed": 0,
+     "earnedRuns": 2,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   },
+   {
+    "teamIdx": 0,
+    "result": {
+     "pitcherId": "p_auto_e15c00ad",
+     "outsPitched": 8,
+     "battersFaced": 5,
+     "pitchesThrown": 19,
+     "hitsAllowed": 5,
+     "walksAllowed": 2,
+     "strikeoutsRecorded": 5,
+     "runsAllowed": 1,
+     "homersAllowed": 1,
+     "earnedRuns": 1,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   },
+   {
+    "teamIdx": 0,
+    "result": {
+     "pitcherId": "p_auto_da5bf5a8",
+     "outsPitched": 8,
+     "battersFaced": 5,
+     "pitchesThrown": 56,
+     "hitsAllowed": 2,
+     "walksAllowed": 0,
+     "strikeoutsRecorded": 4,
+     "runsAllowed": 2,
+     "homersAllowed": 0,
+     "earnedRuns": 2,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 1
+    }
+   },
+   {
+    "teamIdx": 0,
+    "result": {
+     "pitcherId": "p_auto_db5bf73b",
+     "outsPitched": 5,
+     "battersFaced": 3,
+     "pitchesThrown": 16,
+     "hitsAllowed": 2,
+     "walksAllowed": 2,
+     "strikeoutsRecorded": 1,
+     "runsAllowed": 2,
+     "homersAllowed": 0,
+     "earnedRuns": 2,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 1
+    }
+   },
+   {
+    "teamIdx": 0,
+    "result": {
+     "pitcherId": "p_auto_dc5bf8ce",
+     "outsPitched": 1,
+     "battersFaced": 7,
+     "pitchesThrown": 32,
+     "hitsAllowed": 5,
+     "walksAllowed": 2,
+     "strikeoutsRecorded": 1,
+     "runsAllowed": 2,
+     "homersAllowed": 0,
+     "earnedRuns": 2,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   },
+   {
+    "teamIdx": 1,
+    "result": {
+     "pitcherId": "p_auto_c8605680",
+     "outsPitched": 0,
+     "battersFaced": 12,
+     "pitchesThrown": 6,
+     "hitsAllowed": 2,
+     "walksAllowed": 1,
+     "strikeoutsRecorded": 0,
+     "runsAllowed": 1,
+     "homersAllowed": 0,
+     "earnedRuns": 1,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   },
+   {
+    "teamIdx": 1,
+    "result": {
+     "pitcherId": "p_auto_c9605813",
+     "outsPitched": 7,
+     "battersFaced": 17,
+     "pitchesThrown": 24,
+     "hitsAllowed": 0,
+     "walksAllowed": 2,
+     "strikeoutsRecorded": 4,
+     "runsAllowed": 1,
+     "homersAllowed": 0,
+     "earnedRuns": 1,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   },
+   {
+    "teamIdx": 1,
+    "result": {
+     "pitcherId": "p_auto_ce605ff2",
+     "outsPitched": 3,
+     "battersFaced": 16,
+     "pitchesThrown": 48,
+     "hitsAllowed": 1,
+     "walksAllowed": 3,
+     "strikeoutsRecorded": 3,
+     "runsAllowed": 1,
+     "homersAllowed": 1,
+     "earnedRuns": 1,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 1
+    }
+   },
+   {
+    "teamIdx": 1,
+    "result": {
+     "pitcherId": "p_auto_cf606185",
+     "outsPitched": 3,
+     "battersFaced": 0,
+     "pitchesThrown": 1,
+     "hitsAllowed": 0,
+     "walksAllowed": 2,
+     "strikeoutsRecorded": 1,
+     "runsAllowed": 1,
+     "homersAllowed": 0,
+     "earnedRuns": 1,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   },
+   {
+    "teamIdx": 1,
+    "result": {
+     "pitcherId": "p_auto_cc605ccc",
+     "outsPitched": 7,
+     "battersFaced": 4,
+     "pitchesThrown": 25,
+     "hitsAllowed": 3,
+     "walksAllowed": 1,
+     "strikeoutsRecorded": 2,
+     "runsAllowed": 3,
+     "homersAllowed": 1,
+     "earnedRuns": 3,
+     "saves": 0,
+     "holds": 0,
+     "blownSaves": 0
+    }
+   }
+  ]
+ }
+}
