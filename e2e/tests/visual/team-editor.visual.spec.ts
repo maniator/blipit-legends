@@ -9,7 +9,11 @@ import {
 } from "../../utils/helpers";
 
 /** Shared snapshot diff tolerance for all visual snapshots in this file. */
-const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05, timeout: 20_000 } as const;
+const TEAM_EDITOR_SNAPSHOT_OPTIONS = {
+  fullPage: true,
+  maxDiffPixelRatio: 0.05,
+  timeout: 20_000,
+} as const;
 
 /**
  * File-level beforeEach: mock Date.now() to a fixed timestamp so that
@@ -66,6 +70,14 @@ const waitForPlayers = async (page: Page) => {
   await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
 };
 
+/** Generate Defaults scrolls the Name step to its last control on short phones. */
+async function showNameFields(page: Page) {
+  await waitForPlayers(page);
+  const name = page.getByTestId("custom-team-name-input");
+  await name.evaluate((input) => input.closest("fieldset")?.scrollIntoView({ block: "start" }));
+  await expect(name).toBeInViewport({ ratio: 1 });
+}
+
 /** Helper: navigate to Manage Teams, click Create, click Generate Defaults, and
  *  fill in a deterministic team name. Returns once the name input is stable. */
 async function openCreateEditorWithName(page: Parameters<typeof resetAppState>[0], name: string) {
@@ -108,7 +120,7 @@ test.describe("Visual — Stage 2B: Manage Teams screen", () => {
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-    await expect(page.getByTestId("manage-teams-screen")).toHaveScreenshot(
+    await expect(page).toHaveScreenshot(
       "manage-teams-screen-empty.png",
       TEAM_EDITOR_SNAPSHOT_OPTIONS,
     );
@@ -133,7 +145,7 @@ test.describe("Visual — Stage 2B: Manage Teams screen", () => {
         },
       );
 
-      await expect(page.getByTestId("manage-teams-screen")).toHaveScreenshot(
+      await expect(page).toHaveScreenshot(
         "manage-teams-screen-with-team.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );
@@ -172,13 +184,8 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
         timeout: 3_000,
       });
 
-      // Scroll to the top of the editor shell so the Name step is in view.
-      await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-
-      // Snapshot just the editor shell element to keep the screenshot stable
-      // regardless of what is behind the semi-transparent overlay.
-      await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      await showNameFields(page);
+      await expect(page).toHaveScreenshot(
         "create-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );
@@ -225,10 +232,8 @@ test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () =>
       // In single-column layout the city box top must be below the abbreviation box bottom.
       expect(cityBox!.y + cityBox!.height / 2 > abbrevBox!.y + abbrevBox!.height / 2).toBe(true);
 
-      await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-
-      await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      await showNameFields(page);
+      await expect(page).toHaveScreenshot(
         "create-team-editor-narrow-landscape.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );
@@ -269,7 +274,7 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
       await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      await expect(page).toHaveScreenshot(
         "edit-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );
@@ -309,7 +314,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
 
     await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
     await waitForPlayers(page);
-    await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+    await expect(page).toHaveScreenshot(
       "create-team-desktop-empty.png",
       TEAM_EDITOR_SNAPSHOT_OPTIONS,
     );
@@ -345,7 +350,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
       await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      await expect(page).toHaveScreenshot(
         "create-team-desktop-filled.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );
@@ -472,15 +477,10 @@ test.describe("Visual — Starting pitcher selector in Exhibition Setup page", (
       // The starting pitcher selector should appear.
       await expect(page.getByTestId("starting-pitcher-select")).toBeVisible({ timeout: 3_000 });
 
-      // Snapshot Exhibition Setup with the pitcher selector visible.
-      // Mask the seed input since it shows a random value on every page load.
-      await expect(page.getByTestId("exhibition-setup-page")).toHaveScreenshot(
-        "new-game-dialog-with-pitcher-selector.png",
-        {
-          mask: [page.getByTestId("seed-input")],
-          maxDiffPixelRatio: 0.05,
-        },
-      );
+      await page.getByTestId("seed-input").fill("pennant");
+      await expect(page).toHaveScreenshot("new-game-dialog-with-pitcher-selector.png", {
+        maxDiffPixelRatio: 0.05,
+      });
     },
   );
 });
@@ -514,7 +514,7 @@ test.describe("Visual — /teams/new URL route", () => {
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
       await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      await expect(page).toHaveScreenshot(
         "teams-new-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );
@@ -547,7 +547,7 @@ test.describe("Visual — /teams/new URL route", () => {
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
       await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      await expect(page).toHaveScreenshot(
         "teams-id-edit-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
       );

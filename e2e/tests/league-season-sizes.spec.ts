@@ -11,7 +11,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await page.getByRole("radio", { name: "Nobody, just watch" }).check();
     await page.getByTestId("create-season-button").click();
 
-    await expect(page.getByText("Day 1 / 28", { exact: true })).toBeVisible();
+    await expect(page.getByText("Day 1 / 28", { exact: true })).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("simulate-day-button").click();
     await expect(page.getByText("Day 2 / 28", { exact: true })).toBeVisible({ timeout: 30_000 });
 

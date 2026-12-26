@@ -10,9 +10,8 @@ import {
 /**
  * Game-layout visual regression snapshots.
  *
- * Each test overrides the viewport to a specific size and captures the full
- * GameDiv so that responsive CSS changes are caught across the key layout
- * breakpoints:
+ * Each screenshot includes the header, side margins and game controls
+ * together at one of these viewport sizes.
  *
  *   - Mobile portrait  (390 × 844)
  *   - Tablet portrait  (820 × 1180)
@@ -95,6 +94,13 @@ async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   await waitForLogLines(page, 30, 90_000);
   await waitForStableHeight(page, "main");
   await pauseGame(page);
+  // The pause button can scroll the phone’s game a few pixels. Capture its starting position.
+  await page
+    .locator("main")
+    .first()
+    .evaluate((main) => main.scrollTo(0, 0));
+  await expect(page.getByTestId("global-header")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("scoreboard")).toBeInViewport({ ratio: 1 });
 }
 
 test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
@@ -102,8 +108,7 @@ test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
     const vp: Viewport = { width: 390, height: 844 };
     await setupLayout(page, vp);
 
-    const gameDiv = page.locator("main").first();
-    await expect(gameDiv).toHaveScreenshot("game-layout-mobile-portrait.png", {
+    await expect(page).toHaveScreenshot("game-layout-mobile-portrait.png", {
       maxDiffPixelRatio: 0.05,
     });
 
@@ -119,7 +124,7 @@ test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
     await setupLayout(page, vp);
 
     const gameDiv = page.locator("main").first();
-    await expect(gameDiv).toHaveScreenshot("game-layout-tablet-portrait.png", {
+    await expect(page).toHaveScreenshot("game-layout-tablet-portrait.png", {
       maxDiffPixelRatio: 0.05,
     });
 
@@ -146,7 +151,7 @@ test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
     await setupLayout(page, vp);
 
     const gameDiv = page.locator("main").first();
-    await expect(gameDiv).toHaveScreenshot("game-layout-tablet-landscape.png", {
+    await expect(page).toHaveScreenshot("game-layout-tablet-landscape.png", {
       maxDiffPixelRatio: 0.05,
     });
 
@@ -173,7 +178,7 @@ test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
     await setupLayout(page, vp);
 
     const gameDiv = page.locator("main").first();
-    await expect(gameDiv).toHaveScreenshot("game-layout-desktop.png", {
+    await expect(page).toHaveScreenshot("game-layout-desktop.png", {
       maxDiffPixelRatio: 0.05,
     });
 
@@ -200,7 +205,7 @@ test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
     await setupLayout(page, vp);
 
     const gameDiv = page.locator("main").first();
-    await expect(gameDiv).toHaveScreenshot("game-layout-large-desktop.png", {
+    await expect(page).toHaveScreenshot("game-layout-large-desktop.png", {
       maxDiffPixelRatio: 0.05,
     });
 
