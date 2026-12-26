@@ -29,8 +29,8 @@ interface SavedLook {
 export type SavedLooks = Readonly<Record<string, SavedLook>>;
 
 /**
- * [away, home] colors and lettering. Teams wear their automatic colors unless others were picked.
- * Two teams in one game never look alike.
+ * [away, home]. Teams keep the colors they picked until a game starts. Home wears white. The road
+ * team wears its color, unless the two sides would look the same, in which case it changes.
  */
 export const teamLooks = (
   { teams, teamLabels }: Pick<State, "teams" | "teamLabels">,
@@ -40,6 +40,7 @@ export const teamLooks = (
   return matchupColors(away, home).map(
     (colors, team): TeamLook => ({
       ...colors,
+      ...(team === 0 && colors !== away ? { fanColors: away } : {}),
       home: team === 1,
       abbreviation: saved[teams[team]]?.abbreviation || initials(teamLabels?.[team] ?? teams[team]),
       logo: saved[teams[team]]?.logo,

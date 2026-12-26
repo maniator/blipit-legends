@@ -49,6 +49,8 @@ speed everything is told at `result`.
 A line in `booth/writer/phrases/outs.ts` that has no recording is never picked while the recorded
 announcers are on. Once its clip is in the manifest it is used without another change.
 
+Fans can wear replicas of any player's jersey. When the park opens, `Shirts.fanShirts` supplies each roster's surnames and numbers using the same assignments as the players on the field. A road uniform change leaves fan merchandise in the original club colors.
+
 ## Validation
 
 ```bash

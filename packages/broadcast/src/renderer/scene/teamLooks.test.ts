@@ -25,12 +25,16 @@ describe("teamLooks", () => {
   it("changes the road team when both picked the same color", () => {
     const colors = { primary: "#0b2a5b", secondary: "#c8102e" };
     const [away, home] = teamLooks(game, { ct_a: { colors }, ct_b: { colors } });
-    expect(home).toMatchObject(colors);
+    expect(home).toMatchObject({ ...colors, home: true });
+    expect(away.fanColors).toEqual(colors);
+    expect(away.home).toBe(false);
     expect(colorsLookAlike(away.primary, home.primary)).toBe(false);
   });
 
   it("tells a team apart from itself", () => {
     const [away, home] = teamLooks({ ...game, teams: ["ct_a", "ct_a"] });
+    expect(away.home).toBe(false);
+    expect(home.home).toBe(true);
     expect(colorsLookAlike(away.primary, home.primary)).toBe(false);
   });
 });

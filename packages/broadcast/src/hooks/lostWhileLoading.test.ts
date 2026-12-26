@@ -6,6 +6,7 @@ import { makeState } from "@test/testHelpers";
 
 import { GraphicsLost } from "../downloadProblem";
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
+import { teamLooks } from "../renderer/scene/teamLooks";
 import { useBroadcastScene } from "./useBroadcastScene";
 
 vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
@@ -22,7 +23,7 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     canvas: { current: host },
     settings: { quality: "low" },
     timeOfDay: "day",
-    looks: [],
+    looks: teamLooks(makeState()),
     identity: "park",
     state: () => makeState(),
   } as unknown as Parameters<typeof useBroadcastScene>[0];

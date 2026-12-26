@@ -53,11 +53,11 @@ export const plainLogo = ({ primary, secondary, abbreviation }: TeamLook): strin
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="${CREAM}"/><circle cx="50" cy="50" r="41" fill="${primary}" stroke="${secondary}" stroke-width="5"/><text x="50" y="50" dy="0.35em" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="${size}" fill="${inkOn(primary)}">${escaped(abbreviation)}</text></svg>`;
 };
 
-const logoOf = async (home: TeamLook, draw: DrawFieldLogo | undefined): Promise<string> => {
+export const logoOf = async (home: TeamLook, draw: DrawFieldLogo | undefined): Promise<string> => {
   try {
     return (await draw?.(home)) ?? plainLogo(home);
   } catch (error) {
-    console.warn("[broadcast] Could not draw the home team's logo for the field:", error);
+    console.warn("[broadcast] Could not draw the team logo:", error);
     return plainLogo(home);
   }
 };

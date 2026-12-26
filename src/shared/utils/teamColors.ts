@@ -1,4 +1,11 @@
-import { colorsLookAlike, luminance, parseTeamColors } from "@blipit/league";
+import {
+  colorsLookAlike,
+  HOME_WHITE,
+  luminance,
+  parseTeamColors,
+  ROAD_GRAY,
+  roadJersey,
+} from "@blipit/league";
 
 import { fnv1a } from "@storage/hash";
 import type { TeamColors, TeamRecord } from "@storage/types";
@@ -54,13 +61,10 @@ const AUTO_COLORS: readonly TeamColors[] = [
   { primary: "#c25a12", secondary: "#12284b" },
 ];
 
-/** Main colors this light can't be told from a white home jersey, so the road jersey goes gray. */
-const PALE_LUMINANCE = 0.3;
-
-const HOME_WHITE = "#e9e8e4";
-const ROAD_GRAY = "#9ea2a7";
 const LETTER_WHITE = "#f5f5f2";
 const LETTER_BLACK = "#17181b";
+/** Large lettering has to clear WCAG AA for large text, 3 to 1. */
+const TEXT = 3;
 
 /** Hash of `text` as a number from 0 up to 1. Never touches the game's random sequence. */
 const unitHash = (text: string): number => {
@@ -78,9 +82,9 @@ export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColor
   parseTeamColors(team.colors) ?? autoTeamColors(team.id);
 
 /**
- * What each team wears when they meet: [away, home]. The home team always keeps its colors. A road
- * team whose main color looks like the home team's swaps it with its accent, or, if that is also
- * too close, wears black or silver with its own main color as the accent.
+ * What each team wears when a game starts: [away, home]. Saved colors can match. The home team
+ * keeps its colors. A road team whose main color looks like the home team's swaps it with its
+ * accent, or, if that is also too close, wears black or silver.
  */
 export const matchupColors = (
   away: TeamColors,
@@ -99,26 +103,24 @@ const contrast = (a: string, b: string): number => {
   return (high + 0.05) / (low + 0.05);
 };
 
-const readableOn = (background: string, color: string): string => {
-  if (contrast(background, color) > 2.2) return color;
-  return luminance(background) > 0.35 ? LETTER_BLACK : LETTER_WHITE;
-};
-
 /** White or black, whichever reads best on `background`. */
 export const textOn = (background: string): string =>
   contrast(background, LETTER_WHITE) >= contrast(background, LETTER_BLACK)
     ? LETTER_WHITE
     : LETTER_BLACK;
 
+const readableOn = (background: string, color: string): string =>
+  contrast(background, color) >= TEXT ? color : textOn(background);
+
 /** The same for small text, which needs more contrast: at least 4.5 to 1 on any color. */
 export const smallTextOn = (background: string): string =>
   contrast(background, "#ffffff") >= contrast(background, "#000000") ? "#ffffff" : "#000000";
 
-/** The main color where it reads well, or else the clearer of the two. Same rule as in 3D games. */
+/** A club color where it clears 3:1, or else black or white. Same rule as in 3D games. */
 const letterColor = (jersey: string, { primary, secondary }: TeamColors): string => {
-  if (contrast(jersey, primary) >= 3) return primary;
-  const clearer = contrast(jersey, primary) > contrast(jersey, secondary) ? primary : secondary;
-  return readableOn(jersey, clearer);
+  if (contrast(jersey, primary) >= TEXT) return primary;
+  if (contrast(jersey, secondary) >= TEXT) return secondary;
+  return textOn(jersey);
 };
 
 export interface UniformColors {
@@ -129,11 +131,10 @@ export interface UniformColors {
   pants: string;
 }
 
-/** White at home; the main color over gray pants on the road, or all gray if that color is pale. */
+/** White at home. On the road, the main color, or gray when that color could pass for white. */
 export const uniformColors = (colors: TeamColors, site: "home" | "road"): UniformColors => {
   const { primary, secondary } = colors;
-  const roadJersey = luminance(primary) < PALE_LUMINANCE ? primary : ROAD_GRAY;
-  const jersey = site === "home" ? HOME_WHITE : roadJersey;
+  const jersey = site === "home" ? HOME_WHITE : roadJersey(primary);
   return {
     cap: primary,
     capLetter: readableOn(primary, secondary),

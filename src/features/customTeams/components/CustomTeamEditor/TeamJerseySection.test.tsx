@@ -79,13 +79,16 @@ describe("the jerseys in the team editor", () => {
   });
 
   it("start with the hat logo and automatic stripes", async () => {
-    show(team);
+    show({ ...team, colors: { primary: "#9d1c2b", secondary: "#ffffff" } });
     expect(option("front", "Hat logo").checked).toBe(true);
     expect(option("stripes", "Automatic").checked).toBe(true);
     expect(row("stripes").textContent).toMatch(/Automatic \(.+\)/);
     expect(reset().getAttribute("aria-disabled")).toBe("true");
     await waitFor(() => expect(picture("home")).toMatch(/^data:image\/svg/));
-    expect(picture("road")).not.toBe(picture("home"));
+    const cloth = (site: "home" | "road") =>
+      screen.getByTestId(`uniform-${site}`).querySelector("[data-jersey]")?.getAttribute("fill");
+    expect(cloth("home")).toBe("#e9e8e4");
+    expect(cloth("road")).toBe("#9d1c2b");
   });
 
   it("have the cap's own letter beside them until the logo is taken off", async () => {

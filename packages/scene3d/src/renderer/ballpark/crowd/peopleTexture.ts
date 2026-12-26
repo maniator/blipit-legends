@@ -13,11 +13,14 @@ export const createPeopleTexture = (people: readonly Person[], seed: number): Da
   const data = new Float32Array(PER_ROW * TEXELS * rows * 4);
   people.forEach((p, i) => {
     const { seat, colors } = p;
+    // Units identify the garment, tens the club and hundreds the roster slot (zero means none).
+    const wear =
+      100 * ((p.player ?? -1) + 1) + p.pattern + (p.loyal ? 10 * ((p.supports ?? 0) + 1) : 0);
     data.set(
       [
         seat.x, seat.y, seat.z, seat.yaw,
         colors.shirt.getHex(), colors.trim.getHex(), colors.cap.getHex(), (p.cap ? 1 : 0) + (p.shades ? 2 : 0) + 4 * packBuild(p.build),
-        p.pattern + (p.loyal ? 10 * ((p.supports ?? 0) + 1) : 0), pick(seed, i, 90), p.scale, p.headWidth,
+        wear, pick(seed, i, 90), p.scale, p.headWidth,
       ],
       i * TEXELS * 4,
     ); // prettier-ignore

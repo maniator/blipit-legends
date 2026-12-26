@@ -1,4 +1,4 @@
-import { pickClubColors } from "@blipit/league";
+import { luminance, pickClubColors } from "@blipit/league";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -105,18 +105,21 @@ describe("uniformColors", () => {
   it("dresses the home team in white with team-color lettering", () => {
     const home = uniformColors(NAVY_RED, "home");
     expect(home.jersey).toBe(home.pants);
-    expect(home).toMatchObject({ cap: "#0b2a5b", capLetter: "#c8102e", lettering: "#0b2a5b" });
+    expect(home).toMatchObject({ cap: "#0b2a5b", capLetter: "#f5f5f2", lettering: "#0b2a5b" });
   });
 
-  it("dresses the road team in its main color over gray", () => {
+  it("dresses the road team in its main color over gray pants", () => {
     const road = uniformColors(NAVY_RED, "road");
     expect(road.jersey).toBe("#0b2a5b");
-    expect(road.pants).not.toBe(road.jersey);
+    expect(road.pants).toBe("#9ea2a7");
+    expect(road.cap).toBe("#0b2a5b");
+    expect(road.lettering).toBe("#f5f5f2");
   });
 
-  it("uses a gray road jersey when the main color is pale", () => {
+  it("uses a gray road jersey when the main color is too light", () => {
     const road = uniformColors({ primary: "#ffd700", secondary: "#1d1d1f" }, "road");
-    expect(road.jersey).toBe(road.pants);
+    expect(road.jersey).toBe("#9ea2a7");
+    expect(road.pants).toBe("#9ea2a7");
   });
 
   it("takes the clearer accent for letters when the main color is weak on the jersey", () => {
@@ -125,12 +128,28 @@ describe("uniformColors", () => {
   });
 
   it("falls back to black or white letters when neither team color can be read", () => {
-    expect(uniformColors({ primary: "#1d1d1f", secondary: "#0b2a5b" }, "road").lettering).toBe(
-      "#f5f5f2",
+    expect(uniformColors({ primary: "#a7b1b7", secondary: "#e8d9b5" }, "road").lettering).toBe(
+      "#17181b",
     );
     expect(uniformColors({ primary: "#f2f2f2", secondary: "#e8d9b5" }, "home").lettering).toBe(
       "#17181b",
     );
+  });
+
+  it("keeps letters at a 3:1 contrast on the cap and both jerseys", () => {
+    const ratio = (a: string, b: string) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+    for (const { value: primary } of TEAM_COLOR_OPTIONS) {
+      for (const { value: secondary } of TEAM_COLOR_OPTIONS) {
+        for (const site of ["home", "road"] as const) {
+          const uniform = uniformColors({ primary, secondary }, site);
+          expect(ratio(uniform.jersey, uniform.lettering)).toBeGreaterThanOrEqual(3);
+          expect(ratio(uniform.cap, uniform.capLetter)).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
   });
 });
 
