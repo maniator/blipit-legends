@@ -18,6 +18,10 @@ export const Bar = styled.header`
   max-height: 75dvh;
   overflow-y: auto;
 
+  /* Keep the full target in view when focus scrolls the header into a short landscape screen. */
+  :is(a, button, input, select) {
+    scroll-margin-block: ${({ theme }) => theme.spacing.xs};
+  }
   :is(a, button, input, select):focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: -2px;

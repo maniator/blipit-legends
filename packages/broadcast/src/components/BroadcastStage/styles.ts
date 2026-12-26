@@ -6,7 +6,9 @@ export const StageFrame = styled.section<{ $fills: boolean; $radio: boolean }>`
   flex-shrink: 0;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 78dvh;
+  /* Reserve the view switcher and page padding below the measured header.
+   * On a very short desktop the page can scroll, but the TV still needs its controls. */
+  max-height: min(78dvh, max(300px, calc(${({ theme }) => theme.sizes.page} - 84px)));
   overflow: hidden;
   background: ${({ theme }) => theme.colors.bgVoid};
   border-radius: ${({ theme }) => theme.radii.md};

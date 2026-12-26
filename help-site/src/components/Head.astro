@@ -93,5 +93,15 @@ const isVercelBuild = process.env.VERCEL === "1";
   import "../scripts/errors";
   import "../scripts/inGame";
   import "../scripts/music";
+
+  // Starlight shows the platform shortcut beside Search. Let both form the
+  // name on desktop and keep a fallback for the icon-only phone button.
+  const search = document.querySelector<HTMLButtonElement>("site-search button[data-open-modal]");
+  const label = search?.querySelector("span");
+  if (search && label?.textContent) {
+    search.title = label.textContent;
+    label.removeAttribute("aria-hidden");
+    search.removeAttribute("aria-label");
+  }
 </script>
 {isVercelBuild && <Analytics />}

@@ -47,7 +47,7 @@ const PlayerCareerPage: React.FunctionComponent = () => {
             data-testid="player-career-prev"
             aria-label="Previous player"
           >
-            ← Prev
+            ← Previous
           </NavBtn>
           <NavBtn
             type="button"

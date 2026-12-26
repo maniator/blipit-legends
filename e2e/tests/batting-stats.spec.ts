@@ -123,11 +123,11 @@ test.describe("Batting Stats — seed 30nl0i", () => {
     await expect(table).toBeVisible({ timeout: 10_000 });
 
     // Collapse
-    await page.getByRole("button", { name: /collapse batting stats/i }).click();
+    await page.getByRole("button", { name: /hide batting stats/i, expanded: true }).click();
     await expect(table).not.toBeVisible();
 
     // Expand
-    await page.getByRole("button", { name: /expand batting stats/i }).click();
+    await page.getByRole("button", { name: /show batting stats/i, expanded: false }).click();
     await expect(table).toBeVisible();
   });
 });

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import {
   createMixedManagedSeason,
   disableAnimations,
+  loadFixture,
   resetAppState,
   waitForNewGameDialog,
 } from "../utils/helpers";
@@ -76,6 +77,15 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       await page.getByTestId("header-teams").click();
       await expect(page.getByText("No custom teams yet", { exact: true })).toBeVisible();
       await audit(page, "empty teams");
+      await page.goto("/help/");
+      await expect(page.getByRole("button", { name: "Search" })).toBeEnabled();
+      await audit(page, "help search");
+    });
+    test(`Classic at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await loadFixture(page, "sample-save.json");
+      await page.getByTestId("pause-play-button").click();
+      await audit(page, "Classic");
     });
     test(`returning player at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -84,11 +94,17 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       await createMixedManagedSeason(page, { name: "Harbor Summer" });
       const schedule = page.getByTestId("season-nav-schedule");
       await expect(schedule).toBeInViewport({ ratio: 1 });
+      await audit(page, "season home");
       await schedule.click();
       await expect(page.getByRole("button", { name: "Today" })).toBeVisible();
       await audit(page, "today's schedule");
       await page.getByRole("button", { name: "Tomorrow" }).click();
       await expect(page.getByRole("heading", { name: "Day 2", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Back to season" }).click();
+      await page.getByTitle("View team").first().click();
+      await page.getByRole("list", { name: "Starting lineup" }).getByRole("link").first().click();
+      await expect(page.getByTestId("season-player")).toBeVisible();
+      await audit(page, "league player card");
       await page.getByTestId("header-teams").click();
       await expect(page.getByTestId("custom-team-list")).toBeVisible();
       await audit(page, "team list");

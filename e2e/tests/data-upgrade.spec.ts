@@ -6,7 +6,7 @@ import { importTeamsFixture, resetAppState } from "../utils/helpers";
  * Turns the teams on this device back into teams of the previous database version, so that the
  * next load has to upgrade them. With `breakOne` the upgrade of one team throws, and `copies`
  * adds that many copies of the first team, to make the upgrade take longer.
- * Returns the ids of all teams.
+ * Returns the original database name and the ids of all teams.
  */
 const downgradeTeams = (page: Page, options: { breakOne?: boolean; copies?: number }) =>
   page.evaluate(async ({ breakOne = false, copies = 0 }) => {
@@ -67,9 +67,10 @@ const downgradeTeams = (page: Page, options: { breakOne?: boolean; copies?: numb
     const clear = source.transaction([...source.objectStoreNames], "readwrite");
     for (const name of source.objectStoreNames) clear.objectStore(name).clear();
     await finished(clear);
+    const name = source.name;
     source.close();
     target.close();
-    return teams.map((team) => String(team.id)).sort();
+    return { name, ids: teams.map((team) => String(team.id)).sort() };
   }, options);
 
 /** Repairs the team that `downgradeTeams` broke, as an app version with a fix would cope. */
@@ -100,7 +101,7 @@ test.describe("Database upgrades", () => {
   test("a failed upgrade keeps the data, hides JSON download, and recovers when fixed", async ({
     page,
   }) => {
-    const ids = await downgradeTeams(page, { breakOne: true });
+    const { ids } = await downgradeTeams(page, { breakOne: true });
 
     await page.goto("/teams");
     await expect(page.getByTestId("data-upgrade-failed")).toBeVisible({ timeout: 15_000 });
@@ -138,18 +139,43 @@ test.describe("Database upgrades", () => {
   });
 
   test("two tabs that upgrade at the same time lose nothing", async ({ page, context }) => {
-    const ids = await downgradeTeams(page, { copies: 400 });
+    const { ids, name } = await downgradeTeams(page, { copies: 400 });
     const other = await context.newPage();
 
     await page.goto("/teams", { waitUntil: "commit" });
     await other.goto("/teams", { waitUntil: "commit" });
-    // Neither tab may show an empty list, not even until the next reload.
-    for (const tab of [page, other]) {
-      await expect(teamsShown(tab)).toHaveCount(ids.length, { timeout: 30_000 });
-    }
+    // Both tabs must see the full collection before either reloads. Only the
+    // first page of clubs is mounted, so also check the stored IDs below.
+    const checkList = async (tab: Page) => {
+      await expect(tab.getByText(`${ids.length} teams`, { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(teamsShown(tab)).toHaveCount(8);
+    };
+    for (const tab of [page, other]) await checkList(tab);
     await other.close();
     await page.reload();
 
-    await expect(teamsShown(page)).toHaveCount(ids.length, { timeout: 30_000 });
+    await checkList(page);
+    const stored = await page.evaluate(async (database) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open(database);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      const keys = db.transaction("docs").objectStore("docs").getAllKeys();
+      db.close();
+      return new Promise<string[]>((resolve, reject) => {
+        keys.onsuccess = () => resolve(keys.result.map(String).sort());
+        keys.onerror = () => reject(keys.error);
+      });
+    }, name);
+    expect(stored).toEqual(ids);
+    const pages = page.getByRole("navigation", { name: "Team pages" });
+    await pages.getByRole("button", { name: /Next/ }).click();
+    await expect(pages).toContainText("2 of 51");
+    await page.getByRole("searchbox", { name: "Find a team" }).fill("Copy 399");
+    await expect(teamsShown(page)).toHaveCount(1);
+    await expect(teamsShown(page)).toContainText("Copy 399");
   });
 });

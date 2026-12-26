@@ -1,6 +1,15 @@
 # BlipIt sibling UI review
 
-Legends [PR #584](https://github.com/gumlark/blipit-legends/pull/584) builds on `00d250f25`. The [`2497ab30e` revision](https://github.com/gumlark/blipit-legends/commit/2497ab30eb76987a46b35262494c8f67c3f7d75a) includes the header, footer, home, TV and player card references. The final pass in this PR also fits the 16-team draw at 390 × 844 and puts the exhibition actions below the seed. Ice reference files were read at [`be56704`](https://github.com/gumlark/blipit-ice/tree/be56704391b66fedb6329b698f3d1a8690b238ab). The Ice team reported its later changes at `7bac31c`.
+Legends [PR #584](https://github.com/gumlark/blipit-legends/pull/584) builds on `00d250f25`. The [`2497ab30e` revision](https://github.com/gumlark/blipit-legends/commit/2497ab30eb76987a46b35262494c8f67c3f7d75a) includes the header, footer, home, TV and player card references. The final pass in this PR also fits the 16-team draw at 390 × 844 and puts the exhibition actions below the seed. Ice reference files were read at [`be56704`](https://github.com/gumlark/blipit-ice/tree/be56704391b66fedb6329b698f3d1a8690b238ab). The Ice team reported its later changes at `b16c7fd`.
+
+## Home layout reference
+
+The [home captures](../e2e/tests/visual/home-and-dialogs.visual.spec.ts-snapshots) at `2a268230b` use the same home layout as `2497ab30e`. Compare the first visit with the studio intro dismissed. The hero follows the header inside the same centered frame.
+
+- At 390 × 844 the header is 63px tall, with a 36px symbol and a 110px stamp. The hero starts 14px below the bar, measures about 367 × 506px, and uses the upper 56% for the still. The large stamp overlaps the fade. Keep the two-line tagline and both actions visible.
+- At 1360px the header is 76px tall, with a 44px symbol and a 110px stamp. The frame is 1220px wide. The hero has a 503px minimum height. Place the 400px stamp to the left and the player on the right. Four shortcuts sit side by side.
+
+## Behavior
 
 | Surface                                                                                                  | Pattern to compare                                                                                                                                                                                                                                                  | Legends behavior to preserve                                                                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
