@@ -1,6 +1,6 @@
 {
   "name": "blipit-legends",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "author": "Gumlark <hello@gumlark.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.19.0",
