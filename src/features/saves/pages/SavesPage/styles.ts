@@ -22,13 +22,6 @@ export const PageTitle = styled.h1`
   }
 `;
 
-export const EmptyState = styled.p`
-  color: ${({ theme }) => theme.colors.textHint};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  text-align: center;
-  margin: ${({ theme }) => theme.spacing.s40} 0;
-`;
-
 export const LoadingState = styled.p`
   color: ${({ theme }) => theme.colors.textHint};
   font-size: ${({ theme }) => theme.fontSizes.body};

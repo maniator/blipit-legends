@@ -84,7 +84,6 @@ const HomeScreen: React.FunctionComponent<Props> = ({
             {solo ? (
               <PrimaryBtn
                 data-testid="home-continue-season-button"
-                aria-label={`Continue ${solo.name}`}
                 onClick={() => leagueBox.onContinueSeason?.(solo.id)}
               >
                 <Icon name="trophy" size={21} />

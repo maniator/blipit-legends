@@ -5,7 +5,7 @@ import AbandonedSeason from "@feat/leagues/components/AbandonedSeason";
 import ChampionBanners from "@feat/leagues/components/ChampionBanners";
 import IdleLeagues from "@feat/leagues/components/IdleLeagues";
 import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
-import { NextSteps, StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
+import { NextSteps, PlayLink, StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
 import RunningLeagueCard from "@feat/leagues/components/RunningLeagueCard";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
@@ -13,6 +13,7 @@ import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
 import EmptyState from "@shared/components/EmptyState";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate } from "react-router";
@@ -24,8 +25,8 @@ import type { SeasonRecord, TeamRecord } from "@storage/types";
 
 import {
   AbandonedNotice,
-  ActionLink,
   ComingLater,
+  HubHeading,
   LeagueActions,
   LoadingState,
   PageTitle,
@@ -34,7 +35,6 @@ import {
   SeasonItemMeta,
   SeasonList,
   SeasonListItem,
-  SecondaryLink,
   SectionActions,
 } from "./styles";
 
@@ -89,8 +89,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
     );
   }
 
-  // State 1 — Zero seasons, zero custom teams
-  if (!hasAnySeasons && !hasCustomTeams) {
+  if (!hasAnySeasons) {
     return (
       <PageContainer data-testid="leagues-hub">
         <PageHeader>
@@ -98,71 +97,33 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             ← Home
           </BackBtn>
         </PageHeader>
-        <PageTitle>Leagues</PageTitle>
+        <HubHeading>
+          <PageTitle>Leagues</PageTitle>
+          <PlayLink to="/leagues/new" data-testid="hub-start-season">
+            <Icon name="plus" size={20} /> Start a league
+          </PlayLink>
+        </HubHeading>
         <EmptyState
-          title="Welcome to League Mode"
-          body="Build a team for your first league, or start right away with teams we make for you."
-        />
-        <SectionActions>
-          <ActionLink
-            href="/teams/new"
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate("/teams/new");
-            }}
-            data-testid="hub-build-first-team"
-          >
-            Build your first team
-          </ActionLink>
-          <SecondaryLink
-            href="/leagues/new?mode=allAutogen"
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate("/leagues/new?mode=allAutogen");
-            }}
-            data-testid="hub-start-autogen"
-          >
-            Start a league with generated teams
-          </SecondaryLink>
-        </SectionActions>
-        {comingLater}
-      </PageContainer>
-    );
-  }
-
-  // State 2 — Zero seasons, has custom teams
-  if (!hasAnySeasons && hasCustomTeams) {
-    return (
-      <PageContainer data-testid="leagues-hub">
-        <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to home">
-            ← Home
-          </BackBtn>
-        </PageHeader>
-        <PageTitle>Leagues</PageTitle>
-        <EmptyState title="No leagues yet" body="You haven't started a league yet." />
-        <SectionActions>
-          <ActionLink
-            href="/leagues/new"
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate("/leagues/new");
-            }}
-            data-testid="hub-start-season"
-          >
-            Start a league
-          </ActionLink>
-          <SecondaryLink
-            href="/teams"
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate("/teams");
-            }}
-            data-testid="hub-manage-teams"
-          >
-            Manage teams
-          </SecondaryLink>
-        </SectionActions>
+          panel
+          icon={<Icon name="trophy" size={50} />}
+          title="Who wins the pennant?"
+          body="Bring your own team or generate a whole league. Manage from the dugout or watch the race for the playoffs."
+        >
+          <SectionActions>
+            {hasCustomTeams ? (
+              <StepLink to="/teams" data-testid="hub-manage-teams">
+                Manage teams
+              </StepLink>
+            ) : (
+              <StepLink to="/teams/new" data-testid="hub-build-first-team">
+                Create a team
+              </StepLink>
+            )}
+            <StepLink to="/leagues/new?mode=allAutogen" data-testid="hub-start-autogen">
+              Set up a season
+            </StepLink>
+          </SectionActions>
+        </EmptyState>
         {comingLater}
       </PageContainer>
     );

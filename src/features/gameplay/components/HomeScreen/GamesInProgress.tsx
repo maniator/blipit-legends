@@ -58,7 +58,7 @@ export default function GamesInProgress({
             <Resume
               key={game.id}
               data-testid={current ? "home-resume-current-game-button" : "home-resume-league-game"}
-              onClick={current || (() => onResumeLeagueGame?.(game.id))}
+              onClick={onResumeLeagueGame ? () => onResumeLeagueGame(game.id) : onResumeCurrent}
             >
               <Icon name="play" />
               <span>

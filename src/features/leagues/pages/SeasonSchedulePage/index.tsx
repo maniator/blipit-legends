@@ -16,7 +16,6 @@ import {
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { playoffGameName, type SeasonLeagues } from "@feat/leagues/utils/playoffNames";
-import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import { problemText } from "@feat/space/problemText";
@@ -27,13 +26,14 @@ import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayou
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { LeagueGameLocationState } from "@storage/types";
 
 import {
   DayHeader,
+  DayPicker,
   DaySection,
   FinishedGameRow,
   GameRow,
@@ -44,7 +44,6 @@ import {
   GameRowResult,
   GameRowStatus,
   GameRowTime,
-  GoToDayLink,
   PageTitle,
   ScheduleList,
   SimulateError,
@@ -71,6 +70,7 @@ const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
 const SeasonSchedulePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
 
@@ -192,14 +192,19 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     );
   }
 
-  const { playoffs } = seasonProgressOf(season);
-
-  // Not left to the browser, because the link would add a page to go back through.
-  const goToCurrentDay = (event: React.MouseEvent) => {
-    event.preventDefault();
-    const header = document.getElementById(dayId(season.currentGameDay));
-    header?.scrollIntoView();
-    header?.focus({ preventScroll: true });
+  // Share a specific day with the box score's return address. Day changes don't add
+  // visits to history, and the default view follows a season as it advances.
+  const today = season.currentGameDay;
+  const selected = params.get("day");
+  const current = byDay.find(([day]) => day === today) ?? byDay.at(-1);
+  const chosen = byDay.find(([day]) => String(day + 1) === selected) ?? current;
+  const all = selected === "all";
+  const visible = all ? byDay : chosen ? [chosen] : [];
+  const showDay = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === String(today + 1)) next.delete("day");
+    else next.set("day", value);
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   return (
@@ -208,25 +213,54 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         <BackBtn
           type="button"
           onClick={() => navigate(`/leagues/${seasonId}`)}
-          aria-label="Back to season"
+          aria-label={`Back to season · ${season.name}`}
         >
           ← {season.name}
         </BackBtn>
       </PageHeader>
       <PageTitle>Schedule</PageTitle>
-      {season.status === "active" && season.currentGameDay > 0 && (
-        <GoToDayLink href={`#${dayId(season.currentGameDay)}`} onClick={goToCurrentDay}>
-          Go to {playoffs ? playoffs.toLowerCase() : `day ${season.currentGameDay + 1}`}
-        </GoToDayLink>
+      {chosen && (
+        <DayPicker aria-label="Schedule days">
+          {season.status === "active" && (
+            <div>
+              {["Yesterday", "Today", "Tomorrow"].map((label, i) => {
+                const day = today + i - 1;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={!all && chosen[0] === day}
+                    disabled={!byDay.some(([n]) => n === day)}
+                    onClick={() => showDay(String(day + 1))}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <select
+            aria-label="Schedule day"
+            value={all ? "all" : String(chosen[0] + 1)}
+            onChange={(e) => showDay(e.target.value)}
+          >
+            <option value="all">Full schedule</option>
+            {byDay.map(([day, items]) => (
+              <option key={day} value={day + 1}>
+                {headingOf(season, items)}
+              </option>
+            ))}
+          </select>
+        </DayPicker>
       )}
 
       {byDay.length === 0 ? (
         <EmptyState title="No games scheduled" body="No games have been generated yet." />
       ) : (
         <ScheduleList>
-          {byDay.map(([day, dayGames]) => (
+          {visible.map(([day, dayGames]) => (
             <DaySection key={day}>
-              <DayHeader id={dayId(day)} tabIndex={-1}>
+              <DayHeader aria-live="polite" id={dayId(day)} tabIndex={-1}>
                 {headingOf(season, dayGames)}
               </DayHeader>
               {dayGames.map((game) => {

@@ -245,7 +245,7 @@ describe("HomeScreen", () => {
 
   it("continues a named league without exposing the name in recordings", () => {
     const calls = showLeagues({ inPlay: [coast], hasPastSeasons: false });
-    const row = screen.getByRole("button", { name: "Continue Coast League" });
+    const row = screen.getByRole("button", { name: /Continue Coast League Day 3 \/ 14/ });
     expect(row).toHaveTextContent("Day 3 / 14");
     expect(row.closest("[data-recording=shown]")).toBeNull();
     fireEvent.click(row);

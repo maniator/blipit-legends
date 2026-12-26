@@ -49,6 +49,34 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     }
   });
 
+  test("empty leagues and the setup steps fit a small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await resetAppState(page);
+    await disableAnimations(page);
+    await page.getByTestId("header-leagues").click();
+    const start = page.getByTestId("hub-start-season");
+    await expect(start).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot("leagues-320.png");
+    await start.click();
+    const next = page.getByTestId("wizard-next-button");
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveScreenshot("league-setup-320.png");
+    await page.getByRole("radio", { name: "16 teams" }).check();
+    await expect(page.getByRole("list", { name: /step 1 of 5/ })).toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      await next.click();
+      await expect(
+        page.getByRole("list", { name: new RegExp(`step ${i + 2} of 5`) }),
+      ).toBeFocused();
+    }
+    await expect(page.getByTestId("create-season-button")).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Format", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "16 teams" })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(start).toBeVisible();
+  });
+
   test("More and its volume settings fit at 320px", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await resetAppState(page);

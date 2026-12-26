@@ -41,6 +41,6 @@ Activate only the personas implied by the changed files. Do not activate a perso
 - Point to exact file and local context (line numbers) when possible.
 - Flag missing tests when behavior changes.
 - For schema or storage changes, explicitly check migration strategy and backward compatibility.
-- For UI changes, explicitly check accessibility (WCAG AA) and mobile/responsive behavior.
+- For every UI change, review the [accessibility evidence](../../docs/e2e-testing.md#accessibility-review) for new and returning players on phones and desktops. Include WCAG 2.2 A and AA, keyboard access, focus restoration, touch targets and zoom. Identify any gaps in coverage.
 - If no meaningful issue exists in a lane, skip that lane — do not create filler comments.
 - Do not claim BMAD skills were invoked unless runtime logs explicitly show skill loading or execution.

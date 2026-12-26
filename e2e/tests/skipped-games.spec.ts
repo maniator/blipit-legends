@@ -37,7 +37,8 @@ test("the schedule simulates one game at a time", { tag: "@league" }, async ({ p
     await expect(scores.and(page.locator(":focus"))).toHaveCount(1);
   }
 
-  // The last one opens the next day.
+  // Full schedule keeps the last result in view alongside the next day's games.
+  await page.getByRole("combobox", { name: "Schedule day" }).selectOption("all");
   await buttons.first().click();
   await expect(scores).toHaveCount(4, { timeout: 30_000 });
   await expect(buttons).toHaveCount(4);

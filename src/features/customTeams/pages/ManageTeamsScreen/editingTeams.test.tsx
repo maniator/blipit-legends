@@ -117,7 +117,7 @@ it("fills a short team to 26 on one press and keeps who was there", async () => 
   openAt("/teams");
   const card = within(await cardOf("Otters"));
   expect(card.getByText("25 players short, no backup catcher")).toBeVisible();
-  fireEvent.click(card.getByRole("button", { name: "Fill Otters to 26" }));
+  fireEvent.click(card.getByRole("button", { name: "Fill to 26 · Otters" }));
 
   expect(await screen.findByTestId("team-filled-message")).toHaveTextContent(
     "Otters now has 26 players, and 25 of them are new.",

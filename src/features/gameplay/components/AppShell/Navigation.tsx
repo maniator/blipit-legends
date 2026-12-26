@@ -76,7 +76,7 @@ export default function Navigation({
       current: section === "help",
       essential: inGame,
       testId: openHelp ? "instructions-help-button" : undefined,
-      accessibleName: openHelp ? "How to play" : undefined,
+      accessibleName: openHelp ? "Help · How to play" : undefined,
     },
   ];
 
@@ -84,7 +84,7 @@ export default function Navigation({
     <AppHeader
       route={key}
       home={{
-        label: "Home",
+        label: "BlipIt Baseball Legends Home",
         href: "/",
         current: pathname === "/",
         onSelect: actions.onBackToHome,

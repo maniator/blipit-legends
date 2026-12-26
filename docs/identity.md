@@ -32,6 +32,12 @@ The BlipIt lettering began as **Caprasimo**, redrawn in places. Reuse the finish
 
 Use a centered 94% frame capped at 1220px. Aim for 76px on desktop and 63px on phones. Drop navigation labels below 1024px. Below 560px keep two essential actions and More, all at least 44px. Show settings in the page flow. In short landscape TV the picture comes first and the header follows as the viewer scrolls. Fullscreen and the floating picture keep their own controls.
 
+### Handoff for a future sports package
+
+Start with the [header](../src/shared/components/AppHeader), [title and shortcuts](../src/shared/components/TitleScreen), [segmented choices](../src/shared/components/Choices) and [empty panels](../src/shared/components/EmptyState). Compare them with the matching Ice screens before agreeing on a package API. Supply the sport's assets, theme, accessible names and action callbacks from the host. Keep these components local until that review.
+
+The league setup and schedule are useful examples of where the games can share a layout. The host decides which steps apply, validates rosters and divisions, computes the current day, and handles a game in progress. Baseball cards, pitch decisions and the TV controls stay with Legends. See [accessibility review](e2e-testing.md#accessibility-review), [header screenshots](../e2e/tests/visual/global-header.visual.spec.ts) and [resume scenarios](../e2e/tests/home-in-progress.spec.ts) for behavior to preserve.
+
 ## Gameplay photography
 
 The two [desktop](../public/images/at-bat.webp) and [phone](../public/images/at-bat-phone.webp) files are canvas captures from a local exhibition on the Legends renderer at `00d250f25`. The players, crowd, uniforms, lighting and ballpark are the game's. Both frames show a follow-through at Cannery Field. No generated players or external photos are used.

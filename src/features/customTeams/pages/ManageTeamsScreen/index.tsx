@@ -7,6 +7,7 @@ import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
+import Welcome from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -32,6 +33,8 @@ import {
   SuccessMessage,
   TeamList,
   TeamListLink,
+  TeamPages,
+  TeamSearch,
 } from "./styles";
 import TeamListItem, { editButtonId } from "./TeamListItem";
 
@@ -42,6 +45,7 @@ type ListState = {
   returnTo?: string;
 };
 
+const PAGE_SIZE = 8;
 const TITLE_ID = "manage-teams-title";
 const SAVED_ID = "team-saved";
 const CREATE_ID = "create-team";
@@ -63,6 +67,22 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   );
   const [deletedName, setDeletedName] = React.useState("");
   const [filledText, setFilledText] = React.useState("");
+  const [query, setQuery] = React.useState("");
+  const [page, setPage] = React.useState<number | null>(null);
+  const search = query.trim().toLocaleLowerCase();
+  const matches = search
+    ? teams.filter((team) =>
+        `${customTeamToDisplayName(team)} ${team.abbreviation}`
+          .toLocaleLowerCase()
+          .includes(search),
+      )
+    : teams;
+  const targetIndex = matches.findIndex(
+    (team) => editButtonId(team.id) === returnTo || team.id === savedTeamId,
+  );
+  const lastPage = Math.max(0, Math.ceil(matches.length / PAGE_SIZE) - 1);
+  const current = Math.min(page ?? Math.max(0, Math.floor(targetIndex / PAGE_SIZE)), lastPage);
+  const visible = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
 
   /** Who gets focus once a deleted team is off the page. */
   const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
@@ -77,7 +97,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     setDeleteError(null);
     setDeletedName("");
     const at = teams.findIndex((team) => team.id === id);
-    const neighbor = teams[at + 1] ?? teams[at - 1];
+    const filtered = matches.findIndex((team) => team.id === id);
+    const neighbor = matches[filtered + 1] ?? matches[filtered - 1];
     try {
       await deleteTeam(id);
       afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
@@ -212,6 +233,20 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         <BackBtn onClick={onBack} data-testid="manage-teams-back-button" aria-label="Back to Home">
           ← Back to Home
         </BackBtn>
+        <CreateBtn
+          id={CREATE_ID}
+          type="button"
+          onClick={() => navigate("/teams/new")}
+          data-testid="manage-teams-create-button"
+        >
+          {readDraft(undefined, undefined) ? (
+            "Continue your new team"
+          ) : (
+            <>
+              <Icon name="plus" size={16} /> Create team
+            </>
+          )}
+        </CreateBtn>
       </ScreenHeader>
 
       <ScreenTitle id={TITLE_ID} tabIndex={-1}>
@@ -252,22 +287,54 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         </InfoBanner>
       )}
 
-      <CreateBtn
-        id={CREATE_ID}
-        type="button"
-        onClick={() => navigate("/teams/new")}
-        data-testid="manage-teams-create-button"
-      >
-        {readDraft(undefined, undefined) ? "Continue your new team" : "+ Create New Team"}
-      </CreateBtn>
-
+      {!loading && (teams.length > 3 || query) && (
+        <TeamSearch>
+          <input
+            type="search"
+            value={query}
+            placeholder="Find a team"
+            aria-label="Find a team"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(0);
+            }}
+          />
+          <span role="status">
+            {matches.length} {matches.length === 1 ? "team" : "teams"}
+          </span>
+        </TeamSearch>
+      )}
+      {lastPage > 0 && (
+        <TeamPages aria-label="Team pages">
+          <button type="button" disabled={!current} onClick={() => setPage(current - 1)}>
+            ← Previous
+          </button>
+          <span aria-live="polite">
+            {current + 1} of {lastPage + 1}
+          </span>
+          <button
+            type="button"
+            disabled={current === lastPage}
+            onClick={() => setPage(current + 1)}
+          >
+            Next →
+          </button>
+        </TeamPages>
+      )}
       {loading ? (
         <EmptyState>Loading teams…</EmptyState>
       ) : teams.length === 0 ? (
-        <EmptyState>No custom teams yet. Create your first team!</EmptyState>
+        <Welcome
+          panel
+          title="No custom teams yet"
+          body="Create your first team. Pick a name and colors, then build a roster or generate one."
+          icon={<Icon name="teams" size={48} />}
+        />
+      ) : matches.length === 0 ? (
+        <EmptyState>No matching teams. Try a city, team name or abbreviation.</EmptyState>
       ) : (
         <TeamList data-testid="custom-team-list">
-          {teams.map((team) => (
+          {visible.map((team) => (
             <TeamListItem
               key={team.id}
               team={team}

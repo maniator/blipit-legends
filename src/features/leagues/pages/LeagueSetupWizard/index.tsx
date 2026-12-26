@@ -21,7 +21,6 @@ import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
-import ModalShell from "@shared/components/ModalShell";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useSearchParams } from "react-router";
 import { RxDatabaseProvider, useLiveRxQuery } from "rxdb/plugins/react";
@@ -40,6 +39,7 @@ import {
   PLAYOFFS,
   saveWizardState,
   seasonFormatOf,
+  stepsOf,
   wizardReducer,
 } from "../../wizard/wizardReducer";
 import DivisionsStep from "./DivisionsStep";
@@ -55,6 +55,7 @@ import {
   FieldLabel,
   FooterActions,
   PlayingIn,
+  Progress,
   RadioOption,
   RadioRow,
   RangeInput,
@@ -66,6 +67,7 @@ import {
   SummaryKey,
   SummaryTable,
   SummaryValue,
+  WizardDialog,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
@@ -97,13 +99,16 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
       <StepTitle>Team Setup</StepTitle>
       <FieldGroup>
         <div>
-          <FieldLabel>Team mode</FieldLabel>
-          <RadioRow>
+          <FieldLabel as="div" id="team-mode">
+            Team mode
+          </FieldLabel>
+          <RadioRow role="radiogroup" aria-labelledby="team-mode">
             {(["allAutogen", "mixed", "handpick"] as const).map((mode) => (
               <RadioOption key={mode}>
                 <input
                   type="radio"
                   name="teamMode"
+                  value={mode}
                   checked={state.teamMode === mode}
                   onChange={() => dispatch({ type: "SET_TEAM_MODE", mode })}
                 />
@@ -167,8 +172,10 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
 
         {state.teamMode !== "handpick" && (
           <div>
-            <FieldLabel>Autogen theme</FieldLabel>
-            <RadioRow>
+            <FieldLabel as="div" id="autogen-theme">
+              Autogen theme
+            </FieldLabel>
+            <RadioRow role="radiogroup" aria-labelledby="autogen-theme">
               {(["classic", "scifi", "whimsical", "mix"] as const).map((theme) => (
                 <RadioOption key={theme}>
                   <input
@@ -251,10 +258,10 @@ function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
               Re-roll
             </SecondaryButton>
           </SeedRow>
-          <p style={{ margin: "8px 0 0", fontSize: "11px", opacity: 0.7 }}>
+          <FieldHint>
             The same seed with the same teams and settings gives the same season, playoffs included.
             What you decide as a manager can change it.
-          </p>
+          </FieldHint>
         </div>
       </FieldGroup>
       {errors.length > 0 && (
@@ -291,8 +298,6 @@ function DivisionNames({ state }: { state: WizardState }): React.ReactElement {
 interface Step6Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
-  onCreateSeason: () => void;
-  creating: boolean;
   errors: string[];
   customTeams: OwnTeam[];
   /** What the league is called when the player leaves the name to us. */
@@ -302,8 +307,6 @@ interface Step6Props {
 function Step6({
   state,
   dispatch,
-  onCreateSeason,
-  creating,
   errors,
   customTeams,
   defaultName,
@@ -376,16 +379,6 @@ function Step6({
           ))}
         </ErrorList>
       )}
-      <div style={{ marginTop: "20px" }}>
-        <ActionButton
-          type="button"
-          onClick={onCreateSeason}
-          disabled={creating || errors.length > 0}
-          data-testid="create-season-button"
-        >
-          {creating ? "Creating…" : "Create League"}
-        </ActionButton>
-      </div>
     </StepContainer>
   );
 }
@@ -394,7 +387,7 @@ function Step6({
 // Main wizard component
 // ---------------------------------------------------------------------------
 
-const STEP_LABELS: Record<number, string> = {
+const STEP_LABELS: Record<WizardState["step"], string> = {
   1: "Format",
   2: "Teams",
   5: "Seed",
@@ -429,20 +422,18 @@ function LeagueSetupWizardInner(): React.ReactElement {
   }, [customTeamResults, seasons]);
 
   const [state, dispatch] = React.useReducer(wizardReducer, undefined, () => {
-    const base = loadWizardState() ?? makeInitialState();
-    if (requestedTeamMode !== "allAutogen") return base;
-    return wizardReducer(base, { type: "SET_TEAM_MODE", mode: "allAutogen" });
+    const draft = loadWizardState();
+    if (draft && !requestedTeamMode) return draft;
+    return wizardReducer(draft ?? makeInitialState(), {
+      type: "SET_TEAM_MODE",
+      mode: "allAutogen",
+    });
   });
 
   const defaultName = freeSeasonName(
     state.teamMode === "allAutogen" ? QUICK_START_SEASON_NAME : DEFAULT_SEASON_NAME,
     seasons.map(({ name }) => name),
   );
-
-  React.useEffect(() => {
-    if (requestedTeamMode !== "allAutogen" || state.teamMode === "allAutogen") return;
-    dispatch({ type: "SET_TEAM_MODE", mode: "allAutogen" });
-  }, [requestedTeamMode, state.teamMode]);
 
   // A setup is kept while the player looks elsewhere, and a chosen team may be deleted there or
   // start to play in another league. Asked directly, because the live query has no teams yet when it first says that it is done loading.
@@ -579,7 +570,16 @@ function LeagueSetupWizardInner(): React.ReactElement {
       >
         ← Back
       </SecondaryButton>
-      {!isLastStep && (
+      {isLastStep ? (
+        <ActionButton
+          type="button"
+          onClick={handleCreateSeason}
+          disabled={creating || createError !== null || step6Errors.length > 0}
+          data-testid="create-season-button"
+        >
+          {creating ? "Creating…" : "Create League"}
+        </ActionButton>
+      ) : (
         <ActionButton
           type="button"
           data-testid="wizard-next-button"
@@ -592,8 +592,18 @@ function LeagueSetupWizardInner(): React.ReactElement {
     </FooterActions>
   );
 
-  const stepLabel = STEP_LABELS[state.step] ?? `Step ${state.step}`;
-  const title = `New League: ${stepLabel}`;
+  const steps = stepsOf(state);
+  const position = steps.indexOf(state.step);
+  const title = `New League · ${position + 1} of ${steps.length}`;
+  const progressRef = React.useRef<HTMLOListElement>(null);
+  const previousStep = React.useRef(state.step);
+  React.useLayoutEffect(() => {
+    if (previousStep.current === state.step) return;
+    previousStep.current = state.step;
+    const progress = progressRef.current;
+    if (progress?.parentElement) progress.parentElement.scrollTop = 0;
+    progress?.focus({ preventScroll: true });
+  }, [state.step]);
 
   const stepContent = (() => {
     switch (state.step) {
@@ -624,8 +634,6 @@ function LeagueSetupWizardInner(): React.ReactElement {
           <Step6
             state={state}
             dispatch={dispatch}
-            onCreateSeason={handleCreateSeason}
-            creating={creating}
             errors={[...(createError !== null ? [createError] : []), ...step6Errors]}
             customTeams={customTeams}
             defaultName={defaultName}
@@ -638,9 +646,38 @@ function LeagueSetupWizardInner(): React.ReactElement {
 
   return (
     <div data-testid="league-setup-wizard">
-      <ModalShell title={title} onClose={handleClose} open footer={footer}>
+      <WizardDialog
+        $wide={state.step === 3}
+        title={title}
+        onClose={handleClose}
+        open
+        footer={footer}
+      >
+        <Progress
+          ref={progressRef}
+          tabIndex={-1}
+          aria-label={`League setup, step ${position + 1} of ${steps.length}, ${STEP_LABELS[state.step]}`}
+        >
+          {steps.map((step, index) => (
+            <li key={step} aria-current={step === state.step ? "step" : undefined}>
+              {index < position ? (
+                <button
+                  type="button"
+                  disabled={creating}
+                  onClick={() => {
+                    for (let i = position; i > index; i--) changeStep("PREV_STEP");
+                  }}
+                >
+                  {STEP_LABELS[step]}
+                </button>
+              ) : (
+                STEP_LABELS[step]
+              )}
+            </li>
+          ))}
+        </Progress>
         {stepContent}
-      </ModalShell>
+      </WizardDialog>
       {question}
     </div>
   );

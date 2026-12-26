@@ -44,6 +44,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     expect(wins).toContain("1");
 
     await page.getByTestId("season-nav-schedule").click();
+    await page.getByRole("button", { name: "Yesterday" }).click();
     await expect(page.getByRole("link", { name: /Open the box score/ })).toHaveCount(8);
   });
 

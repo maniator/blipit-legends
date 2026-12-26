@@ -7,48 +7,41 @@ export const LeagueActions = styled.div`
   margin-top: ${({ theme }) => theme.spacing.lg};
 `;
 
+export const HubHeading = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  h1 {
+    font-family: ${({ theme }) => theme.fonts.heading};
+    text-transform: uppercase;
+    font-size: clamp(
+      ${({ theme }) => theme.fontSizes.displaySm},
+      6vw,
+      ${({ theme }) => theme.fontSizes.displayMd}
+    );
+    color: ${({ theme }) => theme.colors.textDialog};
+    margin: 0;
+  }
+  a {
+    flex: none;
+    padding-inline: ${({ theme }) => theme.spacing.md};
+    font-size: ${({ theme }) => theme.fontSizes.body};
+  }
+`;
+
 export const SectionActions = styled.div`
   display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
-`;
-
-export const ActionLink = styled.a`
-  display: inline-block;
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  text-decoration: none;
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
-  }
-`;
-
-export const SecondaryLink = styled.a`
-  overflow-wrap: anywhere;
-  display: inline-block;
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  text-decoration: none;
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  a {
+    background: ${({ theme }) => theme.colors.bgInputSm};
+    color: ${({ theme }) => theme.colors.textDialog};
+    font-size: ${({ theme }) => theme.fontSizes.subLg};
+    padding-inline: ${({ theme }) => theme.spacing.md};
   }
 `;
 
@@ -144,18 +137,10 @@ export const AbandonedNotice = styled.p`
   }
 `;
 
-/**
- * Under the buttons that start a league: what leagues don't have yet. Sunken and without a border,
- * so that it doesn't look like one more button.
- */
 export const ComingLater = styled.p`
   margin: ${({ theme }) => theme.spacing.lg} 0 0;
-  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  background: ${({ theme }) => theme.colors.bgFormAlpha15};
-  box-shadow: inset 0 2px 5px ${({ theme }) => theme.colors.bgVoid};
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
 `;
 
 export const LoadingState = styled.div`
