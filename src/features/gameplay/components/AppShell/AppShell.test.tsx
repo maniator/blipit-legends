@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { hasGameToResume } from "@feat/gameplay/utils/gameToResume";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -333,30 +333,48 @@ describe("AppShell", () => {
     expect(screen.queryByTestId("home-screen-mock")).not.toBeInTheDocument();
   });
 
-  // Volume bar tests
-  it("renders the volume bar on the home route", () => {
+  it("keeps the header across routes and marks nested sections", async () => {
+    const user = userEvent.setup();
+    renderAppShell("/teams/new");
+    const bar = screen.getByTestId("global-header");
+    expect(screen.getByTestId("header-teams")).toHaveAttribute("aria-current", "page");
+    await user.click(screen.getByTestId("header-saves"));
+    expect(screen.getByTestId("saves-mock")).toBeVisible();
+    expect(screen.getByTestId("global-header")).toBe(bar);
+    expect(screen.getByTestId("header-saves")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("header-teams")).not.toHaveAttribute("aria-current");
+    await user.click(screen.getByTestId("header-stats"));
+    expect(screen.getByTestId("stats-page-mock")).toBeVisible();
+    await user.click(screen.getByTestId("header-home"));
+    expect(screen.getByTestId("home-screen-mock")).toBeVisible();
+  });
+
+  it("shares live audio settings and returns keyboard focus on Escape", async () => {
+    const user = userEvent.setup();
     renderAppShell("/");
-    expect(screen.getByTestId("app-volume-bar")).toBeInTheDocument();
+    const settings = screen.getByTestId("header-settings");
+    await user.click(settings);
+    expect(settings).toHaveAttribute("aria-expanded", "true");
+    await user.click(within(screen.getByTestId("header-panel")).getByLabelText("Mute music"));
+    expect(localStorage.getItem("alertVolume")).toBe("0");
+    expect(within(screen.getByTestId("app-volume-bar")).getByLabelText("Music volume")).toHaveValue(
+      "0",
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("header-panel")).toBeNull();
+    expect(settings).toHaveFocus();
   });
 
-  it("renders the volume bar on the /saves route", () => {
-    renderAppShell("/saves");
-    expect(screen.getByTestId("app-volume-bar")).toBeInTheDocument();
-  });
-
-  it("renders the volume bar on the /help route", () => {
-    renderAppShell("/help");
-    expect(screen.getByTestId("app-volume-bar")).toBeInTheDocument();
-  });
-
-  it("does NOT render the volume bar on the /game route", () => {
-    renderAppShell("/game");
-    expect(screen.queryByTestId("app-volume-bar")).not.toBeInTheDocument();
-  });
-
-  it("volume bar contains announcement and music volume sliders", () => {
-    renderAppShell("/");
-    expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeInTheDocument();
-    expect(screen.getByRole("slider", { name: /music volume/i })).toBeInTheDocument();
-  });
+  it.each(["/", "/saves", "/help", "/game"])(
+    "keeps both volume channels in Settings on %s",
+    async (url) => {
+      renderAppShell(url);
+      expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+      await userEvent.click(screen.getByTestId("header-settings"));
+      expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeVisible();
+      expect(screen.getByRole("slider", { name: /music volume/i })).toBeVisible();
+      await userEvent.click(screen.getByTestId("header-close"));
+      expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+    },
+  );
 });

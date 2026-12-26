@@ -180,11 +180,14 @@ export const theme = {
     chipNeutralBorder: "rgba(96, 195, 185, 0.3)",
   },
   fonts: {
+    heading: '"Barlow Condensed", "Inter Variable", sans-serif',
     sans: '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     mono: 'ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace',
     score: '"Courier New", Courier, monospace',
   },
   fontSizes: {
+    hero: "clamp(3.5rem, 6.25vw, 5.5rem)",
+    heroPhone: "clamp(2.25rem, 11.5vw, 4.5rem)",
     // px-based — UI chrome (labels, badges, buttons)
     xs: "12px",
     sm: "12px",
@@ -215,6 +218,7 @@ export const theme = {
     logo: "3rem",
   },
   radii: {
+    hero: "18px",
     xxs: "2px",
     s3: "3px",
     sm: "4px",
@@ -255,6 +259,8 @@ export const theme = {
     widest: "1px",
   },
   sizes: {
+    frame: "1220px",
+    page: "calc(100dvh - var(--header-height, 0px))",
     // minimum heights / fixed dimensions for interactive elements
     inputSm: "30px",
     inputMd: "32px",
@@ -267,12 +273,11 @@ export const theme = {
     iconSm: "14px",
     progressBar: "4px",
     countdownLabel: "52px",
-    /** Bottom-safe-area offset used in page/home containers to clear the nav bar. */
+    /** Keep a recalled list item clear of the bottom edge after a rotation. */
     bottomBar: "80px",
-    /** The same, with room for the notice of a new version while it is open (UpdateBanner). */
-    bottomRoom: "calc(80px + var(--update-notice-height, 0px))",
-    /** Height of the volume bar at the bottom of every page outside a game. */
-    volumeBar: "44px",
+    /** Clear a waiting update or open notice, and the phone's home indicator. */
+    bottomRoom:
+      "calc(var(--update-notice-height, 0px) + var(--update-room, 0px) + env(safe-area-inset-bottom, 0px))",
     strategyPicker: "480px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",

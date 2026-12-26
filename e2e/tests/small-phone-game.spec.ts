@@ -26,13 +26,12 @@ test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
     await tuning.click();
   });
 
-  test("Play Ball is above the volume bar before a game", async ({ page }) => {
+  test("Play Ball fits the screen and stays clear of the header", async ({ page }) => {
     await resetAppState(page);
     await page.goto("/exhibition/new");
     const play = page.getByTestId("play-ball-button");
-    const bar = page.getByTestId("app-volume-bar");
-    await expect(play).toBeVisible();
-    const [button, volume] = [(await play.boundingBox())!, (await bar.boundingBox())!];
-    expect(button.y + button.height).toBeLessThanOrEqual(volume.y);
+    await expect(play).toBeInViewport({ ratio: 1 });
+    const header = (await page.getByTestId("global-header").boundingBox())!;
+    expect((await play.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
   });
 });

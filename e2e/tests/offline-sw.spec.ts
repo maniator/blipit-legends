@@ -29,6 +29,30 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     // Step 4: Switch to offline mode
     await context.setOffline(true);
 
+    // Both home illustrations must be available even if the phone turns while offline.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const art = page.getByTestId("home-art");
+    const sources = new Set<string>();
+    for (const [width, height, expected] of [
+      [1360, 900, 1],
+      [390, 844, 2],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(art).toBeVisible();
+      await expect
+        .poll(async () => {
+          const source = await art.evaluate(async (image: HTMLImageElement) => {
+            if (!image.complete || !image.naturalWidth) return null;
+            const stored = await caches.match(image.currentSrc, { ignoreSearch: true });
+            return stored?.ok ? image.currentSrc : null;
+          });
+          if (source) sources.add(source);
+          return sources.size;
+        })
+        .toBe(expected);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+
     // Step 5: Navigate directly to a client-side route while offline
     await page.goto("/exhibition/new", { waitUntil: "domcontentloaded" });
 

@@ -24,7 +24,7 @@ const MOBILE_LOG_ROOM = `max(${MOBILE_LOG_HEIGHT} - ${NOTICE}, min(${MOBILE_LOG_
 const broadcastFrame = css`
   ${mq.tablet} {
     height: auto;
-    min-height: 100dvh;
+    min-height: ${({ theme }) => theme.sizes.page};
     overflow: visible;
 
     [data-testid="log-panel"] {
@@ -88,12 +88,12 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   display: flex;
   flex-direction: column;
   width: min(95vw, 1600px);
-  padding: ${({ theme }) => theme.spacing.xxl};
+  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xxl};
   padding-bottom: calc(${({ theme }) => theme.spacing.xxl} + ${NOTICE});
   margin: 0 auto;
 
   ${mq.tablet} {
-    height: 100dvh;
+    height: ${({ theme }) => theme.sizes.page};
     /* Scrolls when the controls, the field and the stats do not fit at once. */
     overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
@@ -102,10 +102,10 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   }
 
   ${mq.mobile} {
-    height: 100dvh;
+    height: ${({ theme }) => theme.sizes.page};
     overflow: hidden auto;
     overflow-anchor: none;
-    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
+    padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
     padding-bottom: calc(${MOBILE_LOG_ROOM} + ${NOTICE} + env(safe-area-inset-bottom));
     scroll-padding-bottom: calc(${MOBILE_LOG_ROOM} + ${NOTICE});
   }
@@ -167,7 +167,7 @@ export const LoadingScreen = styled.p`
  */
 export const StealClampNotice = styled.div`
   position: fixed;
-  top: 0;
+  top: var(--header-height, 0px);
   left: 0;
   right: 0;
   z-index: 9998;

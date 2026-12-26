@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  createMixedManagedSeason,
   disableAnimations,
   resetAppState,
   startGameViaPlayBall,
@@ -21,7 +22,10 @@ test.describe("Visual", () => {
 
   test("Home screen screenshot", async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("home-screen")).toHaveScreenshot("home-screen.png", {
+    await expect(page.getByTestId("home-browse-leagues-button")).toBeVisible();
+    await page.getByTestId("home-art").evaluate((image: HTMLImageElement) => image.decode());
+    await expect(page).toHaveScreenshot("home-screen.png", {
+      fullPage: true,
       maxDiffPixelRatio: 0.05,
       mask: [page.getByTestId("home-version")],
     });
@@ -159,21 +163,30 @@ test.describe("Visual — Saves page", () => {
   );
 });
 
-// ─── Home page — League play teaser ──────────────────────────────────────────
-/**
- * Desktop-only snapshot that captures the "League play coming soon" teaser
- * that appears on the Home screen below the main menu.
- */
-test.describe("Visual — Home League teaser", { tag: "@desktop-only" }, () => {
-  test("home screen with league teaser (desktop)", async ({ page }) => {
+// An active league takes the place of the first league action, with its own progress.
+test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () => {
+  test("home keeps a long league name and its progress in view", async ({ page }) => {
     await resetAppState(page);
+    const name = "IntercontinentalCoastChampionshipLeague";
+    await createMixedManagedSeason(page, { name });
+    await page.getByTestId("header-home").click();
     await disableAnimations(page);
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("league-play-teaser")).toBeVisible();
-    await expect(page.getByTestId("home-screen")).toHaveScreenshot("home-league-teaser.png", {
+    await expect(page.getByTestId("home-continue-season-button")).toHaveAccessibleName(
+      new RegExp(name),
+    );
+    await expect(page.getByTestId("home-screen")).toContainText("Day 1 / 14");
+    await expect(page).toHaveScreenshot("home-league-teaser.png", {
+      fullPage: true,
       maxDiffPixelRatio: 0.05,
       mask: [page.getByTestId("home-version")],
     });
+    await page.setViewportSize({ width: 320, height: 568 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await page.getByTestId("home-continue-season-button").click();
+    await expect(page.getByTestId("season-home")).toContainText(name);
+    await expect(page.getByTestId("header-leagues")).toHaveAttribute("aria-current", "page");
   });
 });
 

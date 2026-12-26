@@ -232,9 +232,7 @@ test.describe("Home Screen", () => {
 test.describe("Studio link", () => {
   for (const recordingLine of [false, true]) {
     const nextTo = recordingLine ? "above the recording line" : "with nothing below it";
-    test(`has room for a finger, ${nextTo}, and is clear of the sound controls`, async ({
-      page,
-    }) => {
+    test(`has room for a finger, ${nextTo}, and is clear of its neighbors`, async ({ page }) => {
       if (recordingLine) {
         await page.addInitScript(() => {
           const reporter = Object.assign(() => {}, { answer: "no", setAnswer: () => {} });
@@ -262,25 +260,30 @@ test.describe("Studio link", () => {
 
           const text = studioLink.getBoundingClientRect();
           const area = getComputedStyle(studioLink, "::before");
-          const top = text.top + Number.parseFloat(area.top);
-          const bottom = text.bottom - Number.parseFloat(area.bottom);
+          const top = text.top + (Number.parseFloat(area.top) || 0);
+          const bottom = text.bottom - (Number.parseFloat(area.bottom) || 0);
           const center = text.left + text.width / 2;
-          const edge = (testId: string) =>
-            document.querySelector(`[data-testid="${testId}"]`)!.getBoundingClientRect();
+          const report = document
+            .querySelector('[data-testid="home-report-link"]')!
+            .getBoundingClientRect();
           return {
             tall: bottom - top,
             tapsLand: [top + 1, bottom - 1].every(
               (y) => document.elementFromPoint(center, y) === studioLink,
             ),
             bottom,
-            spaceAbove: top - edge("home-report-link").bottom,
-            spaceBelow: edge("app-volume-bar").top - bottom,
+            separate:
+              report.right <= text.left ||
+              text.right <= report.left ||
+              report.bottom <= top ||
+              bottom <= report.top,
+            spaceBelow: innerHeight - bottom,
           };
         });
         const size = `${width}x${height}`;
         expect(measured.tall, size).toBeGreaterThanOrEqual(43.5);
         expect(measured.tapsLand, size).toBe(true);
-        expect(measured.spaceAbove, size).toBeGreaterThanOrEqual(0);
+        expect(measured.separate, size).toBe(true);
         expect(measured.spaceBelow, size).toBeGreaterThan(0);
         if (recordingLine) {
           const below = await change.evaluate((button) => button.getBoundingClientRect().top);
@@ -292,15 +295,15 @@ test.describe("Studio link", () => {
   }
 });
 
-test.describe("Home page League teaser", () => {
+test.describe("Home league actions", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
 
-  test("Home page shows league teaser box", async ({ page }) => {
+  test("Start a League is the first league action", async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("league-play-teaser")).toBeVisible();
-    await expect(page.getByTestId("league-play-teaser")).toContainText(/league mode/i);
+    await expect(page.getByTestId("league-play-teaser")).toContainText(/start a league/i);
   });
 
   test("League teaser contains a Start a League button that navigates to /leagues", async ({

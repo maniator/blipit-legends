@@ -44,7 +44,15 @@ textarea {
 body {
   background: #061917;
   margin: 0;
-  padding: 40px 0;
+  padding: 0;
+}
+
+html:has(#update-button) {
+  --update-room: 60px;
+}
+
+html {
+  scroll-padding-top: var(--header-height, 0px);
 }
 
 @media (max-width: #{$bp-mobile}) {

@@ -1,33 +1,10 @@
+import { PageContainer } from "@shared/components/PageLayout/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export { BackBtn } from "@shared/components/PageLayout/styles";
 
-export const ScreenContainer = styled.main`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
-  );
-  gap: 0;
-  max-width: 680px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
-    );
-    /* On mobile body has overflow:hidden (game styles). Provide own scroll. */
-    height: 100dvh;
-    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-`;
+export const ScreenContainer = styled(PageContainer).attrs({ as: "main" })``;
 
 export const ScreenHeader = styled.div`
   display: flex;
@@ -194,19 +171,16 @@ export const EditorShell = styled.main`
   display: flex;
   flex-direction: column;
   max-width: 1240px;
-  height: 100dvh;
+  height: ${({ theme }) => theme.sizes.page};
   margin: 0 auto;
   width: 100%;
-  padding-bottom: calc(
-    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
-      env(safe-area-inset-bottom, 0px)
-  );
+  padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 
   ${mq.desktop} {
     height: auto;
-    min-height: 100dvh;
+    min-height: ${({ theme }) => theme.sizes.page};
     padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     overflow: visible;
   }

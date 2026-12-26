@@ -2782,6 +2782,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource/barlow-condensed@npm:^5.2.5":
+  version: 5.3.1
+  resolution: "@fontsource/barlow-condensed@npm:5.3.1"
+  checksum: 10c0/9df5f204d8b349cd4bccbc0820248f5bc6e44d0ec0700c7bc5dc0cb269e0b48e078552f7ee1b7298af780b8bd285e4b4df81b312d3a2d37cd8ae0469024b1323
+  languageName: node
+  linkType: hard
+
 "@gar/promise-retry@npm:^1.0.0":
   version: 1.0.2
   resolution: "@gar/promise-retry@npm:1.0.2"
@@ -5566,6 +5573,7 @@ __metadata:
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
+    "@fontsource/barlow-condensed": "npm:^5.2.5"
     "@playwright/test": "npm:1.58.2"
     "@posthog/core": "npm:^1.74.2"
     "@testing-library/dom": "npm:^10.4.0"

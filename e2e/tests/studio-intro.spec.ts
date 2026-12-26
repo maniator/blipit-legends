@@ -65,3 +65,36 @@ test.describe("Studio intro", () => {
     await expect(page.getByTestId("studio-intro")).toBeHidden();
   });
 });
+
+test(
+  "first visit through setup, resume and the first career record",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    // Keep the real intro and the teams generated on first launch.
+    await page.addInitScript(() => {
+      localStorage.setItem("speed", "0");
+      localStorage.setItem("announcementVolume", "0");
+    });
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Skip intro" }).click();
+    await page.getByTestId("home-new-game-button").click();
+    await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
+    await page.getByTestId("seed-input").fill("firstgame");
+    await page.getByTestId("play-ball-button").click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await page.getByTestId("back-to-home-button").click();
+    await page.getByTestId("home-resume-current-game-button").click();
+    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 75_000 });
+    await page.getByTestId("back-to-home-button").click();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await expect(page.getByTestId("home-resume-current-game-button")).toBeHidden();
+    await page.getByTestId("home-career-stats-button").click();
+    await expect(page.getByTestId("career-stats-batting-tab")).toBeVisible();
+    expect(problems).toEqual([]);
+  },
+);

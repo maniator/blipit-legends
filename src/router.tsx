@@ -81,6 +81,7 @@ function HomeRoute() {
       onResumeCurrent={ctx.hasActiveSession ? ctx.onResumeCurrent : undefined}
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
+      onStatsIntro={ctx.onCareerStats}
       onCareerStats={ctx.hasCareerStats ? ctx.onCareerStats : undefined}
       leagues={leagues}
       onContinueSeason={(id) => {

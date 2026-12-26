@@ -326,10 +326,7 @@ export const SaveBar = styled.div`
 
   ${mq.desktop} {
     position: sticky;
-    bottom: calc(
-      ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
-        env(safe-area-inset-bottom, 0px)
-    );
+    bottom: ${({ theme }) => theme.sizes.bottomRoom};
     margin-top: ${({ theme }) => theme.spacing.xl};
     padding: ${({ theme }) => theme.spacing.s10} 0;
   }

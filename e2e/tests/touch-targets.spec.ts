@@ -48,13 +48,16 @@ test.describe("touch target hit expansion", () => {
     await resetAppState(page);
   });
 
-  test("expands help and instructions close icon hit areas via ::before", async ({ page }) => {
+  test("Help has a full tap target and the instructions close icon expands via ::before", async ({
+    page,
+  }) => {
     await startGameViaPlayBall(page, { seed: "touch-target-help" });
 
     const helpButton = page.getByTestId("instructions-help-button");
-    await assertPseudoInsetAndEdgeProbe(page, helpButton, 3);
-
-    await helpButton.click();
+    const help = (await helpButton.boundingBox())!;
+    expect(help.width).toBeGreaterThanOrEqual(44);
+    expect(help.height).toBeGreaterThanOrEqual(44);
+    await helpButton.click({ position: { x: help.width - 2, y: help.height / 2 } });
     await expect(page.getByTestId("instructions-modal")).toBeVisible();
 
     const closeButton = page.getByTestId("instructions-close-button");

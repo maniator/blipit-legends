@@ -73,7 +73,7 @@ export const Picture = styled.div<{ $layout: Layout }>`
     display: block;
     grid-area: picture;
     position: ${({ $layout }) => ($layout === "players" ? "static" : "sticky")};
-    top: ${({ theme }) => theme.spacing.lg};
+    top: calc(var(--header-height, 0px) + ${({ theme }) => theme.spacing.lg});
     height: ${({ $layout }) =>
       $layout === "players" ? "280px" : "clamp(300px, 100dvh - 330px, 560px)"};
     max-height: none;

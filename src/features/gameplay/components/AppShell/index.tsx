@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
+import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
 import UpdateButton from "@shared/components/UpdateButton";
@@ -11,7 +12,8 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 import { getDb } from "@storage/db";
 import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@storage/types";
 
-import { AppVolumeBar } from "./styles";
+import Navigation from "./Navigation";
+import { AppVolumeBar, UpdateArea } from "./styles";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
 
@@ -60,6 +62,10 @@ const AppShell: React.FunctionComponent = () => {
   const isGameRoute = isGamePath(location.pathname);
 
   const volume = useVolumeControls();
+  const [panelOpen, setPanelOpen] = React.useState(false);
+  const [openSaves, saves] = React.useState<(() => void) | null>(null);
+  const [openHelp, help] = React.useState<(() => void) | null>(null);
+  const dialogs = React.useMemo(() => ({ saves, help }), []);
   // Pass alertVolume = 0 where a game is played to stop music (game has its own audio: fanfare, chimes, stretch).
   useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
 
@@ -212,20 +218,34 @@ const AppShell: React.FunctionComponent = () => {
 
   return (
     <>
-      <Outlet context={outletContext} />
-      {!isGameRoute && (
-        <AppVolumeBar data-testid="app-volume-bar">
-          <VolumeControls
-            announcementVolume={volume.announcementVolume}
-            alertVolume={volume.alertVolume}
-            onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
-            onAlertVolumeChange={volume.handleAlertVolumeChange}
-            onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
-            onToggleAlertMute={volume.handleToggleAlertMute}
-          />
-          {/* The home screen has it beside the version number. */}
-          {location.pathname !== "/" && <UpdateButton />}
-        </AppVolumeBar>
+      <Navigation
+        actions={outletContext}
+        openHelp={openHelp}
+        openSaves={openSaves}
+        onPanelChange={setPanelOpen}
+        settings={
+          <AppVolumeBar data-testid="app-volume-bar">
+            <VolumeControls
+              showLabels
+              announcementVolume={volume.announcementVolume}
+              alertVolume={volume.alertVolume}
+              onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
+              onAlertVolumeChange={volume.handleAlertVolumeChange}
+              onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
+              onToggleAlertMute={volume.handleToggleAlertMute}
+            />
+          </AppVolumeBar>
+        }
+      />
+      <GameHeaderActions.Provider value={dialogs}>
+        <HeaderPanelOpen.Provider value={panelOpen}>
+          <Outlet context={outletContext} />
+        </HeaderPanelOpen.Provider>
+      </GameHeaderActions.Provider>
+      {!isGameRoute && location.pathname !== "/" && (
+        <UpdateArea>
+          <UpdateButton />
+        </UpdateArea>
       )}
     </>
   );

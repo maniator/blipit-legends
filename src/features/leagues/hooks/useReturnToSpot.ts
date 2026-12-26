@@ -58,7 +58,8 @@ export const useReturnToSpot = (shownItems: number) => {
     forgetSpot(key);
     const lowestTop =
       window.innerHeight - parseInt(sizes.bottomBar, 10) - element.getBoundingClientRect().height;
-    const top = Math.max(0, Math.min(spot.top, lowestTop));
+    const header = document.documentElement.style.getPropertyValue("--header-height");
+    const top = Math.max(parseFloat(header) || 0, Math.min(spot.top, lowestTop));
     const distance = () => element.getBoundingClientRect().top - top;
     // On phones the page itself scrolls, on wider screens the window does.
     pageRef.current?.scrollBy(0, distance());

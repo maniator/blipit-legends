@@ -250,7 +250,7 @@ test.describe("League QA — abandon season", () => {
       await page.getByRole("button", { name: "Back to season" }).click();
       await page.getByRole("button", { name: "Back to home" }).click();
 
-      await page.getByRole("button", { name: "View Leagues" }).click();
+      await page.getByTestId("home-leagues-button").click();
       await page.getByRole("link", { name: "Continue Coast League" }).click();
       await expect(page.getByTestId("season-home")).toContainText("Coast League");
       await page.getByRole("button", { name: "Back to leagues" }).click();
