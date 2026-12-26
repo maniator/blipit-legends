@@ -78,6 +78,7 @@ test.describe("Manager Mode", () => {
   const COVERS: [name: string, opener: RegExp][] = [
     ["Decision Tuning", /Decision Tuning/],
     ["the help page", /How to play/],
+    ["the navigation menu", /^More pages and settings$/],
   ];
   for (const [name, opener] of COVERS) {
     test(`a waiting decision is not skipped behind ${name} on a phone`, async ({ page }) => {

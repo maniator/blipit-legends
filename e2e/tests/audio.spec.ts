@@ -10,37 +10,49 @@
  *    AudioContext.state is already "running" on load.  We therefore cannot
  *    reproduce the "suspended until gesture" path here, but we CAN verify that:
  *      a) AudioContext is constructed and resume() is called on mount, and
- *      b) the volume-bar UI is present/absent on the correct routes.
+ *      b) audio controls are available in the shell and live during play.
  *  - Audio-initialization tests are scoped to the desktop project — audio
  *    behavior is viewport-independent and running on all 7 projects would
  *    add unnecessary CI time.
  */
 import { expect, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { openHeaderSettings, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
-// ---------------------------------------------------------------------------
-// Volume bar route visibility
-// ---------------------------------------------------------------------------
-
-test.describe("Volume bar visibility", () => {
-  test("volume bar is visible on the home screen", async ({ page }) => {
-    await resetAppState(page);
-    await expect(page.getByTestId("app-volume-bar")).toBeVisible();
+test.describe("Sound settings", () => {
+  test("settings on home control both channels and survive a reload", async ({ page }) => {
+    // resetAppState mutes announcements on every navigation. Here both values must persist.
+    await page.goto("/");
+    const panel = await openHeaderSettings(page);
+    const music = panel.getByLabel("Music volume");
+    const speech = panel.getByLabel("Announcement volume");
+    await music.fill("0.4");
+    await speech.fill("0.65");
+    await page.getByTestId("header-close").click();
+    await expect(panel).toBeHidden();
+    await page.reload();
+    await openHeaderSettings(page);
+    await expect(music).toHaveValue("0.4");
+    await expect(speech).toHaveValue("0.65");
   });
 
-  test("volume bar is hidden during gameplay", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "audiogame1" });
-    await expect(page.getByTestId("app-volume-bar")).not.toBeVisible();
-  });
-
-  test("volume bar reappears after navigating back to home from game", async ({ page }) => {
+  test("entering a game and returning home keeps one set of live volume controls", async ({
+    page,
+  }) => {
     await startGameViaPlayBall(page, { seed: "audiohome1" });
-    await expect(page.getByTestId("app-volume-bar")).not.toBeVisible();
-
+    await expect(page.getByLabel("Music volume")).toHaveCount(1);
+    await page.getByLabel("Music volume").fill("0.35");
+    const inGame = await openHeaderSettings(page);
+    await expect(inGame.getByLabel("Music volume")).toHaveValue("0.35");
+    await expect(page.getByLabel("Music volume")).toHaveCount(1);
+    await inGame.getByLabel("Music volume").fill("0.6");
+    await page.getByTestId("header-close").click();
+    await expect(page.getByLabel("Music volume")).toHaveValue("0.6");
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("app-volume-bar")).toBeVisible();
+    const panel = await openHeaderSettings(page);
+    await expect(panel.getByLabel("Music volume")).toHaveValue("0.6");
+    await expect(page.getByLabel("Music volume")).toHaveCount(1);
   });
 });
 
@@ -87,6 +99,7 @@ test.describe("Audio initialization", { tag: "@desktop-only" }, () => {
 
     await resetAppState(page);
 
+    await openHeaderSettings(page);
     // Mute music
     const muteBtn = page.getByRole("button", { name: "Mute music" });
     await expect(muteBtn).toBeVisible();

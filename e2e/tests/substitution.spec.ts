@@ -116,7 +116,8 @@ test.describe("Manager Substitution Panel", () => {
         const main = document.querySelector("main")!;
         if (getComputedStyle(main).overflowY === "auto") {
           main.scrollTop = 0;
-          main.scrollTop += el.getBoundingClientRect().top - 8;
+          // Scroll to the top of the playing area, below the persistent header.
+          main.scrollTop += el.getBoundingClientRect().top - main.getBoundingClientRect().top - 8;
         }
         const { x, y, width, height } = el.getBoundingClientRect();
         const top = document.elementFromPoint(x + width / 2, y + height / 2);

@@ -223,7 +223,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
         <BackBtn
           type="button"
           onClick={() => navigate(`/leagues/${seasonId}`)}
-          aria-label="Back to season"
+          aria-label={`Back to season · ${season.name}`}
         >
           ← {season.name}
         </BackBtn>

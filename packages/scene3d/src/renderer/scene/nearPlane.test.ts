@@ -5,7 +5,7 @@ import { nearPlaneOf } from "./nearPlane";
 /** Metres between two depths that the 24 bits kept for each point can tell apart, that far away. */
 const smallestStep = (metres: number, near: number): number => metres ** 2 / (near * 2 ** 24);
 
-/** Naftali, 2026-12-22, saw black specks of hair all over a helmet. */
+/** Gumlark, 2026-12-22, saw black specks of hair all over a helmet. */
 it.each([10, 40, 80, 150])("tells hair from the helmet over it from %d metres away", (metres) => {
   const near = nearPlaneOf({ seated: false, free: false, metres });
   // A slanted surface needs several steps between the two, which are 3 mm apart.

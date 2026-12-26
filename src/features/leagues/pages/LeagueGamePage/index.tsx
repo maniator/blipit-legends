@@ -8,6 +8,7 @@ import type { GamePlace } from "@feat/gameplay/context/gamePlace";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
 import {
   loadLeagueGame,
@@ -16,6 +17,7 @@ import {
 } from "@feat/leagues/utils/leagueGame";
 import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
+import { leagueSchedulePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { useLocation, useNavigate, useOutletContext, useParams } from "react-router";
 
@@ -37,7 +39,7 @@ type View =
   | { name: "notice"; game: LeagueGame; starters?: StarterChoice[] }
   | { name: "failed"; seasonId: string | null }
   /** Without a setup, `Game` continues the league game that was left. */
-  | { name: "playing"; seasonId: string; setup: ExhibitionGameSetup | null };
+  | { name: "playing"; seasonId: string; day: number; setup: ExhibitionGameSetup | null };
 
 const doNothing = () => {};
 
@@ -65,6 +67,9 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
     let seasonId: string | null = null;
     const open = async (): Promise<View> => {
       const db = await getDb();
+      // A reload can land between storing the final pitch and updating the standings.
+      await countFinishedLeagueGames(db, seasonGameId);
+      if (cancelled) return { name: "loading" };
       const game = await loadLeagueGame(db, seasonGameId);
       if (game.status === "unknown") return { name: "notice", game };
       seasonId = game.seasonId;
@@ -81,11 +86,11 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       if (choice !== null) {
         const managedTeam = choice === "manage" ? game.playersSide : null;
         const setup = await setUpLeagueGame(db, seasonGameId, { managedTeam, starterId });
-        return { name: "playing", seasonId, setup };
+        return { name: "playing", seasonId, day: game.day, setup };
       }
       // Asked last, so that a page that was left meanwhile changes nothing.
       if (!cancelled && continueLeagueGame(seasonGameId, game.playersSide)) {
-        return { name: "playing", seasonId, setup: null };
+        return { name: "playing", seasonId, day: game.day, setup: null };
       }
       return { name: "notice", game };
     };
@@ -138,7 +143,11 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
   }
 
   const leave = () =>
-    navigate(`/leagues/${view.seasonId}${leadsTo === "schedule" ? "/schedule" : ""}`);
+    navigate(
+      leadsTo === "schedule"
+        ? leagueSchedulePath(view.seasonId, view.day)
+        : `/leagues/${view.seasonId}`,
+    );
   return (
     <GamePlaceProvider value={place}>
       <GamePageWrapper>

@@ -352,6 +352,20 @@ describe("LeagueSetupWizard, the team to manage", () => {
 });
 
 describe("LeagueSetupWizard, the season's length", () => {
+  it("tracks the chosen format and can go back without clearing it", async () => {
+    openWizard(1, { teamMode: "allAutogen", selectedTeamIds: [], managedTeam: null });
+    const progress = await screen.findByRole("list", { name: /step 1 of 4, Format/ });
+    expect(within(progress).queryByText("Divisions")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "16 teams" }));
+    expect(progress).toHaveAccessibleName(/step 1 of 5/);
+    expect(within(progress).getByText("Divisions")).toBeVisible();
+    fireEvent.click(screen.getByTestId("wizard-next-button"));
+    fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(within(progress).getByText("Seed")).toHaveAttribute("aria-current", "step");
+    fireEvent.click(within(progress).getByRole("button", { name: "Format" }));
+    expect(screen.getByRole("radio", { name: "16 teams" })).toBeChecked();
+  });
+
   it("creates a season of the chosen length, and says so on the way", async () => {
     openWizard(1, {
       teamMode: "allAutogen",

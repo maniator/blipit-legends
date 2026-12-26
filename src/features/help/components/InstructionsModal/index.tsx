@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useHeaderAction } from "@feat/gameplay/context/headerActions";
 import { HELP_CLOSE_MESSAGE, HELP_FRAME_NAME, HELP_HOME } from "@feat/help/helpAddress";
 import Icon from "@shared/components/Icon";
 
@@ -29,6 +30,7 @@ const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChang
     ref.current?.showModal();
     onOpenChange?.(true);
   };
+  const inHeader = useHeaderAction("help", open);
   const close = () => ref.current?.close();
 
   React.useEffect(() => {
@@ -55,9 +57,11 @@ const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChang
 
   return (
     <>
-      <HelpButton onClick={open} aria-label="How to play" data-testid="instructions-help-button">
-        <Icon name="help" size={20} />
-      </HelpButton>
+      {!inHeader && (
+        <HelpButton onClick={open} aria-label="How to play" data-testid="instructions-help-button">
+          <Icon name="help" size={20} />
+        </HelpButton>
+      )}
 
       <Dialog
         ref={ref}

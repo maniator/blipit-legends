@@ -92,7 +92,7 @@ it("can tell what every runner did with an out, whoever he is", () => {
   expect(TAG_UP_REACTION.some((line) => library.find("color", line) !== null)).toBe(true);
 });
 
-/** Naftali, 2026-12-23: "sounds cut off", and "Sounded like a bad robot". */
+/** Gumlark, 2026-12-23: "sounds cut off", and "Sounded like a bad robot". */
 it("leaves out two bad takes until they are recorded again, and still calls those plays", () => {
   const files = readdirSync(FOLDER);
   for (const take of ["d9fc8efaa4f8.mp3", "12b17b3274ac.mp3"]) {

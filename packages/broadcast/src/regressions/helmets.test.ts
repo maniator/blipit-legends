@@ -8,7 +8,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { battingSide, helmetOf } from "../timeline/cast";
 import { filmGame } from "./games.testHelper";
 
-/** Naftali, 2026-12-22: "need to fix left helmet, no? The ear guard on the wrong side". */
+/** Gumlark, 2026-12-22: "need to fix left helmet, no? The ear guard on the wrong side". */
 
 const SEEN = ["batter", "on_deck", "runner", "exit", "relief"] as const;
 type Seen = (typeof SEEN)[number];

@@ -23,7 +23,7 @@ When GitHub Copilot is performing a **pull-request code review** on this reposit
 - Prefer a few high-signal findings over many trivial comments.
 - Do not claim that a BMAD skill was invoked unless runtime logs explicitly show skill execution.
 - For RxDB, save/load, export/import, league state, player/team identity, or schema changes: explicitly check migration strategy, backward compatibility, reset behavior, and test coverage.
-- For UI changes: explicitly check accessibility (WCAG AA) and mobile/responsive behavior.
+- For every UI review, apply the [accessibility checklist](../docs/e2e-testing.md#accessibility-review). Check WCAG 2.2 A and AA coverage, keyboard and focus behavior, and first-time and returning players on desktop and mobile. Flag missing evidence and distinguish manual observations from automated results.
 - If no meaningful issue exists in a lane, skip that lane — no filler comments.
 
 > **Note:** Native GitHub PR review uses instruction emulation only. Real BMAD skill execution requires a skill-capable surface (Copilot CLI or Copilot cloud agent). See `docs/copilot-bmad-review.md`.

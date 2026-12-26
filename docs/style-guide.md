@@ -40,6 +40,12 @@ The look comes from the logo: a cap over a handlebar mustache with baseball stit
 - **App icons and link picture:** drawn from the SVG files in `scripts/brand/` by `yarn brand:icons`. Rename a file when its picture changes. Installed apps keep the old icon until its address changes.
 - **Colors:** mustard (`accentPrimary`) for what matters most, tomato (`btnActionBg`) for the few buttons that need to shout, deep teal for every surface, cream for body text and light teal for links. Team colors are the teams' own.
 
+### Name stamp and header
+
+Use [the BlipIt identity guide](identity.md) for the symbol, horizontal header and large title. Both stamps show the original serif outlines from the logo. The interface uses Inter, with Barlow Condensed 700 for short page and shortcut headings.
+
+The app shell supplies one header across routes. Settings contains the two live audio channels. The panel expands in the layout. Use `theme.sizes.page` for the remaining height and `theme.sizes.bottomRoom` for the safe area and update notice. Short landscape TV keeps the picture first. The separate help site has its own return control.
+
 ### Icons
 
 Use `Icon` from `@shared/components/Icon`. Never use an emoji as an icon: each phone draws its own.
@@ -54,6 +60,9 @@ Use `Icon` from `@shared/components/Icon`. Never use an emoji as an icon: each p
 
 From `@shared/utils/mediaQueries`:
 
+- `mq.phone` — below 560px, with two essential actions and More
+- `mq.narrowHero` — stacked artwork and actions through 680px, except short landscape from 560px up
+- `mq.forcedColors` — restore the readable HTML name when the system replaces the colors
 - `mq.mobile` — `max-width: 768px`
 - `mq.tablet` — `769px` to `1023px`
 - `mq.desktop` — `min-width: 1024px`
@@ -152,11 +161,12 @@ Only on the back of a player's card (`CareerCard`), dark on cream. Each text col
 
 ### Fonts
 
-| Token               | Purpose                |
-| ------------------- | ---------------------- |
-| `theme.fonts.sans`  | Primary UI typeface    |
-| `theme.fonts.mono`  | Numeric/stat alignment |
-| `theme.fonts.score` | Line-score display     |
+| Token                 | Purpose                        |
+| --------------------- | ------------------------------ |
+| `theme.fonts.heading` | Section headings and shortcuts |
+| `theme.fonts.sans`    | Primary UI typeface            |
+| `theme.fonts.mono`    | Numeric/stat alignment         |
+| `theme.fonts.score`   | Line-score display             |
 
 ### Font sizes
 
@@ -211,7 +221,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - Secondary/quiet: use tokenized border/background from component style files.
 - Danger actions: use `theme.colors.dangerText` + `theme.colors.borderDanger`.
 - Focus state: use tokenized focus outlines (typically `accentPrimary`).
-- `UpdateButton` stands for a new version that waits while its notice is closed. It always shows the word "Update", at least 44px high: beside the version number on the home screen, in the bottom bar on other pages, and in the game's controls.
+- `UpdateButton` stands for a new version that waits while its notice is closed. It always shows the word "Update", at least 44px high: beside the version number on the home screen, in the lower corner on other pages, and in the game's controls.
 
 ### Bars at the bottom
 

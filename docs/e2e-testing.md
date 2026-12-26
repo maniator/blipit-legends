@@ -125,6 +125,16 @@ All stable test selectors added to the app:
 
 **Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 
+### Accessibility review
+
+For every UI review, record the changes tested, what passed, any defects and what remains unverified. Use the PR's Testing section. For a change without user interface impact, state that briefly if it helps the reviewer.
+
+- In the repository Playwright container, run `yarn build` and `yarn playwright test e2e/tests/header-accessibility.spec.ts e2e/tests/global-header.spec.ts e2e/tests/visual/global-header.visual.spec.ts --project=desktop`. Run the corresponding mobile touch tests and the suites for the affected pages. Extend coverage for new states. The desktop project includes explicit phone widths for the axe scans.
+- Run axe for WCAG 2.2 A and AA on the changed views. Resolve violations or document a specific remaining issue. Check visible text against accessible names, including the brand. Inspect contrast over images manually.
+- Tab through controls in both directions. Check visible focus, logical order, Enter, Space, arrow keys where appropriate, Escape, and the destination of focus after dismissing, navigating, deleting or advancing. Verify landmarks, headings, form errors and status announcements. Document which screen readers were actually used.
+- Check reflow at 320 CSS pixels, 200% zoom, reduced motion, safe areas and 44px touch targets. Check the scoreboard, broadcast controls and pending decisions when navigation is open and closed.
+- Inspect the full viewport on phone and desktop for a first visit, an empty library, a returning player with saved games or leagues, and long names. Include the header and outer margins when reviewing page captures. Keep a component crop for checks specific to a control.
+
 ### Visual snapshots
 
 Committed baseline PNGs live beside the visual specs in `e2e/tests/visual/*.spec.ts-snapshots/`, named `<screen>-<project>-linux.png`. These baselines are rendered inside the `mcr.microsoft.com/playwright:v1.58.2-noble` container (the same image used by `playwright-e2e.yml`), so they must **always** be regenerated inside that same container to guarantee pixel-identical rendering.

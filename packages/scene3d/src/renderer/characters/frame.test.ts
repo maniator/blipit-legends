@@ -113,7 +113,7 @@ describe("a ballplayer's frame", () => {
     }
   });
 
-  /** Naftali, 2026-12-24: "Hat brim is looking disconnected on players again..." */
+  /** Gumlark, 2026-12-24: "Hat brim is looking disconnected on players again..." */
   it("has the cap's bill start inside the crown all the way round, without a gap", () => {
     /** Metres between the back of the bill and the crown at its widest gap, in front of the ears. */
     const gapOf = (level: "near" | "mid", forward = 0): number => {

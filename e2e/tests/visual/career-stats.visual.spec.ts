@@ -26,6 +26,17 @@ import {
  * `yarn test:e2e:update-snapshots` locally.
  */
 
+// Capture the full route, preserving the selected tab on screens with an internal scroller.
+async function expectCareerPage(page: Page, name: string) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByTestId("global-header")).toBeInViewport({ ratio: 1 });
+  await expect(page).toHaveScreenshot(name, {
+    fullPage: true,
+    maxDiffPixelRatio: 0.05,
+    timeout: 20_000,
+  });
+}
+
 // ── Empty states ────────────────────────────────────────────────────────────
 
 test.describe("Visual — empty states", () => {
@@ -37,19 +48,15 @@ test.describe("Visual — empty states", () => {
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
     await disableAnimations(page);
-    await expect(page.getByTestId("career-stats-page")).toHaveScreenshot("career-stats-empty.png", {
-      maxDiffPixelRatio: 0.05,
-    });
+    await expect(page.getByTestId("career-stats-no-teams")).toBeVisible();
+    await expectCareerPage(page, "career-stats-empty.png");
   });
 
   test("Player Career page — empty state", async ({ page }) => {
     await page.goto("/stats/unknown_team/players/smoke_test_player");
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
     await disableAnimations(page);
-    await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
-      "player-career-empty.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "player-career-empty.png");
   });
 });
 
@@ -133,10 +140,7 @@ test.describe("Visual — seeded history data", () => {
     await page.getByTestId("career-stats-batting-tab").click();
     // Use exact role to target the table-row PlayerLink, not the HR/RBI leader cards.
     await expect(playerRowButton(page, "J. Slugger")).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
-      "career-stats-batting-data.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "career-stats-batting-data.png");
   });
 
   test("Career Stats page — pitching tab with ERA/WHIP/SV/HLD columns", async ({ page }) => {
@@ -144,10 +148,7 @@ test.describe("Visual — seeded history data", () => {
     await page.getByTestId("career-stats-pitching-tab").click();
     // A. Ace is both the K leader card and in the pitching table; use exact role to target table row.
     await expect(playerRowButton(page, "A. Ace")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
-      "career-stats-pitching-data.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "career-stats-pitching-data.png");
   });
 
   test("Player Career page — batting log for seeded player", async ({ page }) => {
@@ -158,10 +159,7 @@ test.describe("Visual — seeded history data", () => {
     // Use a generous timeout for the card on slower mobile WebKit viewports.
     await expect(page.getByRole("table", { name: /by season/ })).toBeVisible({ timeout: 10_000 });
     await disableAnimations(page);
-    await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
-      "player-career-batting-data.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "player-career-batting-data.png");
   });
 
   test("Player Career page — pitching log for C. Closer (SV=1)", async ({ page }) => {
@@ -171,10 +169,7 @@ test.describe("Visual — seeded history data", () => {
     // Use a generous timeout for the card on slower mobile WebKit viewports.
     await expect(page.getByRole("table", { name: /by season/ })).toBeVisible({ timeout: 10_000 });
     await disableAnimations(page);
-    await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
-      "player-career-pitching-data.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "player-career-pitching-data.png");
   });
 });
 
@@ -233,10 +228,7 @@ test.describe("Visual — Team Summary and Leaders", () => {
     await page.getByTestId("career-stats-batting-tab").click();
     // J. Qualify is in all three batting leader cards AND the batting table; use exact role to target table row.
     await expect(playerRowButton(page, "J. Qualify")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
-      "career-stats-team-summary-batting.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "career-stats-team-summary-batting.png");
   });
 
   test("Career Stats — Team Summary + leaders pitching tab", async ({ page }) => {
@@ -245,10 +237,7 @@ test.describe("Visual — Team Summary and Leaders", () => {
     // A. Starter appears in both ERA and K leader cards AND the pitching table.
     // Use exact role to target the table-row PlayerLink button only.
     await expect(playerRowButton(page, "A. Starter")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("career-stats-page")).toHaveScreenshot(
-      "career-stats-team-summary-pitching.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "career-stats-team-summary-pitching.png");
   });
 });
 
@@ -270,10 +259,7 @@ test.describe("Visual — Role-aware Player Career tabs", () => {
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("J. Qualify")).toBeVisible({ timeout: 10_000 });
     await disableAnimations(page);
-    await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
-      "player-career-batter-only.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "player-career-batter-only.png");
   });
 
   test("Player Career page — pitcher-only (no Batting tab)", async ({ page }) => {
@@ -282,9 +268,6 @@ test.describe("Visual — Role-aware Player Career tabs", () => {
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("A. Starter")).toBeVisible({ timeout: 10_000 });
     await disableAnimations(page);
-    await expect(page.getByTestId("player-career-page")).toHaveScreenshot(
-      "player-career-pitcher-only.png",
-      { maxDiffPixelRatio: 0.05 },
-    );
+    await expectCareerPage(page, "player-career-pitcher-only.png");
   });
 });

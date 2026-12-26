@@ -1,5 +1,6 @@
 import "./watchErrors";
 import "@fontsource-variable/inter";
+import "@fontsource/barlow-condensed/latin-700.css";
 import "./index.scss";
 
 import * as React from "react";

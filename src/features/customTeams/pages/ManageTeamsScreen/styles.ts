@@ -1,39 +1,17 @@
+import { PageContainer } from "@shared/components/PageLayout/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export { BackBtn } from "@shared/components/PageLayout/styles";
 
-export const ScreenContainer = styled.main`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
-  );
-  gap: 0;
-  max-width: 680px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
-    );
-    /* On mobile body has overflow:hidden (game styles). Provide own scroll. */
-    height: 100dvh;
-    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-`;
+export const ScreenContainer = styled(PageContainer).attrs({ as: "main" })``;
 
 export const ScreenHeader = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.xxl};
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  justify-content: space-between;
 `;
 
 export const ScreenTitle = styled.h1`
@@ -51,38 +29,85 @@ export const ScreenTitle = styled.h1`
 `;
 
 export const InfoBanner = styled.p`
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  background: ${({ theme }) => theme.colors.bgSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.s14};
-  font-size: ${({ theme }) => theme.fontSizes.base};
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  line-height: 1.45;
   margin: 0 0 ${({ theme }) => theme.spacing.lg};
 `;
 
 export const CreateBtn = styled.button`
-  background: ${({ theme }) => theme.colors.btnPrimaryBg};
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  border: 1px solid ${({ theme }) => theme.colors.borderAccent};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.s6};
+  background: ${({ theme }) => theme.colors.accentPrimary};
+  color: ${({ theme }) => theme.colors.btnPrimaryText};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   min-height: ${({ theme }) => theme.sizes.btnLg};
-  align-self: center;
-  width: min(100%, 340px);
-  margin-top: ${({ theme }) => theme.spacing.sm};
-  margin-bottom: ${({ theme }) => theme.spacing.xl};
-
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.subLg};
+  font-weight: 700;
+  border-radius: ${({ theme }) => theme.radii.lg};
+  cursor: pointer;
   &:hover {
-    background: ${({ theme }) => theme.colors.btnPrimaryBgHover};
+    background: ${({ theme }) => theme.colors.accentBright};
   }
-
   &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline: 2px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: 2px;
+  }
+`;
+
+export const TeamSearch = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.md};
+  align-items: center;
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  span {
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    background: ${({ theme }) => theme.colors.bgInputSm};
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.lg};
+    padding-inline: ${({ theme }) => theme.spacing.md};
+    font: inherit;
+    color: ${({ theme }) => theme.colors.textDialog};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    &::placeholder {
+      color: ${({ theme }) => theme.colors.textMuted};
+    }
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.accentBright};
+      outline-offset: 2px;
+    }
+  }
+`;
+export const TeamPages = styled.nav`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    color: ${({ theme }) => theme.colors.textLink};
+    font: inherit;
+    &:disabled {
+      color: ${({ theme }) => theme.colors.textHint};
+      cursor: default;
+    }
+    &:hover:enabled {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.accentBright};
+    }
   }
 `;
 
@@ -90,23 +115,23 @@ export const TeamList = styled.ul`
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
   gap: ${({ theme }) => theme.spacing.s10};
 `;
 
-export const TeamListItemCard = styled.li`
+export const TeamListItemCard = styled.li<{ $stripe: string }>`
   background: ${({ theme }) => theme.colors.bgSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.card};
-  padding: ${({ theme }) => theme.spacing.s14} ${({ theme }) => theme.spacing.lg};
+  border: 1px solid ${({ theme }) => theme.colors.borderCard};
+  border-left: 4px solid ${({ $stripe }) => $stripe};
+  border-radius: ${({ theme }) => theme.radii.xl};
+  padding: ${({ theme }) => theme.spacing.md};
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
-
   ${mq.mobile} {
     flex-wrap: wrap;
+    gap: ${({ theme }) => theme.spacing.sm};
   }
 `;
 
@@ -121,6 +146,7 @@ export const TeamInfo = styled.div`
 `;
 
 export const TeamName = styled.div`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.bodyLg};
   font-weight: 600;
@@ -150,6 +176,14 @@ export const ShortRow = styled.div`
 `;
 
 export const TeamActions = styled.div`
+  ${mq.mobile} {
+    width: 100%;
+    button {
+      flex: 1;
+      padding-inline: ${({ theme }) => theme.spacing.xs};
+      white-space: nowrap;
+    }
+  }
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
   flex-shrink: 0;
@@ -166,7 +200,7 @@ export const ActionBtn = styled.button<{ $danger?: boolean }>`
   font-size: ${({ theme }) => theme.fontSizes.label};
   font-family: inherit;
   cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.inputMd};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:hover {
     background: ${({ $danger, theme }) =>
@@ -194,19 +228,16 @@ export const EditorShell = styled.main`
   display: flex;
   flex-direction: column;
   max-width: 1240px;
-  height: 100dvh;
+  height: ${({ theme }) => theme.sizes.page};
   margin: 0 auto;
   width: 100%;
-  padding-bottom: calc(
-    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
-      env(safe-area-inset-bottom, 0px)
-  );
+  padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 
   ${mq.desktop} {
     height: auto;
-    min-height: 100dvh;
+    min-height: ${({ theme }) => theme.sizes.page};
     padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     overflow: visible;
   }

@@ -83,7 +83,7 @@ Notes:
 - Demo teams (Lakewood Legends, Riverside Rockets) are seeded automatically — no setup required before clicking New Game
 - Audio controls bar is visible at the bottom of the screen
 - "League play coming soon" roadmap notice is clearly styled as secondary
-- "Created by naftali.dev" credit link is present
+- "Created by Gumlark" credit link is present
 - On desktop 1280×720 the full page scrolls (doc height ~1029px vs 720px viewport); Contact button bottom is at 727px — just 7px past the fold
 
 ![Home screen desktop](qa-report-production-2026-03-12-v2-assets/home-screen-desktop.png)

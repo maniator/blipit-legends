@@ -1,326 +1,254 @@
+import { frame } from "@shared/components/AppHeader/styles";
 import { mq } from "@shared/utils/mediaQueries";
-import type * as React from "react";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
-export const HomeContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxxl} ${({ theme }) => theme.spacing.xxl}
-    calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomRoom});
+export const HomeContainer = styled.main`
+  ${frame}
+  display:grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: ${({ theme }) => theme.spacing.lg};
-
-  /* Compact layout for short non-mobile viewports (e.g. 1280×720) so more
-     of the menu shows above the fixed audio bar. */
-  ${mq.shortNotMobile} {
-    padding-top: ${({ theme }) => theme.spacing.xs};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomRoom}
-    );
-    gap: ${({ theme }) => theme.spacing.md};
+  padding-block: ${({ theme }) => theme.spacing.xxxl}
+    calc(${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom});
+  :is(button, a):focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentBright};
+    outline-offset: 2px;
   }
-
+  ${mq.phoneLandscape} {
+    padding-top: ${({ theme }) => theme.spacing.md};
+  }
   ${mq.mobile} {
-    justify-content: flex-start;
-    max-height: 100dvh;
     overflow-y: auto;
+    height: ${({ theme }) => theme.sizes.page};
     scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
-    -webkit-overflow-scrolling: touch;
-    gap: ${({ theme }) => theme.spacing.md};
-
-    > * {
-      flex-shrink: 0;
-    }
-  }
-`;
-
-export const HomeLogo = styled.h1`
-  width: ${({ theme }) => theme.sizes.logoMd};
-  margin: 0;
-
-  img {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-
-  ${mq.shortNotMobile} {
-    width: ${({ theme }) => theme.sizes.logoSm};
-  }
-
-  ${mq.mobile} {
-    /* Smaller on a short phone, so the whole menu still fits. */
-    width: min(${({ theme }) => theme.sizes.logoXs}, 21dvh);
-  }
-`;
-
-export const HomeSubtitle = styled.p`
-  color: ${({ theme }) => theme.colors.textSubdued};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  margin: 0;
-  text-align: center;
-`;
-
-export const MenuGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.s14};
-  width: min(100%, 300px);
-  margin-top: ${({ theme }) => theme.spacing.lg};
-
-  ${mq.shortNotMobile} {
-    margin-top: ${({ theme }) => theme.spacing.sm};
-  }
-
-  ${mq.mobile} {
-    margin-top: 0;
+    padding-top: ${({ theme }) => theme.spacing.s14};
     gap: ${({ theme }) => theme.spacing.s10};
   }
 `;
 
-export const PrimaryBtn = styled.button`
-  background: ${({ theme }) => theme.colors.btnPrimaryBg};
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  border: 1px solid ${({ theme }) => theme.colors.borderAccent};
-  border-radius: ${({ theme }) => theme.radii.md};
-  padding: ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.bodyXl};
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.btnXxl};
-  text-align: center;
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.btnPrimaryBgHover};
+export const Artwork = styled.picture`
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 70% center;
+    filter: contrast(1.08) saturate(1.15);
   }
-
-  &:active {
-    background: ${({ theme }) => theme.colors.btnPrimaryBgActive};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
+  ${mq.narrowHero} {
+    height: 56%;
+    img {
+      object-position: center 26%;
+    }
   }
 `;
 
-export const SecondaryBtn = styled.button`
-  background: transparent;
-  color: ${({ theme }) => theme.colors.textLink};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.md};
-  padding: ${({ theme }) => theme.spacing.s14} ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  font-family: inherit;
-  cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.btnXl};
-  text-align: center;
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.bgSurface};
-    border-color: ${({ theme }) => theme.colors.textSecondaryLink};
-    color: ${({ theme }) => theme.colors.textBody};
+export const Actions = styled.div`
+  display: flex;
+  > div {
+    min-width: 0;
+    max-width: 100%;
   }
-
-  &:active {
-    background: ${({ theme }) => theme.colors.bgGameDeep};
+  gap: ${({ theme }) => theme.spacing.md};
+  margin-top: ${({ theme }) => theme.spacing.xxxl};
+  ${mq.tablet} {
+    flex-direction: column;
+    max-width: 260px;
   }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
+  ${mq.mobile} {
+    flex-direction: column;
+    max-width: 240px;
+    gap: ${({ theme }) => theme.spacing.sm};
   }
-`;
-
-const SecondaryQuietBtn = styled(SecondaryBtn)`
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  border-color: ${({ theme }) => theme.colors.borderPanel};
-  background: ${({ theme }) => theme.colors.bgSubtle};
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.bgSurface};
-    border-color: ${({ theme }) => theme.colors.borderForm};
-    color: ${({ theme }) => theme.colors.textLink};
+  ${mq.phoneLandscape} {
+    margin-top: ${({ theme }) => theme.spacing.md};
+    gap: ${({ theme }) => theme.spacing.sm};
   }
-
-  &:active {
-    background: ${({ theme }) => theme.colors.bgGameDeep};
+  ${mq.narrowHero} {
+    max-width: none;
+    margin-top: ${({ theme }) => theme.spacing.lg};
   }
 `;
 
-/** A link that looks like the quiet menu button. */
-export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
-  React.AnchorHTMLAttributes<HTMLAnchorElement>
->`
+const Action = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.25em;
-  text-decoration: none;
-`;
-
-/** Thin rule that visually separates utility actions from main nav buttons. */
-export const MenuDivider = styled.hr`
-  width: 100%;
-  border: 0;
-  border-top: 1px solid ${({ theme }) => theme.colors.borderSubtle};
-  margin: ${({ theme }) => theme.spacing.xs} 0 0;
-`;
-
-/** League Mode card — hero section at the top of the home screen. */
-export const LeagueTeaserBox = styled.div`
+  gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xl};
-  background: ${({ theme }) => theme.colors.bgSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderPanel};
+  font-weight: 650;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  min-height: ${({ theme }) => theme.sizes.btnXxl};
+  background: ${({ theme }) => theme.colors.bgInput};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  color: ${({ theme }) => theme.colors.textDialog};
   border-radius: ${({ theme }) => theme.radii.lg};
-  width: min(100%, 300px);
-  text-align: center;
+  cursor: pointer;
+  width: 100%;
+  &:hover {
+    background: ${({ theme }) => theme.colors.bgNavActive};
+  }
+  &:active {
+    filter: brightness(0.9);
+  }
+  ${mq.phoneLandscape} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    padding-block: ${({ theme }) => theme.spacing.sm};
+  }
+  &:disabled {
+    opacity: 0.75;
+    cursor: wait;
+  }
+  ${mq.mobile} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
 `;
 
-/** Small muted label that visually groups the exhibition buttons below the league card. */
-export const SectionLabel = styled.h2`
-  color: ${({ theme }) => theme.colors.textSubdued};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin: 0;
-  width: min(100%, 300px);
+export const SecondaryBtn = styled(Action)`
+  background: ${({ theme }) => theme.colors.bgGameDeep}e6;
+  color: ${({ theme }) => theme.colors.textDialog};
+  font-weight: 550;
+  ${mq.desktop} {
+    width: auto;
+  }
+`;
+
+export const PrimaryBtn = styled(Action)`
+  --icon-accent: currentColor;
+  color: ${({ theme }) => theme.colors.btnPrimaryText};
+  background: ${({ theme }) => theme.colors.accentPrimary};
+  border-color: transparent;
+  font-weight: 750;
+  span {
+    color: inherit;
+    overflow-wrap: anywhere;
+    text-align: left;
+    min-width: 0;
+  }
+  small {
+    display: block;
+    color: inherit;
+    font-weight: 550;
+    margin-top: ${({ theme }) => theme.spacing.xxs};
+  }
+  &:hover {
+    background: ${({ theme }) => theme.colors.accentBright};
+  }
+  ${mq.desktop} {
+    max-width: 28vw;
+  }
+`;
+
+export const Resume = styled(Action)`
+  justify-content: flex-start;
+  color: ${({ theme }) => theme.colors.accentBright};
   text-align: left;
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: inherit;
+  }
+  svg:last-child {
+    margin-left: auto;
+  }
 `;
 
-export const LeagueTeaserTitle = styled.h2`
-  overflow-wrap: anywhere;
-  color: ${({ theme }) => theme.colors.textAccent};
-  font-size: ${({ theme }) => theme.fontSizes.subLg};
-  font-weight: 600;
-  margin: 0 0 ${({ theme }) => theme.spacing.xs};
+export const InProgress = styled.section`
+  h2 {
+    font: 700 ${({ theme }) => theme.fontSizes.h2} / 1.1 ${({ theme }) => theme.fonts.heading};
+    text-transform: uppercase;
+    color: ${({ theme }) => theme.colors.textDialog};
+    margin: ${({ theme }) => theme.spacing.xs} 0 ${({ theme }) => theme.spacing.sm};
+  }
+  > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+    gap: ${({ theme }) => theme.spacing.sm};
+  }
+  ${Resume} {
+    justify-content: space-between;
+    height: 100%;
+    padding: ${({ theme }) => theme.spacing.md};
+    svg {
+      flex: none;
+    }
+  }
+  small {
+    display: block;
+    color: ${({ theme }) => theme.colors.textDialog};
+    font-weight: 500;
+    margin-top: ${({ theme }) => theme.spacing.xs};
+  }
+  strong {
+    color: inherit;
+    white-space: nowrap;
+    font-size: ${({ theme }) => theme.fontSizes.sub};
+  }
 `;
 
-export const LeagueTeaserSub = styled.p`
-  overflow-wrap: anywhere;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  margin: 0;
-  line-height: 1.4;
-`;
-
-/** The room that a league with its two buttons takes. */
-export const LeaguePlaceholder = styled.div`
-  height: 166px;
-`;
-
-/** The league card's buttons, one under the other. */
-export const LeagueButtons = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
-  margin-top: ${({ theme }) => theme.spacing.md};
-`;
-
-/** The leagues in play, when there are several, and the way to all of them. */
 export const LeagueRows = styled.ul`
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing.sm};
-  margin: ${({ theme }) => theme.spacing.sm} 0 0;
   padding: 0;
+  margin: 0;
   list-style: none;
 `;
 
-const leagueRow = css`
+export const LeagueRow = styled(Resume)`
+  background: ${({ theme }) => theme.colors.bgSurface};
+  span {
+    color: ${({ theme }) => theme.colors.textDialog};
+  }
+`;
+
+export const Progress = styled.small`
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-weight: 500;
+  ${mq.mobile} {
+    display: block;
+  }
+`;
+
+export const Footer = styled.footer`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.md};
-  width: 100%;
-  min-height: ${({ theme }) => theme.sizes.btnXxl};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s14};
-  text-align: left;
-`;
-
-/** The league played last stands out. */
-export const FirstLeagueRowBtn = styled(PrimaryBtn)`
-  ${leagueRow}
-`;
-
-export const LeagueRowBtn = styled(SecondaryBtn)`
-  ${leagueRow}
-`;
-
-export const LeagueRowText = styled.span`
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-`;
-
-export const LeagueRowName = styled.span`
-  display: block;
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  font-weight: 600;
-`;
-
-export const LeagueRowDay = styled.span`
-  display: block;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-weight: 400;
-`;
-
-export const AllLeaguesBtn = styled(SecondaryBtn)`
-  width: 100%;
-`;
-
-export const Attribution = styled.p`
-  margin: ${({ theme }) => theme.spacing.sm} 0 0;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  text-align: center;
-`;
-
-export const AttributionLink = styled.a`
-  position: relative;
-  color: ${({ theme }) => theme.colors.textLink};
-  text-underline-offset: 2px;
-
-  /* A finger needs 44px. Less of it below, where the recording line has its own button. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -${({ theme }) => theme.spacing.lg} -${({ theme }) => theme.spacing.md};
-    bottom: -${({ theme }) => theme.spacing.md};
-  }
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.textSecondaryLink};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
-  }
-`;
-
-/** The version number, and beside it the way back to an update that was put off. */
-export const VersionRow = styled.div`
-  display: flex;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 0 ${({ theme }) => theme.spacing.lg};
+  border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
+  margin-top: ${({ theme }) => theme.spacing.md};
+  padding-top: ${({ theme }) => theme.spacing.md};
+  div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 ${({ theme }) => theme.spacing.lg};
+  }
+  ${mq.mobile} {
+    justify-content: center;
+    padding-top: ${({ theme }) => theme.spacing.xs};
+    margin-top: ${({ theme }) => theme.spacing.xs};
+  }
+`;
+
+export const FooterLink = styled.a`
+  display: inline-flex;
+  gap: ${({ theme }) => theme.spacing.xs};
   align-items: center;
   justify-content: center;
-  gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-`;
-
-export const VersionLink = styled(AttributionLink)`
-  display: inline-flex;
-  align-items: center;
+  color: ${({ theme }) => theme.colors.textLink};
+  font-size: ${({ theme }) => theme.fontSizes.base};
   min-height: ${({ theme }) => theme.sizes.btnLg};
-
-  /* Its own box is tall enough for a finger. */
-  &::before {
-    content: none;
+  text-decoration: none;
+  &:hover {
+    color: ${({ theme }) => theme.colors.textDialog};
+    text-decoration: underline;
   }
 `;

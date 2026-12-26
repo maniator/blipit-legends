@@ -87,7 +87,7 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
               onClick={() => showPlayer(previous)}
               aria-label="Previous player"
             >
-              ← Prev
+              ← Previous
             </NavBtn>
             <NavBtn
               type="button"

@@ -56,7 +56,7 @@ test.describe("League Mode", () => {
       // The hub container must always be present after loading.
       await expect(page.getByTestId("leagues-hub")).toBeVisible({ timeout: 15_000 });
 
-      // In the empty state (no seasons, no custom teams) the page shows two CTAs:
+      // As well as the main league setup, the empty page offers two shortcuts,
       // one to build the first team and one to start an all-autogen season.
       await expect(page.getByTestId("hub-build-first-team")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("hub-start-autogen")).toBeVisible({ timeout: 10_000 });
@@ -64,11 +64,11 @@ test.describe("League Mode", () => {
   );
 
   // ---------------------------------------------------------------------------
-  // 4. Leagues hub — "Start a league with generated teams" navigates to wizard
+  // 4. Leagues hub — "Set up a season" navigates to wizard
   // ---------------------------------------------------------------------------
 
   test(
-    "clicking Start a league with generated teams navigates to /leagues/new",
+    "clicking Set up a season navigates to /leagues/new",
     { tag: "@league" },
     async ({ page }) => {
       await page.goto("/leagues");

@@ -32,8 +32,8 @@ describe("ContactPage", () => {
     renderPage();
 
     expect(screen.getByTestId("contact-page")).toBeInTheDocument();
-    const emailLink = screen.getByRole("link", { name: /naftali@lubin.dev/i });
-    expect(emailLink).toHaveAttribute("href", expect.stringContaining("mailto:naftali@lubin.dev"));
+    const emailLink = screen.getByRole("link", { name: /hello@gumlark.com/i });
+    expect(emailLink).toHaveAttribute("href", expect.stringContaining("mailto:hello@gumlark.com"));
     expect(emailLink).toHaveAttribute("href", expect.stringContaining("subject="));
     expect(emailLink).toHaveAttribute("href", expect.stringContaining("body="));
   });
@@ -132,7 +132,7 @@ describe("ContactPage", () => {
     const emailLink = screen.getByTestId("contact-page-email-link");
     const href = emailLink.getAttribute("href") ?? "";
     const decoded = decodeURIComponent(href);
-    expect(decoded).toContain("mailto:naftali@lubin.dev");
+    expect(decoded).toContain("mailto:hello@gumlark.com");
     expect(decoded).toContain("subject=BlipIt Baseball Legends");
     expect(decoded).toContain("Browser/UA:");
     expect(decoded).toContain("URL:");

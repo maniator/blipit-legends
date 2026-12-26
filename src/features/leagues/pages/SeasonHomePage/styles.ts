@@ -1,4 +1,4 @@
-import { mq } from "@shared/utils/mediaQueries";
+import { StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
 import styled from "styled-components";
 
 export const SeasonTitle = styled.h1`
@@ -153,53 +153,23 @@ export const SimulateError = styled.p.attrs({ role: "alert" })`
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
 `;
 
-export const NavCardGrid = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
-
-  ${mq.notMobile} {
-    flex-direction: row;
-    flex-wrap: wrap;
+export const ScheduleLink = styled(StepLink)`
+  && {
+    flex: none;
+    gap: ${({ theme }) => theme.spacing.sm};
+    margin-left: auto;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    background: ${({ theme }) => theme.colors.bgInputSm};
+    color: ${({ theme }) => theme.colors.textDialog};
+    padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+    font-size: ${({ theme }) => theme.fontSizes.subLg};
+    &:hover {
+      border-color: ${({ theme }) => theme.colors.accentPrimary};
+    }
   }
-`;
-
-export const NavCard = styled.div`
-  flex: 1;
-  min-width: 160px;
-  background: ${({ theme }) => theme.colors.bgFormAlpha15};
-  border: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-  border-radius: ${({ theme }) => theme.radii.card};
-`;
-
-export const NavCardLink = styled.a`
-  display: block;
-  padding: ${({ theme }) => theme.spacing.lg};
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: none;
+  svg {
+    color: ${({ theme }) => theme.colors.accentPrimary};
   }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.card};
-  }
-`;
-
-export const NavCardTitle = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  font-weight: 600;
-  margin: 0 0 ${({ theme }) => theme.spacing.xs};
-`;
-
-export const NavCardSub = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textHint};
-  margin: 0;
 `;
 
 export const AdvanceReadyMsg = styled.p`

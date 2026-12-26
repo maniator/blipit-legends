@@ -156,6 +156,8 @@ test.describe("Reloading a game", () => {
     for (const path of ["/", "/teams", "/saves", "/leagues", "/exhibition/new"]) {
       await page.goto(`${path}?_sw_update=1`);
       await expect(button).toBeVisible({ timeout: 30_000 });
+      await expect(button).toHaveCount(1);
+      await button.click({ trial: true });
       await expect(notice).toHaveCount(0);
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }

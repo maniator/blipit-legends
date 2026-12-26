@@ -215,6 +215,38 @@ describe("ManageTeamsScreen — local team management", () => {
   });
 });
 
+it("searches across pages and starts a new search on the first page", () => {
+  const teams = Array.from(
+    { length: 17 },
+    (_, i) =>
+      ({
+        id: `club-${i}`,
+        name: `Birds ${i}`,
+        city: "Hudson",
+        abbreviation: `T${i}`,
+        roster: { lineup: [], pitchers: [], bench: [] },
+      }) as unknown as TeamWithRoster,
+  );
+  vi.mocked(useCustomTeams).mockReturnValue({
+    teams,
+    loading: false,
+    deleteTeam: vi.fn(),
+    refresh: vi.fn(),
+    createTeam: vi.fn(),
+    updateTeam: vi.fn(),
+  });
+  renderAt("/teams");
+  expect(screen.getAllByTestId("custom-team-list-item")).toHaveLength(8);
+  fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+  expect(screen.getByText("2 of 3")).toBeVisible();
+  const field = screen.getByRole("searchbox", { name: "Find a team" });
+  fireEvent.change(field, { target: { value: " t16 " } });
+  expect(screen.getAllByTestId("custom-team-list-item")).toHaveLength(1);
+  expect(screen.getByText(/Birds 16/)).toBeVisible();
+  fireEvent.change(field, { target: { value: "" } });
+  expect(screen.getByText("1 of 3")).toBeVisible();
+});
+
 describe("ManageTeamsScreen — deleting", () => {
   it("says why a team of the active season is not deleted", async () => {
     vi.mocked(useCustomTeams).mockReturnValue({

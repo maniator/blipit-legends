@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { loadFixture, startGameViaPlayBall } from "../utils/helpers";
+import { loadFixture, openHeaderSettings, startGameViaPlayBall } from "../utils/helpers";
 
 const TOPIC_COUNT = 13;
 
@@ -131,7 +131,8 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     await otherTab.close();
     await expect(page.getByRole("button", { name: "Unmute music" })).toBeVisible();
     await page.getByRole("link", { name: "← Home" }).click();
-    await expect(page.getByTestId("app-volume-bar").getByLabel("Music volume")).toHaveValue("0");
+    const panel = await openHeaderSettings(page);
+    await expect(panel.getByLabel("Music volume")).toHaveValue("0");
   });
 
   test("someone who comes straight to the help hears nothing", async ({ page }) => {
@@ -173,9 +174,9 @@ test.describe("Help during a game", () => {
     await page.getByTestId("instructions-help-button").click();
     const main = page.frameLocator('[data-testid="instructions-frame"]').getByRole("main");
     await main.getByRole("link", { name: "Start here" }).click();
-    await expect(main.getByText("Open New Exhibition Game")).toBeVisible();
+    await expect(main.getByText("Choose New Exhibition Game")).toBeVisible();
     await expect(main.getByRole("link", { name: "New Exhibition Game" })).toBeHidden();
-    await expect(main.getByRole("link", { name: "Load Saved Game" })).toBeHidden();
+    await expect(main.locator('a[href="/saves"]')).toBeHidden();
   });
 
   test("the game waits while help is open and carries on after", async ({ page }) => {

@@ -584,8 +584,12 @@ describe("a four-team playoff", () => {
     await winGame(gameId("semi1", 1), "Owls");
     const router = openPage(`/leagues/${SEASON}/schedule`);
     expect(await screen.findByRole("heading", { name: "Semifinals, game 1" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Schedule day" }), {
+      target: { value: "all" },
+    });
     expect(screen.getAllByRole("heading", { name: "Semifinals, game 2" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Go to the playoffs" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByRole("heading", { name: "Semifinals, game 1" })).toBeVisible();
     await router.navigate(`/leagues/${SEASON}/teams/Owls`);
     expect(await screen.findByRole("cell", { name: "Semi 1" })).toBeInTheDocument();
   });

@@ -132,7 +132,7 @@ export const ownTeamIds = ({ teamMode, selectedTeamIds }: WizardState): string[]
 const divisionOrderOf = (state: WizardState): number[] =>
   state.divisionSetup.order ?? drawDivisionOrder(seasonFormatOf(state).teams, state.masterSeed);
 
-const stepsOf = (state: WizardState): Array<WizardState["step"]> =>
+export const stepsOf = (state: WizardState): Array<WizardState["step"]> =>
   seasonFormatOf(state).hasDivisions ? STEP_ORDER : STEP_ORDER.filter((step) => step !== 3);
 
 function stepBeside(state: WizardState, offset: 1 | -1): WizardState["step"] {

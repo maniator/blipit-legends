@@ -30,8 +30,8 @@ const CreditsPage: React.FunctionComponent = () => {
       </PageHeader>
       <PageTitle>Credits</PageTitle>
       <Copy>
-        The game is made by Naftali Lubin and shared under the GPL 3.0 license. It is built with
-        work that these people generously share with everyone.
+        The game is made by Gumlark and shared under the GPL 3.0 license. It is built with work that
+        these people generously share with everyone.
       </Copy>
       {CREDITS.map(({ title, items }) => (
         <Group key={title}>

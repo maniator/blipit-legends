@@ -8,14 +8,63 @@ export const PageTitle = styled.h1`
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
 `;
 
-/** The season's days are one long list, up to several screens above today. */
-export const GoToDayLink = styled.a`
-  display: inline-flex;
+export const DayPicker = styled.nav`
+  display: flex;
   align-items: center;
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  font-size: ${({ theme }) => theme.fontSizes.body};
+  gap: ${({ theme }) => theme.spacing.md};
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  div {
+    display: flex;
+    gap: ${({ theme }) => theme.spacing.xs};
+  }
+  button,
+  select {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    min-width: 0;
+    background: ${({ theme }) => theme.colors.bgInputSm};
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    color: ${({ theme }) => theme.colors.textDialog};
+    font: inherit;
+    font-size: ${({ theme }) => theme.fontSizes.subLg};
+    padding-inline: ${({ theme }) => theme.spacing.md};
+    font-weight: 600;
+    border-radius: ${({ theme }) => theme.radii.lg};
+    cursor: pointer;
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.accentBright};
+      outline-offset: 2px;
+    }
+    &:hover:enabled {
+      border-color: ${({ theme }) => theme.colors.accentBright};
+    }
+  }
+  button[aria-pressed="true"] {
+    background: ${({ theme }) => theme.colors.bgInput};
+    border-color: ${({ theme }) => theme.colors.accentPrimary};
+    color: ${({ theme }) => theme.colors.accentBright};
+  }
+  button:disabled {
+    color: ${({ theme }) => theme.colors.textHint};
+    cursor: default;
+    border-color: ${({ theme }) => theme.colors.borderPanel};
+  }
+  select {
+    max-width: 100%;
+  }
+  option {
+    background: ${({ theme }) => theme.colors.bgInput};
+    color: ${({ theme }) => theme.colors.textDialog};
+  }
+  ${mq.mobile} {
+    align-items: stretch;
+    flex-direction: column;
+    gap: ${({ theme }) => theme.spacing.sm};
+    button {
+      flex: 1 1 auto;
+      padding-inline: ${({ theme }) => theme.spacing.xs};
+      font-size: ${({ theme }) => theme.fontSizes.sub};
+    }
+  }
 `;
 
 export const ScheduleList = styled.div`
@@ -24,13 +73,21 @@ export const ScheduleList = styled.div`
   gap: ${({ theme }) => theme.spacing.xl};
 `;
 
-export const DaySection = styled.section``;
+export const DaySection = styled.section`
+  padding: ${({ theme }) => theme.spacing.lg};
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border: 1px solid ${({ theme }) => theme.colors.borderCard};
+  border-radius: ${({ theme }) => theme.radii.xl};
+  ${mq.phone} {
+    padding: ${({ theme }) => theme.spacing.sm};
+  }
+`;
 
 export const DayHeader = styled.h2`
   scroll-margin-top: ${({ theme }) => theme.spacing.md};
-  outline: none;
-  font-size: ${({ theme }) => theme.fontSizes.subLg};
-  color: ${({ theme }) => theme.colors.textHint};
+  font-family: ${({ theme }) => theme.fonts.heading};
+  font-size: ${({ theme }) => theme.fontSizes.h2};
+  color: ${({ theme }) => theme.colors.textDialog};
   font-weight: 600;
   margin: 0 0 ${({ theme }) => theme.spacing.sm};
   text-transform: uppercase;
@@ -120,6 +177,9 @@ export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" 
 `;
 
 export const GameRowActions = styled.div`
+  button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   margin-left: auto;
   display: flex;
   flex-wrap: wrap;

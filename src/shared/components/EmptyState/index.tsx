@@ -9,6 +9,8 @@ import {
 } from "./styles";
 
 interface EmptyStateProps {
+  children?: React.ReactNode;
+  panel?: boolean;
   icon?: React.ReactNode;
   title: string;
   body: string;
@@ -19,6 +21,8 @@ interface EmptyStateProps {
 }
 
 const EmptyState: React.FunctionComponent<EmptyStateProps> = ({
+  panel,
+  children,
   icon,
   title,
   body,
@@ -27,7 +31,7 @@ const EmptyState: React.FunctionComponent<EmptyStateProps> = ({
   className,
   ...rest
 }) => (
-  <EmptyStateRoot className={className} {...rest}>
+  <EmptyStateRoot $panel={panel} className={className} {...rest}>
     {icon !== undefined && <EmptyStateIcon>{icon}</EmptyStateIcon>}
     <EmptyStateTitle>{title}</EmptyStateTitle>
     <EmptyStateBody>{body}</EmptyStateBody>
@@ -36,6 +40,7 @@ const EmptyState: React.FunctionComponent<EmptyStateProps> = ({
         {actionLabel}
       </EmptyStateAction>
     )}
+    {children}
   </EmptyStateRoot>
 );
 

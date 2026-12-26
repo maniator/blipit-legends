@@ -77,7 +77,7 @@ const expectReportLinks = (error: string) => {
   expect(searchParams.get("template")).toBe("bug_report.yml");
   expect(searchParams.get("details")).toContain("Source: error-boundary");
   expect(searchParams.get("details")).toContain(`Error: ${error}`);
-  const email = screen.getByRole("link", { name: "naftali@lubin.dev" }).getAttribute("href")!;
+  const email = screen.getByRole("link", { name: "hello@gumlark.com" }).getAttribute("href")!;
   expect(decodeURIComponent(email)).toContain(`Error: ${error}`);
 };
 

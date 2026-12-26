@@ -1,6 +1,6 @@
 # Decision log: new game engine
 
-## Naftali's decisions
+## Gumlark's decisions
 
 - 2026-12-21 8:01 PM ET: replace the engine (decision card). Manager Mode is rebuilt, every seed plays differently, balance is redone.
 - 8:01 PM: "the ui and how everything looks is separate." Screens stay.
@@ -69,23 +69,23 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 
 ## After the approval, 2026-12-21 evening
 
-- Naftali: "make sure the new engine has all the other fixes we are working on (or just make all of them there instead of doing 2x the work)". Written fixes finish in today's game, everything not yet written goes only into the new engine, and prd.md lists each fix with its test as a condition for removing the old engine.
+- Gumlark: "make sure the new engine has all the other fixes we are working on (or just make all of them there instead of doing 2x the work)". Written fixes finish in today's game, everything not yet written goes only into the new engine, and prd.md lists each fix with its test as a condition for removing the old engine.
 - Pull request 331 finishes in today's game. Both threads recommend it: it is hours from done, and piece 3 starts from its rules. "Add real hit locations and fielding" then takes piece 3.
-- Naftali: "ai manager should be deterministic as possible". The computer manager rolls no dice (FR-37). It sends a runner when the forecast clears its threshold, higher with nobody out or the game apart; bunts from the 7th with nobody out, tied or down one, a runner on and a below-average bat; walks a batter only when the next one is clearly worse; and changes pitchers at a fixed count that trouble lowers.
+- Gumlark: "ai manager should be deterministic as possible". The computer manager rolls no dice (FR-37). It sends a runner when the forecast clears its threshold, higher with nobody out or the game apart; bunts from the 7th with nobody out, tied or down one, a runner on and a below-average bat; walks a batter only when the next one is clearly worse; and changes pitchers at a fixed count that trouble lowers.
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
 - Pitchers' and batters' own choices keep seeded variety.
 
 ## Pull request 270, 2026-12-22
 
-- 6:22 AM ET, Naftali: "we should take over 270 and incorporate it into the new engine". At 6:24 AM it got its own thread, "Bring PR 270 into new engine".
+- 6:22 AM ET, Gumlark: "we should take over 270 and incorporate it into the new engine". At 6:24 AM it got its own thread, "Bring PR 270 into new engine".
 - 270 was written by Copilot in May and carries on from 264, which was closed unmerged. It is about pages, seasons and team storage, not gameplay, so no engine interface changes.
 - An architect, a developer, a designer and a player went through it. The list of what is kept, who builds it and what is left behind is in prd.md, "Brought over from pull request 270".
 - The ideas are built again on today's code. 270's own files are older than the fixes for reloading and resuming.
 
 ## Checked against the backlog, 2026-12-22
 
-- Naftali, 6:14 AM ET: pieces merge as they pass review. Making the new engine the default, and removing the old one, each need a separate yes.
-- Naftali, 2026-12-21 10:04 PM: challenges come "much later after the new engine is settled". So the old engine's removal doesn't wait for them.
+- Gumlark, 6:14 AM ET: pieces merge as they pass review. Making the new engine the default, and removing the old one, each need a separate yes.
+- Gumlark, 2026-12-21 10:04 PM: challenges come "much later after the new engine is settled". So the old engine's removal doesn't wait for them.
 - Skipped league games are really played in today's game too, by [379](https://github.com/maniator/blipit-legends/pull/379).
 - The stories, their order and what each one needs are Epic 18 in `epics.md`.
 
@@ -207,9 +207,9 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
   - **Contact** gives up less exit speed than piece 2 gave it, because it had become the weakest strategy.
   - **Small changes to hold the ranges:** a quicker pivot (0.6 seconds) and release (0.78), slightly fewer mistakes, and poor gloves cost a little less, because a team of them won 38% where 41% is wanted.
 - **After the third reviews:** infielders take the choppers that a pitcher or catcher can only hold, since those were hits 97% of the time. A catcher with the ball at the plate counts as covering it. Before, the pitcher left third to join him and the batter walked there for a triple, in 1 of 40 games.
-- **Not changed after them:** a watcher who knows the rules can tell when the computer will run, because it rolls no dice. That was Naftali's wish for the computer manager.
+- **Not changed after them:** a watcher who knows the rules can tell when the computer will run, because it rolls no dice. That was Gumlark's wish for the computer manager.
 - **Measured over 1,000 games that weren't used for tuning**, for each team in a game: 4.43 runs, 5.23 singles, 1.80 doubles, 0.11 triples, 1.18 home runs, .289 on balls in play, 0.50 errors, 0.72 double plays, 0.82 steals tried with 79% safe, 22.3% strikeouts and 8.5% walks. Against Balanced, 2,000 games each: Aggressive wins 52.4%, Power 51.9%, Contact 49.6% and Patient 49.1%.
-- **Home runs taken away** (asked for by Naftali, in a pull request of its own). An outfielder who can get to the fence in time goes there, and leaps with a foot against it: 3.4 m at the glove, where a leap in the open reaches 3.05. The glove waits until the ball is as low as it gets. It works a little more than half the time. About 20 are taken away in 1,000 games. Runners on third tag up on every fly to the wall, and the one on first waits on the way to second. The majors had 49 in 2022 and 73 by late 2023 ([Sports Info Solutions](https://www.sportsinfosolutions.com/?p=3699), from search extracts), which is 20 to 30 in 1,000 games. The finished play says `robbed: true`.
+- **Home runs taken away** (asked for by Gumlark, in a pull request of its own). An outfielder who can get to the fence in time goes there, and leaps with a foot against it: 3.4 m at the glove, where a leap in the open reaches 3.05. The glove waits until the ball is as low as it gets. It works a little more than half the time. About 20 are taken away in 1,000 games. Runners on third tag up on every fly to the wall, and the one on first waits on the way to second. The majors had 49 in 2022 and 73 by late 2023 ([Sports Info Solutions](https://www.sportsinfosolutions.com/?p=3699), from search extracts), which is 20 to 30 in 1,000 games. The finished play says `robbed: true`.
 - **How good a player is now reaches the engine as it should.** Only fielding was put on the engine's scale. The other ratings went in as the presets of today's game, three times too strong and rounded to steps of 5 or 10, so teams whose hitters are below average in the editor scored too little: 3.1 runs a game in leagues and 2.9 for the test teams. Every rating is now (number - 60) / 3, from the number itself. Leagues play at about 3.8 to 3.9 runs with 23% strikeouts, and starters go 5.7 to 5.8 innings (240 games). A seed plays a different game than before. The test teams are still low, at 3.3 (100 games), and closing the rest of the gap belongs to story 18.12.
 
 ## Speed, rest, strategy on the bases and scoring, 2026-12-22
@@ -223,13 +223,13 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **Gloves were worth a little too much** after the wall catches: a team at 100 won 60% where 58% is wanted. Good ones count 0.85 of what they did and poor ones a bit more. The test now plays every pair of teams both ways round.
 - **Pitchers leave a little sooner.** Staffs used 3.6 pitchers a game where the majors use 4.3. Now it is 3.8 in leagues and 4.3 for average teams. A starter with a shutout from the seventh on gets 17 more pitches to finish it.
 - **The computer steals a little more**, 0.8 times a game in leagues instead of 0.6.
-- **Naftali asked that every change stays close to the majors.** `majors.ts` compares 22 numbers with the 2026 season from Retrosheet, and two tests fail when one leaves its range.
+- **Gumlark asked that every change stays close to the majors.** `majors.ts` compares 22 numbers with the 2026 season from Retrosheet, and two tests fail when one leaves its range.
 - **Still open:** games are a little too close. In leagues 31% are won by one run (majors 27.5%), 22% by five or more (28.6%), and 12% go to extra innings (8.6%). Giving pitchers good and bad days, 8 points up or down, changed none of it.
 - **Left by the reviews of this step:** nobody steals with two outs, which real teams do often. Runners take fewer extra bases on singles than in the majors (first to third 20%, second to home 40%, over 1,596 games). Few saves, because league bullpens hardly differ and the best arm is sometimes used before the ninth. A reliever may leave before he has faced three batters. No manager knows that a no-hitter is going, because the situation doesn't count hits.
 
 ## Seven pitches, and speed that comes back off the bat, 2026-12-22
 
-Asked for by Naftali, together with staying close to the majors.
+Asked for by Gumlark, together with staying close to the majors.
 
 - **A fast pitch comes off the bat harder.** Each mile an hour of the pitch adds about 0.18 to a ball hit flush, and less to one hit off center. Physicists measure about 0.2 ([Alan Nathan](https://baseball.physics.illinois.edu/)).
 - **Three new pitches: sinker, cutter and splitter**, beside the fastball (the four-seam one), slider, curveball and changeup. Batters see a sinker higher than it ends up, so they beat it into the ground and rarely miss it. The splitter is missed most. Only a four-seam fastball is thrown up high on purpose. A sinker takes 1.1 m/s off the ball: without that, pitchers who lead with one gave up 0.8 runs a game more than others.
@@ -245,14 +245,14 @@ Asked for by Naftali, together with staying close to the majors.
 
 ## The switch (2026-12-22)
 
-- **Naftali: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
+- **Gumlark: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Gumlark watches three games first are dropped.
 - **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
 - **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
 - **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
 
 ## Old games move to the new engine (December 22, 2026)
 
-- 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
+- 1:34 PM: Gumlark wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
 - `carryOver.ts` builds the engine's game from the old `State`: score, inning, count, outs, runners, batting order, substitutions, who has left the game, pitch counts, line score and everybody's numbers. The luck starts from a seed of its own, so the next pitch is not the one the old engine would have thrown.
 - **What can't be carried over**, because the old engine never wrote it down: who scored each earlier run, who made each earlier out in the field, and the text of earlier plays. The rest of the box score adds up.
 - A save that doesn't say who bats or pitches stays as it is.
