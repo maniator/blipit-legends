@@ -1,0 +1,5 @@
+User-agent: *
+Disallow:
+
+Sitemap: https://blipit.net/sitemap.xml
+Sitemap: https://blipit.net/help/sitemap-index.xml

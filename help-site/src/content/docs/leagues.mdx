@@ -1,0 +1,155 @@
+---
+title: "League Mode"
+description: "Run a baseball season of 8 or 16 teams, up to 60 games each. Manage one team or watch the standings, and crown a champion."
+---
+
+import Icon from "../../components/Icon.astro";
+
+A season has 8 teams playing 14, 28 or 42 games each, or 16 teams playing 60. Manage one of them, or sit back and watch the standings change.
+
+In a season of 28, 42 or 60 games, every team hosts exactly half of them. With 14 games it hosts 6 or 8. A season you started before this change keeps its own schedule, which can be less even.
+
+## Start a league
+
+1. Open [Leagues](/leagues) and press **Start a league**, or **Start a new league** when you have one already.
+2. Choose 8 or 16 teams, and with 8 teams how many games each of them plays: 14, 28 or 42. The number of games is also how many days the season has. With 8 teams, also choose how the title is decided: [the final](#the-final) between the top two, or [four-team playoffs](#four-team-playoffs).
+3. Choose where the teams come from: **All autogen** makes them all, **Mixed** uses some of yours, and **Handpick** uses only yours.
+4. With 16 teams, set up the [divisions](#seasons-of-16-teams), or leave them as they were drawn.
+5. The last step lists every team. Choose the one you will manage, or **Nobody, just watch**.
+6. Give the league a name if you like, then press **Create League**.
+
+:::tip
+The generated teams also show up in [Manage Teams](/teams), where you can change their colors and mascots. Each new team starts in colors that no other team of the season wears.
+:::
+
+If you only watch, you can still pick a team later: choose it on the season page and press **Manage this team**. You keep that team until the season ends.
+
+## Several leagues at once
+
+You can run as many leagues at the same time as you like. The [Leagues](/leagues) page shows each one that is being played: the day it is on, the best teams and the next games. If you manage a team in it, you see that team's place and its next game. Press <Icon name="play" /> **Continue** to go on with that league.
+
+The [home screen](/) has a shortcut: **Continue** opens your league. With several leagues in play it has a button for each, up to three, with the one you played last on top. **View Leagues** opens the page with all of them.
+
+- A team can play in only one league at a time. When you set up a new league, a team that is taken shows a lock and the league it plays in.
+- If some of the teams have fewer than 26 players, the game says so before a new league or its next season starts. **Fill every roster** calls up the players they are missing, **Choose by team** lets you decide for each one, and **Play as is** changes nothing. Everyone you have now stays, and the new players join your saved teams too. A team without nine hitters or without a pitcher has to be filled first. The season you are playing never changes.
+- Once its season is over, a team is free to join another league.
+- **Between seasons** lists the leagues that aren't playing right now. **Play season 2** goes on with one of them. If you abandoned season 2, the button says **Start season 2 over** instead. If one of its teams has joined another league in the meantime, the app names that team, and the season can start once that team is free.
+
+## Seasons of 16 teams
+
+The teams are drawn at random into two leagues, East and West, each with a North and a South Division of four teams. Before you create the season, you can change that:
+
+- To swap two teams, pick one and then the team from another division that it trades places with.
+- Type over the name of a league or division to rename it.
+- Press **Draw again** for a new random draw.
+
+Every division keeps four teams. Once the season is created, its divisions are fixed, and **Play season 2** keeps the same teams and names.
+
+Every team plays only inside its own league:
+
+- 12 games against each of the three rivals in its division
+- 6 games against each of the four teams in the other division
+
+Each division has its own table on the season page. From the first results on, a mark in front of a team means that it is in a playoff place, and the number after its name is its seed: first to fourth in its league.
+
+Four teams of each league reach the [playoffs](#playoffs-of-16-teams).
+
+## Move the season along
+
+- <Icon name="play" /> **Simulate Next Day** plays every game of the next day when you don't manage
+  a team.
+- <Icon name="play" /> **Advance Season** appears when you manage a team. It plays the other games
+  up to your next one.
+- <Icon name="skip" /> **Play a week** plays the next seven game days, and <Icon name="skip" />
+  **Play to the final** plays the rest of the season up to [the final](#the-final). With [four-team
+  playoffs](#four-team-playoffs) it is called **Play to the playoffs**. In a season without either,
+  the button is **Play to the end**. If you manage a team, they play its games too. The app asks you
+  before that, and before it plays the rest. You see how many games are left, and **Stop** ends it
+  after the game being played. Leaving the season page stops it as well. Every game played so far
+  counts.
+- For your game, choose <Icon name="play" /> **Play in Manager Mode**, <Icon name="watch" /> **Watch** or <Icon name="skip" /> **Auto-simulate**.
+- Open **Schedule** to watch or simulate any game of the current day, one at a time. Later days open once every game of the current day is finished, because each game decides which pitchers are rested for the next.
+- The schedule says when each game is played: most at night, some by day and a few at sunset. In 3D, that is the light you see.
+- Tap a finished game on the schedule to see its box score: runs by inning, batting and pitching for both teams, who made errors, and the winning and losing pitcher.
+- To rename a season, press the pencil next to its name on the season page. You can also do that after it has ended.
+- To stop a season early, press **Abandon season** on its card on the [Leagues](/leagues) page. This can't be undone: its games can't be played any more. If that was season 2 or later, **Start season 2 over** begins a new one on day 1 with the same teams. An abandoned first season can't be started over: start a new league instead.
+
+## Leaving a league game early
+
+**← Schedule** takes you back to the season's schedule. Open the same game again and it goes on where you left it, also after you close the app.
+
+You can leave several games this way. Each one waits in its own inning, and the schedule says **Continue** next to it. If you simulate a game that you left, it is played again from the start. The app asks you first.
+
+League games keep themselves, so there is nothing to save. If you have a league game under **Saves** from an older version of the app, loading it takes the league game back to that point. If you have played further since, the app asks you first. Once the game or its season is over, the save opens as a copy that doesn't count in the standings.
+
+## Standings and the champion
+
+- The standings show wins, losses, winning percentage and run differential.
+- Run differential is runs scored minus runs allowed.
+- Tap a team to see its record, roster, tired pitchers and results.
+- Tap a player there to see their card, with a line for each season. It opens on this season's games. Tap another line for the games of that one.
+- Tap one of the team's results there to see that game's box score.
+- When every game of the season has been played, the top two teams play [the final](#the-final) for the title, or the top four play [the playoffs](#four-team-playoffs). With 16 teams, [each league has its own playoffs](#playoffs-of-16-teams) first.
+- Teams level on winning percentage are ordered by their games against each other, then by run differential, then by a coin flip. This also decides who plays in the final or the playoffs.
+- If three or more teams are level, their games against each other are counted together. In a division's table, only the teams of that division are compared.
+- Seasons started before this change go by run differential first, then a coin flip. If a season has level teams and no note under its standings, it uses the older rule.
+
+## The final
+
+- The final is a best of three: the first team to win two games is the champion. The third game is only played if each team has won one.
+- First place hosts the first game and the third. Second place hosts the second.
+- The season page shows how the final stands. Watch or simulate one game at a time from there. If your team is in it, you can also play in Manager Mode.
+- Before each game of the final that you play or watch with your team, you choose its starting pitcher. The list shows each starter's season and when he last pitched. Tired starters can't be chosen; if all of them are tired, the next in turn starts. If you simulate the game, the next pitcher in turn starts.
+- The final doesn't change the standings or a player's season totals. Its stats have their own line on the player's card, apart from the career line.
+- The most valuable player is picked from the winning team, by what each player did in the final.
+- Seasons started before this change have no final: the best record wins the title.
+
+## Four-team playoffs
+
+Choose this when you set up a season of 8 teams.
+
+- The top four teams go on. First place plays fourth and second place plays third, in two semifinals. Each is a best of three.
+- The two winners play the final, which is a best of five here: the first team to win three games is the champion.
+- The team that finished higher hosts the first game and the last one: games 1 and 3 of a semifinal, and games 1, 2 and 5 of the final.
+- The final starts once both semifinals are over. The bracket on the season page shows who plays whom, and who is still in it.
+- A team that wins its semifinal in two games may get a day off before the final. Its pitchers rest that day.
+- When your team is out, or you only watch, **Simulate today's games** plays one day, and **Simulate all the games left** plays on to the title.
+- During the season, a line in the standings shows which teams would go on.
+- Everything else works as in [the final](#the-final): you choose your starting pitcher, and the games don't change the standings or a player's season totals.
+
+## Playoffs of 16 teams
+
+- Four teams of each league go on: the winners of its two divisions, and then the next two teams of the league. The division winners come first and second, even if another team won more games.
+- In each league, first place plays fourth and second place plays third. These semifinals are a best of three.
+- The winners play the final of their league, a best of five.
+- The champions of the two leagues play the final, a best of seven. The team with the better record hosts games 1, 2, 6 and 7.
+- A round starts once every series of the round before is over. Teams that finish early rest their pitchers.
+- When two or more other series have a game on a day, **Simulate the others up to your next game** plays them with one tap. When your team is out, or you only watch, **Simulate today's games** plays one day, and **Simulate all the games left** plays on to the title.
+- Everything else works as in [the final](#the-final): you choose your starting pitcher, and the games don't change the standings or a player's season totals.
+- Seasons of 16 teams that started without playoffs keep the old rule: the best record of both leagues wins the title.
+
+## After the last game
+
+The season's page celebrates the champion in its own colors. So does the [Leagues](/leagues) page, for the season that ended last, when no league is being played. Below it you find:
+
+- **Season leaders** of the regular season in batting average, home runs, runs batted in, earned run average, strikeouts and saves. Tap one to see that player's season. For batting average a player needs 3.1 trips to the plate for each game of the team, and for earned run average one inning, as in the majors.
+- **The final**, game by game, and its most valuable player. After playoffs with more teams, also the bracket and the series before the final.
+- **Regular season**: the standings of all teams. In a season without a final they are called **Final standings**.
+- **Games to remember**, such as the biggest comeback and the longest game. Tap one for its box score.
+- **Your champions**, a banner for every season that was won. Tap one to look back at that season. The page of a season shows the champions of its own league. The empty banner, **Who’s next?**, starts the next season of the league you played last.
+
+- <Icon name="play" /> **Play season 2** goes on with the same league: the same teams, with their
+  rosters as they are now, and a new schedule. The number counts up each time.
+- **Start a new league** sets up a new league with teams of your choice.
+
+## How simulated scores work
+
+Every league game is really played, whether you watch it or skip it. Rosters, starting pitchers and tired arms all matter, and every game adds to the [player stats](/help/stats/).
+
+Games finished before December 22, 2026 kept less. Their box score says what is missing.
+
+## Read next
+
+- [Teams and players](/help/teams/)
+- [Manager Mode](/help/manager-mode/)
+- [Stats explained](/help/stats/)

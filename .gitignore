@@ -1,0 +1,57 @@
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+
+
+node_modules
+.idea
+dist
+!dist/robots.txt
+
+.cache
+*.log
+nohup.out
+
+.env
+
+.vite
+
+coverage
+smoke-*.json
+e2e-*.json
+e2e/tests/**/*.spec.ts-snapshots/*-win32.png
+
+# Playwright
+playwright-report/
+test-results*/
+blob-report/
+package-lock.json
+
+# python venv
+__pycache__/
+venv/
+
+
+# Playwright MCP session artifacts
+.playwright-mcp/
+localhost-verify.png
+
+#docker tmp files
+.docker*/
+
+# temporary scan directories
+tmp-*/
+
+# QA artifact screenshots and throwaway scripts (only README.md and .md notes are tracked)
+e2e/qa-artifacts/screenshots/
+e2e/qa-artifacts/scripts/
+
+# Turborepo cache
+.turbo
+
+# Built by `yarn build:help`
+public/help/
+help-site/.astro/
+
+# Self-hosted neural voice pack, built by scripts/broadcast/voices
+public/broadcast/voices/

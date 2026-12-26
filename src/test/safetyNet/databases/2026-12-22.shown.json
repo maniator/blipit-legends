@@ -1,0 +1,1195 @@
+{
+  "teams": [
+    {
+      "id": "ct_Jxf2EboIARYF",
+      "name": "Knights",
+      "lineup": [
+        "Logan Lopez",
+        "Logan Irwin",
+        "Harper Irwin",
+        "Vaughn Young",
+        "Yuri Foster",
+        "Logan Ortiz",
+        "Harper Knight",
+        "Finley Ellis",
+        "Riley Lopez"
+      ],
+      "bench": [
+        "Gray Ellis",
+        "Kai Torres",
+        "Kai Archer"
+      ],
+      "pitchers": [
+        "Yuri Young",
+        "Gray Young",
+        "Finley Grant",
+        "Devon Foster",
+        "Alex Stone",
+        "Zion Diaz",
+        "Logan Cruz",
+        "Jordan Cruz"
+      ]
+    },
+    {
+      "id": "ct_OsYQrHlBRVRR",
+      "name": "Marlins",
+      "lineup": [
+        "Alex West",
+        "Yuri Usher",
+        "Casey West",
+        "Bailey Reed",
+        "Logan Price",
+        "Devon Irwin",
+        "Elliot West",
+        "Nico Hayes",
+        "Gray Ortiz"
+      ],
+      "bench": [
+        "Kai Usher",
+        "Gray Ellis",
+        "Gray Mason"
+      ],
+      "pitchers": [
+        "Parker Bennett",
+        "Riley Reed",
+        "Finley Ellis",
+        "Jordan Jensen",
+        "Logan Vega",
+        "Alex Grant",
+        "Yuri Lopez",
+        "Harper Nolan"
+      ]
+    },
+    {
+      "id": "ct_okuoWqfwDXsF",
+      "name": "Otters",
+      "lineup": [
+        "Bailey Nolan",
+        "Devon Vega",
+        "Wes Irwin",
+        "Zion Price",
+        "Quinn West",
+        "Indy Cruz",
+        "Finley Torres",
+        "Sawyer Ellis",
+        "Harper Jensen"
+      ],
+      "bench": [
+        "Casey Bennett",
+        "Logan Jensen",
+        "Devon Mason"
+      ],
+      "pitchers": [
+        "Devon Ellis",
+        "Logan Cruz",
+        "Riley Torres",
+        "Indy Lopez",
+        "Taylor Young",
+        "Alex Cruz",
+        "Harper Stone",
+        "Wes Hayes"
+      ]
+    },
+    {
+      "id": "ct_pQf04me10NnT",
+      "name": "Moose",
+      "lineup": [
+        "Alex Lopez",
+        "Vaughn Stone",
+        "Morgan Bennett",
+        "Casey Torres",
+        "Elliot West",
+        "Finley Archer",
+        "Devon Cruz",
+        "Elliot Mason",
+        "Morgan Cruz"
+      ],
+      "bench": [
+        "Yuri Ellis",
+        "Yuri Diaz",
+        "Riley West"
+      ],
+      "pitchers": [
+        "Bailey Price",
+        "Zion Nolan",
+        "Sawyer Vega",
+        "Riley Knight",
+        "Casey Hayes",
+        "Indy Diaz",
+        "Sawyer Young",
+        "Devon Jensen"
+      ]
+    },
+    {
+      "id": "ct_CGXMQYieeBtC",
+      "name": "Tigers",
+      "lineup": [
+        "Kai Ortiz",
+        "Indy Lopez",
+        "Logan Grant",
+        "Finley Bennett",
+        "Riley Grant",
+        "Casey Archer",
+        "Harper Price",
+        "Alex Ortiz",
+        "Riley Archer"
+      ],
+      "bench": [
+        "Bailey Archer",
+        "Nico Nolan",
+        "Sawyer Knight"
+      ],
+      "pitchers": [
+        "Finley Young",
+        "Parker Jensen",
+        "Riley West",
+        "Kai Jensen",
+        "Devon Grant",
+        "Nico Jensen",
+        "Finley Archer",
+        "Quinn Irwin"
+      ]
+    },
+    {
+      "id": "ct_VWgCv3rH8FSS",
+      "name": "Rockets",
+      "lineup": [
+        "Vaughn Knight",
+        "Jordan West",
+        "Wes Torres",
+        "Finley Young",
+        "Nico Irwin",
+        "Gray Diaz",
+        "Jordan Usher",
+        "Bailey Irwin",
+        "Elliot Cruz"
+      ],
+      "bench": [
+        "Jordan Young",
+        "Bailey Jensen",
+        "Alex Lopez"
+      ],
+      "pitchers": [
+        "Casey West",
+        "Vaughn Mason",
+        "Harper Price",
+        "Quinn Jensen",
+        "Indy Stone",
+        "Morgan Irwin",
+        "Logan Foster",
+        "Devon Diaz"
+      ]
+    },
+    {
+      "id": "ct_0zU5cCzqW37H",
+      "name": "Stags",
+      "lineup": [
+        "Logan Mason",
+        "Sawyer Vega",
+        "Nico Price",
+        "Kai Foster",
+        "Bailey Diaz",
+        "Morgan Knight",
+        "Bailey Cruz",
+        "Vaughn West",
+        "Harper Irwin"
+      ],
+      "bench": [
+        "Jordan Jensen",
+        "Parker Price",
+        "Riley Hayes"
+      ],
+      "pitchers": [
+        "Wes Archer",
+        "Kai Stone",
+        "Devon Vega",
+        "Devon Ortiz",
+        "Riley Irwin",
+        "Yuri Young",
+        "Gray Reed",
+        "Quinn Price"
+      ]
+    },
+    {
+      "id": "ct_3Db_LpHzcowG",
+      "name": "Locals",
+      "lineup": [
+        "Home Player 1",
+        "Home Player 2",
+        "Home Player 3",
+        "Home Player 4",
+        "Home Player 5",
+        "Home Player 6",
+        "Home Player 7",
+        "Home Player 8",
+        "Home Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Home Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_ZzAfgNDdgvkP",
+      "name": "Visitors",
+      "lineup": [
+        "Away Player 1",
+        "Away Player 2",
+        "Away Player 3",
+        "Away Player 4",
+        "Away Player 5",
+        "Away Player 6",
+        "Away Player 7",
+        "Away Player 8",
+        "Away Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Away Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_fixture_away_00",
+      "name": "Visitors",
+      "lineup": [
+        "Away Player 1",
+        "Away Player 2",
+        "Away Player 3",
+        "Away Player 4",
+        "Away Player 5",
+        "Away Player 6",
+        "Away Player 7",
+        "Away Player 8",
+        "Away Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Away Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_fixture_home_00",
+      "name": "Locals",
+      "lineup": [
+        "Home Player 1",
+        "Home Player 2",
+        "Home Player 3",
+        "Home Player 4",
+        "Home Player 5",
+        "Home Player 6",
+        "Home Player 7",
+        "Home Player 8",
+        "Home Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Home Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_qBccIdbfFkE2",
+      "name": "Locals",
+      "lineup": [
+        "Home Player 1",
+        "Home Player 2",
+        "Home Player 3",
+        "Home Player 4",
+        "Home Player 5",
+        "Home Player 6",
+        "Home Player 7",
+        "Home Player 8",
+        "Home Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Home Pitcher 1"
+      ]
+    },
+    {
+      "id": "ct_rqOyGS9nSIlP",
+      "name": "Visitors",
+      "lineup": [
+        "Away Player 1",
+        "Away Player 2",
+        "Away Player 3",
+        "Away Player 4",
+        "Away Player 5",
+        "Away Player 6",
+        "Away Player 7",
+        "Away Player 8",
+        "Away Player 9"
+      ],
+      "bench": [],
+      "pitchers": [
+        "Away Pitcher 1"
+      ]
+    },
+    {
+      "id": "e2e_summary_team",
+      "name": "E2E Summary Team",
+      "lineup": [
+        "E. Unknown"
+      ],
+      "bench": [],
+      "pitchers": []
+    }
+  ],
+  "saves": [
+    {
+      "name": "Albany Tigers vs Locals · Inning 1",
+      "progressIdx": 10,
+      "inningSnapshot": {
+        "inning": 1,
+        "atBat": 0
+      },
+      "scoreSnapshot": {
+        "away": 0,
+        "home": 0
+      }
+    },
+    {
+      "name": "Visitors vs Visitors · Inning 2",
+      "progressIdx": 37,
+      "inningSnapshot": {
+        "inning": 2,
+        "atBat": 0
+      },
+      "scoreSnapshot": {
+        "away": 1,
+        "home": 0
+      }
+    },
+    {
+      "name": "Visitors vs Visitors",
+      "progressIdx": 32,
+      "inningSnapshot": {
+        "inning": 2,
+        "atBat": 0
+      },
+      "scoreSnapshot": {
+        "away": 1,
+        "home": 0
+      }
+    }
+  ],
+  "season": {
+    "name": "New Season",
+    "day": 4,
+    "seed": "pUT3jRZ8q5d9GICy"
+  },
+  "standings": [
+    {
+      "seasonTeamId": "st_nlKxkEYqxRFu",
+      "wins": 4,
+      "losses": 0,
+      "ties": 0,
+      "winPct": 1,
+      "runDifferential": 17
+    },
+    {
+      "seasonTeamId": "st_ejX0ZUg30jKg",
+      "wins": 4,
+      "losses": 0,
+      "ties": 0,
+      "winPct": 1,
+      "runDifferential": 9
+    },
+    {
+      "seasonTeamId": "st_x8Ul5WAeoQ5U",
+      "wins": 2,
+      "losses": 2,
+      "ties": 0,
+      "winPct": 0.5,
+      "runDifferential": 2
+    },
+    {
+      "seasonTeamId": "st_W670V_he8xwB",
+      "wins": 2,
+      "losses": 2,
+      "ties": 0,
+      "winPct": 0.5,
+      "runDifferential": -3
+    },
+    {
+      "seasonTeamId": "st_44CczhY_KG71",
+      "wins": 2,
+      "losses": 3,
+      "ties": 0,
+      "winPct": 0.4,
+      "runDifferential": 0
+    },
+    {
+      "seasonTeamId": "st_43ThHLUNhnIy",
+      "wins": 2,
+      "losses": 3,
+      "ties": 0,
+      "winPct": 0.4,
+      "runDifferential": -6
+    },
+    {
+      "seasonTeamId": "st_KlMFJQ9Uxzku",
+      "wins": 1,
+      "losses": 3,
+      "ties": 0,
+      "winPct": 0.25,
+      "runDifferential": -7
+    },
+    {
+      "seasonTeamId": "st_KyXGulWa4Et2",
+      "wins": 0,
+      "losses": 4,
+      "ties": 0,
+      "winPct": 0,
+      "runDifferential": -12
+    }
+  ],
+  "careers": [
+    {
+      "id": "ct_0zU5cCzqW37H",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 1,
+        "losses": 3,
+        "ties": 0,
+        "winPct": 0.25,
+        "runsScored": 14,
+        "runsAllowed": 21,
+        "runDiff": -7,
+        "rsPerGame": 3.5,
+        "raPerGame": 5.25,
+        "streak": "W1",
+        "last10": {
+          "wins": 1,
+          "losses": 3,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_3Db_LpHzcowG",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 2,
+        "losses": 2,
+        "ties": 0,
+        "winPct": 0.5,
+        "runsScored": 23,
+        "runsAllowed": 21,
+        "runDiff": 2,
+        "rsPerGame": 5.75,
+        "raPerGame": 5.25,
+        "streak": "W1",
+        "last10": {
+          "wins": 2,
+          "losses": 2,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_CGXMQYieeBtC",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 4,
+        "losses": 0,
+        "ties": 0,
+        "winPct": 1,
+        "runsScored": 24,
+        "runsAllowed": 7,
+        "runDiff": 17,
+        "rsPerGame": 6,
+        "raPerGame": 1.75,
+        "streak": "W4",
+        "last10": {
+          "wins": 4,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_Jxf2EboIARYF",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 2,
+        "losses": 2,
+        "ties": 0,
+        "winPct": 0.5,
+        "runsScored": 17,
+        "runsAllowed": 20,
+        "runDiff": -3,
+        "rsPerGame": 4.25,
+        "raPerGame": 5,
+        "streak": "L2",
+        "last10": {
+          "wins": 2,
+          "losses": 2,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_OsYQrHlBRVRR",
+      "summary": {
+        "gamesPlayed": 5,
+        "wins": 2,
+        "losses": 3,
+        "ties": 0,
+        "winPct": 0.4,
+        "runsScored": 25,
+        "runsAllowed": 31,
+        "runDiff": -6,
+        "rsPerGame": 5,
+        "raPerGame": 6.2,
+        "streak": "W1",
+        "last10": {
+          "wins": 2,
+          "losses": 3,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_VWgCv3rH8FSS",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 0,
+        "losses": 4,
+        "ties": 0,
+        "winPct": 0,
+        "runsScored": 12,
+        "runsAllowed": 24,
+        "runDiff": -12,
+        "rsPerGame": 3,
+        "raPerGame": 6,
+        "streak": "L4",
+        "last10": {
+          "wins": 0,
+          "losses": 4,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_fixture_away_00",
+      "summary": {
+        "gamesPlayed": 1,
+        "wins": 0,
+        "losses": 1,
+        "ties": 0,
+        "winPct": 0,
+        "runsScored": 7,
+        "runsAllowed": 9,
+        "runDiff": -2,
+        "rsPerGame": 7,
+        "raPerGame": 9,
+        "streak": "L1",
+        "last10": {
+          "wins": 0,
+          "losses": 1,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_fix_away_1",
+          "nameAtGameTime": "Away Player 1",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 2,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 1,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_2",
+          "nameAtGameTime": "Away Player 2",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 0,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_3",
+          "nameAtGameTime": "Away Player 3",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_4",
+          "nameAtGameTime": "Away Player 4",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_5",
+          "nameAtGameTime": "Away Player 5",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_fix_away_6",
+          "nameAtGameTime": "Away Player 6",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_7",
+          "nameAtGameTime": "Away Player 7",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_away_8",
+          "nameAtGameTime": "Away Player 8",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 0,
+          "rbi": 1,
+          "singles": 3,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_fix_away_9",
+          "nameAtGameTime": "Away Player 9",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "gamesPlayed": 1,
+          "outsPitched": 24,
+          "battersFaced": 41,
+          "pitchesThrown": 128,
+          "hitsAllowed": 15,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 13,
+          "homersAllowed": 0,
+          "runsAllowed": 9,
+          "earnedRuns": 9,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_fix_away_1",
+          "nameAtGameTime": "Away Player 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "avgLeader": {
+          "playerId": "p_fix_away_8",
+          "nameAtGameTime": "Away Player 8",
+          "value": 0.75,
+          "gamesPlayed": 1
+        },
+        "rbiLeader": {
+          "playerId": "p_fix_away_1",
+          "nameAtGameTime": "Away Player 1",
+          "value": 2,
+          "gamesPlayed": 1
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "value": 10.125,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_fix_away_p1",
+          "nameAtGameTime": "Away Pitcher 1",
+          "value": 13,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_fixture_home_00",
+      "summary": {
+        "gamesPlayed": 1,
+        "wins": 1,
+        "losses": 0,
+        "ties": 0,
+        "winPct": 1,
+        "runsScored": 9,
+        "runsAllowed": 7,
+        "runDiff": 2,
+        "rsPerGame": 9,
+        "raPerGame": 7,
+        "streak": "W1",
+        "last10": {
+          "wins": 1,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "batting": [
+        {
+          "playerId": "p_fix_home_1",
+          "nameAtGameTime": "Home Player 1",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 0,
+          "walks": 1,
+          "strikeouts": 3,
+          "rbi": 1,
+          "singles": 0,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_2",
+          "nameAtGameTime": "Home Player 2",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 3,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_3",
+          "nameAtGameTime": "Home Player 3",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_4",
+          "nameAtGameTime": "Home Player 4",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 1,
+          "singles": 2,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_5",
+          "nameAtGameTime": "Home Player 5",
+          "gamesPlayed": 1,
+          "atBats": 5,
+          "hits": 3,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 2,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 2,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_6",
+          "nameAtGameTime": "Home Player 6",
+          "gamesPlayed": 1,
+          "atBats": 3,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 1,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 1
+        },
+        {
+          "playerId": "p_fix_home_7",
+          "nameAtGameTime": "Home Player 7",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 2,
+          "walks": 0,
+          "strikeouts": 2,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_8",
+          "nameAtGameTime": "Home Player 8",
+          "gamesPlayed": 1,
+          "atBats": 3,
+          "hits": 2,
+          "walks": 1,
+          "strikeouts": 0,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 1,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        },
+        {
+          "playerId": "p_fix_home_9",
+          "nameAtGameTime": "Home Player 9",
+          "gamesPlayed": 1,
+          "atBats": 4,
+          "hits": 1,
+          "walks": 0,
+          "strikeouts": 1,
+          "rbi": 0,
+          "singles": 1,
+          "doubles": 0,
+          "triples": 0,
+          "homers": 0,
+          "sacFlies": 0
+        }
+      ],
+      "pitching": [
+        {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "gamesPlayed": 1,
+          "outsPitched": 27,
+          "battersFaced": 45,
+          "pitchesThrown": 157,
+          "hitsAllowed": 18,
+          "walksAllowed": 2,
+          "strikeoutsRecorded": 11,
+          "homersAllowed": 0,
+          "runsAllowed": 7,
+          "earnedRuns": 7,
+          "saves": 0,
+          "holds": 0,
+          "blownSaves": 0
+        }
+      ],
+      "battingLeaders": {
+        "hrLeader": {
+          "playerId": "p_fix_home_1",
+          "nameAtGameTime": "Home Player 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "avgLeader": {
+          "playerId": "p_fix_home_8",
+          "nameAtGameTime": "Home Player 8",
+          "value": 0.6666666666666666,
+          "gamesPlayed": 1
+        },
+        "rbiLeader": {
+          "playerId": "p_fix_home_2",
+          "nameAtGameTime": "Home Player 2",
+          "value": 3,
+          "gamesPlayed": 1
+        }
+      },
+      "pitchingLeaders": {
+        "eraLeader": {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 7,
+          "gamesPlayed": 1
+        },
+        "savesLeader": {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 0,
+          "gamesPlayed": 1
+        },
+        "strikeoutsLeader": {
+          "playerId": "p_fix_home_p1",
+          "nameAtGameTime": "Home Pitcher 1",
+          "value": 11,
+          "gamesPlayed": 1
+        }
+      }
+    },
+    {
+      "id": "ct_okuoWqfwDXsF",
+      "summary": {
+        "gamesPlayed": 5,
+        "wins": 2,
+        "losses": 3,
+        "ties": 0,
+        "winPct": 0.4,
+        "runsScored": 28,
+        "runsAllowed": 28,
+        "runDiff": 0,
+        "rsPerGame": 5.6,
+        "raPerGame": 5.6,
+        "streak": "L2",
+        "last10": {
+          "wins": 2,
+          "losses": 3,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    },
+    {
+      "id": "ct_pQf04me10NnT",
+      "summary": {
+        "gamesPlayed": 4,
+        "wins": 4,
+        "losses": 0,
+        "ties": 0,
+        "winPct": 1,
+        "runsScored": 19,
+        "runsAllowed": 10,
+        "runDiff": 9,
+        "rsPerGame": 4.75,
+        "raPerGame": 2.5,
+        "streak": "W4",
+        "last10": {
+          "wins": 4,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "batting": [],
+      "pitching": [],
+      "battingLeaders": {
+        "hrLeader": null,
+        "avgLeader": null,
+        "rbiLeader": null
+      },
+      "pitchingLeaders": {
+        "eraLeader": null,
+        "savesLeader": null,
+        "strikeoutsLeader": null
+      }
+    }
+  ],
+  "batter": [
+    {
+      "gameId": "game_H3t-eUsUYF-Z",
+      "teamId": "ct_fixture_away_00",
+      "opponentTeamId": "ct_fixture_home_00",
+      "playerId": "p_fix_away_1",
+      "nameAtGameTime": "Away Player 1",
+      "role": "batter",
+      "batting": {
+        "atBats": 5,
+        "hits": 3,
+        "walks": 0,
+        "strikeouts": 1,
+        "rbi": 2,
+        "singles": 2,
+        "doubles": 0,
+        "triples": 1,
+        "homers": 0,
+        "sacFlies": 0
+      },
+      "id": "game_H3t-eUsUYF-Z:ct_fixture_away_00:p_fix_away_1",
+      "createdAt": 1797911884185,
+      "schemaVersion": 1
+    }
+  ],
+  "pitcher": [
+    {
+      "gameId": "game_H3t-eUsUYF-Z",
+      "teamId": "ct_fixture_away_00",
+      "opponentTeamId": "ct_fixture_home_00",
+      "playerId": "p_fix_away_p1",
+      "nameAtGameTime": "Away Pitcher 1",
+      "outsPitched": 24,
+      "battersFaced": 41,
+      "pitchesThrown": 128,
+      "hitsAllowed": 15,
+      "walksAllowed": 2,
+      "strikeoutsRecorded": 13,
+      "homersAllowed": 0,
+      "runsAllowed": 9,
+      "earnedRuns": 9,
+      "saves": 0,
+      "holds": 0,
+      "blownSaves": 0,
+      "id": "game_H3t-eUsUYF-Z:ct_fixture_away_00:p_fix_away_p1",
+      "createdAt": 1797911884185,
+      "schemaVersion": 1
+    }
+  ]
+}

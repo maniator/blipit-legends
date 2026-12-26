@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "header": {
+    "id": "save_1700000000000_fixture",
+    "name": "Visitors vs Locals",
+    "seed": "testse",
+    "homeTeamId": "ct_fixture_home_00",
+    "awayTeamId": "ct_fixture_away_00",
+    "createdAt": 1700000000000,
+    "updatedAt": 1700000000000,
+    "progressIdx": 12,
+    "setup": {
+      "strategy": "balanced",
+      "managedTeam": null,
+      "managerMode": false,
+      "homeTeam": "ct_fixture_home_00",
+      "awayTeam": "ct_fixture_away_00"
+    },
+    "schemaVersion": 1,
+    "stateSnapshot": {
+      "state": {
+        "inning": 2,
+        "score": [1, 0],
+        "teams": ["ct_fixture_away_00", "ct_fixture_home_00"],
+        "baseLayout": [0, 0, 0],
+        "outs": 2,
+        "strikes": 1,
+        "balls": 2,
+        "atBat": 1,
+        "gameOver": false,
+        "pendingDecision": null,
+        "onePitchModifier": null,
+        "pitchKey": 12,
+        "decisionLog": [],
+        "suppressNextDecision": false,
+        "pinchHitterStrategy": null,
+        "defensiveShift": false,
+        "defensiveShiftOffered": false,
+        "batterIndex": [3, 0],
+        "inningRuns": [[], [1]],
+        "playLog": [],
+        "strikeoutLog": [],
+        "outLog": [],
+        "playerOverrides": [{}, {}],
+        "lineupOrder": [[], []]
+      },
+      "rngState": 1234567890
+    },
+    "scoreSnapshot": {
+      "away": 1,
+      "home": 0
+    },
+    "inningSnapshot": {
+      "inning": 2,
+      "atBat": 3
+    }
+  },
+  "events": [],
+  "sig": "cca0b029"
+}

@@ -1,0 +1,84 @@
+{
+  "type": "customTeams",
+  "formatVersion": 1,
+  "exportedAt": "2025-01-01T00:00:00.000Z",
+  "payload": {
+    "teams": [
+      {
+        "id": "ct_e2e_career_bench",
+        "schemaVersion": 1,
+        "createdAt": "2025-01-01T00:00:00.000Z",
+        "updatedAt": "2025-01-01T00:00:00.000Z",
+        "name": "E2E Bench Team",
+        "abbreviation": "EBT",
+        "city": "E2E City",
+        "source": "custom",
+        "fingerprint": "2c722fe2",
+        "metadata": {
+          "archived": false
+        },
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "id": "e2e_starter_1",
+              "name": "A. Starter",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "CF",
+              "handedness": "R",
+              "fingerprint": "8e68906c",
+              "sig": "8e68906c"
+            }
+          ],
+          "bench": [
+            {
+              "id": "e2e_bench_never_played",
+              "name": "B. Benchwarmer",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "DH",
+              "handedness": "R",
+              "fingerprint": "e27c4e54",
+              "sig": "e27c4e54"
+            }
+          ],
+          "pitchers": [
+            {
+              "id": "e2e_pitcher_bench_test",
+              "name": "P. Starter",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 65,
+                "control": 60,
+                "stamina": 70,
+                "movement": 30
+              },
+              "position": "SP",
+              "handedness": "R",
+              "fingerprint": "b7ba94c8",
+              "sig": "b7ba94c8"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "sig": "da7309b4"
+}
