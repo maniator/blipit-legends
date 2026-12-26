@@ -147,6 +147,7 @@ export const Resume = styled(Action)`
   color: ${({ theme }) => theme.colors.accentBright};
   text-align: left;
   span {
+    flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
     color: inherit;
