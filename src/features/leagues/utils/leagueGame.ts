@@ -28,6 +28,8 @@ export interface PlayoffPlace extends PlayoffGame {
 
 interface Matchup {
   seasonId: string;
+  /** Day as shown in the schedule, starting at 1. */
+  day: number;
   awayName: string;
   homeName: string;
   /** Null for a game of the regular season. */
@@ -39,7 +41,7 @@ export type LeagueGame =
   | { status: "unknown" }
   | (Matchup & { status: "finished"; awayScore: number; homeScore: number })
   | (Matchup & { status: "season_over" })
-  | (Matchup & { status: "not_yet"; day: number })
+  | (Matchup & { status: "not_yet" })
   /** `playersSide` is the side of the team the player manages this season, if it plays here. */
   | (Matchup & { status: "open"; playersSide: 0 | 1 | null });
 
@@ -97,6 +99,7 @@ export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Prom
   const { game, season, away, home } = records;
   const matchup = {
     seasonId: season.id,
+    day: game.gameDay + 1,
     awayName: seasonTeamName(away),
     homeName: seasonTeamName(home),
     playoff: await playoffPlaceOf(db, records),
@@ -111,7 +114,7 @@ export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Prom
   }
   if (season.status !== "active") return { ...matchup, status: "season_over" };
   if (game.gameDay > season.currentGameDay) {
-    return { ...matchup, status: "not_yet", day: game.gameDay + 1 };
+    return { ...matchup, status: "not_yet" };
   }
   return { ...matchup, status: "open", playersSide: playersSideOf(records) };
 };

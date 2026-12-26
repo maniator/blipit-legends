@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
 import {
   loadLeagueGame,
   loadStarterChoices,
@@ -21,6 +22,7 @@ vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({
   keptLeagueGame: vi.fn(),
 }));
 vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({ noteKeptEngineGames: vi.fn() }));
+vi.mock("@feat/leagues/utils/finishNewEngineGame", () => ({ countFinishedLeagueGames: vi.fn() }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({
   loadLeagueGame: vi.fn(),
   loadStarterChoices: vi.fn(),
@@ -50,6 +52,7 @@ vi.mock("@feat/gameplay/components/Game", () => ({
 }));
 
 const openGame = {
+  day: 3,
   seasonId: "s_1",
   awayName: "Owls",
   homeName: "Foxes",
@@ -166,7 +169,10 @@ describe("LeagueGamePage", () => {
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     expect(setUpLeagueGame).not.toHaveBeenCalled();
     expect(continueLeagueGame).not.toHaveBeenCalled();
+    expect(countFinishedLeagueGames).toHaveBeenCalledWith(expect.anything(), "sg_1");
+    expect(countFinishedLeagueGames).toHaveBeenCalledBefore(vi.mocked(loadLeagueGame));
     fireEvent.click(screen.getByRole("button", { name: "Go to the schedule" }));
+    expect(router.state.location.search).toBe(`?day=${game.day}`);
     expect(router.state.location.pathname).toBe("/leagues/s_1/schedule");
   });
 
@@ -189,6 +195,7 @@ describe("LeagueGamePage", () => {
   it.each(["back", "after the game"])("goes to the schedule: %s", async (button) => {
     const router = openPage({ choice: "watch" });
     fireEvent.click(await screen.findByText(button));
+    expect(router.state.location.search).toBe("?day=3");
     expect(router.state.location.pathname).toBe("/leagues/s_1/schedule");
   });
 

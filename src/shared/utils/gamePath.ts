@@ -7,3 +7,7 @@ export const isGamePath = (pathname: string): boolean =>
 /** The page of one league game. It only exists on the device that has the season. */
 export const leagueGamePath = (seasonGameId: string): string =>
   `${GAME_PATH}/league/${encodeURIComponent(seasonGameId)}`;
+
+/** A game links back to its day, even when its result advanced the season. */
+export const leagueSchedulePath = (seasonId: string, day?: number): string =>
+  `/leagues/${encodeURIComponent(seasonId)}/schedule${day === undefined ? "" : `?day=${day}`}`;
