@@ -75,13 +75,6 @@ export const Input = styled.input`
   }
 `;
 
-/** A team's logo beside the list it is picked from. */
-export const TeamPicker = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-`;
-
 export const Select = styled.select`
   background: ${({ theme }) => theme.colors.bgInput};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
@@ -108,29 +101,6 @@ export const SectionLabel = styled.p`
   ${mq.mobile} {
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     letter-spacing: ${({ theme }) => theme.letterSpacing.normal};
-  }
-`;
-
-export const RadioLabel = styled.label`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  padding: ${({ theme }) => theme.spacing.xs} 0;
-  cursor: pointer;
-  font-size: ${({ theme }) => theme.fontSizes.base};
-  color: ${({ theme }) => theme.colors.textBody};
-
-  & input[type="radio"] {
-    width: 24px;
-    height: 24px;
-    margin: 0;
-    accent-color: ${({ theme }) => theme.colors.accentPrimary};
-    cursor: pointer;
-  }
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.xxs} 0;
-    font-size: ${({ theme }) => theme.fontSizes.label};
   }
 `;
 

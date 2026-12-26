@@ -16,7 +16,7 @@ import { pitchingHand } from "../timeline/cast";
 import type { PlayScript } from "../timeline/playScript";
 import { filmGame, isShown, jointsOf, label } from "./games.testHelper";
 
-/** Naftali, 2026-12-22: "I just got a bug report that a lhp had his glove on his left hand in 3d!" */
+/** Gumlark, 2026-12-22: "I just got a bug report that a lhp had his glove on his left hand in 3d!" */
 
 const look = {
   primary: "#123456",
@@ -102,7 +102,7 @@ describe("the hand with the glove", () => {
     for (const role of ["P L", "relief L", "exit L"]) expect(seen).toContain(role);
   }, 300_000);
 
-  /** Naftali, the same day: "A lhp also need to throw with left and glove on right". */
+  /** Gumlark, the same day: "A lhp also need to throw with left and glove on right". */
   it.each(["realistic", "brisk", "fast"] as const)(
     "is never the one the ball leaves from, and every movement is that arm's, %s",
     async (pacing) => {

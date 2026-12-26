@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { TeamLook } from "../../types";
 import { buildSeats } from "../stands";
-import { ATTENDANCE, seatCrowd } from "./people";
+import { ATTENDANCE, Pattern, seatCrowd } from "./people";
 
 const teams: readonly [TeamLook, TeamLook] = [
   { primary: "#1f4e8c", secondary: "#f2b632", home: false, abbreviation: "HAR" },
@@ -19,6 +19,30 @@ describe("seatCrowd", () => {
     const crowd = q === "high" ? people : seatCrowd(seats, 7, q, teams);
     expect(crowd.length).toBeGreaterThan(ATTENDANCE[q] * 0.75);
     expect(crowd.length).toBeLessThan(ATTENDANCE[q] * 1.25);
+  });
+
+  it("offers both rosters in all six colors alongside street clothes and club gear", () => {
+    const withPlayers = (team: TeamLook): TeamLook => ({
+      ...team,
+      fanShirts: [
+        { name: "Lee", number: 7 },
+        { name: "Diaz", number: 21 },
+      ],
+    });
+    const clubs = [withPlayers(teams[0]), withPlayers(teams[1])] as const;
+    const crowd = seatCrowd(seats, 7, "high", clubs);
+    expect(crowd.some((p) => p.pattern === Pattern.own)).toBe(true);
+    for (const side of [0, 1]) {
+      const fans = crowd.filter((p) => p.loyal && p.supports === side);
+      expect(fans.some((p) => p.pattern === Pattern.logo)).toBe(true);
+      expect(fans.some((p) => p.pattern === Pattern.sweater)).toBe(true);
+      for (const slot of [0, 1]) {
+        const jerseys = fans.filter((p) => p.player === slot);
+        expect(new Set(jerseys.map((p) => p.colors.shirt.getHexString()))).toEqual(
+          new Set(["1f4e8c", "f2b632", "a3262e", "f4efe4", "e9e8e4", "9ea2a7"]),
+        );
+      }
+    }
   });
 
   it("puts one person in a seat, section by section", () => {

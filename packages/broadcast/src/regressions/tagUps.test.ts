@@ -10,7 +10,7 @@ import type { PlayScript } from "../timeline/playScript";
 import { significanceOf } from "../timeline/significance";
 import { isRunOnCatch, isTagUp, isThrownOutTagging, leadOnCatch } from "../timeline/tagUps";
 
-/** Naftali, 2026-12-23: "on tag ups after a fly out doesn't sound as exciting as it should be" */
+/** Gumlark, 2026-12-23: "on tag ups after a fly out doesn't sound as exciting as it should be" */
 
 interface Race {
   event: PitchEvent;

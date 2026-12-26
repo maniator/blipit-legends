@@ -125,7 +125,7 @@ describe("the outs of a ground ball", () => {
   });
 });
 
-/** Reported by Naftali: "make the double play call happen as the action happens". */
+/** Reported by Gumlark: "make the double play call happen as the action happens". */
 describe.each(["television", "radio"] as const)("a double play on %s", (style) => {
   let library: ClipLibrary;
   beforeAll(async () => {

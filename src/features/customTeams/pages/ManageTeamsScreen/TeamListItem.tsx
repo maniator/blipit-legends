@@ -5,6 +5,7 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import { shortRosterText } from "@feat/customTeams/shortRoster";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
+import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -54,7 +55,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   const hasDraft = readDraft(team.id, team.updatedAt) !== null;
 
   return (
-    <TeamListItemCard data-testid="custom-team-list-item">
+    <TeamListItemCard $stripe={teamColorsOf(team).primary} data-testid="custom-team-list-item">
       <TeamLogo team={team} size={48} />
       <TeamInfo>
         <TeamName>{displayName}</TeamName>
@@ -68,7 +69,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
             {!hasDraft && (
               <ActionBtn
                 type="button"
-                aria-label={`Fill ${displayName} to ${FULL_ROSTER_SIZE}`}
+                aria-label={`Fill to ${FULL_ROSTER_SIZE} · ${displayName}`}
                 disabled={filling}
                 onClick={() => {
                   setFilling(true);

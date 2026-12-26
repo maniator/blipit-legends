@@ -511,7 +511,19 @@ describe("LeaguesHubPage while leagues play", () => {
   it("says under the buttons what leagues don't have yet, once, also before the first league", async () => {
     const line = "Coming later: trades and injuries.";
     open();
-    await screen.findByText("Welcome to League Mode");
+    await screen.findByRole("heading", { name: "Who wins the pennant?" });
+    expect(screen.getByRole("link", { name: "Start a league" })).toHaveAttribute(
+      "href",
+      "/leagues/new",
+    );
+    expect(screen.getByRole("link", { name: "Create a team" })).toHaveAttribute(
+      "href",
+      "/teams/new",
+    );
+    expect(screen.getByRole("link", { name: "Set up a season" })).toHaveAttribute(
+      "href",
+      "/leagues/new?mode=allAutogen",
+    );
     const buttons = () => screen.getByRole("link", { name: /start a.* league/i });
     const isBelow = () =>
       buttons().compareDocumentPosition(screen.getByText(line)) ===

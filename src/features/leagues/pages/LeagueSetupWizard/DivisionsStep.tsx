@@ -7,8 +7,11 @@ import Icon from "@shared/components/Icon";
 
 import {
   DivisionBlock,
+  DivisionIntro,
   DivisionPair,
+  DrawHeader,
   LeagueBlock,
+  LeagueGrid,
   LeagueNameInput,
   NameInput,
   SwapError,
@@ -18,7 +21,7 @@ import {
 import { ErrorText, FieldHint, SecondaryButton, StepContainer, StepTitle } from "./styles";
 import { useSeasonTeamNames } from "./useSeasonTeamNames";
 
-const HOW_TO_SWAP = "Pick a team, then the team it trades places with.";
+const HOW_TO_SWAP = "Pick two teams to swap divisions.";
 
 interface Props {
   state: WizardState;
@@ -83,58 +86,62 @@ const DivisionsStep: React.FunctionComponent<Props> = ({ state, dispatch, ownTea
 
   return (
     <StepContainer>
-      <StepTitle>Divisions</StepTitle>
-      <FieldHint>
-        Swap teams, type over the names, or leave everything as it was drawn. Rivals in a division
-        meet more often. Once you create the season, its divisions are fixed.
-      </FieldHint>
-      <SwapStatus role="status" data-testid="division-swap-status">
-        {errors.length > 0 ? (
-          <SwapError>
-            <Icon name="warning" /> {errors.join(" ")}
-          </SwapError>
-        ) : (
-          status
-        )}
-      </SwapStatus>
+      <DivisionIntro>
+        <StepTitle>Divisions</StepTitle>
+        <FieldHint>
+          Rename leagues and divisions before the season starts. Rivals play more often.
+        </FieldHint>
+      </DivisionIntro>
+      <DrawHeader>
+        <SwapStatus role="status" data-testid="division-swap-status">
+          {errors.length > 0 ? (
+            <SwapError>
+              <Icon name="warning" /> {errors.join(" ")}
+            </SwapError>
+          ) : (
+            status
+          )}
+        </SwapStatus>
+        <SecondaryButton type="button" onClick={drawAgain} data-testid="redraw-divisions-button">
+          Draw again
+        </SecondaryButton>
+      </DrawHeader>
 
-      {leagues.map((league, leagueIndex) => (
-        <LeagueBlock key={league.id} role="group" aria-label={league.name}>
-          <LeagueNameInput
-            {...nameInput(league.id, league.name, `Name of league ${leagueIndex + 1}`)}
-          />
-          <DivisionPair>
-            {divisions
-              .filter(({ leagueId }) => leagueId === league.id)
-              .map((division, divisionIndex) => (
-                <DivisionBlock key={division.id} role="group" aria-label={division.name}>
-                  <NameInput
-                    {...nameInput(
-                      division.id,
-                      division.name,
-                      `Name of division ${divisionIndex + 1} in league ${leagueIndex + 1}`,
-                    )}
-                  />
-                  {division.teamIds.map(Number).map((place, slot) => (
-                    // By slot, so that the focus stays where it is when the teams change.
-                    <SwapTeamButton
-                      key={slot}
-                      type="button"
-                      aria-pressed={picked?.place === place}
-                      onClick={() => pressTeam(place, division.id)}
-                    >
-                      {teamNames[place]}
-                    </SwapTeamButton>
-                  ))}
-                </DivisionBlock>
-              ))}
-          </DivisionPair>
-        </LeagueBlock>
-      ))}
-
-      <SecondaryButton type="button" onClick={drawAgain} data-testid="redraw-divisions-button">
-        Draw again
-      </SecondaryButton>
+      <LeagueGrid>
+        {leagues.map((league, leagueIndex) => (
+          <LeagueBlock key={league.id} role="group" aria-label={league.name}>
+            <LeagueNameInput
+              {...nameInput(league.id, league.name, `Name of league ${leagueIndex + 1}`)}
+            />
+            <DivisionPair>
+              {divisions
+                .filter(({ leagueId }) => leagueId === league.id)
+                .map((division, divisionIndex) => (
+                  <DivisionBlock key={division.id} role="group" aria-label={division.name}>
+                    <NameInput
+                      {...nameInput(
+                        division.id,
+                        division.name,
+                        `Name of division ${divisionIndex + 1} in league ${leagueIndex + 1}`,
+                      )}
+                    />
+                    {division.teamIds.map(Number).map((place, slot) => (
+                      // By slot, so that the focus stays where it is when the teams change.
+                      <SwapTeamButton
+                        key={slot}
+                        type="button"
+                        aria-pressed={picked?.place === place}
+                        onClick={() => pressTeam(place, division.id)}
+                      >
+                        {teamNames[place]}
+                      </SwapTeamButton>
+                    ))}
+                  </DivisionBlock>
+                ))}
+            </DivisionPair>
+          </LeagueBlock>
+        ))}
+      </LeagueGrid>
     </StepContainer>
   );
 };

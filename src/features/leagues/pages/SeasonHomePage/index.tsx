@@ -38,11 +38,7 @@ import {
   AdvanceReadyMsg,
   GameActionRow,
   GameDayRow,
-  NavCard,
-  NavCardGrid,
-  NavCardLink,
-  NavCardSub,
-  NavCardTitle,
+  ScheduleLink,
   SeasonMeta,
   SeasonProgress,
   SimulateButton,
@@ -235,6 +231,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
           {back.text}
         </BackBtn>
+        <ScheduleLink to={`/leagues/${seasonId}/schedule`} data-testid="season-nav-schedule">
+          <Icon name="calendar" size={19} /> Schedule
+        </ScheduleLink>
       </PageHeader>
 
       <SeasonName season={season} />
@@ -368,22 +367,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       {/* Four tables would push the button of every day off the screen. */}
       {hasDivisions && season.status !== "complete" && standings}
-
-      <NavCardGrid>
-        <NavCard>
-          <NavCardLink
-            href={`/leagues/${seasonId}/schedule`}
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              navigate(`/leagues/${seasonId}/schedule`);
-            }}
-            data-testid="season-nav-schedule"
-          >
-            <NavCardTitle>Schedule</NavCardTitle>
-            <NavCardSub>Full day-by-day schedule and results</NavCardSub>
-          </NavCardLink>
-        </NavCard>
-      </NavCardGrid>
     </PageContainer>
   );
 };

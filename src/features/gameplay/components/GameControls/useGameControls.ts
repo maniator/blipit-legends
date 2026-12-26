@@ -3,6 +3,7 @@ import * as React from "react";
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
+import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
@@ -73,7 +74,8 @@ export const useGameControls = ({
   const [pausedByUser, setPaused] = React.useState(false);
   // Kept apart, so that coming back never undoes a pause the user chose.
   const away = useAway() && !playsUnseen;
-  const paused = pausedByUser || away;
+  const browsing = React.useContext(HeaderPanelOpen);
+  const paused = pausedByUser || away || browsing;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
@@ -254,6 +256,7 @@ export const useGameControls = ({
     speed: safeSpeed,
     setSpeed,
     paused,
+    pausedByUser,
     setPaused,
     announcementVolume: safeAnnouncementVolume,
     alertVolume: safeAlertVolume,

@@ -348,7 +348,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     for (const [name, width, height] of SCREENS) {
       await test.step(name, async () => {
         await page.setViewportSize({ width, height });
-        await page.getByRole("button", { name: "More", exact: true }).click();
+        await stage(page).getByRole("button", { name: "More", exact: true }).click();
         const from = page.getByRole("combobox", { name: "Watch from" });
         await expect(from).toBeInViewport({ ratio: 1 });
         await from.hover({ trial: true });

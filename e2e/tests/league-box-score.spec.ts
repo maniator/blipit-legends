@@ -14,6 +14,9 @@ test.describe("League box score", { tag: "@league" }, () => {
     }
     await page.goto(`${page.url()}/schedule`);
     const finished = page.getByRole("link", { name: /Open the box score/ });
+    await page.getByRole("button", { name: "Yesterday" }).click();
+    await expect(finished).toHaveCount(4);
+    await page.getByLabel("Schedule day", { exact: true }).selectOption("all");
     await expect(finished).toHaveCount(16);
 
     const lastGame = finished.last();

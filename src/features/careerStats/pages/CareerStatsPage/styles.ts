@@ -1,3 +1,4 @@
+import { PageContainer } from "@shared/components/PageLayout/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
@@ -13,33 +14,7 @@ export {
   Th,
 } from "../../styles";
 
-/** Wider page container for the career stats tables (up to 900px). */
-export const CareerContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: ${({ theme }) => theme.spacing.xxl};
-  padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
-  );
-  max-width: 900px;
-  margin: 0 auto;
-  width: 100%;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
-    );
-    height: 100dvh;
-    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    > * {
-      flex-shrink: 0;
-    }
-  }
-`;
+export const CareerContainer = PageContainer;
 
 /** Team selector row. */
 export const TeamSelectorRow = styled.div`

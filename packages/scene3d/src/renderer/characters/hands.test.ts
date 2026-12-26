@@ -13,7 +13,7 @@ import { type Finger, FINGERS, fingersOf } from "./hands.testHelper";
 import { CharacterRig } from "./rig";
 
 /**
- * Naftali, 2026-12-22: "the hands holding the bat look unnatural with fingers all over the place",
+ * Gumlark, 2026-12-22: "the hands holding the bat look unnatural with fingers all over the place",
  * and of a free hand: "Lol his fingers look broken".
  * Later: "Why does the pinky and index still look like it doesn't wrap correctly?"
  */

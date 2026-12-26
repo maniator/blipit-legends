@@ -6,6 +6,7 @@ import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import { leagueSchedulePath } from "@shared/utils/gamePath";
 import { useNavigate } from "react-router";
 
 import type { LeagueGameLocationState } from "@storage/types";
@@ -80,13 +81,18 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({
   const navigate = useNavigate();
   useTellNoGame();
   const { title, text } = describe(game);
-  const playoff = game !== null && game.status !== "unknown" ? game.playoff : null;
+  const matchup = game?.status === "unknown" ? null : game;
+  const playoff = matchup?.playoff;
   const place = playoff && (isTheFinal(playoff.round) ? "final" : "playoffs");
   const back = !seasonId
     ? { to: "/leagues", label: "← Leagues", action: "Go to Leagues" }
     : place
       ? { to: `/leagues/${seasonId}`, label: `← The ${place}`, action: `Go to the ${place}` }
-      : { to: `/leagues/${seasonId}/schedule`, label: "← Schedule", action: "Go to the schedule" };
+      : {
+          to: leagueSchedulePath(seasonId, matchup?.day),
+          label: "← Schedule",
+          action: "Go to the schedule",
+        };
   const goBack = () => navigate(back.to);
   const isOpen = game?.status === "open";
   const mayManage = isOpen && game.playersSide !== null;

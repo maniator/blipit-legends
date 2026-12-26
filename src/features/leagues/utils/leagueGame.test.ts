@@ -69,6 +69,7 @@ afterEach(async () => {
 describe("loadLeagueGame", () => {
   const matchup = {
     seasonId: "s_1",
+    day: 3,
     awayName: "away",
     homeName: "Boise home",
     playoff: null,

@@ -9,21 +9,34 @@ import styled from "styled-components";
 export const PageContainer = styled.div`
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: ${({ theme }) => theme.sizes.page};
   padding: ${({ theme }) => theme.spacing.xxl};
   padding-bottom: calc(
     ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
   );
-  max-width: 680px;
+  max-width: ${({ theme }) => theme.sizes.frame};
+  > h1 {
+    font-family: ${({ theme }) => theme.fonts.heading};
+    text-transform: uppercase;
+    font-size: ${({ theme }) => theme.fontSizes.displayMd};
+    color: ${({ theme }) => theme.colors.textDialog};
+  }
+  ${mq.mobile} {
+    > h1 {
+      font-size: ${({ theme }) => theme.fontSizes.h1};
+    }
+  }
   margin: 0 auto;
-  width: 100%;
+  width: 94%;
+  padding-inline: max(0px, env(safe-area-inset-left) - 3vw)
+    max(0px, env(safe-area-inset-right) - 3vw);
 
   ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.lg};
+    padding-top: ${({ theme }) => theme.spacing.md};
     padding-bottom: calc(
       ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
     );
-    height: 100dvh;
+    height: ${({ theme }) => theme.sizes.page};
     overflow-y: auto;
     scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     -webkit-overflow-scrolling: touch;
@@ -39,7 +52,10 @@ export const PageHeader = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.xl};
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  ${mq.mobile} {
+    margin-bottom: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 /** Consistent back-navigation button used across all route-level screens. */
@@ -47,16 +63,17 @@ export const BackBtn = styled.button`
   overflow-wrap: anywhere;
   text-align: left;
   background: transparent;
-  color: ${({ theme }) => theme.colors.textHint};
+  color: ${({ theme }) => theme.colors.textLink};
   border: none;
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-family: inherit;
   cursor: pointer;
   padding: ${({ theme }) => theme.spacing.xs} 0;
-  min-height: ${({ theme }) => theme.sizes.btnMd};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:hover {
-    color: ${({ theme }) => theme.colors.textLink};
+    color: ${({ theme }) => theme.colors.textDialog};
+    text-decoration: underline;
   }
 
   &:focus-visible {

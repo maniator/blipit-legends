@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { makeState } from "@test/testHelpers";
 
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
+import { teamLooks } from "../renderer/scene/teamLooks";
 import { useBroadcastScene } from "./useBroadcastScene";
 
 vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
@@ -20,7 +21,7 @@ it("builds the park for the time of day the game is played at, not the one in th
   const at = (timeOfDay: TimeOfDay) =>
     ({
       ...{ canvas, settings, timeOfDay },
-      looks: [],
+      looks: teamLooks(makeState()),
       identity: "park",
       state: () => makeState(),
     }) as unknown as Parameters<typeof useBroadcastScene>[0];

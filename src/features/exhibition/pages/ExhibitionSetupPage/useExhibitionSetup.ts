@@ -74,16 +74,17 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   const awaySpPitchers = getSpEligiblePitchers(awayDoc?.roster?.pitchers ?? []);
   const homeSpPitchers = getSpEligiblePitchers(homeDoc?.roster?.pitchers ?? []);
 
-  const [awayStarterIdx, setAwayStarterIdx] = React.useState<number>(0);
-  const [homeStarterIdx, setHomeStarterIdx] = React.useState<number>(0);
+  const [starters, setStarters] = React.useState<Record<string, number>>({});
+  const awayStarterIdx = starters[customAwayId] ?? awaySpPitchers[0]?.idx ?? 0;
+  const homeStarterIdx = starters[customHomeId] ?? homeSpPitchers[0]?.idx ?? 0;
+  const setAwayStarterIdx = (idx: number) => setStarters((s) => ({ ...s, [customAwayId]: idx }));
+  const setHomeStarterIdx = (idx: number) => setStarters((s) => ({ ...s, [customHomeId]: idx }));
 
-  React.useEffect(() => {
-    setAwayStarterIdx(getSpEligiblePitchers(awayDoc?.roster?.pitchers ?? [])[0]?.idx ?? 0);
-  }, [awayDoc]);
-
-  React.useEffect(() => {
-    setHomeStarterIdx(getSpEligiblePitchers(homeDoc?.roster?.pitchers ?? [])[0]?.idx ?? 0);
-  }, [homeDoc]);
+  const swapSides = () => {
+    pickAway(customHomeId);
+    pickHome(customAwayId);
+    setManaged((side) => (side === "none" ? side : side === "0" ? "1" : "0"));
+  };
 
   React.useEffect(() => {
     setTeamValidationError("");
@@ -174,6 +175,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
 
   return {
     managed,
+    swapSides,
     setManaged,
     seedInput,
     setSeedInput,

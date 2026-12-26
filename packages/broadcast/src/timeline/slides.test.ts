@@ -53,7 +53,7 @@ describe.each(SLIDES)("%s", (slide) => {
       }
   });
 
-  // Reported by Naftali on 2026-12-22: "their feet broke". The feet kept the ground's angle in the
+  // Reported by Gumlark on 2026-12-22: "their feet broke". The feet kept the ground's angle in the
   // air, so they stuck out at right angles in the dive and lay twisted under the runner in the rest.
   it("turns no foot further than an ankle goes", () => {
     for (const { t, pose } of moments)

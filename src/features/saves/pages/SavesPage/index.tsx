@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { onSavesMoved } from "@feat/saves/utils/savesMoved";
+import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
@@ -12,15 +13,7 @@ import { teamsCollection } from "@storage/db";
 import type { AppShellOutletContext } from "@storage/types";
 import type { SaveRecord, TeamRecord } from "@storage/types";
 
-import {
-  BackBtn,
-  EmptyState,
-  LoadingState,
-  PageContainer,
-  PageHeader,
-  PageTitle,
-  StorageNote,
-} from "./styles";
+import { BackBtn, LoadingState, PageContainer, PageHeader, PageTitle, StorageNote } from "./styles";
 
 /**
  * Standalone Saves page.
@@ -97,7 +90,15 @@ const SavesPage: React.FunctionComponent = () => {
       {loading ? (
         <LoadingState>Loading saves…</LoadingState>
       ) : saves.length === 0 ? (
-        <EmptyState data-testid="saves-page-empty">No saves yet.</EmptyState>
+        <EmptyState
+          panel
+          data-testid="saves-page-empty"
+          icon={<Icon name="saves" size={44} />}
+          title="No saves yet."
+          body="Start a game and your saves will appear here. You can also resume a league game from its schedule."
+          actionLabel="Browse leagues"
+          onAction={() => navigate("/leagues")}
+        />
       ) : (
         <SaveSlotList
           saves={saves}

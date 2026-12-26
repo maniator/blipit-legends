@@ -6,6 +6,8 @@ It draws a `PlayScript`: who is where at which moment, what they do, and where t
 
 When someone breaks into a run with a foot in the air, that foot swings on until the run takes over instead of pausing there. Going into anything else, a foot that ends off the ground, like on a bag, gets there early.
 
+The title screen uses [two stills from the broadcast](../../docs/identity.md#gameplay-photography). Visiting home does not start the renderer.
+
 ## What is in it
 
 | Folder                    | What it is                                                                                                        |
@@ -68,6 +70,10 @@ The photo's own facial hair cannot be shaved away by these settings.
 ## Where the models come from
 
 Every model, picture and recorded movement is listed with its source and license in [assets.md](../../docs/broadcast/assets.md) and on the game's Credits page. License files are beside what they cover: `public/broadcast/characters/LICENSE-rocketbox.txt`, `public/broadcast/ballpark/LICENSE.txt` and `src/motion/recorded/LICENSES.md`. Record a new one there before you commit it.
+
+### Fan clothing
+
+The crowd mixes everyday clothes with replica jerseys, logo tees and pullovers. Fans of either team can wear both clubs’ original primary and accent colors plus white and gray. A single canvas texture holds the chest prints, logos and roster backs, with the two clubs in adjacent tiles. Missing artwork falls back to initials.
 
 ## Tests
 

@@ -77,6 +77,12 @@ describe("the banter script", () => {
     expect(() => parseBanter(knot)).toThrow(problem);
   });
 
+  it("reads comments in Windows checkouts the same as on the build server", () => {
+    const knot =
+      "// Heading\n=== a ===\n# topic:b # slot:pitch # when:any\nWALT: Hi. // Note\n-> DONE";
+    expect(parseBanter(knot.replaceAll("\n", "\r\n"))).toEqual(parseBanter(knot));
+  });
+
   it("explains a moment the game does not know", () => {
     const knot = "=== a ===\n# topic:b # slot:pitch # when:sometimes\nWALT: Hi.\n-> DONE";
     expect(() => parseBanter(knot)).toThrow(/"sometimes" is not a moment/);

@@ -271,7 +271,8 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
           </ModeToggle>
           <PanelToggle
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? "Expand batting stats" : "Collapse batting stats"}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Show batting stats" : "Hide batting stats"}
           >
             {collapsed ? "▶ show" : "▼ hide"}
           </PanelToggle>

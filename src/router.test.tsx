@@ -14,6 +14,11 @@ vi.mock("@feat/saves/pages/SavesPage", () => ({
   },
 }));
 
+// The suspended Saves route must not start a real IndexedDB lookup that outlives this test.
+vi.mock("@feat/gameplay/utils/gameToResume", () => ({
+  hasGameToResume: vi.fn().mockResolvedValue(false),
+}));
+
 vi.mock("@shared/hooks/useSeedDemoTeams", () => ({
   useSeedDemoTeams: vi.fn(),
 }));

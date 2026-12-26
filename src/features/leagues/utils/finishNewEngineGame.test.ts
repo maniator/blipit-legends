@@ -135,7 +135,10 @@ describe("league games on the new engine, when the league pages open", () => {
       const { score } = await keepGame(id, Infinity);
       expect(await statusOf(id)).toBe("final");
 
-      await countFinishedLeagueGames(db);
+      // Opening another game's address doesn't settle this one.
+      await countFinishedLeagueGames(db, "sg_later");
+      expect(await statusOf(id)).toBe("final");
+      await countFinishedLeagueGames(db, id);
       await countFinishedLeagueGames(db);
 
       const [result] = await readStoredDocs(db.seasonGames, [id]);

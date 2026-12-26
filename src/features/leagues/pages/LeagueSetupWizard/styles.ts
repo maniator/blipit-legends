@@ -1,55 +1,135 @@
+import { RadioOption } from "@shared/components/Choices/styles";
+export { RadioOption, RadioRow } from "@shared/components/Choices/styles";
+import ModalShell from "@shared/components/ModalShell";
+import {
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from "@shared/components/ModalShell/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const StepContainer = styled.div`
-  padding: ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xl};
-  max-width: 560px;
-
-  ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.sm};
+export const WizardDialog = styled(ModalShell)<{ $wide: boolean }>`
+  && {
+    --gutter: ${({ theme }) => theme.spacing.xxl};
+    max-width: min(
+      ${({ $wide }) => ($wide ? "1000px" : "640px")},
+      94vw,
+      100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
+    max-height: min(
+      ${({ $wide }) => ($wide ? "98dvh, 880px" : "92dvh, 820px")},
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.hero};
+    ${mq.phone} {
+      --gutter: ${({ theme }) => theme.spacing.md};
+    }
+  }
+  ${ModalHeader}, ${ModalFooter} {
+    padding: ${({ theme }) => theme.spacing.md} var(--gutter);
+    border-color: ${({ theme }) => theme.colors.borderCard};
+    ${mq.mobile} {
+      padding-block: ${({ theme, $wide }) => ($wide ? theme.spacing.xs : theme.spacing.md)};
+    }
+    ${mq.phoneLandscape} {
+      padding-block: ${({ theme }) => theme.spacing.xs};
+    }
+  }
+  ${ModalTitle} {
+    font-family: ${({ theme }) => theme.fonts.heading};
+    text-transform: uppercase;
+    font-size: ${({ theme }) => theme.fontSizes.heading};
+    color: ${({ theme }) => theme.colors.textDialog};
+  }
+  ${ModalBody} {
+    padding: 0 var(--gutter) var(--gutter);
+    overscroll-behavior: contain;
+    ${mq.mobile} {
+      padding-bottom: ${({ theme, $wide }) => ($wide ? theme.spacing.sm : "var(--gutter)")};
+      > ol {
+        margin-bottom: ${({ theme, $wide }) => ($wide ? 0 : theme.spacing.lg)};
+      }
+    }
+  }
+  :is(button, input, select):focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentBright};
+    outline-offset: 2px;
   }
 `;
 
+export const Progress = styled.ol`
+  display: flex;
+  list-style: none;
+  gap: ${({ theme }) => theme.spacing.xs};
+  margin: 0 0 ${({ theme }) => theme.spacing.lg};
+  padding: 0;
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  font-weight: 700;
+  color: ${({ theme }) => theme.colors.textMuted};
+  ${mq.phone} {
+    font-size: ${({ theme }) => theme.fontSizes.sm};
+  }
+  li {
+    display: grid;
+    place-items: center;
+    flex: 1 0 auto;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    border-bottom: 3px solid ${({ theme }) => theme.colors.borderCard};
+  }
+  li[aria-current] {
+    color: ${({ theme }) => theme.colors.accentPrimary};
+    border-color: currentColor;
+  }
+  li:has(button) {
+    border-color: ${({ theme }) => theme.colors.borderForm};
+  }
+  button {
+    width: 100%;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: ${({ theme }) => theme.colors.textLink};
+    cursor: pointer;
+    font: inherit;
+    &:hover {
+      text-decoration: underline;
+    }
+    &&:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+`;
+
+export const StepContainer = styled.div`
+  overflow-wrap: anywhere;
+`;
+
 export const StepTitle = styled.h2`
-  font-size: ${({ theme }) => theme.fontSizes.h2};
-  color: ${({ theme }) => theme.colors.textPrimary};
+  font-family: ${({ theme }) => theme.fonts.heading};
+  text-transform: uppercase;
+  font-size: ${({ theme }) => theme.fontSizes.displaySm};
+  color: ${({ theme }) => theme.colors.textDialog};
   margin: 0 0 ${({ theme }) => theme.spacing.lg};
 `;
 
 export const FieldGroup = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
+  gap: ${({ theme }) => theme.spacing.lg};
 `;
 
 export const FieldLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textHint};
+  color: ${({ theme }) => theme.colors.textLink};
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: ${({ theme }) => theme.letterSpacing.wide};
   display: block;
-  margin-bottom: ${({ theme }) => theme.spacing.xs};
-`;
-
-export const RadioRow = styled.div`
-  display: flex;
-  flex-direction: row;
-  gap: 0 ${({ theme }) => theme.spacing.md};
-  align-items: center;
-  flex-wrap: wrap;
-`;
-
-export const RadioOption = styled.label`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.xs};
-  min-height: 40px;
-  cursor: pointer;
-  font-size: ${({ theme }) => theme.fontSizes.base};
-  color: ${({ theme }) => theme.colors.textBody};
-
-  & input[type="radio"] {
-    accent-color: ${({ theme }) => theme.colors.accentPrimary};
-    cursor: pointer;
-  }
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
 `;
 
 export const SeedRow = styled.div`
@@ -60,6 +140,7 @@ export const SeedRow = styled.div`
 `;
 
 export const SeedInput = styled.input`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: ${({ theme }) => theme.colors.bgInput};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -93,10 +174,11 @@ export const TeamLegend = styled.legend`
 export const TeamGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  column-gap: ${({ theme }) => theme.spacing.md};
+  gap: ${({ theme }) => theme.spacing.md};
 `;
 
 export const TeamOption = styled(RadioOption)`
+  justify-content: flex-start;
   min-width: 0;
 
   & span {
@@ -107,8 +189,9 @@ export const TeamOption = styled(RadioOption)`
 
 export const FieldHint = styled.p`
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  color: ${({ theme }) => theme.colors.textMuted};
+  line-height: 1.5;
 `;
 
 export const ErrorList = styled.div`
@@ -130,6 +213,7 @@ export const FooterActions = styled.div`
 `;
 
 export const CheckboxRow = styled.label`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -164,8 +248,9 @@ export const ActionButton = styled.button`
   background: ${({ theme }) => theme.colors.accentPrimary};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
   border: none;
-  border-radius: ${({ theme }) => theme.radii.pill};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 700;
@@ -185,8 +270,9 @@ export const SecondaryButton = styled.button`
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textBody};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
@@ -224,6 +310,7 @@ export const SummaryValue = styled.dd`
 `;
 
 export const RangeInput = styled.input`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   flex: 1;
   min-width: 0;
   accent-color: ${({ theme }) => theme.colors.accentPrimary};

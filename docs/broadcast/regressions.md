@@ -1,6 +1,6 @@
 # Reported picture and movement bugs, and what keeps them away
 
-Every picture and movement bug that Naftali or a review reported has a test that measures it. The tests in
+Every picture and movement bug that Gumlark or a review reported has a test that measures it. The tests in
 `packages/broadcast/src/regressions/` film complete simulated games and measure positions, speeds
 and timing. Every one was run on the version that had the bug, and failed there.
 

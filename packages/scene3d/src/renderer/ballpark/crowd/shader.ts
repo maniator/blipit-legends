@@ -169,32 +169,28 @@ uniform float cloth;
 
 float line(float d, float w) { return 1.0 - smoothstep(w, w + 0.004, abs(d)); }
 
-// The letters sheet holds the visitors' and home names above a row of numerals.
-float lettering(vec2 p) {
-  if (max(abs(p.x), abs(p.y)) > 0.5 || vMark.x > 0.02) return 0.0;
-  float row = floor(vWear.x / 10.0) - 1.0;
-  if (row < 0.0) return 0.0;
-  return texture2D(letters, vec2(p.x + 0.5, 1.0 - (row + 0.5 - p.y) / 3.0)).r;
-}
-float numeral(vec2 p, float n) {
-  if (max(abs(p.x), abs(p.y)) > 0.5 || vMark.x > 0.02) return 0.0;
-  return texture2D(letters, vec2((n + p.x + 0.5) / 10.0, (p.y + 0.5) / 3.0)).r;
+// Eight square tiles per row, counted from the upper left of the canvas.
+vec4 shirtPrint(vec2 p, float tile) {
+  if (max(abs(p.x), abs(p.y)) > 0.49 || vMark.x > 0.02) return vec4(0.0);
+  vec2 grid = vec2(8.0, float(textureSize(letters, 0).y) / 128.0);
+  vec2 cell = vec2(mod(tile, 8.0), floor(tile / 8.0));
+  vec2 uv = (cell + vec2(0.5 + p.x, 0.5 - p.y)) / grid;
+  return texture2D(letters, vec2(uv.x, 1.0 - uv.y));
 }
 
 vec3 shirtColor(float kind) {
-  float team = floor(vWear.x / 10.0);
+  float team = floor(mod(vWear.x, 100.0) / 10.0) - 1.0;
+  float player = floor(vWear.x / 100.0) - 1.0;
   vec3 p = vRest.xyz;
   vec3 c = vShirt;
   bool front = p.z > 0.02;
   if (kind == 1.0 || kind == 6.0) {
     if (kind == 6.0) c = mix(c, vTrim, line(fract(p.x * 22.0) - 0.5, 0.05) * 0.8);
     if (front) c = mix(c, vTrim, line(abs(p.x) - 0.012, 0.0025) * step(vRest.w, 0.97));
-    // Lettering across the chest and a number on the back, as they read from a few rows away.
-    if (front) c = mix(c, vTrim, lettering(vec2(p.x / 0.27, (vRest.w - 0.80) * 6.5)));
-    else {
-      float digit = floor(fract(vWear.y * 13.7) * 10.0), other = floor(fract(vWear.y * 5.3) * 10.0);
-      vec2 g = vec2(-p.x / 0.11, (vRest.w - 0.735) * 4.4);
-      c = mix(c, vTrim, max(numeral(g + vec2(0.5, 0.0), digit), numeral(g - vec2(0.5, 0.0), other)));
+    if (front) c = mix(c, vTrim, shirtPrint(vec2(p.x / 0.27, (vRest.w - 0.80) * 6.5), team).a);
+    else if (player >= 0.0) {
+      vec2 g = vec2(-p.x / 0.26, (vRest.w - 0.76) * 3.2);
+      c = mix(c, vTrim, shirtPrint(g, 4.0 + player * 2.0 + team).a);
     }
   } else if (kind == 2.0) {
     c = mix(c, vTrim, step(0.5, fract(p.y * 9.0)));
@@ -205,9 +201,17 @@ vec3 shirtColor(float kind) {
     if (front) c = mix(c, vec3(0.05), line(p.x, 0.004));
     if (front) c *= 1.0 - 0.25 * line(vRest.w - 0.63, 0.006) * step(0.04, abs(p.x)) * step(abs(p.x), 0.13);
     c = mix(c, vTrim, step(vRest.w, 0.535) * 0.6);
-  } else if (kind == 5.0) {
+  } else if (kind == 5.0 || kind == 8.0) {
+    if (kind == 8.0) {
+      // Ribbed waistband and a contrast stripe across the pullover.
+      c = mix(c, vTrim, 0.65 * line(vRest.w - 0.61, 0.018));
+      if (vRest.w < 0.54) c *= 0.72 + 0.12 * sin(p.x * 360.0);
+    }
     vec2 g = vec2(p.x, (vRest.w - 0.79) * 1.05);
-    if (front && team > 0.5) c = mix(c, vTrim, lettering(vec2(p.x / 0.24, (vRest.w - 0.79) * 5.0)));
+    if (front && team >= 0.0) {
+      vec4 logo = shirtPrint(g / 0.23, 2.0 + team);
+      c = mix(c, logo.rgb, logo.a);
+    }
     else if (front) c = mix(c, vTrim, (1.0 - smoothstep(0.044, 0.05, length(g))) * step(0.006, abs(g.y + 0.01)));
   }
   return c;
@@ -224,10 +228,10 @@ vec3 spectatorColor(out float gloss) {
     if (part == 17.0) {
       // Another shirt on the same photographed folds. Kind 7 keeps the shirt they came in.
       float light = (dot(c, vec3(0.3, 0.6, 0.1)) + 0.025) / (cloth + 0.025);
-      if (kind < 6.5) c = mix(c, shirtColor(kind) * clamp(light, 0.3, 1.7), photo.a);
+      if (kind != 7.0) c = mix(c, shirtColor(kind) * clamp(light, 0.3, 1.7), photo.a);
       c *= 0.86 + 0.28 * fract(vWear.y * 7.31) * step(vRest.w, 0.5);
       // A few of the photographed shirts are hot pink, which catches the eye across the park.
-      c.rb -= 0.8 * max(0.0, min(c.r, c.b) - c.g);
+      if (kind == 7.0) c.rb -= 0.8 * max(0.0, min(c.r, c.b) - c.g);
       // Washed and faded, some more than others.
       c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.08 + 0.3 * fract(vWear.y * 11.7));
     } else if (part == 16.0) {

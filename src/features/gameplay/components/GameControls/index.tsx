@@ -6,6 +6,7 @@ import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
 import { useBestPlays } from "@blipit/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
+import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
@@ -79,6 +80,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     speed,
     setSpeed,
     paused,
+    pausedByUser,
     setPaused,
     announcementVolume,
     alertVolume,
@@ -163,7 +165,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   const pausedBeforeHelpRef = React.useRef(false);
   const handleHelpOpenChange = (open: boolean) => {
     if (open) {
-      pausedBeforeHelpRef.current = paused;
+      pausedBeforeHelpRef.current = pausedByUser;
       setPaused(true);
     } else {
       setPaused(pausedBeforeHelpRef.current);
@@ -195,7 +197,12 @@ const GameControls: React.FunctionComponent<Props> = ({
   };
 
   // After a league game both buttons would lead to the same page.
-  const showBack = onBackToHome && !(leadsTo !== "home" && gameOver && onNewGame);
+  const header = React.useContext(GameHeaderActions);
+  const browsing = React.useContext(HeaderPanelOpen);
+  const showBack =
+    onBackToHome &&
+    (!header || leadsTo !== "home") &&
+    !(leadsTo !== "home" && gameOver && onNewGame);
 
   return (
     <>
@@ -229,9 +236,11 @@ const GameControls: React.FunctionComponent<Props> = ({
           ))}
         <React.Suspense
           fallback={
-            <Button $variant="saves" disabled aria-label="Open saves panel">
-              <Icon name="saves" /> Saves
-            </Button>
+            header ? null : (
+              <Button $variant="saves" disabled aria-label="Open saves panel">
+                <Icon name="saves" /> Saves
+              </Button>
+            )
           }
         >
           <SavesModal
@@ -247,9 +256,11 @@ const GameControls: React.FunctionComponent<Props> = ({
         </React.Suspense>
         <React.Suspense
           fallback={
-            <HelpButton disabled aria-label="How to play">
-              <Icon name="help" size={20} />
-            </HelpButton>
+            header ? null : (
+              <HelpButton disabled aria-label="How to play">
+                <Icon name="help" size={20} />
+              </HelpButton>
+            )
           }
         >
           <InstructionsModal
@@ -301,14 +312,16 @@ const GameControls: React.FunctionComponent<Props> = ({
                 <SpeedLabel>{SPEED_STEP_LABELS[speedIndex]}</SpeedLabel>
               </ToggleLabel>
             </SpeedRow>
-            <VolumeControls
-              announcementVolume={announcementVolume}
-              alertVolume={alertVolume}
-              onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
-              onAlertVolumeChange={handleAlertVolumeChange}
-              onToggleAnnouncementMute={handleToggleAnnouncementMute}
-              onToggleAlertMute={handleToggleAlertMute}
-            />
+            {!browsing && (
+              <VolumeControls
+                announcementVolume={announcementVolume}
+                alertVolume={alertVolume}
+                onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
+                onAlertVolumeChange={handleAlertVolumeChange}
+                onToggleAnnouncementMute={handleToggleAnnouncementMute}
+                onToggleAlertMute={handleToggleAlertMute}
+              />
+            )}
             {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
             {gameStarted && <ManagerDecisionValuesPanel {...tuning} />}
           </AutoPlayGroup>

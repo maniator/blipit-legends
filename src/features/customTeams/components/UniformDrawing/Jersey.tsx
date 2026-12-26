@@ -67,6 +67,7 @@ const Jersey: React.FunctionComponent<JerseyProps> = ({ team, colors, letters, s
     <>
       <path
         d="M44 50 20 60 8 88l17 8 9-15v39h52V81l9 15 17-8-12-28-24-10c-6 8-26 8-32 0z"
+        data-jersey=""
         fill={jersey}
       />
       <Stripes stripes={stripesAt(stripes, site === "home")} color={lettering} />

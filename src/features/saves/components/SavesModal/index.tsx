@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useHeaderAction } from "@feat/gameplay/context/headerActions";
 import type { Strategy } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import SaveSlotList from "@feat/saves/components/SaveSlotList";
@@ -46,6 +47,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     resolveSaveName,
   } = useSavesModal(props);
 
+  const inHeader = useHeaderAction("saves", open);
   const handleClose = close;
 
   const handleClick = (e: React.MouseEvent<HTMLDialogElement>) => {
@@ -62,14 +64,16 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
 
   return (
     <>
-      <SavesButton
-        $variant="saves"
-        onClick={open}
-        aria-label="Open saves panel"
-        data-testid="saves-button"
-      >
-        <Icon name="saves" /> Saves
-      </SavesButton>
+      {!inHeader && (
+        <SavesButton
+          $variant="saves"
+          onClick={open}
+          aria-label="Open saves panel"
+          data-testid="saves-button"
+        >
+          <Icon name="saves" /> Saves
+        </SavesButton>
+      )}
 
       <Dialog
         ref={ref}

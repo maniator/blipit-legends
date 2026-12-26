@@ -38,10 +38,14 @@ export const countLeagueGame = async (
 };
 
 /** Finishes the league games that were over when the app closed, but not counted yet. */
-export const countFinishedLeagueGames = async (db: BallgameDb): Promise<void> => {
+export const countFinishedLeagueGames = async (
+  db: BallgameDb,
+  onlyGameId?: string,
+): Promise<void> => {
   const over = await findStoredDocs<EngineGameRecord>(db.engineGames, { status: "final" });
   for (const game of over) {
     const { id, seasonGameId } = game;
+    if (onlyGameId !== undefined && onlyGameId !== seasonGameId) continue;
     const { view } = game.body.app;
     if (seasonGameId === "" || !view?.gameOver) continue;
     try {

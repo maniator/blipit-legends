@@ -13,7 +13,10 @@ export type QualityLevel = "low" | "medium" | "high" | "ultra";
 export type TimeOfDay = "day" | "sunset" | "night";
 
 export interface TeamLook {
-  /** Hex colors. Home wears white with `primary` trim; away wears road gray. */
+  /** Merchandise keeps the original colors even if the road uniform changes. */
+  fanColors?: { primary: string; secondary: string };
+  fanShirts?: readonly { name: string; number: number }[];
+  /** Matchup colors for the players. */
   primary: string;
   secondary: string;
   home: boolean;

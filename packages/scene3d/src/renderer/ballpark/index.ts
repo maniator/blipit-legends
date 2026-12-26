@@ -91,7 +91,15 @@ const assemble = (
   const inStands = atmosphere.floodlights > 0.8 ? 0.62 : 1;
   const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
   const crowd = own(
-    createCrowd({ library, quality, teams, identity, neighbours, light: inStands }),
+    createCrowd({
+      drawLogo: options.drawFieldLogo,
+      library,
+      quality,
+      teams,
+      identity,
+      neighbours,
+      light: inStands,
+    }),
   );
   const board = own(
     createScoreboard({

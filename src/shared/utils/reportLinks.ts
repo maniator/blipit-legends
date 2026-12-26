@@ -1,5 +1,5 @@
 /** Links for reporting a problem: the forms in .github/ISSUE_TEMPLATE, and email. */
-export const CONTACT_EMAIL = "naftali@lubin.dev";
+export const CONTACT_EMAIL = "hello@gumlark.com";
 
 const NEW_ISSUE_URL = "https://github.com/gumlark/blipit-legends/issues/new";
 /** GitHub's page with all the forms to pick from. */

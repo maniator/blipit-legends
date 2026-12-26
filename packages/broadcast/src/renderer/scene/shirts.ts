@@ -84,6 +84,14 @@ export class Shirts {
     return number;
   }
 
+  fanShirts(state: State, team: 0 | 1) {
+    const { numbers } = this.clubOf(state, team);
+    return Array.from(numbers, ([id, number]) => ({
+      name: surnameOf(state.playerOverrides?.[team]?.[id]?.nickname ?? "").toUpperCase(),
+      number,
+    }));
+  }
+
   wornBy({ team, playerId, role }: ActorTrack, { event }: PlayScript): Shirt {
     // Umpires have nothing on their backs.
     if (team === null) return { jerseyName: "", jerseyNumber: "" };

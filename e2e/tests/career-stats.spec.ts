@@ -35,11 +35,15 @@ test.describe("Career Stats smoke", () => {
     await resetAppState(page);
   });
 
-  test("Career Stats button is not present on the Home screen on a fresh install", async ({
+  test("Career Stats explains how to unlock career records on a fresh install", async ({
     page,
   }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("home-career-stats-button")).not.toBeAttached();
+    const intro = page.getByTestId("home-stats-intro");
+    await expect(intro).toHaveAccessibleName(/career stats/i);
+    await intro.click();
+    await expect(page.getByTestId("career-stats-no-teams")).toBeVisible();
   });
 
   test("Career Stats page loads at /stats", async ({ page }) => {

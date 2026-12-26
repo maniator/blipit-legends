@@ -135,7 +135,7 @@ describe("HomeScreen", () => {
     expect(onCareerStats).toHaveBeenCalled();
   });
 
-  it("renders Career Stats above Manage Teams when available", () => {
+  it("orders the shortcuts like the header", () => {
     const { container } = render(
       <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onCareerStats={noop} />,
     );
@@ -148,7 +148,7 @@ describe("HomeScreen", () => {
     );
     expect(careerIndex).toBeGreaterThanOrEqual(0);
     expect(manageIndex).toBeGreaterThanOrEqual(0);
-    expect(careerIndex).toBeLessThan(manageIndex);
+    expect(careerIndex).toBeGreaterThan(manageIndex);
   });
 
   it("does NOT show the report link when onContact is not provided", () => {
@@ -217,76 +217,108 @@ describe("HomeScreen", () => {
     );
     return calls;
   };
-  const leagueButtons = () =>
-    within(screen.getByTestId("league-play-teaser"))
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
-
-  it("offers nothing until the leagues are read, so that nobody presses the wrong button", () => {
-    showLeagues(undefined);
+  it("reserves the league action and prevents an early start during loading", () => {
+    const calls = showLeagues(undefined);
     const card = screen.getByTestId("league-play-teaser");
     expect(card).toHaveAttribute("aria-busy", "true");
-    expect(within(card).queryByRole("button")).toBeNull();
+    const start = within(card).getByRole("button");
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(calls.onOpenLeagues).not.toHaveBeenCalled();
+    expect(calls.onStartLeague).not.toHaveBeenCalled();
   });
 
-  it("has one way to a first league, over the leagues page", () => {
+  it("starts a first league over the leagues page", () => {
     const calls = showLeagues({ inPlay: [], hasPastSeasons: false });
-    expect(leagueButtons()).toEqual(["Start a League"]);
     fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
     expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
     expect(calls.onStartLeague).not.toHaveBeenCalled();
   });
 
-  it("leads to the leagues page between seasons too, and starts a league right away", () => {
+  it("opens setup directly between seasons and still offers the hub", () => {
     const calls = showLeagues({ inPlay: [], hasPastSeasons: true });
-    expect(leagueButtons()).toEqual(["Start a League", "View Leagues"]);
     fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
     expect(calls.onStartLeague).toHaveBeenCalledOnce();
-    expect(calls.onOpenLeagues).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
+    fireEvent.click(screen.getByTestId("home-leagues-button"));
     expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
   });
 
-  it("continues the one league in play, and leads to the leagues page", () => {
+  it("continues a named league without exposing the name in recordings", () => {
     const calls = showLeagues({ inPlay: [coast], hasPastSeasons: false });
-    const card = screen.getByTestId("league-play-teaser");
-    expect(card).toHaveTextContent("Coast League");
-    expect(card).toHaveTextContent("Day 3 / 14");
-    expect(leagueButtons()).toEqual(["Continue", "View Leagues"]);
-    fireEvent.click(screen.getByRole("button", { name: "Continue Coast League" }));
+    const row = screen.getByRole("button", { name: /Continue Coast League Day 3 \/ 14/ });
+    expect(row).toHaveTextContent("Day 3 / 14");
+    expect(row.closest("[data-recording=shown]")).toBeNull();
+    fireEvent.click(row);
     expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("a");
-    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
+    fireEvent.click(screen.getByTestId("home-leagues-button"));
     expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
   });
 
-  it("opens any of several leagues by its name, or the page with all of them", () => {
-    const calls = showLeagues({ inPlay: [hill, coast], hasPastSeasons: true });
-    expect(leagueButtons()).toEqual([
-      "Hill League The final",
-      "Coast League Day 3 / 14",
-      "View Leagues",
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: /Coast League/ }));
-    expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("a");
-    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
-    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
-  });
-
-  it("shows three leagues at most, and then says how many there are", () => {
+  it("keeps the three most recent leagues in order, with progress and the full count", () => {
     const inPlay = [hill, coast, { ...coast, id: "c" }, { ...coast, id: "d" }];
-    showLeagues({ inPlay, hasPastSeasons: true });
-    expect(screen.getAllByTestId("home-league-row")).toHaveLength(3);
-    expect(leagueButtons().at(-1)).toBe("View Leagues · 4 in play");
+    const calls = showLeagues({ inPlay, hasPastSeasons: true });
+    const rows = screen.getAllByTestId("home-league-row");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Hill League The final");
+    expect(rows[1]).toHaveTextContent("Coast League Day 3 / 14");
+    fireEvent.click(rows[1]);
+    expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("a");
+    const all = screen.getByTestId("home-leagues-button");
+    expect(all).toHaveTextContent("4 in play");
+    fireEvent.click(all);
+    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
   });
-});
 
-describe("HomeScreen logo", () => {
-  it("is named, and says how tall it is so the menu doesn't jump when it loads", () => {
-    const noop = vi.fn();
-    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
-    const img = screen.getByRole("img", { name: "BlipIt Baseball Legends" });
-    expect(img).toHaveAttribute("src", "/images/logo.svg");
-    expect(img).toHaveAttribute("width");
-    expect(img).toHaveAttribute("height");
+  it("leads with the league picker and distinguishes an unfinished game from its season", () => {
+    const open = vi.fn();
+    const resume = vi.fn();
+    render(
+      <HomeScreen
+        onNewGame={noop}
+        onLoadSaves={noop}
+        onManageTeams={noop}
+        onOpenLeagues={open}
+        onResumeCurrent={resume}
+        leagues={{
+          inPlay: [hill, coast],
+          hasPastSeasons: false,
+          games: [
+            {
+              id: "test",
+              league: hill.name,
+              current: true,
+              matchup: "Coast at Ridge",
+              line: "3–1 · Inning 5",
+            },
+          ],
+        }}
+      />,
+    );
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[0]).toHaveTextContent("Your Leagues (2)");
+    expect(buttons[1]).toHaveTextContent("New Exhibition Game");
+    fireEvent.click(buttons[0]);
+    expect(open).toHaveBeenCalledOnce();
+    const current = screen.getByTestId("home-resume-current-game-button");
+    expect(current).toHaveTextContent(hill.name);
+    expect(current.closest("[data-recording=shown]")).toBeNull();
+    fireEvent.click(current);
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it("names the game in HTML and offers the stats introduction before a first result", () => {
+    const onStatsIntro = vi.fn();
+    render(
+      <HomeScreen
+        onNewGame={noop}
+        onLoadSaves={noop}
+        onManageTeams={noop}
+        onStatsIntro={onStatsIntro}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "BlipIt Baseball Legends" })).toBeVisible();
+    expect(screen.getByTestId("home-art")).toHaveAttribute("alt", "");
+    fireEvent.click(screen.getByTestId("home-stats-intro"));
+    expect(onStatsIntro).toHaveBeenCalledOnce();
   });
 });

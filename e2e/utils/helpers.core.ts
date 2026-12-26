@@ -149,6 +149,17 @@ export async function resetAppState(page: Page): Promise<void> {
   }
 }
 
+/** Open the shared sound settings, also when the button lives in More. */
+export async function openHeaderSettings(page: Page): Promise<Locator> {
+  const more = page.getByTestId("header-more");
+  await expect(page.getByTestId("global-header")).toBeVisible();
+  if (await more.isVisible()) await more.click();
+  await page.getByTestId("header-settings").click();
+  const panel = page.getByTestId("header-panel");
+  await expect(panel.getByLabel("Music volume")).toBeVisible();
+  return panel;
+}
+
 export async function openNewGameDialog(page: Page): Promise<void> {
   await waitForNewGameDialog(page);
 }

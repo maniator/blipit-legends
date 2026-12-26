@@ -211,6 +211,13 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: "https://openfontlicense.org",
       },
       {
+        what: "Barlow Condensed typeface",
+        by: "The Barlow Project Authors.",
+        license: "SIL Open Font License 1.1",
+        source: "https://github.com/jpt/barlow",
+        licenseUrl: "https://openfontlicense.org",
+      },
+      {
         what: "Lettering in the logo",
         by: "Caprasimo by The Caprasimo Project Authors, redrawn in places.",
         license: "SIL Open Font License 1.1",

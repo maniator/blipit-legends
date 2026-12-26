@@ -2,6 +2,15 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 2.1.0
+
+- Start a league from the new home screen or resume a game right where you left off. Each paused league game has its own score and inning.
+- Set up divisions side by side and open the schedule from the top of your season. Browse one day at a time or see the full season.
+- Use the new top bar to find teams, saves, career stats, help and sound settings. On a phone, tap More for the rest of the choices.
+- Find a team by city, name or abbreviation. Swap home and away teams or choose a random matchup for an exhibition.
+- Road jerseys use the team's color, and home jerseys are white. When a game starts, a road team that would match the home team changes color.
+- Fans mix everyday clothes with logo tees, sweaters and jerseys bearing the names and numbers of players from either team.
+
 ## 2.0.1
 
 - One seed now decides a whole league season, playoffs included: start again with the same seed and the same teams, and you get the same season. Your own decisions as a manager can still change it, and leagues that are already running go on as they began.

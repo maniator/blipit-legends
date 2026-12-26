@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  createMixedManagedSeason,
   disableAnimations,
   resetAppState,
   startGameViaPlayBall,
@@ -21,28 +22,32 @@ test.describe("Visual", () => {
 
   test("Home screen screenshot", async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("home-screen")).toHaveScreenshot("home-screen.png", {
+    await expect(page.getByTestId("home-browse-leagues-button")).toBeEnabled();
+    await page.getByTestId("home-art").evaluate((image: HTMLImageElement) => image.decode());
+    // Release numbers change on every build. Keep the space without a bright mask.
+    await page.getByTestId("home-version").evaluate((link) => {
+      link.style.visibility = "hidden";
+    });
+    await expect(page).toHaveScreenshot("home-screen.png", {
+      fullPage: true,
       maxDiffPixelRatio: 0.05,
-      mask: [page.getByTestId("home-version")],
     });
   });
 
   test("Exhibition Setup page screenshot", async ({ page }) => {
     await waitForNewGameDialog(page);
-    await expect(page.getByTestId("exhibition-setup-page")).toHaveScreenshot(
-      "new-game-dialog.png",
-      {
-        mask: [page.getByTestId("seed-input")],
-        maxDiffPixelRatio: 0.05,
-      },
-    );
+    await page.getByTestId("seed-input").fill("pennant");
+    await page.getByTestId("seed-input").blur();
+    await expect(page).toHaveScreenshot("new-game-dialog.png", {
+      maxDiffPixelRatio: 0.05,
+    });
   });
 
   /**
    * How to Play modal — default state.
    *
    * Starts a game to reach the /game route where the "How to Play" button
-   * lives (inside GameControls). It opens on the topic list.
+   * lives in the header. It opens on the topic list.
    */
   test("How to Play modal default state screenshot", async ({ page }) => {
     // Start a game so we're on /game where the How to Play button is available.
@@ -134,7 +139,7 @@ test.describe("Visual — Saves page", () => {
       // Wait for loading indicator to clear
       await expect(page.getByText("Loading saves…")).not.toBeVisible({ timeout: 5_000 });
 
-      await expect(page.getByTestId("saves-page")).toHaveScreenshot("saves-page-empty.png", {
+      await expect(page).toHaveScreenshot("saves-page-empty.png", {
         maxDiffPixelRatio: 0.05,
       });
     },
@@ -152,28 +157,41 @@ test.describe("Visual — Saves page", () => {
       await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByText("Loading saves…")).not.toBeVisible({ timeout: 5_000 });
 
-      await expect(page.getByTestId("saves-page")).toHaveScreenshot("saves-page-empty-mobile.png", {
+      await expect(page).toHaveScreenshot("saves-page-empty-mobile.png", {
         maxDiffPixelRatio: 0.05,
       });
     },
   );
 });
 
-// ─── Home page — League play teaser ──────────────────────────────────────────
-/**
- * Desktop-only snapshot that captures the "League play coming soon" teaser
- * that appears on the Home screen below the main menu.
- */
-test.describe("Visual — Home League teaser", { tag: "@desktop-only" }, () => {
-  test("home screen with league teaser (desktop)", async ({ page }) => {
+// When there is one active league, its progress and name appear in the primary action.
+test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () => {
+  test("home keeps a long league name and its progress in view", async ({ page }) => {
     await resetAppState(page);
+    const name = "IntercontinentalCoastChampionshipLeague";
+    await createMixedManagedSeason(page, { name });
+    await page.getByTestId("header-home").click();
     await disableAnimations(page);
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("league-play-teaser")).toBeVisible();
-    await expect(page.getByTestId("home-screen")).toHaveScreenshot("home-league-teaser.png", {
-      maxDiffPixelRatio: 0.05,
-      mask: [page.getByTestId("home-version")],
+    await expect(page.getByTestId("home-continue-season-button")).toHaveAccessibleName(
+      new RegExp(name),
+    );
+    await expect(page.getByTestId("home-continue-season-button")).toContainText("Day 1 / 14");
+    await expect(page.getByTestId("home-league-row")).toHaveCount(0);
+    // Release numbers change on every build. Keep the space without a bright mask.
+    await page.getByTestId("home-version").evaluate((link) => {
+      link.style.visibility = "hidden";
     });
+    await expect(page).toHaveScreenshot("home-league-teaser.png", {
+      fullPage: true,
+      maxDiffPixelRatio: 0.05,
+    });
+    await page.setViewportSize({ width: 320, height: 568 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await page.getByTestId("home-continue-season-button").click();
+    await expect(page.getByTestId("season-home")).toContainText(name);
+    await expect(page.getByTestId("header-leagues")).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -181,7 +199,7 @@ test.describe("Visual — Home League teaser", { tag: "@desktop-only" }, () => {
 /**
  * Desktop-only snapshot of the New Game setup page with the seed field
  * pre-populated by the auto-generation on mount.  The seed value itself is
- * masked (it changes every run) but the field must be non-empty.
+ * checked before replacing it with a stable value for the screenshot.
  */
 test.describe("Visual — New Game seed auto-generated", { tag: "@desktop-only" }, () => {
   test("New Game page with auto-generated seed (desktop)", async ({ page }) => {
@@ -191,12 +209,10 @@ test.describe("Visual — New Game seed auto-generated", { tag: "@desktop-only" 
     // Verify seed is populated before snapshotting
     const seedInput = page.getByTestId("seed-input");
     await expect(seedInput).not.toHaveValue("");
-    await expect(page.getByTestId("exhibition-setup-page")).toHaveScreenshot(
-      "new-game-seed-autogenerated.png",
-      {
-        mask: [seedInput],
-        maxDiffPixelRatio: 0.05,
-      },
-    );
+    await seedInput.fill("pennant");
+    await seedInput.blur();
+    await expect(page).toHaveScreenshot("new-game-seed-autogenerated.png", {
+      maxDiffPixelRatio: 0.05,
+    });
   });
 });

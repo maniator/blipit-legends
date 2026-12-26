@@ -222,7 +222,7 @@ describe("PlayerStatsPanel", () => {
       },
     ];
     renderWithContext({ playLog, lineupOrder: TEST_LINEUP });
-    fireEvent.click(screen.getByRole("button", { name: /collapse batting stats/i }));
+    fireEvent.click(screen.getByRole("button", { name: /hide batting stats/i }));
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
@@ -234,7 +234,7 @@ describe("PlayerStatsPanel", () => {
   it("batting-stats-table data-testid is absent when collapsed", () => {
     renderWithContext();
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: /collapse batting stats/i }));
+      fireEvent.click(screen.getByRole("button", { name: /hide batting stats/i }));
     });
     expect(screen.queryByTestId("batting-stats-table")).not.toBeInTheDocument();
   });

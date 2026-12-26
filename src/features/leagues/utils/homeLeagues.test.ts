@@ -87,7 +87,47 @@ describe("loadHomeLeagues", () => {
       setup: { seasonGameId: "Coast_1" },
       stateSnapshot: { state: {}, rngState: null },
     } as never);
-    expect((await loadHomeLeagues(db)).inPlay[0].id).toBe("Coast");
+    const home = await loadHomeLeagues(db);
+    expect(home.inPlay[0].id).toBe("Coast");
+    // Incomplete records have no team names. Don't invent a matchup.
+    expect(home.games).toBeUndefined();
+  });
+
+  it("uses locked team names and leaves completed games off the resume list", async () => {
+    await addSeason("Coast", { currentGameDay: 1 });
+    for (const [id, name] of [
+      ["a", "Aces"],
+      ["h", "Hawks"],
+    ]) {
+      await db.seasonTeams.insert({
+        id,
+        leagueId: "league_Coast",
+        seasonId: "Coast",
+        customTeamId: "ct_" + id,
+        rosterSnapshot: { name, lineup: [], pitchers: [], schemaVersion: 1 },
+        wins: 0,
+        losses: 0,
+        ties: 0,
+        runDifferential: 0,
+      });
+    }
+    for (const day of [0, 1]) {
+      await addGame("Coast", day, day === 0 ? 900 : null);
+      writeSeasonGameProgress({
+        seed: "x",
+        setup: { seasonGameId: `Coast_${day}` },
+        stateSnapshot: { state: { inning: 5, score: [2, 1] }, rngState: null },
+      } as never);
+    }
+    expect((await loadHomeLeagues(db)).games).toEqual([
+      {
+        id: "Coast_1",
+        league: "Coast League",
+        matchup: "Aces at Hawks",
+        line: "2–1 · Inning 5",
+        current: true,
+      },
+    ]);
   });
 
   it("puts a league that just began first", async () => {

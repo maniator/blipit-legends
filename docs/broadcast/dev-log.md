@@ -195,7 +195,7 @@ The six commercials that the announcers read between innings now have a picture 
 
 ## 2026-12-22 — Hands on the bat
 
-- Naftali saw fingers "all over the place" on the bat, a free hand that "looks broken", an index and a little finger that did not wrap, and bats going through hips. The old fit bent each finger by its own odd amount: one middle joint 28°, the next 81°, up to 14 mm from the handle.
+- Gumlark saw fingers "all over the place" on the bat, a free hand that "looks broken", an index and a little finger that did not wrap, and bats going through hips. The old fit bent each finger by its own odd amount: one middle joint 28°, the next 81°, up to 14 mm from the handle.
 - `scripts/broadcast/characters/grip.py` now lays the skin of every finger against the handle for four angles between handle and hand, and brings every tip past half way around it. Fingers take an eighth of a second to close or let go. The game goes from one to the next as a swing turns the bat in the hands (`rig.hold`). Hands that hold nothing hang in one relaxed curl, for everybody on the field.
 - A free hand opens before it takes the bat, reaches round the handle and then closes; it used to pass through it half shut. Stepping in, a hitter taps the plate with one hand and the other joins as the bat comes up. With both on a bat that low, the top wrist had to fold back by 80°.
 - Pitchers and fielders were compared with openly licensed film of professionals. The recorded men lean toward their throwing arm as they let go; `tipped` brings the trunk over to the glove side, which is what lifts the release from 1.5 to 1.8 m. The glove arm is no longer the recorded one (`gloveArm`).

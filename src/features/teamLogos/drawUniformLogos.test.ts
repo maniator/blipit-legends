@@ -37,15 +37,16 @@ describe("drawUniformLogos", () => {
     expect(drawings).toEqual({ chest: { size: "big", picture: expect.stringMatching(/^<svg /) } });
   });
 
-  it("puts the hat logo on the chest, in the club's color on white and as on the cap away", async () => {
+  it("puts the hat logo on the chest in the club's color, on white and on the road color", async () => {
     const home = (await drawUniformLogos({ ...field, logo }))!;
     const road = (await drawUniformLogos({ ...field, home: false, logo }))!;
     expect(home.chest!.size).toBe("small");
-    expect(road.chest).toEqual({ size: "small", picture: road.letter });
+    expect(road.chest!.size).toBe("small");
     expect(home.letter).toBe(road.letter);
-    const lettering = (svg: string) => svg.includes(`fill="${field.primary}"`);
-    expect(lettering(home.chest!.picture)).toBe(true);
-    expect(lettering(road.chest!.picture)).toBe(false);
+    // Green reads on white. On the green road jersey the cap artwork uses cream.
+    expect(home.chest!.picture).toContain(field.primary);
+    expect(road.chest!.picture).toContain("#fff6e4");
+    expect(road.chest!.picture).toBe(road.letter);
   });
 
   it("puts the picked mascot on the chest, or nothing for the short name", async () => {

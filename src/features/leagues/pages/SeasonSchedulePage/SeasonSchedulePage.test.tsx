@@ -94,22 +94,23 @@ describe("SeasonSchedulePage", () => {
     expect(screen.getByTestId("watch-game-sg_1")).toBeEnabled();
   });
 
-  it("goes to the current day, which can be far down a long season", () => {
+  it("opens on today and disables the days outside the schedule", () => {
     openSchedule("active", { currentGameDay: 30, gameDay: 30 });
-    const today = screen.getByRole("heading", { name: "Day 31" });
-    // On the heading itself: other test files leave their own version on the prototype.
-    today.scrollIntoView = vi.fn();
-    fireEvent.click(screen.getByRole("link", { name: "Go to day 31" }));
-    expect(today.scrollIntoView).toHaveBeenCalledOnce();
-    expect(today).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Day 31" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Yesterday" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Tomorrow" })).toBeDisabled();
+    const select = screen.getByRole("combobox", { name: "Schedule day" });
+    fireEvent.change(select, { target: { value: "all" } });
+    expect(select).toHaveValue("all");
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(select).toHaveValue("31");
   });
 
-  it.each([
-    ["on the first day", "active", 0],
-    ["once the season is over", "complete", 13],
-  ])("has no link to the current day %s", (_, status, currentGameDay) => {
-    openSchedule(status, { currentGameDay });
-    expect(screen.queryByRole("link", { name: /Go to day/ })).not.toBeInTheDocument();
+  it("keeps a completed season browsable without relative day controls", () => {
+    openSchedule("complete", { currentGameDay: 13 });
+    expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Schedule day" })).toHaveValue("1");
   });
 
   it("says when each game is played, before and after it", () => {

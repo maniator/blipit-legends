@@ -89,7 +89,7 @@ const ContactPage: React.FunctionComponent = () => {
       <PageTitle>
         <Icon name="contact" /> Report a bug or idea
       </PageTitle>
-      <Copy>Spotted something odd, or have an idea? Report it on GitHub, or email me.</Copy>
+      <Copy>Spotted something odd, or have an idea? Report it on GitHub, or email Gumlark.</Copy>
 
       {fromDataUpgrade && (
         <Card data-testid="contact-page-data-upgrade-hint">
@@ -134,7 +134,7 @@ const ContactPage: React.FunctionComponent = () => {
       <Divider />
 
       <Card>
-        <SubTitle>No GitHub account? Email me</SubTitle>
+        <SubTitle>No GitHub account? Email Gumlark</SubTitle>
         <ContactLink href={buildReportEmailUrl(details)} data-testid="contact-page-email-link">
           {CONTACT_EMAIL}
         </ContactLink>

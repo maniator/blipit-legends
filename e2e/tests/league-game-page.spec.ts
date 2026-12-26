@@ -173,6 +173,9 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId("scoreboard")).toHaveCount(0);
     await notice.getByRole("button", { name: "Go to the schedule" }).click();
     await expect(page.getByTestId("season-schedule")).toBeVisible();
+    // The season has advanced to day two. The button should still reveal day one's result.
+    await expect(page.getByLabel("Schedule day", { exact: true })).toHaveValue("1");
+    await expect(page.getByTestId(`game-row-${id}`)).toBeVisible();
   });
 
   test("a finished game stays finished when the page is reloaded at once", async ({ page }) => {
